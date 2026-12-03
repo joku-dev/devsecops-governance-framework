@@ -34,8 +34,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix=project + "-") as directory:
         folder = Path(directory)
         folder.chmod(0o755)
-        secret, policy = folder / "secret", folder / "authorization.json"
-        secret.write_text("disposable-https-test-client-secret", encoding="ascii")
+        test_secret_path, policy = folder / "secret", folder / "authorization.json"
+        test_secret_path.write_text("disposable-https-test-client-secret", encoding="ascii")
         policy.write_text(json.dumps({"version": 1, "grants": [{
             "issuer": issuer, "group": "axiom-readers", "role": "reader",
             "repositories": ["joku-dev/ha-CPsWMS"],
@@ -46,13 +46,13 @@ def main() -> None:
             "-subj", "/CN=idp.axiom.test", "-addext", "subjectAltName=DNS:idp.axiom.test",
             "-addext", "basicConstraints=critical,CA:TRUE", "-keyout", str(key), "-out", str(cert),
         ], check=True, capture_output=True)
-        for path in (secret, policy, cert, key):
+        for path in (test_secret_path, policy, cert, key):
             path.chmod(0o444)  # Disposable test material only; readable by container UID 65532.
         env_file = folder / "test.env"
         env_file.write_text("\n".join([
             f"AXIOM_PUBLIC_ORIGIN={origin}", "AXIOM_HTTPS_BIND_ADDRESS=127.0.0.1",
             f"AXIOM_OIDC_ISSUER={issuer}", "AXIOM_OIDC_CLIENT_ID=axiom-https-test",
-            f"AXIOM_OIDC_SECRET_PATH={secret}", f"AXIOM_AUTHORIZATION_PATH={policy}",
+            f"AXIOM_OIDC_SECRET_PATH={test_secret_path}", f"AXIOM_AUTHORIZATION_PATH={policy}",
             f"AXIOM_OIDC_CA_PATH={cert}", "",
         ]), encoding="utf-8")
 
@@ -109,6 +109,7 @@ def main() -> None:
 
         def request(path, ca=None, expected=200, hostname="axiom.test", headers=None):
             context = ssl.create_default_context(cafile=str(ca) if ca else None)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
             assert context.check_hostname and context.verify_mode == ssl.CERT_REQUIRED
             with socket.create_connection(("127.0.0.1", 443), timeout=15) as connection:
                 with context.wrap_socket(connection, server_hostname=hostname) as secured:
