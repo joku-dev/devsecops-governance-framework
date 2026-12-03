@@ -17,6 +17,8 @@ Access has two explicit profiles: local anonymous `public`, and `oidc` with logi
 and server-side repository read grants. The default Compose exposure is loopback.
 This page describes public mode; see the [identity guide](control-center-identity.md)
 for protected configuration, HTTPS requirements and remaining enterprise acceptance.
+The optional [internal HTTPS profile](control-center-internal-https.md) packages
+the TLS ingress and local CA for an internal installation without an existing proxy.
 The [development plan](../planning/AXIOM_Control_Center_Codex_Handover_v0_1.md)
 retains the broader audit and dynamic-operation roadmap.
 

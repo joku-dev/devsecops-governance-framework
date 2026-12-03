@@ -50,6 +50,7 @@ nav:
           - GCR-2026-161 Five-Phase Requirement Guide: governance/change-requests/GCR-2026-161-five-phase-requirement-guide.md
           - GCR-2026-187 Control Center Foundation: governance/change-requests/GCR-2026-187-control-center-foundation.md
           - GCR-2026-188 Control Center Identity: governance/change-requests/GCR-2026-188-control-center-identity.md
+          - GCR-2026-189 Control Center Internal HTTPS: governance/change-requests/GCR-2026-189-control-center-internal-https.md
   - Platform:
       - Control Baseline and Platform Architecture: platform/control-baseline-and-platform-architecture-relationship-explained.md
   - Controls:
@@ -147,6 +148,7 @@ nav:
           - Governance Workspace App: operations/guides/governance-viewer-app.md
           - Control Center Pilot: operations/guides/control-center.md
           - Control Center Identity: operations/guides/control-center-identity.md
+          - Control Center Internal HTTPS: operations/guides/control-center-internal-https.md
           - Source Review Workbench: operations/guides/governance-review-workbench.md
           - Governance Result Intake And Viewer Usage: operations/evidence/governance-result-intake-and-viewer-usage.md
           - Intake Operation Telemetry: operations/evidence/intake-operation-telemetry.md

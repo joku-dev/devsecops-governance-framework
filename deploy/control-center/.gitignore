@@ -2,5 +2,9 @@
 .env.*
 !.env.example
 !.env.oidc.example
+!.env.internal-https.example
 authorization.json
 secrets/
+*.crt
+*.pem
+*.key

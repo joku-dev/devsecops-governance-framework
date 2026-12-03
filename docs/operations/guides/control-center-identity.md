@@ -31,6 +31,10 @@ describes the provider controls; this configuration guidance is not evidence tha
 a particular realm has already been connected or accepted.
 
 Provide a trusted TLS reverse proxy on the same origin for the UI and `/api/`.
+For an installation without an existing ingress, the optional
+[internal HTTPS profile](control-center-internal-https.md) packages Caddy, a local
+CA, persistent certificate storage and public-root export with the application.
+Client trust and the real identity provider still need operator configuration.
 For `https://control-center.example.invalid`, register exactly:
 
 ```text
@@ -40,8 +44,10 @@ https://control-center.example.invalid/api/v1/auth/callback
 Replace the example domain before use. `AXIOM_PUBLIC_ORIGIN` uses a canonical
 lowercase ASCII/Punycode host, omits the default `:443`, and has no trailing slash
 or path; noncanonical values fail startup. No callback wildcard or user-supplied
-return URL is needed. The reverse
-proxy forwards the complete application to the packaged loopback web port. API
+return URL is needed. An operator-managed reverse
+proxy forwards the complete application to the packaged loopback web port; the
+bundled internal HTTPS profile instead reaches the web service over the private
+Compose network and removes that host port. API
 redirects use the configured origin; they do not trust `Host`/Forwarded headers.
 Secure cookies require a browser HTTPS connection. Do not disable cookie security
 or TLS verification to make a plain HTTP deployment appear usable.
@@ -133,11 +139,14 @@ If the issuer uses a private CA, set `AXIOM_OIDC_CA_PATH` and append
 Compose action. The bundle must contain the roots required for the configured
 issuer and its permitted endpoints. System trust is used when no bundle is set.
 
-Open the configured HTTPS origin through the external proxy. The web container
+Open the configured HTTPS origin through the configured proxy. With the external-ingress profile, the web container
 still binds only `127.0.0.1:8088` by default; the API is internal. Reuse the complete
 same Compose/environment argument set for status, restart, logs and shutdown.
 Starting only the base file explicitly selects the public pilot; it is not the
 protected deployment command.
+
+The [internal HTTPS guide](control-center-internal-https.md) supplies the additional
+overlay, local-CA lifecycle and device-enrollment steps for the bundled alternative.
 
 Run exactly one API worker and one API replica. Pending flows and sessions are
 in-memory and cannot be shared between replicas. The supplied image starts one

@@ -1,4 +1,5 @@
-# Add to compose.yaml. Supply a same-origin HTTPS reverse proxy separately.
+# Add to compose.yaml. Supply a same-origin HTTPS reverse proxy separately,
+# or add compose.internal-https.yaml for the bundled internal-CA ingress.
 # Never run only the base public profile for a protected deployment.
 services:
   api:

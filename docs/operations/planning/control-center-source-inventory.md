@@ -76,7 +76,7 @@ permission to substitute `main`.
 | WP-CC-03 | Persistent audits not started. |
 | WP-CC-04 | Real activity events and SSE not started. |
 | WP-CC-05 | Additional Dashboard integration remains incremental follow-up. |
-| WP-CC-06 | Operational acceptance, protected deployment and recovery checks remain pending. |
+| WP-CC-06 | Optional internal HTTPS/local-CA packaging and public-root export are provided. Actual network/client trust, enterprise acceptance and operational recovery remain pending. |
 
 Implementation scope and actual validation results are reported with the delivered
 commit/PR. This inventory does not mark Docker execution, browser verification,
@@ -103,9 +103,11 @@ or screen detail.
 The identity increment is implemented and tested at
 [`f7beba7`](https://github.com/joku-dev/devsecops-governance-framework/commit/f7beba7ca0d5c39edc4db1429ecee1586c1e7e77),
 in [Draft PR #447](https://github.com/joku-dev/devsecops-governance-framework/pull/447).
-The matrix is a documentation follow-up to that application revision, not a claim
-that the identity increment is already merged or that an enterprise deployment
-has been accepted.
+The matrix began as a documentation follow-up to that application revision. The
+subsequent [internal HTTPS increment](../guides/control-center-internal-https.md)
+extends deployment packaging in the same draft. Read the current PR's validation
+for that increment; the earlier identity CI run does not verify the new ingress.
+Neither increment is claimed as merged or as an accepted enterprise deployment.
 
 | Status | Meaning |
 | --- | --- |
@@ -165,7 +167,7 @@ what is complete.
 | --- | --- | --- | --- | --- |
 | **CC-F22 — Login, session and repository permissions** | Authenticate through OIDC, enforce exact repository read grants on repository lists and every repository/control data read, and clear the UI on logout/expiry. | WP-CC-02 | CC-A10: a direct foreign-object request is denied server-side; login/session tests preserve identity boundaries. | **Implemented — draft #447**, with a real test-provider browser flow. Actual enterprise IdP acceptance and broader roles remain open. |
 | **CC-F23 — Separate web application and remote AXIOM connection** | Serve the web application through HTTPS and use reviewed server-side adapters for the intended AXIOM data scope. | WP-CC-00 / WP-CC-02 / WP-CC-06 | Sections 6.3/15: accept the actual provider/data integration, HTTPS ingress and authorization; do not expose the local Workbench as an enterprise API. | **Partial.** Separate UI/API and a public-snapshot adapter exist; the real enterprise/remote data connection is not accepted. |
-| **CC-F24 — Docker installation, update and recovery** | Package the application independently of secrets and persistent data; document startup, migration, backup/restore and supported platform/network profiles. | WP-CC-01 / WP-CC-03 / WP-CC-06 | CC-A19/A24: container replacement/recovery preserves audit data and references; each promised platform/network profile is actually tested. | **Partial.** Public/OIDC container profiles without persistent audit storage were tested; audit database migration/recovery, ARM and isolated-network acceptance remain open. |
+| **CC-F24 — Docker installation, update and recovery** | Package the application independently of secrets and persistent data; document startup, migration, backup/restore and supported platform/network profiles. | WP-CC-01 / WP-CC-03 / WP-CC-06 | CC-A19/A24: container replacement/recovery preserves audit data and references; each promised platform/network profile is actually tested. | **Partial.** Public/OIDC profiles and an optional [internal HTTPS/local-CA profile](../guides/control-center-internal-https.md) with persistent CA storage and public-root export are provided; use the draft's commit-specific validation. Real network/client trust, CA restore rehearsal, audit database migration/recovery, ARM and isolated-network acceptance remain open. |
 | **CC-F25 — Independent governance execution** | Keep existing governance enforcement independent of Control Center availability. | WP-CC-06 | CC-A23: a Control Center outage leaves the established policy-enforcement path effective. | **Planned operational acceptance.** The current adapter is read-only; the proxy-outage log test is not an end-to-end governance-continuity test. |
 
 ### Evidence and maintenance rules

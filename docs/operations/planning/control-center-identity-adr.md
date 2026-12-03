@@ -121,10 +121,17 @@ authenticates a tab or grants a role.
 | Persistent/shared sessions now | Deferred; the bounded single-worker pilot establishes the access contract first. |
 | Durable audit records | Remain WP-CC-03; application sessions and login tests are not an audit trail. |
 
-HTTPS termination and callback-log redaction at the outer ingress are operator
-requirements. The packaged web port remains on loopback. The protected profile is
-configured separately and does not publish a new public port or install an identity
-provider. A first actual enterprise IdP connection, private-data review, session-store
+HTTPS termination and callback-log redaction remain installation requirements.
+The external-ingress profile leaves the packaged web port on loopback. The optional
+[internal HTTPS profile](../guides/control-center-internal-https.md), added under
+[GCR-2026-189](../../governance/change-requests/GCR-2026-189-control-center-internal-https.md),
+instead packages a non-root Caddy service and local CA, removes the web host port
+and publishes HTTPS on the configured host interface. It forces OIDC, shares the
+single configured origin, preserves private CA storage through container updates,
+and exports only the public root for explicit client trust. This profile uses
+external port 443; operator-managed ingress remains available for other layouts.
+Neither variant installs an identity provider. A first actual enterprise IdP
+connection, private-data review, session-store
 scaling and operational acceptance still need their own evidence.
 
 ## Verification

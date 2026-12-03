@@ -89,7 +89,7 @@ jobs:
 
   containers:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Validate Compose configuration
@@ -102,6 +102,8 @@ jobs:
         run: docker compose -f deploy/control-center/compose.yaml down
       - name: Check protected container startup and anonymous denials
         run: python3 deploy/control-center/check_oidc_container.py
+      - name: Verify internal HTTPS, CA persistence and protected login
+        run: python3 deploy/control-center/check_internal_https.py
       - name: Show service logs
         if: failure()
         run: docker compose -f deploy/control-center/compose.yaml logs --no-color

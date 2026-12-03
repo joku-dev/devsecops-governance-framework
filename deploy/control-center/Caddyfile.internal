@@ -1,0 +1,27 @@
+{
+	admin off
+	persist_config off
+	skip_install_trust
+	https_port 8443
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+	# HTTP runtime errors can include callback queries and request headers even
+	# without access logging. Keep only non-HTTP startup/CA/TLS diagnostics.
+	log default {
+		exclude http
+	}
+}
+
+{$AXIOM_PUBLIC_ORIGIN} {
+	tls internal
+	# Access logging is intentionally not enabled. No CA files are served.
+	reverse_proxy web:8080
+}
+
+# Container-local liveness only; this port is never published.
+http://127.0.0.1:9080 {
+	bind 127.0.0.1
+	respond /healthz "ok" 200
+}
