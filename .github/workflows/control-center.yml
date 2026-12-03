@@ -1,0 +1,80 @@
+name: Control Center
+
+on:
+  pull_request:
+    paths:
+      - 'apps/control-center/**'
+      - 'services/control-center-api/**'
+      - 'deploy/control-center/**'
+      - 'scripts/lib/**'
+      - 'scripts/generate_document_consistency_review_model.py'
+      - 'schemas/**'
+      - 'status/**'
+      - 'model/evidence/**'
+      - '.node-version'
+      - '.github/workflows/control-center.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/control-center/**'
+      - 'services/control-center-api/**'
+      - 'deploy/control-center/**'
+      - 'scripts/lib/**'
+      - 'scripts/generate_document_consistency_review_model.py'
+      - 'schemas/**'
+      - 'status/**'
+      - 'model/evidence/**'
+      - '.node-version'
+      - '.github/workflows/control-center.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  application:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Install API test dependencies
+        run: python -m pip install --require-hashes -r services/control-center-api/requirements-dev.lock
+      - name: Test the API and source bindings
+        env:
+          PYTHONPATH: services/control-center-api
+        run: python -m unittest discover -s services/control-center-api/tests -v
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+          cache-dependency-path: apps/control-center/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: apps/control-center
+        run: npm ci --ignore-scripts
+      - name: Test and build the frontend
+        working-directory: apps/control-center
+        run: |
+          npm test
+          npm run test:integration
+          npm run build
+
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate Compose configuration
+        run: docker compose -f deploy/control-center/compose.yaml config --quiet
+      - name: Build and start the local public-snapshot pilot
+        run: docker compose -f deploy/control-center/compose.yaml up --build --wait --wait-timeout 180
+      - name: Check the real read-only journey
+        run: python3 deploy/control-center/check_http.py http://127.0.0.1:8088
+      - name: Show service logs
+        if: failure()
+        run: docker compose -f deploy/control-center/compose.yaml logs --no-color
+      - name: Stop isolated test services
+        if: always()
+        run: docker compose -f deploy/control-center/compose.yaml down

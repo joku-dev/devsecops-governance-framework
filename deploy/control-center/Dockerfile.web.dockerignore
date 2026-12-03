@@ -1,0 +1,13 @@
+**
+!apps/
+!apps/control-center/
+!apps/control-center/**
+apps/control-center/.env*
+!deploy/
+!deploy/control-center/
+!deploy/control-center/nginx.conf
+**/node_modules/
+**/dist/
+**/test-results/
+**/playwright-report/
+**/.venv/

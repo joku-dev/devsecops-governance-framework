@@ -1,0 +1,134 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button, Dropdown, Header, HeaderName, InlineNotification, Search, Tab, TabList, TabPanel, TabPanels, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Theme } from '@carbon/react';
+import { api } from './api.ts';
+import { ControlView } from './ControlView.tsx';
+import { EmptyState, ErrorState, EvaluationCard, LoadingState, RunContext, SourceReference, StatusTag } from './components.tsx';
+import { dateTime, measuredStatus, parseRoute, resultStatus, routeHash } from './presentation.ts';
+import type { Route } from './presentation.ts';
+import type { Meta, RepositoriesResponse, RepositoryDetail, RepositoryResponse, RepositorySummary } from './types.ts';
+
+const filterOptions = [
+  { id: 'all', label: 'Alle Bewertungen' }, { id: 'measured', label: 'Technisch belegt' },
+  { id: 'partial', label: 'Teilweise belegt' }, { id: 'findings', label: 'Befunde offen' }, { id: 'gap', label: 'Nachweis fehlt' },
+];
+
+function useRoute() {
+  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  useEffect(() => {
+    const change = () => setRoute(parseRoute(window.location.hash));
+    window.addEventListener('hashchange', change);
+    return () => window.removeEventListener('hashchange', change);
+  }, []);
+  const navigate = (next: Route, replace = false) => {
+    if (replace) { window.history.replaceState(null, '', routeHash(next)); setRoute(next); }
+    else if (window.location.hash !== routeHash(next)) window.location.hash = routeHash(next);
+  };
+  return [route, navigate] as const;
+}
+
+function RepoNavigator({ repositories, selected, onSelect }: { repositories: RepositorySummary[]; selected: string | null; onSelect: (id: string) => void }) {
+  const [query, setQuery] = useState('');
+  const visible = repositories.filter(repo => repo.repository_id.toLowerCase().includes(query.trim().toLowerCase()));
+  return <aside className="repository-navigator" aria-label="Repository auswählen">
+    <div className="navigator-heading"><span className="eyebrow">Repositories</span><span>{repositories.length}</span></div>
+    <Search id="repository-search" labelText="Repository suchen" placeholder="Repository suchen" closeButtonLabelText="Suche löschen" size="md" value={query} onChange={event => setQuery(event.target.value)} />
+    <nav aria-label="Erfasste Repositories"><ul className="repository-list">{visible.map(repo => {
+      const [owner, name] = repo.repository_id.split('/');
+      return <li key={repo.repository_id}><button className="repository-button" aria-current={repo.repository_id === selected ? 'page' : undefined} onClick={() => onSelect(repo.repository_id)}><span className="repo-owner">{owner}</span><strong>{name}</strong><span className="repo-availability">{repo.measured_l1 ? 'Gemessene L1-Controls vorhanden' : 'Offizielle Ergebnisstände'}</span><span className="repo-arrow" aria-hidden="true">↗</span></button></li>;
+    })}</ul></nav>
+    {!visible.length && <p className="navigator-empty" role="status">Kein Repository zur Suche gefunden.</p>}
+    <div className="navigator-note"><span className="eyebrow">Datenumfang</span><p>Angenommene öffentliche Ergebnisse und gespeicherte Messungen.</p><p>Keine Live-Abfrage der Consumer.</p></div>
+  </aside>;
+}
+
+function ProjectionMeta({ meta }: { meta: Meta }) {
+  return <div className="projection-meta"><span>Snapshot in API geladen: {dateTime(meta.loaded_at)}</span><span>{meta.source_revision && meta.source_revision_verified ? <>Datenbasis <code title={meta.source_revision}>{meta.source_revision.slice(0, 12)}</code></> : 'Quellrevision nicht verifiziert verfügbar'}</span></div>;
+}
+
+function Controls({ repository, route, navigate, refresh, retry }: { repository: RepositoryDetail; route: Route; navigate: (route: Route) => void; refresh: number; retry: () => void }) {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState(filterOptions[0]);
+  const lastButton = useRef<HTMLButtonElement | null>(null);
+  const assessment = repository.measured_l1;
+  if (!assessment) return <EmptyState title="Keine gemessene L1-Bewertung erfasst">Für dieses Repository ist keine Messung in der bereitgestellten Projektion vorhanden. Offizielle Ergebnisse bleiben als eigene Aussagen verfügbar.</EmptyState>;
+  const controls = assessment.controls.filter(control => (filter.id === 'all' || control.assessment === filter.id)
+    && `${control.control_id} ${control.title} ${control.observation} ${control.remaining} ${control.tools.join(' ')}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const mismatch = Object.values(repository.official_results).some(result => result && result.commit_id !== assessment.run.commit);
+
+  const close = () => {
+    navigate({ ...route, controlId: null });
+    requestAnimationFrame(() => lastButton.current?.focus());
+  };
+
+  return <div className="controls-workspace">
+    <section className="measured-context">
+      <div className="section-heading"><div><span className="eyebrow">Eigener Messstand</span><h3>Gemessene L1-Controls</h3></div><span className="mode-label">{assessment.enforcement}</span></div>
+      <p className="section-intro">Technische Nachweise aus einem konkreten Messlauf. Diese Bewertung ersetzt den offiziellen Governance-Stand nicht.</p>
+      <RunContext run={assessment.run} baseline={assessment.reference_baseline} />
+      {mismatch && <InlineNotification kind="warning" title="Unterschiedliche Softwarestände" subtitle="Mindestens ein offizielles Ergebnis gehört zu einem anderen Commit als diese Messung. Die Stände bilden keine gemeinsame Freigabe." hideCloseButton />}
+    </section>
+    <section className="control-list-section" aria-labelledby="control-list-title">
+      <div className="control-toolbar"><div><h3 id="control-list-title">Kontrollen und Nachweislage</h3><p className="muted" role="status">{controls.length} von {assessment.controls.length} Kontrollen</p></div><div className="control-filters"><Search id="control-search" labelText="Kontrolle suchen" placeholder="ID, Kontrolle oder Prüfmittel" closeButtonLabelText="Suche löschen" size="md" value={query} onChange={event => setQuery(event.target.value)} /><Dropdown id="control-filter" titleText="Bewertung filtern" hideLabel label="Bewertung filtern" size="md" items={filterOptions} itemToString={item => item?.label || ''} selectedItem={filter} onChange={({ selectedItem }) => { if (selectedItem) setFilter(selectedItem); }} /></div></div>
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Gemessene Controls, bei Bedarf horizontal scrollen"><TableContainer><Table size="lg" aria-label="Gemessene L1-Controls"><TableHead><TableRow><TableHeader>Control</TableHeader><TableHeader>Gemessene Bewertung</TableHeader><TableHeader>Nachweisreferenzen</TableHeader></TableRow></TableHead><TableBody>{controls.map(control => <TableRow key={control.control_id} className={route.controlId === control.control_id ? 'selected-control' : undefined}><TableCell><button className="control-select" aria-pressed={route.controlId === control.control_id} onClick={event => { lastButton.current = event.currentTarget; navigate({ ...route, section: 'controls', controlId: control.control_id }); }}><span className="mono">{control.control_id}</span><strong>{control.title}</strong></button></TableCell><TableCell><StatusTag status={measuredStatus(control.assessment)} /></TableCell><TableCell><span className="evidence-count">{control.evidence_refs.length}<span className="muted"> gespeicherte Referenzen</span></span></TableCell></TableRow>)}</TableBody></Table></TableContainer></div>
+      {!controls.length && <EmptyState title="Keine Kontrollen für diese Auswahl">Suche oder Bewertungsfilter ändern. Der gespeicherte Messbestand bleibt unverändert.</EmptyState>}
+    </section>
+    {route.controlId && <ControlView key={`${repository.repository_id}:${route.controlId}`} repositoryId={repository.repository_id} controlId={route.controlId} expected={assessment} refresh={refresh} onClose={close} onRetry={retry} />}
+    {!route.controlId && <p className="selection-hint">Eine Kontrolle auswählen, um Beobachtung, Prüfgrenzen und die gebundenen Nachweise zu öffnen.</p>}
+    <div className="measured-source"><SourceReference source={assessment.source} label="Vollständige Messbewertung als Quelle öffnen" /></div>
+  </div>;
+}
+
+function RepositoryWorkspace({ id, route, navigate, refresh, retry }: { id: string; route: Route; navigate: (route: Route) => void; refresh: number; retry: () => void }) {
+  const [state, setState] = useState<{ data?: RepositoryResponse; error?: Error }>({});
+  useEffect(() => {
+    const controller = new AbortController(); setState({});
+    api.repository(id, controller.signal).then(data => setState({ data })).catch(error => {
+      if (!controller.signal.aborted) setState({ error: error instanceof Error ? error : new Error('Repository konnte nicht geladen werden.') });
+    });
+    return () => controller.abort();
+  }, [id, refresh]);
+  if (state.error) return <ErrorState error={state.error} retry={retry} />;
+  if (!state.data) return <LoadingState />;
+  const repo = state.data.repository;
+  const [owner, name] = repo.repository_id.split('/');
+  return <article className="repository-workspace" aria-labelledby="repository-title">
+    <header className="repository-heading"><div><span className="eyebrow">Consumer / {owner}</span><h2 id="repository-title">{name}</h2><p>Ergebnisse, Messungen und Nachweise mit ihrem jeweiligen Prüfgegenstand.</p></div><span className="read-mode">Lesender Zugriff</span></header>
+    <Tabs selectedIndex={route.section === 'controls' ? 1 : 0} onChange={({ selectedIndex }) => navigate({ repositoryId: id, section: selectedIndex === 1 ? 'controls' : 'results', controlId: null })}>
+      <TabList aria-label="Repository-Ansichten" contained><Tab>Offizielle Ergebnisse</Tab><Tab>Gemessene L1-Controls</Tab></TabList>
+      <TabPanels><TabPanel><div className="results-section"><div className="section-heading"><div><span className="eyebrow">Angenommene Ergebnisse</span><h3>Governance nach Domäne</h3></div></div><p className="section-intro">Die Domänen können unterschiedliche Runs, Baselines und Zeitstände haben.</p><div className="evaluation-grid"><EvaluationCard domain="DevSecOps" result={repo.official_results.devsecops} /><EvaluationCard domain="Architektur" result={repo.official_results.architecture} /></div><div className="context-footnote"><span aria-hidden="true">i</span><p>Ein Governance-PASS ist keine allgemeine Produktionsfreigabe. Trust und Replay bleiben getrennte Aussagen; das Alter eines Ergebnisses ist keine neu berechnete Freshness-Bewertung.</p></div></div></TabPanel><TabPanel><Controls repository={repo} route={route} navigate={navigate} refresh={refresh} retry={retry} /></TabPanel></TabPanels>
+    </Tabs>
+    <ProjectionMeta meta={state.data.meta} />
+  </article>;
+}
+
+export default function App() {
+  const [state, setState] = useState<{ data?: RepositoriesResponse; error?: Error }>({});
+  const [refresh, setRefresh] = useState(0);
+  const [route, navigate] = useRoute();
+  const retry = () => setRefresh(value => value + 1);
+
+  useEffect(() => {
+    const controller = new AbortController(); setState({});
+    api.repositories(controller.signal).then(data => setState({ data })).catch(error => {
+      if (!controller.signal.aborted) setState({ error: error instanceof Error ? error : new Error('Repository-Liste konnte nicht geladen werden.') });
+    });
+    return () => controller.abort();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (state.data && !route.repositoryId && state.data.repositories.length) {
+      const initial = state.data.repositories.find(repo => repo.measured_l1) || state.data.repositories[0];
+      navigate({ repositoryId: initial.repository_id, section: 'results', controlId: null }, true);
+    }
+  }, [state.data, route.repositoryId, navigate]);
+
+  return <Theme theme="g10"><div className="control-center">
+    <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Zum Inhalt</a>
+    <Header aria-label="AXIOM Control Center" className="axiom-header"><HeaderName href="#repositories" prefix="">AXIOM<span className="header-divider" /><span className="header-product">Control Center</span></HeaderName><div className="header-status"><span className="snapshot-symbol" aria-hidden="true">◇</span>Gespeicherte öffentliche Ergebnisse</div></Header>
+    <main id="main-content" tabIndex={-1} className="app-main">
+      <div className="page-heading"><div><span className="eyebrow">Executable Governance</span><h1>Repositories</h1><p>Den Prüfstand verstehen. Den Nachweis nachvollziehen.</p></div><Button kind="tertiary" size="md" onClick={retry} disabled={!state.data && !state.error}>Ansicht aktualisieren</Button></div>
+      {state.error ? <ErrorState error={state.error} retry={retry} /> : !state.data ? <LoadingState label="Repository-Verzeichnis wird geladen …" /> : !state.data.repositories.length ? <EmptyState title="Keine Repositories erfasst">Die API hat ein gültiges, leeres Repository-Verzeichnis geliefert.</EmptyState> : <div className="workspace-layout"><RepoNavigator repositories={state.data.repositories} selected={route.repositoryId} onSelect={id => navigate({ repositoryId: id, section: 'results', controlId: null })} /><div className="workspace-main">{route.repositoryId && <RepositoryWorkspace key={route.repositoryId} id={route.repositoryId} route={route} navigate={navigate} refresh={refresh} retry={retry} />}</div></div>}
+      <footer className="app-footer"><span>AXIOM · Öffentliche Datenprojektion</span><span>Lesend · keine Live-Beobachtung · keine operative Steuerung</span></footer>
+    </main>
+  </div></Theme>;
+}
