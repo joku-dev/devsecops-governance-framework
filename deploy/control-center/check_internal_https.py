@@ -70,12 +70,12 @@ def main() -> None:
             "test-idp": {
                 "build": {"context": str(root), "dockerfile": "deploy/control-center/Dockerfile.api"},
                 "command": ["python", "-c", provider],
-                "environment": {"PYTHONPATH": "/test/provider"},
+                "environment": {"PYTHONPATH": "/test-provider"},
                 "networks": {"default": {"aliases": ["idp.axiom.test"]}},
                 "volumes": [
                     {"type": "bind", "source": str(folder), "target": "/test", "read_only": True},
                     {"type": "bind", "source": str(root / "services/control-center-api/tests"),
-                     "target": "/test/provider", "read_only": True},
+                     "target": "/test-provider", "read_only": True},
                 ],
                 "init": True, "read_only": True, "cap_drop": ["ALL"],
                 "security_opt": ["no-new-privileges:true"],
