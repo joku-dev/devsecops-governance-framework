@@ -1,13 +1,18 @@
-"""Local, public-data-only HTTP adapter. No Workbench or write endpoints."""
+"""Read-only public snapshots, with an explicit local-public or protected profile."""
 
 from __future__ import annotations
 
 import logging
+import time
+from typing import Callable
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+import httpx2
 from jsonschema.exceptions import SchemaError, ValidationError
 
 from . import __version__
+from .auth import Identity
+from .auth_config import AuthSettings
 from .models import ControlResponse, ErrorResponse, HealthResponse, RepositoryListResponse, RepositoryResponse
 from .source import PublicSnapshot, Settings
 
@@ -17,14 +22,30 @@ UNAVAILABLE = {503: {"model": ErrorResponse, "description": "Public source valid
 NOT_FOUND = {404: {"model": ErrorResponse, "description": "Repository or control is not available"}}
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, auth_settings: AuthSettings | None = None,
+               *, clock: Callable[[], float] = time.time,
+               oidc_transport_factory: Callable[[], httpx2.AsyncBaseTransport] | None = None) -> FastAPI:
+    # Identity errors are startup failures, never a reason to serve the public profile.
+    identity = Identity(auth_settings or AuthSettings.from_environment(), clock=clock,
+                        transport_factory=oidc_transport_factory)
     app = FastAPI(
         title="AXIOM Control Center public snapshot API",
         version=__version__, docs_url=None, redoc_url=None,
         openapi_url="/api/v1/openapi.json",
-        description=("Local read-only pilot over already published versioned records. "
-                     "No live collector state, authentication or private-data boundary."),
+        description=("Read-only pilot over already published versioned records. "
+                     "Explicit public or OIDC profile; no live collector or private audit data."),
     )
+    app.include_router(identity.router)
+
+    @app.middleware("http")
+    async def prevent_caching(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Vary"] = "Cookie"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
     try:
         snapshot = PublicSnapshot(settings or Settings.from_environment())
     except (OSError, ValueError, KeyError, TypeError, SchemaError, ValidationError) as exc:
@@ -41,18 +62,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return snapshot
 
-    @app.get("/api/v1/health", response_model=HealthResponse, responses=UNAVAILABLE)
-    def health() -> HealthResponse:
+    @app.get("/api/v1/health", response_model=HealthResponse | dict[str, str], responses=UNAVAILABLE)
+    def health() -> HealthResponse | dict[str, str]:
+        if identity.settings.mode == "oidc":
+            data()
+            return {"status": "ready"}
         return HealthResponse(meta=data().meta)
 
     @app.get("/api/v1/repositories", response_model=RepositoryListResponse,
              response_model_exclude_unset=True, responses=UNAVAILABLE)
-    def repositories() -> RepositoryListResponse:
-        return data().list_response()
+    def repositories(request: Request) -> RepositoryListResponse:
+        session = identity.require_session(request)
+        response = data().list_response()
+        if session is None:
+            return response
+        return response.model_copy(update={"repositories": [
+            repository for repository in response.repositories
+            if repository.repository_id in session.repositories
+        ]})
 
     @app.get("/api/v1/repositories/{owner}/{name}", response_model=RepositoryResponse,
              response_model_exclude_unset=True, responses=UNAVAILABLE | NOT_FOUND)
-    def repository(owner: str, name: str) -> RepositoryResponse:
+    def repository(owner: str, name: str, request: Request) -> RepositoryResponse:
+        identity.require_repository(request, f"{owner}/{name}")
         try:
             return data().repository_response(f"{owner}/{name}")
         except KeyError:
@@ -61,7 +93,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/repositories/{owner}/{name}/controls/{control_id}",
              response_model=ControlResponse, response_model_exclude_unset=True,
              responses=UNAVAILABLE | NOT_FOUND)
-    def control(owner: str, name: str, control_id: str) -> ControlResponse:
+    def control(owner: str, name: str, control_id: str, request: Request) -> ControlResponse:
+        identity.require_repository(request, f"{owner}/{name}")
         try:
             return data().control_response(f"{owner}/{name}", control_id)
         except KeyError:

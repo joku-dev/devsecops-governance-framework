@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "grants": [
+    {
+      "issuer": "https://identity.example.invalid/realms/axiom",
+      "subject": "replace-with-the-verified-stable-subject",
+      "role": "reader",
+      "repositories": ["joku-dev/ha-CPsWMS"]
+    }
+  ]
+}
