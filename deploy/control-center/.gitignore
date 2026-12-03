@@ -1,0 +1,6 @@
+.env
+.env.*
+!.env.example
+!.env.oidc.example
+authorization.json
+secrets/

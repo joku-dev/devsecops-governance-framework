@@ -1,0 +1,27 @@
+# Add to compose.yaml. Supply a same-origin HTTPS reverse proxy separately.
+# Never run only the base public profile for a protected deployment.
+services:
+  api:
+    environment:
+      AXIOM_AUTH_MODE: oidc
+      AXIOM_PUBLIC_ORIGIN: ${AXIOM_PUBLIC_ORIGIN:?Set the exact public HTTPS origin}
+      AXIOM_OIDC_ISSUER: ${AXIOM_OIDC_ISSUER:?Set the exact HTTPS issuer}
+      AXIOM_OIDC_CLIENT_ID: ${AXIOM_OIDC_CLIENT_ID:?Set the confidential OIDC client ID}
+      AXIOM_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+      AXIOM_AUTHORIZATION_FILE: /run/axiom/authorization.json
+      AXIOM_OIDC_GROUP_CLAIM: ${AXIOM_OIDC_GROUP_CLAIM:-groups}
+      AXIOM_OIDC_ALLOWED_ENDPOINT_ORIGINS: ${AXIOM_OIDC_ALLOWED_ENDPOINT_ORIGINS:-}
+      AXIOM_SESSION_TTL_SECONDS: ${AXIOM_SESSION_TTL_SECONDS:-900}
+    secrets:
+      - oidc_client_secret
+    volumes:
+      - type: bind
+        source: ${AXIOM_AUTHORIZATION_PATH:?Set an absolute path to the authorization policy}
+        target: /run/axiom/authorization.json
+        read_only: true
+        bind:
+          create_host_path: false
+
+secrets:
+  oidc_client_secret:
+    file: ${AXIOM_OIDC_SECRET_PATH:?Set an absolute path to the client secret file}

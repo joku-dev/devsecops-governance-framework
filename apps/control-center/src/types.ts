@@ -1,3 +1,25 @@
+/** Identity is independent of the read-only public-snapshot data contract. */
+export interface SessionUser {
+  issuer: string;
+  subject: string;
+  display_name: string;
+  roles: string[];
+}
+
+export type SessionResponse = {
+  mode: 'public' | 'oidc';
+  authenticated: false;
+  user: null;
+  csrf_token: null;
+  expires_at: null;
+} | {
+  mode: 'oidc';
+  authenticated: true;
+  user: SessionUser;
+  csrf_token: string;
+  expires_at: string;
+};
+
 /** Presentation contract for the read-only public-snapshot API, version 1. */
 export interface Meta {
   api_version: '1';

@@ -7,6 +7,11 @@ Control Center increment on 3 December 2026. Pending V2 development branches are
 outside this inventory. The documented repository observations are not new consumer
 evaluations.
 
+The identity follow-up uses the merged foundation
+`7bddab2681723ba9762700fc8fd08db07e5bb286` (PR #446). It leaves the source mapping
+below unchanged and adds the access boundary described in the
+[identity ADR](control-center-identity-adr.md).
+
 ## Source ownership and reuse
 
 | Object or function | Existing source | First-increment treatment |
@@ -46,9 +51,11 @@ transport. It does not copy the core control evaluation into TypeScript.
 
 The new `/api/v1/` contract is implemented in the API package and exposed as
 OpenAPI JSON. It contains repository list/detail and selected-control detail
-resources, plus health status. The initial mode is explicitly public, read-only
-and not live. It has no audit writes, workflow execution, arbitrary file download
-or arbitrary network proxy.
+resources, plus health status. The source remains read-only and not live.
+Explicit public/OIDC profiles add session/login/logout routes and server-side
+repository grants. Protected health omits source metadata. The API has no audit
+writes, workflow execution, arbitrary file download or arbitrary network proxy.
+Configured OIDC provider calls are part of authentication, not new source intake.
 
 Source references expose a relative path and SHA-256. Git revision links are
 provided only if the input bytes are actually verified against that revision.
@@ -57,11 +64,11 @@ permission to substitute `main`.
 
 ## Remaining work from the handover
 
-| Work package | Scope of this first increment |
+| Work package | Implemented scope and remaining acceptance |
 | --- | --- |
 | WP-CC-00 | Reviewed mainline source map and explicit first contract. |
 | WP-CC-01 | Frontend/API application foundation and Compose configuration. |
-| WP-CC-02 | Public-snapshot read-only journey. Enterprise OIDC/RBAC and a protected-data pilot remain pending. |
+| WP-CC-02 | Public-snapshot journey plus configurable OIDC login, sessions and exact repository reader grants. Actual enterprise IdP acceptance, private-data review and broader roles remain pending. |
 | WP-CC-03 | Persistent audits not started. |
 | WP-CC-04 | Real activity events and SSE not started. |
 | WP-CC-05 | Additional Dashboard integration remains incremental follow-up. |
