@@ -6,6 +6,7 @@ __pycache__/
 .venv-docs-release/
 .venv-source-document-intake/
 .venv-deployment/
+.venv-axiom-runtime/
 site/
 /build/doc-as-code/
 .local/governance-sources/

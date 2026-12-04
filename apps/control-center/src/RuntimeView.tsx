@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button, InlineNotification } from '@carbon/react';
+import { fileBase64, RuntimeApiError, runtimeApi } from './runtime-api.ts';
+import { jobStateLabel, repositoryIdentity, runtimeJobLabels } from './runtime-types.ts';
+import type { ProposalReview, RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession } from './runtime-types.ts';
+import './runtime.scss';
+
+function message(error: unknown): string {
+  if (error instanceof RuntimeApiError) {
+    if (error.status === 401) return 'Die Anmeldung ist erforderlich oder abgelaufen.';
+    if (error.status === 403) return 'Für diesen Vorgang fehlt die Berechtigung oder die Sitzung muss erneuert werden.';
+    if (error.status === 404 || error.status === 503) return 'Die Runtime oder der angeforderte Dienst ist hier nicht verfügbar.';
+    return `Der Auftrag wurde nicht bestätigt (${error.code}).`;
+  }
+  return error instanceof Error ? error.message : 'Der Vorgang konnte nicht abgeschlossen werden.';
+}
+
+function ProposalPlanReview({ job, session, canReview, busy, onApprove }: {
+  job: RuntimeJob; session: RuntimeSession; canReview: boolean; busy: boolean;
+  onApprove: (digest: string) => void;
+}) {
+  const [opened, setOpened] = useState(false);
+  const [state, setState] = useState<{ data?: ProposalReview; error?: string; loading?: boolean }>({});
+  useEffect(() => {
+    setState({});
+    if (!opened) return;
+    const controller = new AbortController();
+    setState({ loading: true });
+    runtimeApi.proposalReview(job, controller.signal).then(data => {
+      if (!controller.signal.aborted) setState({ data });
+    }).catch(error => { if (!controller.signal.aborted) setState({ error: message(error) }); });
+    return () => controller.abort();
+  }, [opened, job.id, job.repository_id, job.plan_digest, job.state, session.subject, session.service_identity]);
+  const review = state.data;
+  const ready = opened && !state.loading && !state.error && review?.job_id === job.id
+    && review.repository_id === job.repository_id && review.approval_plan_digest === job.plan_digest;
+  return <section aria-label="Konkreten Änderungsplan prüfen">
+    <div className="runtime-actions"><Button kind="tertiary" size="sm" disabled={busy} onClick={() => setOpened(value => !value)}>{opened ? 'Plan schließen' : 'Änderungsplan prüfen'}</Button>
+      {canReview && job.state === 'awaiting_approval' && <Button kind="primary" size="sm"
+        disabled={busy || !ready || !review?.approval_allowed}
+        onClick={() => { if (ready && review?.approval_allowed) onApprove(review.approval_plan_digest); }}>Geprüften Plan freigeben</Button>}</div>
+    {!opened && canReview && job.state === 'awaiting_approval' && <p>Vor der Freigabe den gespeicherten Änderungsplan mit seinen Dateiinhalten öffnen.</p>}
+    {state.loading && <p role="status">Gespeicherter Änderungsplan wird geprüft …</p>}
+    {state.error && <InlineNotification kind="warning" title="Änderungsplan nicht verfügbar" subtitle={state.error} hideCloseButton />}
+    {ready && review && <div>
+      <h4>{review.title}</h4><p>{review.description}</p>
+      <dl><dt>Basisrevision</dt><dd><code>{review.base_revision}</code></dd>
+        <dt>Quellbranch</dt><dd><code>{review.source_branch}</code></dd>
+        <dt>Quellrevision</dt><dd>{review.source_revision || 'Wird bei der Ausführung erstellt'}</dd>
+        <dt>Zielbranch</dt><dd><code>{review.target_branch}</code></dd>
+        <dt>Zielrevision bei Vorbereitung</dt><dd><code>{review.target_revision}</code></dd>
+        <dt>Gebundener Freigabeplan</dt><dd><code>{review.approval_plan_digest}</code></dd>
+        <dt>Änderungsinhalt</dt><dd><code>{review.provider_plan_digest}</code></dd></dl>
+      <p>Gespeicherter Vorbereitungsstand. Diese Ansicht fragt den Git-Anbieter nicht erneut ab. Vor einer Ausführung wird der Zielstand erneut geprüft.</p>
+      {review.files.map(file => <article key={file.path} aria-label={`Geplante Datei ${file.path}`}>
+        <h4>Neue Datei: <code>{file.path}</code></h4>
+        <p>{file.size_bytes} Bytes · SHA-512 <code>{file.sha512}</code></p>
+        <h5>Geplante Änderung</h5><pre dir="ltr" aria-label={`Änderung für ${file.path}`}><code>{file.diff || '(Leere neue Datei)'}</code></pre>
+        <details><summary>Vollständigen UTF-8-Dateiinhalt öffnen</summary><pre dir="ltr"><code>{file.content_utf8}</code></pre></details>
+      </article>)}
+      {canReview && job.state === 'awaiting_approval' && !review.approval_allowed && <p>Für diese Identität ist die Freigabe dieses Auftrags nicht erlaubt. Antrag und Freigabe benötigen getrennte berechtigte Identitäten.</p>}
+    </div>}
+  </section>;
+}
+
+export function RuntimeView() {
+  const [session, setSession] = useState<RuntimeSession | null>(null);
+  const [repositories, setRepositories] = useState<RuntimeRepository[]>([]);
+  const [selected, setSelected] = useState('');
+  const [jobs, setJobs] = useState<RuntimeJob[]>([]);
+  const [evidence, setEvidence] = useState<Record<string, unknown>[]>([]);
+  const [kind, setKind] = useState<RuntimeJobKind>('intake_evidence');
+  const [reference, setReference] = useState('');
+  const [sourceId, setSourceId] = useState('');
+  const [format, setFormat] = useState('markdown');
+  const [description, setDescription] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [events, setEvents] = useState<Record<string, unknown>[] | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const requestKey = useRef({ signature: '', key: '' });
+  const roles = session?.repository_roles[selected] || [];
+  const canOperate = roles.includes('operator');
+  const canReview = roles.includes('reviewer') && !session?.service_identity;
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true); setError('');
+    runtimeApi.session().then(async value => {
+      const data = await runtimeApi.repositories();
+      if (active) { setSession(value); setRepositories(data.repositories); setSelected(previous => previous || repositoryIdentity(data.repositories[0] || {})); }
+    }).catch(reason => { if (active) { setError(message(reason)); setSession(null); } }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!session || !selected) { setJobs([]); setEvidence([]); return; }
+    let active = true;
+    setJobs([]); setEvidence([]); setEvents(null);
+    const load = () => Promise.all([runtimeApi.jobs(selected), runtimeApi.evidence(selected)]).then(([j, e]) => {
+      if (active) { setJobs(j.jobs); setEvidence(e.evidence); }
+    }).catch(reason => { if (active) setError(message(reason)); });
+    void load();
+    const timer = window.setInterval(() => { void load(); }, 4000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [session, selected, refresh]);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault(); if (!session || !selected) return;
+    setBusy(true); setError('');
+    try {
+      let payload: Record<string, unknown>;
+      if (kind === 'intake_evidence' || kind === 'intake_source') {
+        if (!file) throw new Error('Bitte eine Datei auswählen.');
+        payload = kind === 'intake_evidence' ? { content_base64: await fileBase64(file), metadata: {} }
+          : { content_base64: await fileBase64(file), source_id: sourceId, format };
+      } else if (kind === 'evaluate') payload = { evidence_id: reference };
+      else if (kind === 'prepare_proposal') payload = { evaluation_job_id: reference, description };
+      else payload = { proposal_job_id: reference };
+      const signature = JSON.stringify({ kind, repository: selected, payload });
+      if (requestKey.current.signature !== signature) requestKey.current = { signature, key: crypto.randomUUID() };
+      const response = await runtimeApi.submit(kind, selected, payload, session.csrf, requestKey.current.key);
+      setJobs(previous => [response.job, ...previous.filter(job => job.id !== response.job.id)]);
+      setRefresh(value => value + 1);
+    } catch (reason) { setError(message(reason)); }
+    finally { setBusy(false); }
+  }
+
+  async function action(run: () => Promise<unknown>) {
+    setBusy(true); setError('');
+    try { await run(); setRefresh(value => value + 1); } catch (reason) { setError(message(reason)); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="runtime-workspace" aria-labelledby="runtime-title">
+    <div className="section-heading"><div><span className="eyebrow">Geschützter Runtime-Zugriff</span><h2 id="runtime-title">Aufträge und Evidenz</h2></div>
+      {session && <Button kind="ghost" onClick={() => action(async () => { await runtimeApi.logout(session.csrf); setSession(null); })}>Abmelden</Button>}</div>
+    <p>Aufträge werden serverseitig ausgeführt und mit ihren tatsächlichen Zuständen angezeigt. Ein abgeschlossener Auftrag ist keine Governance- oder Produktionsfreigabe.</p>
+    {loading && <p role="status">Runtime wird geprüft …</p>}
+    {error && <InlineNotification kind="warning" title="Vorgang nicht bestätigt" subtitle={error} hideCloseButton />}
+    {!loading && !session && <div className="runtime-actions"><a className="runtime-login" href="/api/runtime/v1/auth/login">Mit Unternehmensidentität anmelden</a><Button kind="tertiary" onClick={() => setRefresh(value => value + 1)}>Erneut prüfen</Button></div>}
+    {session && <>
+      <label className="runtime-field">Repository<select value={selected} onChange={event => setSelected(event.target.value)}><option value="">Repository auswählen</option>{repositories.map(repo => <option key={repositoryIdentity(repo)} value={repositoryIdentity(repo)}>{repo.display_name || repo.path || repositoryIdentity(repo)} · {repo.provider}</option>)}</select></label>
+      {!repositories.length && <p role="status">Für diese Identität sind keine Repositories freigegeben.</p>}
+      {selected && <>
+        {canOperate && <form className="runtime-form" onSubmit={submit}>
+          <h3>Auftrag vorbereiten</h3>
+          <label className="runtime-field">Vorgang<select value={kind} onChange={event => { setKind(event.target.value as RuntimeJobKind); setReference(''); }}>{Object.entries(runtimeJobLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          {kind === 'intake_source' && <><label className="runtime-field">Quellenkennung<input required value={sourceId} onChange={event => setSourceId(event.target.value)} /></label><label className="runtime-field">Quellenformat<select value={format} onChange={event => setFormat(event.target.value)}><option value="markdown">Markdown</option><option value="text">Text</option><option value="docx">Word</option></select></label></>}
+          {(kind === 'intake_source' || kind === 'intake_evidence') ? <label className="runtime-field">{kind === 'intake_evidence' ? 'Evidenzpaket (JSON)' : 'Quelldatei'}<input type="file" required accept={kind === 'intake_evidence' ? '.json,application/json' : '.md,.txt,.docx'} onChange={event => setFile(event.target.files?.[0] || null)} /></label>
+            : <label className="runtime-field">{kind === 'evaluate' ? 'Evidenzkennung' : kind === 'prepare_proposal' ? 'Kennung des Bewertungsauftrags' : 'Kennung des Maßnahmenvorschlags'}<input required value={reference} onChange={event => setReference(event.target.value)} /></label>}
+          {kind === 'prepare_proposal' && <label className="runtime-field">Maßnahmenbeschreibung<textarea required value={description} onChange={event => setDescription(event.target.value)} /></label>}
+          {kind === 'apply_proposal' && <p>Die Ausführung benötigt eine gesonderte Freigabe des konkreten Plans. Nicht verfügbare Ausführungsadapter werden ausdrücklich abgewiesen.</p>}
+          <Button type="submit" disabled={busy}>Auftrag anlegen</Button>
+        </form>}
+        <section><h3>Letzte Aufträge</h3>{!jobs.length && <p role="status">Keine Aufträge erfasst.</p>}
+          <div className="runtime-job-list">{jobs.map(job => <article key={job.id} className="runtime-job"><div><strong>{runtimeJobLabels[job.kind as RuntimeJobKind] || job.kind}</strong><p role="status">{jobStateLabel(job.state)}</p><code>{job.id}</code></div>
+            {job.error && <p>Fehlercode: <code>{job.error}</code></p>}
+            <div className="runtime-actions">
+              <Button kind="ghost" size="sm" disabled={busy} onClick={() => action(async () => setEvents((await runtimeApi.events(job.id)).events))}>Verlauf öffnen</Button>
+              {canOperate && ['queued', 'running', 'awaiting_approval'].includes(job.state) && <Button kind="danger--ghost" size="sm" disabled={busy} onClick={() => action(() => runtimeApi.cancel(job.id, session.csrf))}>Abbruch anfordern</Button>}
+              {canReview && job.kind === 'apply_proposal' && ['queued', 'running'].includes(job.state) && <Button kind="danger--ghost" size="sm" disabled={busy} onClick={() => action(() => runtimeApi.revoke(job.id, session.csrf))}>Freigabe widerrufen</Button>}
+            </div>
+            {job.kind === 'apply_proposal' && <ProposalPlanReview job={job} session={session} canReview={canReview} busy={busy} onApprove={digest => { void action(() => runtimeApi.approve(job.id, digest, session.csrf)); }} />}
+            {job.result && <details><summary>Ergebnis und Nachweisbezüge</summary><pre>{JSON.stringify(job.result, null, 2)}</pre></details>}
+          </article>)}</div>
+        </section>
+        <section><h3>Aufgenommene Evidenz</h3>{!evidence.length ? <p>Keine Evidenz erfasst.</p> : <ul>{evidence.map((item, index) => <li key={String(item.id || index)}><details><summary>{String(item.id || item.evidence_id || `Nachweis ${index + 1}`)}</summary><pre>{JSON.stringify(item, null, 2)}</pre></details></li>)}</ul>}</section>
+        {events && <section><h3>Auftragsverlauf</h3><pre>{JSON.stringify(events, null, 2)}</pre></section>}
+      </>}
+    </>}
+  </section>;
+}

@@ -1,0 +1,34 @@
+# AXIOM-V2-SIGNED-RUNTIME-MANAGED-v1
+[Unit]
+Description=AXIOM V2 {{ item }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ axiom_v2_user }}
+Group={{ axiom_v2_user }}
+WorkingDirectory={{ axiom_v2_base }}/current
+LoadCredential=runtime.json:/etc/axiom-v2/runtime.json
+Environment=AXIOM_RUNTIME_CONFIG=%d/runtime.json
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH={{ axiom_v2_base }}/current/scripts:{{ axiom_v2_base }}/current/services/control-center-api
+{% if item == 'api' %}
+ExecStart={{ axiom_v2_base }}/current-env/bin/python scripts/axiom_runtime.py serve --host 127.0.0.1 --port {{ axiom_v2_port }}
+{% else %}
+ExecStart={{ axiom_v2_base }}/current-env/bin/python scripts/axiom_runtime.py worker
+{% endif %}
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=90
+KillMode=control-group
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ axiom_v2_state }}
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Dropdown, Header, HeaderName, InlineNotification, Search, Tab, TabList, TabPanel, TabPanels, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Theme } from '@carbon/react';
 import { api } from './api.ts';
 import { ControlView } from './ControlView.tsx';
+import { RuntimeView } from './RuntimeView.tsx';
 import { EmptyState, ErrorState, EvaluationCard, LoadingState, RunContext, SourceReference, StatusTag } from './components.tsx';
 import { dateTime, measuredStatus, parseRoute, resultStatus, routeHash } from './presentation.ts';
 import type { Route } from './presentation.ts';
@@ -105,7 +106,14 @@ export default function App() {
   const [state, setState] = useState<{ data?: RepositoriesResponse; error?: Error }>({});
   const [refresh, setRefresh] = useState(0);
   const [route, navigate] = useRoute();
+  const [runtimeMode, setRuntimeMode] = useState(() => window.location.hash === '#runtime');
   const retry = () => setRefresh(value => value + 1);
+
+  useEffect(() => {
+    const change = () => setRuntimeMode(window.location.hash === '#runtime');
+    window.addEventListener('hashchange', change);
+    return () => window.removeEventListener('hashchange', change);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController(); setState({});
@@ -116,19 +124,22 @@ export default function App() {
   }, [refresh]);
 
   useEffect(() => {
-    if (state.data && !route.repositoryId && state.data.repositories.length) {
+    if (!runtimeMode && state.data && !route.repositoryId && state.data.repositories.length) {
       const initial = state.data.repositories.find(repo => repo.measured_l1) || state.data.repositories[0];
       navigate({ repositoryId: initial.repository_id, section: 'results', controlId: null }, true);
     }
-  }, [state.data, route.repositoryId, navigate]);
+  }, [state.data, route.repositoryId, navigate, runtimeMode]);
 
   return <Theme theme="g10"><div className="control-center">
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Zum Inhalt</a>
-    <Header aria-label="AXIOM Control Center" className="axiom-header"><HeaderName href="#repositories" prefix="">AXIOM<span className="header-divider" /><span className="header-product">Control Center</span></HeaderName><div className="header-status"><span className="snapshot-symbol" aria-hidden="true">◇</span>Gespeicherte öffentliche Ergebnisse</div></Header>
+    <Header aria-label="AXIOM Control Center" className="axiom-header"><HeaderName href="#repositories" prefix="">AXIOM<span className="header-divider" /><span className="header-product">Control Center</span></HeaderName><div className="header-status"><span className="snapshot-symbol" aria-hidden="true">◇</span>{runtimeMode ? 'Geschützte Runtime' : 'Gespeicherte öffentliche Ergebnisse'}</div></Header>
     <main id="main-content" tabIndex={-1} className="app-main">
+      <nav className="runtime-actions" aria-label="Arbeitsbereiche"><Button kind={runtimeMode ? 'ghost' : 'tertiary'} size="sm" onClick={() => { setRuntimeMode(false); navigate({ repositoryId: route.repositoryId, section: 'results', controlId: null }); }}>Öffentliche Ergebnisse</Button><Button kind={runtimeMode ? 'tertiary' : 'ghost'} size="sm" onClick={() => { setRuntimeMode(true); window.location.hash = 'runtime'; }}>Runtime und Aufträge</Button></nav>
+      {runtimeMode ? <RuntimeView /> : <>
       <div className="page-heading"><div><span className="eyebrow">Executable Governance</span><h1>Repositories</h1><p>Den Prüfstand verstehen. Den Nachweis nachvollziehen.</p></div><Button kind="tertiary" size="md" onClick={retry} disabled={!state.data && !state.error}>Ansicht aktualisieren</Button></div>
       {state.error ? <ErrorState error={state.error} retry={retry} /> : !state.data ? <LoadingState label="Repository-Verzeichnis wird geladen …" /> : !state.data.repositories.length ? <EmptyState title="Keine Repositories erfasst">Die API hat ein gültiges, leeres Repository-Verzeichnis geliefert.</EmptyState> : <div className="workspace-layout"><RepoNavigator repositories={state.data.repositories} selected={route.repositoryId} onSelect={id => navigate({ repositoryId: id, section: 'results', controlId: null })} /><div className="workspace-main">{route.repositoryId && <RepositoryWorkspace key={route.repositoryId} id={route.repositoryId} route={route} navigate={navigate} refresh={refresh} retry={retry} />}</div></div>}
       <footer className="app-footer"><span>AXIOM · Öffentliche Datenprojektion</span><span>Lesend · keine Live-Beobachtung · keine operative Steuerung</span></footer>
+      </>}
     </main>
   </div></Theme>;
 }

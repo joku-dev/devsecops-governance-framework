@@ -1,0 +1,159 @@
+"""Shared runtime handlers; HTTP and CLI never derive governance independently."""
+from __future__ import annotations
+
+import base64
+import json
+
+from .contracts import JobCancelled, MutationNotStarted, RuntimeFault, digest
+
+
+def strict_json(raw):
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise RuntimeFault('duplicate_json_key')
+            result[key] = value
+        return result
+    def nonfinite(_):
+        raise RuntimeFault('nonfinite_json_number')
+    return json.loads(raw, object_pairs_hook=unique, parse_constant=nonfinite)
+
+
+class RuntimeApplication:
+    def __init__(self, jobs, evidence, *, opa=None, providers=None, authorize=None):
+        self.jobs, self.evidence, self.opa = jobs, evidence, opa
+        self.providers, self.authorize = providers, authorize
+
+    def provider_registry(self):
+        if self.providers is None:
+            raise RuntimeFault('proposal_execution_adapter_unavailable', 503)
+        return self.providers() if callable(self.providers) else self.providers
+
+    def prepare_submission(self, kind, repository_id, payload):
+        repository = self.jobs.repository(repository_id)
+        allowed = {
+            'intake_evidence': ({'content_base64', 'metadata', 'signature'}, {'content_base64', 'metadata'}),
+            'intake_source': ({'source_id', 'format', 'content_base64', 'version'}, {'source_id', 'format', 'content_base64'}),
+            'evaluate': ({'evidence_id'}, {'evidence_id'}),
+            'prepare_proposal': ({'evaluation_job_id', 'description'}, {'evaluation_job_id', 'description'}),
+            'apply_proposal': ({'proposal_job_id'}, {'proposal_job_id'}),
+        }
+        if kind not in allowed or type(payload) is not dict:
+            raise RuntimeFault('unsupported_submission')
+        permitted, required = allowed[kind]
+        if set(payload) - permitted or not required <= payload.keys():
+            raise RuntimeFault('submission_fields_invalid')
+        prepared = dict(payload)
+        if kind.startswith('intake_'):
+            try:
+                raw = base64.b64decode(payload['content_base64'], validate=True)
+            except (ValueError, TypeError):
+                raise RuntimeFault('content_encoding_invalid') from None
+            if len(raw) > 16 * 1024 * 1024:
+                raise RuntimeFault('content_too_large', 413)
+        if kind == 'intake_evidence' and type(payload['metadata']) is not dict:
+            raise RuntimeFault('metadata_invalid')
+        if kind == 'intake_evidence' and 'signature' in payload and type(payload['signature']) is not dict:
+            raise RuntimeFault('signature_invalid')
+        if kind == 'intake_source' and payload['format'] not in ('text', 'markdown', 'docx'):
+            raise RuntimeFault('source_format_unsupported')
+        if kind == 'evaluate':
+            raw, _ = self.evidence.get(repository_id, payload['evidence_id'])
+            try:
+                bundle = strict_json(raw)
+                context = bundle['context']
+                scm = context['scm']
+                from .contracts import repository_identity
+                if repository_identity(scm)[0] != repository_id:
+                    raise RuntimeFault('evaluation_repository_mismatch')
+                from lib.portable.runtime import baseline, context_errors, source_digest
+                errors = context_errors(context)
+                if errors:
+                    raise RuntimeFault('evaluation_context_incomplete')
+                _, binding = baseline(baseline_id=context['governance']['baseline_id'])
+                if context['governance']['baseline_digest'] != binding['digest']:
+                    raise RuntimeFault('evaluation_baseline_mismatch')
+                if context['governance']['runtime_source_digest'] != source_digest():
+                    raise RuntimeFault('evaluation_runtime_mismatch')
+                if not all(name in bundle for name in ('payload', 'subjects')):
+                    raise RuntimeFault('evaluation_bundle_invalid')
+                prepared['binding'] = {'revision': context['revision']['tested'],
+                                       'baseline': binding, 'content_digest': digest(bundle)}
+            except (KeyError, TypeError, json.JSONDecodeError):
+                raise RuntimeFault('evaluation_bundle_invalid') from None
+        if kind in ('prepare_proposal', 'apply_proposal'):
+            parent_id = payload['evaluation_job_id'] if kind == 'prepare_proposal' else payload['proposal_job_id']
+            parent = self.jobs.get(parent_id)
+            expected = 'evaluate' if kind == 'prepare_proposal' else 'prepare_proposal'
+            if parent['repository_id'] != repository_id or parent['kind'] != expected or parent['state'] != 'succeeded':
+                raise RuntimeFault('proposal_parent_invalid', 409)
+            prepared['parent_result_digest'] = digest(parent['result'])
+        return prepared
+
+    def list_evidence(self, repository_id):
+        return self.evidence.list(repository_id)
+
+    def get_evidence(self, repository_id, evidence_id):
+        return self.evidence.get(repository_id, evidence_id)[1]
+
+    @property
+    def handlers(self):
+        return {name: self.execute for name in ('intake_evidence', 'intake_source', 'evaluate',
+                                                'prepare_proposal', 'apply_proposal')}
+
+    def execute(self, job, cancelled):
+        if cancelled():
+            raise JobCancelled(cleanup_confirmed=True)
+        payload, repository_id = job['payload'], job['repository_id']
+        if self.authorize is not None:
+            self.authorize(job)
+        if job['kind'] == 'intake_evidence':
+            return self.evidence.put(repository_id, base64.b64decode(payload['content_base64'], validate=True),
+                                      payload['metadata'], signature=payload.get('signature'))
+        if job['kind'] == 'intake_source':
+            from .sources import SourceReference, import_source
+            suffix = {'text': '.txt', 'markdown': '.md', 'docx': '.docx'}[payload['format']]
+            source = SourceReference(source_id=payload['source_id'], source_path='source' + suffix,
+                                     version=payload.get('version'), status='candidate')
+            imported = import_source(source, base64.b64decode(payload['content_base64'], validate=True))
+            return {'source': imported.as_dict(), 'authority': 'candidate', 'derivation_authorized': False}
+        if job['kind'] == 'evaluate':
+            if not self.opa:
+                raise RuntimeFault('opa_not_configured', 503)
+            from lib.portable.runtime import evaluate
+            content, _ = self.evidence.get(repository_id, payload['evidence_id'])
+            bundle = strict_json(content)
+            if digest(bundle) != payload['binding']['content_digest']:
+                raise RuntimeFault('evaluation_input_changed', 409)
+            result = evaluate(bundle['context'], bundle['payload'], bundle['subjects'], opa=self.opa, mode='report-only')
+            if cancelled():
+                raise JobCancelled(cleanup_confirmed=True)
+            return {'evaluation': result, 'provenance': 'declared_input', 'blocking_authorized': False}
+        if job['kind'] == 'prepare_proposal':
+            parent = self.jobs.get(payload['evaluation_job_id'])
+            if digest(parent['result']) != payload['parent_result_digest']:
+                raise RuntimeFault('proposal_parent_changed', 409)
+            repository = self.jobs.repository(repository_id)
+            plan = self.provider_registry().prepare(repository, parent['result'], payload['description'])
+            return {'evaluation_job_id': parent['id'], 'description': payload['description'],
+                    'action': 'create_candidate_change', 'plan': plan,
+                    'automatic_execution_supported': True,
+                    'parent_result_digest': payload['parent_result_digest']}
+        if job['kind'] == 'apply_proposal':
+            parent = self.jobs.get(payload['proposal_job_id'])
+            if parent['repository_id'] != repository_id or parent['state'] != 'succeeded' or digest(parent['result']) != payload['parent_result_digest']:
+                raise MutationNotStarted('proposal_parent_changed', 409)
+            if self.authorize is not None:
+                self.authorize(self.jobs.get(job['id']))
+            def authorised_cancel_check():
+                if self.authorize is not None:
+                    try:
+                        self.authorize(self.jobs.get(job['id']))
+                    except MutationNotStarted as error:
+                        # The provider may already have written: do not certify
+                        # an effect-free failure after an authority change.
+                        raise RuntimeFault(error.code, error.status) from None
+                return cancelled()
+            return self.provider_registry().apply(self.jobs.repository(repository_id), parent['result']['plan'], authorised_cancel_check)
+        raise RuntimeFault('unsupported_submission')

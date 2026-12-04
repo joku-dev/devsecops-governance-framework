@@ -36,6 +36,27 @@ def _verify_ed25519(public_key_pem: str, statement: bytes, signature: str) -> tu
         signature_bytes = base64.b64decode(signature, validate=True)
     except (ValueError, TypeError) as exc:
         return False, f"Signature is not valid base64: {exc}"
+    if len(signature_bytes) != 64:
+        return False, "Ed25519 signature is invalid."
+    # Legacy attestation verification must also work on macOS, where the system
+    # openssl is LibreSSL and may not implement Ed25519/pkeyutl -rawin. The pinned
+    # runtime provides a maintained crypto backend. This verifies the SAME legacy
+    # signature; it grants neither a PQ claim nor a higher effective Trust level.
+    try:
+        from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    except ImportError:
+        pass  # Existing OpenSSL 3 installations need no extra Python dependency.
+    else:
+        try:
+            key = serialization.load_pem_public_key(public_key_pem.encode("utf-8"))
+            if not isinstance(key, Ed25519PublicKey):
+                return False, "Ed25519 public key is invalid."
+            key.verify(signature_bytes, statement)
+        except (InvalidSignature, UnsupportedAlgorithm, ValueError, TypeError):
+            return False, "Ed25519 signature is invalid."
+        return True, "Ed25519 signature is valid."
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         key_path, statement_path, signature_path = root / "key.pem", root / "statement.json", root / "signature.bin"
@@ -46,10 +67,12 @@ def _verify_ed25519(public_key_pem: str, statement: bytes, signature: str) -> tu
             completed = subprocess.run(
                 ["openssl", "pkeyutl", "-verify", "-pubin", "-rawin", "-inkey", str(key_path),
                  "-in", str(statement_path), "-sigfile", str(signature_path)],
-                capture_output=True, text=True, check=False,
+                capture_output=True, text=True, check=False, timeout=15,
             )
         except FileNotFoundError:
             return False, "OpenSSL is unavailable; signature verification was not performed."
+        except subprocess.TimeoutExpired:
+            return False, "OpenSSL verification timed out; signature verification was not completed."
     return completed.returncode == 0, "Ed25519 signature is valid." if completed.returncode == 0 else "Ed25519 signature is invalid."
 
 

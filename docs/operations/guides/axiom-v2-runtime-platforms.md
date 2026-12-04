@@ -1,0 +1,195 @@
+# AXIOM V2 on macOS and Linux
+
+The candidate runtime uses the same Python modules and signed package format on
+macOS and Linux. API and worker have separate entrypoints and share durable
+PostgreSQL state. SQLite is the local reference/test backend. Existing Workbench,
+pilot state and public-snapshot deployments retain their own paths.
+
+## Build and verify an immutable package
+
+Use the pinned runtime controller environment, which includes `cryptography`
+and its native ML-DSA-65 implementation. Build the actual Control Center assets
+with the pinned Node toolchain first. Node is a build dependency; native API and
+worker services do not require Node.
+
+Package signing uses an external operator-owned ML-DSA-65 private key. The
+verifier receives a separate trust registry; it never trusts a key supplied by
+the archive. Registry JSON has this structure:
+
+```json
+{
+  "schema_version": 1,
+  "keys": [
+    {
+      "key_id": "runtime-publisher-1",
+      "public_key_path": "/absolute/operator/trust/publisher.public.pem",
+      "public_key_sha512": "<128 lowercase hexadecimal characters>",
+      "not_before": "2026-01-01T00:00:00Z",
+      "not_after": "2028-01-01T00:00:00Z",
+      "revoked": false
+    }
+  ]
+}
+```
+
+Provision and review this registry independently of received packages. The
+public-key fingerprint, key validity and revocation are checked. The private key
+must be an operator-owned regular file with mode `0600`; keep it outside the
+checkout and package. A registry may contain current and replacement publisher
+keys to support rotation. Removing or revoking a key prevents new verification;
+retained historical artifacts are not rewritten.
+
+```bash
+.venv-axiom-runtime/bin/python scripts/package_axiom_runtime.py build \
+  --archive /absolute/output/axiom-runtime.tar.gz \
+  --trust-registry /absolute/operator/trust/registry.json \
+  --key-id runtime-publisher-1 \
+  --private-key /absolute/operator/keys/publisher.private.pem \
+  --web-dist /absolute/build/control-center/dist \
+  --include scripts/lib/axiom_runtime \
+  --include services/control-center-api \
+  --include scripts/axiom_runtime.py \
+  --include scripts/package_axiom_runtime.py
+
+.venv-axiom-runtime/bin/python scripts/package_axiom_runtime.py verify \
+  --archive /absolute/output/axiom-runtime.tar.gz \
+  --trust-registry /absolute/operator/trust/registry.json
+```
+
+By default, packaging selects indexed runtime data and code from the working
+tree. Explicit `--include` files or directories add intended untracked candidate
+files; they do not automatically add other untracked files. Missing tracked
+files stay missing. A package manifest records the observed HEAD as context,
+not as proof that the packaged uncommitted bytes equal that commit. Every
+selected byte, relative path, file size and executable mode has a SHA-512 entry.
+Source changes during the build prevent publication.
+
+The archive contains canonical `MANIFEST.json`, an ML-DSA-65 `SIGNATURE.json` and
+`payload/` files. Its `release_id` is the SHA-512 of the canonical manifest; its
+`archive_sha512` identifies the actual compressed archive. These are different
+identities. The manifest signature binds the package purpose and all file
+hashes. Verification rejects missing/extra/duplicate members, traversal, links,
+unsafe modes, altered files, malformed signatures and oversized inputs.
+Git metadata, virtual environments, OS/editor artifacts and private-key files
+are excluded. Known private-key material is also rejected by content inspection;
+operators still review explicitly selected files for other sensitive material.
+
+Built frontend files enter only through the explicit `--web-dist` directory.
+They are installed as `web/`; set `web_root` to `"web"` in runtime configuration.
+This package-relative mount avoids embedding an archive or release hash in the
+configuration or assets. No caller-supplied path from a request selects assets.
+
+## Native macOS
+
+Use Python 3.13 and an isolated environment. Verify/extract with the trusted
+controller before executing any received runtime code:
+
+```bash
+.venv-axiom-runtime/bin/python scripts/package_axiom_runtime.py extract \
+  --archive /absolute/output/axiom-runtime.tar.gz \
+  --trust-registry /absolute/operator/trust/registry.json \
+  --destination /absolute/releases/<release_id>
+```
+
+Extraction rechecks the signature and all contents before creating the release.
+An existing release is accepted only if its signed contents are still identical;
+it is never repaired or overwritten in place. Keep the environment outside the
+immutable code tree:
+
+```bash
+python3.13 -m venv /absolute/environments/<release_id>
+/absolute/environments/<release_id>/bin/python -m pip install --require-hashes \
+  -r /absolute/releases/<release_id>/services/control-center-api/requirements-runtime.lock
+/absolute/environments/<release_id>/bin/python \
+  /absolute/releases/<release_id>/scripts/axiom_runtime.py check-config \
+  --config /absolute/private/runtime.json
+/absolute/environments/<release_id>/bin/python \
+  /absolute/releases/<release_id>/scripts/axiom_runtime.py serve \
+  --config /absolute/private/runtime.json
+```
+
+Start `worker --config /absolute/private/runtime.json` in a separate terminal
+using the same interpreter and package entrypoint. Keep runtime state outside the
+release. Configure PostgreSQL for shared operation; SQLite remains a local
+reference backend and does not disable authentication.
+
+Configuration is an operator-owned regular JSON file with mode `0600`. It
+contains an absolute `state_root`, `database` (`driver`: `postgresql`, `dsn`),
+`evidence_key_base64` (a randomly generated 32-byte AES key), `repositories` and
+`oidc` (`issuer`, `audience`, `jwks_url`, server-side subject-to-repository grants).
+Browser login additionally needs the configured browser endpoints, client
+credentials, redirect URI and a separate session-encryption key. Keep private
+configuration and keys outside packages; back them up separately from data.
+
+## Automated Linux VM installation
+
+`infra/ansible/runtime.yml` targets one explicit Ubuntu 24.04 or 26.04 host
+(amd64 or arm64). It uses the checked-in controller verifier and the external
+trust registry before extracting or transferring candidate code. On the target
+it verifies the retained archive SHA-512 and all transferred file hashes, sizes
+and modes against the controller-authenticated manifest. This is a transitive
+controller-to-host integrity check; it does not execute an unverified packaged
+verifier to establish trust in itself.
+
+Prepare an `axiom` inventory group with one SSH host and keep host-key checking
+enabled. Private deployment variables include:
+
+- `axiom_v2_archive`, `axiom_v2_archive_sha512`, `axiom_v2_trust_registry` and
+  `axiom_v2_runtime_config`: controller paths/digest selected by the operator.
+- Optional `axiom_v2_controller_python`: defaults to the Ansible interpreter and
+  must have the pinned runtime cryptography dependencies installed.
+- `axiom_v2_local_postgres`: defaults to true; false selects an explicitly
+  managed external PostgreSQL instance.
+
+```bash
+ansible-playbook -i /private/inventory.yml infra/ansible/runtime.yml \
+  -e @/private/axiom-runtime-deployment.json --check
+ansible-playbook -i /private/inventory.yml infra/ansible/runtime.yml \
+  -e @/private/axiom-runtime-deployment.json
+```
+
+Check mode verifies the signed package on the controller and then ends. It does
+not simulate installation or prove database migrations, remote dependencies or
+service health. Normal execution checks free space, creates an unprivileged
+service account and optional dedicated PostgreSQL database, installs hash-locked
+dependencies, validates private configuration and starts API/worker units.
+Private configuration is hidden from command output and delivered through
+systemd credentials.
+
+The local database uses the `axiom-v2` role and `axiom_v2` database with DSN
+`postgresql:///axiom_v2?host=/var/run/postgresql` and peer authentication.
+Set `state_root` to `/var/lib/axiom-v2`. Defaults are loopback port 8768, immutable
+code under `/opt/axiom-v2/releases/<release_id>`, separate environments under
+`/opt/axiom-v2/environments/<release_id>`, and stable `current`/`current-env`
+links. Reapplying an identical release verifies existing bytes and does not
+rewrite them. Runtime imports must not write bytecode into the release.
+
+## Upgrade and recovery boundaries
+
+Before switching from an existing release, the operator must verify a usable
+database backup and review backward compatibility. The playbook requires
+`axiom_v2_database_backup_verified: true` and
+`axiom_v2_database_compatibility_confirmed: true` for that upgrade. These are
+operator declarations, not generated proof that a backup or restore succeeded.
+An unsupported database schema is rejected; no implicit downgrade/migration of
+old candidate state is performed.
+
+The role retains the previous code, environment and private configuration. It
+checks API liveness and both service units after activation. On failure it stops
+the candidate and compares the observed database schema version before/after.
+It restores previous service selection only when that version is unchanged and
+the previous configuration is present. If schema inspection fails or the
+version changed, services remain stopped for manual recovery. It never restores
+or downgrades database/history automatically. Liveness and a schema version
+match do not prove all application workflows or semantic database compatibility.
+
+## Verification status
+
+Package tests use real ML-DSA-65 signatures and include altered files, metadata,
+permissions, duplicates, links, traversal, extra/missing members, changed source
+bytes, external trust and web-dist cases. Ansible syntax checks are separate
+from actual VM execution. No new VM deployment or production readiness is
+established by this guide. A selected-host acceptance still needs installation,
+health/restart, worker execution, authenticated job/evidence, and backup/restore
+checks. Remote use requires the configured HTTPS/OIDC boundary; a signed package
+does not prove PQ transport or formal BSI conformity.

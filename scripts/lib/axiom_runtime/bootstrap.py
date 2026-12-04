@@ -1,0 +1,168 @@
+"""Portable native bootstrap shared by macOS and Linux service entrypoints."""
+from __future__ import annotations
+
+import base64
+import json
+import os
+from pathlib import Path
+import stat
+
+
+def load_config(path):
+    path = Path(path).expanduser()
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+        raise ValueError('runtime_configuration_requires_private_regular_file')
+    from .application import strict_json
+    config = strict_json(path.read_bytes())
+    required = {'state_root', 'database', 'evidence_key_base64', 'repositories', 'oidc'}
+    if not isinstance(config, dict) or not required <= config.keys():
+        raise ValueError('runtime_configuration_incomplete')
+    if not isinstance(config['state_root'], str) or not isinstance(config['database'], dict) or not isinstance(config['oidc'], dict):
+        raise ValueError('runtime_configuration_types_invalid')
+    if not isinstance(config['repositories'], list):
+        raise ValueError('repositories_list_required')
+    from .contracts import repository_identity
+    identities = [repository_identity(row)[0] for row in config['repositories']]
+    if len(identities) != len(set(identities)):
+        raise ValueError('duplicate_repository')
+    if not Path(config['state_root']).is_absolute():
+        raise ValueError('absolute_state_root_required')
+    if len(base64.b64decode(config['evidence_key_base64'], validate=True)) != 32:
+        raise ValueError('aes256_key_required')
+    database = config['database']
+    if database.get('driver') not in ('postgresql', 'sqlite'):
+        raise ValueError('database_driver_invalid')
+    if database['driver'] == 'postgresql' and not database.get('dsn'):
+        raise ValueError('database_dsn_required')
+    oidc = config['oidc']
+    if not all(oidc.get(name) for name in ('issuer', 'audience', 'jwks_url')):
+        raise ValueError('oidc_configuration_required')
+    from urllib.parse import urlsplit
+    for field in ('issuer', 'jwks_url'):
+        url = urlsplit(oidc[field])
+        if url.scheme != 'https' or not url.hostname or url.username or url.password or url.fragment:
+            raise ValueError('oidc_https_endpoint_required')
+    if not isinstance(oidc.get('grants', {}), dict):
+        raise ValueError('oidc_grants_invalid')
+    if 'browser' in oidc:
+        browser = oidc['browser']
+        if not isinstance(browser, dict):
+            raise ValueError('oidc_browser_invalid')
+        for field in ('client_id', 'client_secret', 'redirect_uri', 'authorization_endpoint', 'token_endpoint'):
+            if not isinstance(browser.get(field), str) or not browser[field]:
+                raise ValueError('oidc_browser_incomplete')
+        if len(base64.b64decode(browser.get('session_key_base64', ''), validate=True)) != 32:
+            raise ValueError('session_aes256_key_required')
+    config['_config_path'] = str(path.absolute())
+    return config
+
+
+def configured_policy(config):
+    """Use deployment grants, never provider roles or claims supplied in a job."""
+    from .contracts import repository_identity
+    from axiom_control_center.runtime_auth import AccessPolicy
+    active = {repository_identity(row)[0] for row in config['repositories']}
+    oidc = config['oidc']
+    grants = {subject: {repo: roles for repo, roles in repositories.items() if repo in active}
+              for subject, repositories in oidc.get('grants', {}).items()}
+    return AccessPolicy(grants, service_subjects=oidc.get('service_subjects', []))
+
+
+def create_runtime(config):
+    from .application import RuntimeApplication
+    from .evidence import EvidenceStore
+    from .jobs import RuntimeJobs
+    from .store import PostgresStore, SQLiteStore
+    root = Path(config['state_root'])
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    database = config['database']
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+    key = base64.b64decode(config['evidence_key_base64'], validate=True)
+    database_key = HKDF(algorithm=hashes.SHA512(), length=32, salt=None,
+                        info=b'axiom-runtime/database/v1').derive(key)
+    store = (PostgresStore(database['dsn'], encryption_key=database_key)
+             if database['driver'] == 'postgresql'
+             else SQLiteStore(root / 'runtime.sqlite3', encryption_key=database_key))
+    jobs = RuntimeJobs(store)
+    for repository in config['repositories']:
+        jobs.register_repository(repository)
+    signer = None
+    if config.get('evidence_trust_registry'):
+        class CurrentEvidenceVerifier:
+            def verify(self, content, metadata, signature):
+                from .crypto import CryptographySigner, CryptoError
+                from .packaging import load_trust_registry
+                current = load_config(config['_config_path']) if config.get('_config_path') else config
+                selected = current.get('evidence_trust_registry')
+                if not selected:
+                    raise CryptoError('evidence_trust_registry_unavailable')
+                return CryptographySigner(load_trust_registry(selected)).verify(content, metadata, signature)
+        signer = CurrentEvidenceVerifier()
+    evidence = EvidenceStore(root / 'evidence', base64.b64decode(config['evidence_key_base64'], validate=True), signer=signer)
+    def current_config():
+        return load_config(config['_config_path']) if config.get('_config_path') else config
+
+    def registry():
+        from .providers import ProviderRegistry
+        return ProviderRegistry(current_config().get('integrations', {}))
+
+    def authorize(job):
+        from .contracts import MutationNotStarted
+        current = current_config()
+        policy = configured_policy(current)
+        issuer = current['oidc']['issuer']
+        def permits(actor, role):
+            return any(policy.principal({'sub': subject}, issuer).actor == actor
+                       and policy.principal({'sub': subject}, issuer).permits(job['repository_id'], role)
+                       for subject in policy.grants)
+        if not permits(job['actor'], 'operator'):
+            raise MutationNotStarted('operator_authority_revoked', 403)
+        if job['kind'] == 'apply_proposal':
+            approval = job.get('approval')
+            if not approval or approval['revoked'] or not permits(approval['actor'], 'reviewer'):
+                raise MutationNotStarted('reviewer_authority_revoked', 403)
+
+    return RuntimeApplication(jobs, evidence, opa=config.get('opa'), providers=registry, authorize=authorize)
+
+
+def create_api(config, application):
+    from axiom_control_center.app import create_app
+    from axiom_control_center.runtime_api import create_runtime_api
+    from axiom_control_center.runtime_auth import AccessPolicy, JwtAccessVerifier
+    oidc = config['oidc']
+    class CurrentPolicy:
+        def principal(self, claims, issuer):
+            from axiom_control_center.runtime_auth import AuthenticationError
+            current = load_config(config['_config_path']) if config.get('_config_path') else config
+            if (current['oidc']['issuer'] != issuer or
+                    any(current['oidc'][field] != oidc[field] for field in ('issuer', 'audience', 'jwks_url'))):
+                raise AuthenticationError('identity_configuration_changed')
+            return configured_policy(current).principal(claims, issuer)
+    policy = CurrentPolicy()
+    verifier = JwtAccessVerifier(issuer=oidc['issuer'], audience=oidc['audience'],
+                                 jwks_url=oidc['jwks_url'], policy=policy)
+    browser = None
+    if 'browser' in oidc:
+        from axiom_control_center.runtime_auth import EncryptedBrowserSessions, OidcBrowser
+        settings = oidc['browser']
+        sessions = EncryptedBrowserSessions(application.jobs.store, base64.b64decode(settings['session_key_base64'], validate=True))
+        browser = OidcBrowser(verifier=verifier, sessions=sessions,
+                              **{name: settings[name] for name in ('authorization_endpoint', 'token_endpoint',
+                                  'client_id', 'client_secret', 'redirect_uri')})
+    router = create_runtime_api(application.jobs, verifier, application=application, browser=browser,
+                                capabilities={'platform': os.uname().sysname,
+                                              'mutation_adapter': bool(config.get('integrations'))})
+    app = create_app(runtime=router)
+    if config.get('web_root'):
+        from fastapi.staticfiles import StaticFiles
+        selected = Path(config['web_root'])
+        release_root = Path(__file__).resolve().parents[3]
+        web_root = (selected if selected.is_absolute() else release_root / selected).resolve(strict=True)
+        if not selected.is_absolute() and not web_root.is_relative_to(release_root):
+            raise ValueError('package_web_root_escapes_release')
+        if not (web_root / 'index.html').is_file():
+            raise ValueError('built_control_center_required')
+        app.mount('/', StaticFiles(directory=str(web_root), html=True), name='control-center')
+    return app

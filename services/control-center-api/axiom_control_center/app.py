@@ -17,7 +17,7 @@ UNAVAILABLE = {503: {"model": ErrorResponse, "description": "Public source valid
 NOT_FOUND = {404: {"model": ErrorResponse, "description": "Repository or control is not available"}}
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, runtime=None) -> FastAPI:
     app = FastAPI(
         title="AXIOM Control Center public snapshot API",
         version=__version__, docs_url=None, redoc_url=None,
@@ -67,4 +67,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except KeyError:
             raise HTTPException(status_code=404, detail={"code": "control_not_found"}) from None
 
+    # Runtime composition is explicit. The public snapshot never obtains a
+    # privileged identity or connects to a state store as a side effect.
+    if runtime is not None:
+        from .runtime_api import RuntimeRequestBoundary, document_runtime_auth
+        app.include_router(runtime)
+        app.add_middleware(RuntimeRequestBoundary)
+        document_runtime_auth(app)
     return app

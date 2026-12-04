@@ -1,0 +1,272 @@
+"""Transactional runtime state; PostgreSQL production and SQLite reference.
+
+The runtime owns only its prefixed tables. It never writes governance source
+registers, released baselines, historical result indexes, or the legacy intake DB.
+
+Authenticated records reject partial substitution, not coherent replay of a
+complete older job history or database snapshot. Such rollback detection needs
+an independently anchored monotonic checkpoint and recovery policy.
+
+Schema 2 authenticates job identity, execution state, event context and approval
+documents against partial SQL reassignment or replay. It cannot detect restoration
+of a complete coherent older job history or database snapshot: that requires a separately held
+monotonic checkpoint. These records are operational evidence, not nonrepudiation
+or independent human approval. Version 1 startup requires explicit migration.
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+import base64
+import json
+import math
+import os
+from pathlib import Path
+import sqlite3
+import time
+import uuid
+
+from .contracts import RuntimeFault, canonical_json, label
+
+# Version 2 adds authenticated immutable job headers, mutable execution state,
+# event context and approval documents.
+# Existing v1 databases require an explicit audited migration; old history is
+# never silently resealed or rewritten during startup.
+SCHEMA_VERSION = 2
+SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS axiom_runtime_schema (singleton INTEGER PRIMARY KEY, version INTEGER NOT NULL)",
+    """CREATE TABLE IF NOT EXISTS axiom_runtime_repositories (
+        id TEXT PRIMARY KEY, identity TEXT NOT NULL UNIQUE, document TEXT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS axiom_runtime_jobs (
+        id TEXT PRIMARY KEY, kind TEXT NOT NULL, repository_id TEXT NOT NULL REFERENCES axiom_runtime_repositories(id),
+        payload TEXT NOT NULL, actor TEXT NOT NULL, idempotency_key TEXT NOT NULL,
+        request_digest TEXT NOT NULL, plan_digest TEXT NOT NULL, header TEXT NOT NULL, state_document TEXT NOT NULL,
+        state TEXT NOT NULL, created_at DOUBLE PRECISION NOT NULL, updated_at DOUBLE PRECISION NOT NULL,
+        attempt INTEGER NOT NULL DEFAULT 0, result TEXT, error TEXT,
+        worker_id TEXT, lease_until DOUBLE PRECISION, claim_token TEXT,
+        cancellation_requested INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(actor, repository_id, idempotency_key))""",
+    "CREATE INDEX IF NOT EXISTS axiom_runtime_runnable ON axiom_runtime_jobs(state, created_at, id)",
+    """CREATE TABLE IF NOT EXISTS axiom_runtime_events (
+        job_id TEXT NOT NULL REFERENCES axiom_runtime_jobs(id), sequence INTEGER NOT NULL,
+        timestamp DOUBLE PRECISION NOT NULL, kind TEXT NOT NULL, actor TEXT NOT NULL, data TEXT NOT NULL,
+        PRIMARY KEY(job_id, sequence))""",
+    """CREATE TABLE IF NOT EXISTS axiom_runtime_approvals (
+        job_id TEXT PRIMARY KEY REFERENCES axiom_runtime_jobs(id), actor TEXT NOT NULL,
+        plan_digest TEXT NOT NULL, approved_at DOUBLE PRECISION NOT NULL,
+        revoked_at DOUBLE PRECISION, revoked_by TEXT, document TEXT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS axiom_runtime_sessions (
+        id TEXT PRIMARY KEY, document TEXT NOT NULL, expires_at DOUBLE PRECISION NOT NULL)""",
+)
+
+
+class Session:
+    """Fixed SQL used by runtime modules; HTTP payloads never become SQL."""
+
+    def __init__(self, connection, dialect):
+        self.connection, self.dialect = connection, dialect
+
+    def execute(self, query, parameters=()):
+        if self.dialect == "postgresql":
+            query = query.replace("?", "%s")
+        return self.connection.execute(query, parameters)
+
+    @property
+    def lock_row(self):
+        return " FOR UPDATE" if self.dialect == "postgresql" else ""
+
+    @property
+    def skip_locked(self):
+        return " FOR UPDATE SKIP LOCKED" if self.dialect == "postgresql" else ""
+
+
+class BaseStore:
+    dialect = ""
+
+    def _configure_codec(self, encryption_key):
+        self._cipher = None
+        if encryption_key is not None:
+            if type(encryption_key) is not bytes or len(encryption_key) != 32:
+                raise RuntimeFault("database_aes256_key_invalid")
+            try:
+                from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+            except ImportError:
+                raise RuntimeFault("database_crypto_unavailable", 503) from None
+            self._cipher = AESGCM(encryption_key)
+
+    @property
+    def encrypted(self):
+        return self._cipher is not None
+
+    def encode_document(self, value, *, table, column, record_id):
+        """Protect content and its location; indexes contain no raw payloads.
+
+        Ciphertext is bound to the exact table/column/record so moving a sealed
+        result into a different job, field or repository fails authentication.
+        """
+        raw = canonical_json(value).encode("utf-8")
+        if self._cipher is None:
+            return raw.decode("utf-8")
+        nonce = os.urandom(12)
+        aad = canonical_json(["axiom-runtime-db-v1", table, column, record_id]).encode("utf-8")
+        sealed = self._cipher.encrypt(nonce, raw, aad)
+        return json.dumps({"encryption": "A256GCM", "version": 1,
+                           "nonce": base64.b64encode(nonce).decode("ascii"),
+                           "ciphertext": base64.b64encode(sealed).decode("ascii")}, separators=(",", ":"))
+
+    def decode_document(self, value, *, table, column, record_id):
+        try:
+            document = json.loads(value)
+            encrypted = type(document) is dict and document.get("encryption") == "A256GCM"
+            if self._cipher is None:
+                if encrypted:
+                    raise RuntimeFault("database_decryption_key_required", 503)
+                return document
+            if not encrypted:
+                raise RuntimeFault("database_plaintext_document_rejected", 503)
+            if set(document) != {"encryption", "version", "nonce", "ciphertext"} or document["version"] != 1:
+                raise ValueError()
+            nonce = base64.b64decode(document["nonce"], validate=True)
+            sealed = base64.b64decode(document["ciphertext"], validate=True)
+            if len(nonce) != 12:
+                raise ValueError()
+            aad = canonical_json(["axiom-runtime-db-v1", table, column, record_id]).encode("utf-8")
+            raw = self._cipher.decrypt(nonce, sealed, aad)
+            return json.loads(raw)
+        except RuntimeFault:
+            raise
+        except Exception:
+            raise RuntimeFault("database_document_integrity_failed", 503) from None
+
+    @contextmanager
+    def transaction(self, *, write=True):
+        connection = self._connect()
+        try:
+            connection.execute("BEGIN IMMEDIATE" if self.dialect == "sqlite" and write else "BEGIN")
+            yield Session(connection, self.dialect)
+            connection.execute("COMMIT")
+        except BaseException:
+            try:
+                connection.execute("ROLLBACK")
+            except Exception:
+                pass
+            raise
+        finally:
+            connection.close()
+
+    def migrate(self):
+        with self.transaction() as session:
+            # A transaction-scoped lock makes simultaneous PostgreSQL startup
+            # safe, including first creation of the version table.
+            if self.dialect == "postgresql":
+                session.execute("SELECT pg_advisory_xact_lock(19800817, 1)")
+            session.execute(SCHEMA[0])
+            row = session.execute("SELECT version FROM axiom_runtime_schema WHERE singleton=1").fetchone()
+            if row and row["version"] != SCHEMA_VERSION:
+                raise RuntimeFault("runtime_state_migration_required", 503)
+            for statement in SCHEMA[1:]:
+                session.execute(statement)
+            if row is None:
+                session.execute("INSERT INTO axiom_runtime_schema(singleton,version) VALUES (1,?)", (SCHEMA_VERSION,))
+
+    def session_put(self, session_id, data, *, expires_at):
+        label(session_id, maximum=256, code="session_id_invalid")
+        if type(data) is not dict or type(expires_at) not in (float, int) or not math.isfinite(expires_at) or expires_at <= time.time():
+            raise RuntimeFault("session_invalid")
+        raw = self.encode_document(data, table="sessions", column="document", record_id=session_id)
+        with self.transaction() as session:
+            cursor = session.execute("INSERT INTO axiom_runtime_sessions(id,document,expires_at) VALUES (?,?,?) ON CONFLICT(id) DO NOTHING",
+                                     (session_id, raw, expires_at))
+            if cursor.rowcount != 1:
+                raise RuntimeFault("session_exists", 409)
+
+    def _session_read(self, session_id, *, remove):
+        label(session_id, maximum=256, code="session_id_invalid")
+        with self.transaction() as session:
+            if remove:
+                row = session.execute("DELETE FROM axiom_runtime_sessions WHERE id=? RETURNING document,expires_at", (session_id,)).fetchone()
+            else:
+                row = session.execute("SELECT document,expires_at FROM axiom_runtime_sessions WHERE id=?" + session.lock_row, (session_id,)).fetchone()
+            if row is None:
+                return None
+            if row["expires_at"] <= time.time():
+                if not remove:
+                    session.execute("DELETE FROM axiom_runtime_sessions WHERE id=?", (session_id,))
+                return None
+            return self.decode_document(row["document"], table="sessions", column="document", record_id=session_id)
+
+    def session_get(self, session_id):
+        return self._session_read(session_id, remove=False)
+
+    def session_pop(self, session_id):
+        return self._session_read(session_id, remove=True)
+
+    def session_delete(self, session_id):
+        label(session_id, maximum=256, code="session_id_invalid")
+        with self.transaction() as session:
+            session.execute("DELETE FROM axiom_runtime_sessions WHERE id=?", (session_id,))
+
+    def close(self):
+        pass
+
+
+class SQLiteStore(BaseStore):
+    """Portable local/reference backend. Production deployments use PostgreSQL."""
+
+    dialect = "sqlite"
+
+    def __init__(self, path, *, encryption_key=None):
+        self._configure_codec(encryption_key)
+        self._keeper = None
+        if str(path) == ":memory:":
+            self.path = "file:axiom-runtime-" + uuid.uuid4().hex + "?mode=memory&cache=shared"
+            self._uri = True
+            self._keeper = self._connect()
+        else:
+            path = Path(path)
+            if path.is_symlink():
+                raise RuntimeFault("runtime_state_path_unsafe")
+            path = path.resolve()
+            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            self.path, self._uri = str(path), False
+        self.migrate()
+        if not self._uri:
+            Path(self.path).chmod(0o600)
+            connection = self._connect()
+            try:
+                connection.execute("PRAGMA journal_mode=WAL")
+            finally:
+                connection.close()
+
+    def _connect(self):
+        connection = sqlite3.connect(self.path, uri=self._uri, timeout=30, isolation_level=None)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA busy_timeout=30000")
+        return connection
+
+    def close(self):
+        if self._keeper is not None:
+            self._keeper.close()
+            self._keeper = None
+
+
+class PostgresStore(BaseStore):
+    dialect = "postgresql"
+
+    def __init__(self, dsn, *, encryption_key=None):
+        self._configure_codec(encryption_key)
+        label(dsn, maximum=8192, code="runtime_database_configuration_invalid")
+        self.dsn = dsn
+        self.migrate()
+
+    def _connect(self):
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+        except ImportError:
+            raise RuntimeFault("postgresql_driver_unavailable", 503) from None
+        try:
+            return psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row, connect_timeout=10)
+        except psycopg.Error:
+            # DSNs and driver error text can contain deployment credentials.
+            raise RuntimeFault("runtime_database_unavailable", 503) from None
