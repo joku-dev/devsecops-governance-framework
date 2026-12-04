@@ -1,0 +1,6 @@
+# Public snapshot adapter; core validation versions match the repository lock.
+fastapi==0.141.1
+pydantic==2.13.4
+uvicorn==0.52.1
+jsonschema==4.26.0
+PyYAML==6.0.3

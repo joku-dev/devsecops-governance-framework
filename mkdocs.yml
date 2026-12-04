@@ -48,6 +48,7 @@ nav:
           - GCR-2026-159 Requirement Lifecycle Viewer: governance/change-requests/GCR-2026-159-governance-requirement-lifecycle-viewer.md
           - GCR-2026-160 Current Source Approval: governance/change-requests/GCR-2026-160-current-source-approval.md
           - GCR-2026-161 Five-Phase Requirement Guide: governance/change-requests/GCR-2026-161-five-phase-requirement-guide.md
+          - GCR-2026-187 Control Center Foundation: governance/change-requests/GCR-2026-187-control-center-foundation.md
   - Platform:
       - Control Baseline and Platform Architecture: platform/control-baseline-and-platform-architecture-relationship-explained.md
   - Controls:
@@ -143,6 +144,7 @@ nav:
           - Vulnerability Scan Collector Usage: operations/evidence/vulnerability-scan-collector-usage.md
           - Governance Evidence Schema Versioning: operations/evidence/governance-evidence-schema-versioning.md
           - Governance Workspace App: operations/guides/governance-viewer-app.md
+          - Control Center Pilot: operations/guides/control-center.md
           - Source Review Workbench: operations/guides/governance-review-workbench.md
           - Governance Result Intake And Viewer Usage: operations/evidence/governance-result-intake-and-viewer-usage.md
           - Intake Operation Telemetry: operations/evidence/intake-operation-telemetry.md
@@ -205,6 +207,9 @@ nav:
           - 2026-09-11 Documentation Currency Review: operations/reference-runs/2026-09-11-documentation-currency-review.md
           - 2026-07-04 ha-CPsWMS GitHub Reference Run: operations/reference-runs/2026-07-04-ha-cpswms-github-reference-run.md
       - Planning:
+          - Control Center Foundation ADR: operations/planning/control-center-foundation-adr.md
+          - Control Center Source Inventory: operations/planning/control-center-source-inventory.md
+          - Control Center Codex Handover: operations/planning/AXIOM_Control_Center_Codex_Handover_v0_1.md
           - Consumer Scale Capacity Assessment: operations/planning/consumer-scale-capacity-assessment.md
           - Golden Path PRA Capability Workpackage: operations/planning/golden-path-pra-capability-workpackage.md
           - Closed-Loop Governance Implementation Plan: operations/planning/closed-loop-governance-implementation-plan.md

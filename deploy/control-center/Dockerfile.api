@@ -1,0 +1,30 @@
+# Multi-platform base digest observed from the official registry on 2026-12-03.
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/opt/axiom/services/control-center-api \
+    AXIOM_DATA_ROOT=/opt/axiom
+
+WORKDIR /opt/axiom
+COPY services/control-center-api/requirements.lock /tmp/requirements.lock
+RUN python -m pip install --no-cache-dir --require-hashes -r /tmp/requirements.lock
+
+# Only the application and explicitly selected public inputs enter the image.
+# No .git, Workbench state, credentials or complete repository COPY.
+COPY services/control-center-api/axiom_control_center/ services/control-center-api/axiom_control_center/
+COPY scripts/lib/ scripts/lib/
+COPY scripts/generate_document_consistency_review_model.py scripts/
+COPY schemas/ schemas/
+COPY model/evidence/ model/evidence/
+COPY status/repository-results-index.json status/architecture-results-index.json status/
+COPY status/results/ status/results/
+COPY status/architecture-results/ status/architecture-results/
+COPY status/measured-l1-results/ status/measured-l1-results/
+COPY status/control-evidence-assurance/ status/control-evidence-assurance/
+
+USER 65532:65532
+EXPOSE 8767
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8767/api/v1/health', timeout=4)"]
+CMD ["python", "-m", "uvicorn", "axiom_control_center.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8767", "--no-proxy-headers"]
