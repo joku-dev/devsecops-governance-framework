@@ -7,7 +7,7 @@ modular services and replaceable Git/SCM and CI adapters take priority over
 reproducing historical V1 execution and presentation details.
 
 This is an implementation and acceptance plan under
-[GCR-2026-188](../../governance/change-requests/GCR-2026-188-functional-runtime-adapters.md).
+[GCR-2026-190](../../governance/change-requests/GCR-2026-190-functional-runtime-adapters.md).
 It grants no source, baseline, Trust, blocking or operational approval.
 
 ## Acceptance unit and retained references

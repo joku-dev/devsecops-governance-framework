@@ -1,4 +1,4 @@
-# GCR-2026-188 — Functional V2 architecture and CI observation adapters
+# GCR-2026-190 — Functional V2 architecture and CI observation adapters
 
 Date: 7 December 2026. Status: implementation candidate.
 
