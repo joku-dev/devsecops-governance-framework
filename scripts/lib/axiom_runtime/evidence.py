@@ -140,7 +140,14 @@ class EvidenceStore:
 
     @staticmethod
     def _write_once(directory: int, name: str, content: bytes) -> bool:
-        lock = os.open(".write.lock", os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600, dir_fd=directory)
+        flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        # Concurrent openat(O_CREAT) calls can return ENOENT during first
+        # creation on macOS. Elect one creator atomically; all other writers
+        # open the persistent existing lock without a competing create.
+        try:
+            lock = os.open(".write.lock", flags | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=directory)
+        except FileExistsError:
+            lock = os.open(".write.lock", flags, dir_fd=directory)
         try:
             EvidenceStore._assert_private(os.fstat(lock))
             fcntl.flock(lock, fcntl.LOCK_EX)

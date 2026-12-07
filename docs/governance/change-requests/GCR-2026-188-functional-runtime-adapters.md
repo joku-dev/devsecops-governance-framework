@@ -49,6 +49,18 @@ An oversized transport response previously lost its specific public error code
 because `RuntimeFault` inherits `ValueError`. Preserve existing typed faults
 before mapping transport/JSON failures; a regression case covers the distinction.
 
+The Control Center application workflow uses the existing runtime lock and both
+API/runtime import roots. Its older public-snapshot dependency set lacks JWT
+support needed by the authenticated runtime tests; dependencies remain hash-pinned
+and no test or gate is skipped to bypass that failure.
+
+Repeat runtime qualification exposed a first-lock creation race on macOS during
+parallel evidence writes. Exclusive creation elects one lock-file creator; other
+writers open the persistent existing lock. Directory-relative access, no-follow,
+private-file/link checks, encryption and atomic evidence publication remain in
+force. Independent-store concurrency and unsafe-existing-lock tests cover this
+correction; failed qualification evidence is retained separately.
+
 Protected pilot fingerprints, source decisions, historical results and released
 baselines are unchanged. Existing uncommitted backup work and user deletions in
 the maintainer checkout are outside this isolated branch.

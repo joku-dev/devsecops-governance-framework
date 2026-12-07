@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import os
 from pathlib import Path
 import tempfile
+from threading import Barrier
 import unittest
 
 from scripts.lib.axiom_runtime.crypto import CryptoError, CryptographySigner, KeyRegistry, TrustKey
@@ -102,6 +104,47 @@ class RuntimeEvidenceTests(unittest.TestCase):
         self.assertEqual(len(list((self.root / "blobs").glob("*.blob"))), 1)
         for record in records:
             self.assertEqual(self.store.get("repo-a", record["id"])[0], self.content)
+
+    def test_independent_stores_create_first_lock_and_keep_all_scoped_receipts(self):
+        stores = [EvidenceStore(self.root, b"a" * 32) for _ in range(4)]
+        for store in stores:
+            self.addCleanup(store.close)
+        start = Barrier(len(stores))
+        def write(index):
+            start.wait(timeout=10)
+            repository = 'repo-' + str(index % 2)
+            return [(repository, stores[index].put(repository, self.content,
+                        {**self.metadata, 'writer': index, 'attempt': attempt})) for attempt in range(8)]
+        with ThreadPoolExecutor(max_workers=len(stores)) as executor:
+            groups = list(executor.map(write, range(len(stores))))
+        records = [item for group in groups for item in group]
+        self.assertEqual(len({record['id'] for _,record in records}), 32)
+        self.assertEqual(len(list((self.root / 'blobs').glob('*.blob'))), 1)
+        for repository, record in records:
+            content, retained = self.store.get(repository, record['id'])
+            self.assertEqual(content, self.content)
+            self.assertEqual(retained['metadata'], record['metadata'])
+            with self.assertRaisesRegex(EvidenceError, 'not_found'):
+                self.store.get('repo-other', record['id'])
+
+    def test_existing_unsafe_lock_is_rejected_without_writing_evidence(self):
+        for kind in ('symlink', 'hardlink', 'public'):
+            with self.subTest(kind=kind), EvidenceStore(self.root.parent / kind, b'a' * 32) as store:
+                target = self.root.parent / (kind + '-outside')
+                target.write_bytes(b'unchanged lock target')
+                target.chmod(0o600)
+                lock = store.root / 'blobs/.write.lock'
+                if kind == 'symlink':
+                    lock.symlink_to(target)
+                elif kind == 'hardlink':
+                    os.link(target, lock)
+                else:
+                    lock.write_bytes(b'public lock')
+                    lock.chmod(0o644)
+                with self.assertRaises((OSError, EvidenceError)):
+                    store.put('repo-a', self.content, self.metadata)
+                self.assertEqual(target.read_bytes(), b'unchanged lock target')
+                self.assertEqual(list((store.root / 'blobs').glob('*.blob')), [])
 
     def test_listing_does_not_claim_fresh_verification(self):
         self.store.put("repo-a", self.content, self.metadata)
