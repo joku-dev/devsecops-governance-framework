@@ -108,6 +108,30 @@ class RuntimeApiTests(unittest.TestCase):
                          headers={"Idempotency-Key": key},
                          body={"kind": kind, "repository_id": self.repo, "payload": payload or {"evidence_id": "evidence-1"}})
 
+    def test_ci_submission_uses_real_preparation_and_repository_operator_acl(self):
+        from lib.axiom_runtime.application import RuntimeApplication
+        app = FastAPI()
+        app.include_router(create_runtime_api(self.jobs, self.verifier,
+                           application=RuntimeApplication(self.jobs, None)))
+        selector = {"run_id": "123", "attempt": 1, "revision": "a" * 40}
+        body = {"kind": "inspect_ci", "repository_id": self.repo, "payload": selector}
+        response = request(app, "/jobs", method="POST", body=body,
+                           token=self.signing.token(), headers={"Idempotency-Key": "ci-real-preparation"})
+        self.assertEqual(response.status_code, 202, response.text)
+        job = response.json()["job"]
+        self.assertEqual((job["kind"], job["state"]), ("inspect_ci", "queued"))
+        for subject in ("reader", "bob"):
+            denied = request(app, "/jobs", method="POST", body=body,
+                             token=self.signing.token(subject=subject), headers={"Idempotency-Key": "ci-denied"})
+            self.assertEqual(denied.status_code, 403)
+        wrong_scope = request(app, "/jobs", method="POST", body={**body, "repository_id": self.other},
+                              token=self.signing.token(), headers={"Idempotency-Key": "ci-wrong-repo"})
+        # An inaccessible repository is hidden rather than disclosed to callers.
+        self.assertEqual(wrong_scope.status_code, 404)
+        invalid = request(app, "/jobs", method="POST", body={**body, "payload": {**selector, "provider": "os.system"}},
+                          token=self.signing.token(), headers={"Idempotency-Key": "ci-invalid"})
+        self.assertEqual(invalid.status_code, 400)
+
     def test_only_minimal_liveness_is_public(self):
         response = request(self.app, "/health")
         self.assertEqual(response.json(), {"status": "ok", "mode": "runtime"})

@@ -108,6 +108,10 @@ def create_runtime(config):
         from .providers import ProviderRegistry
         return ProviderRegistry(current_config().get('integrations', {}))
 
+    def ci_registry():
+        from .ci import CIRegistry
+        return CIRegistry(current_config().get('ci_integrations', {}))
+
     def authorize(job):
         from .contracts import MutationNotStarted
         current = current_config()
@@ -124,7 +128,7 @@ def create_runtime(config):
             if not approval or approval['revoked'] or not permits(approval['actor'], 'reviewer'):
                 raise MutationNotStarted('reviewer_authority_revoked', 403)
 
-    return RuntimeApplication(jobs, evidence, opa=config.get('opa'), providers=registry, authorize=authorize)
+    return RuntimeApplication(jobs, evidence, opa=config.get('opa'), providers=registry, ci=ci_registry, authorize=authorize)
 
 
 def create_api(config, application):
@@ -153,7 +157,8 @@ def create_api(config, application):
                                   'client_id', 'client_secret', 'redirect_uri')})
     router = create_runtime_api(application.jobs, verifier, application=application, browser=browser,
                                 capabilities={'platform': os.uname().sysname,
-                                              'mutation_adapter': bool(config.get('integrations'))})
+                                              'mutation_adapter': bool(config.get('integrations')),
+                                              'ci_observation_adapter': bool(config.get('ci_integrations'))})
     app = create_app(runtime=router)
     if config.get('web_root'):
         from fastapi.staticfiles import StaticFiles

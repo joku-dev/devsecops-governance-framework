@@ -1,5 +1,11 @@
 # AXIOM V2 runtime implementation boundary
 
+The [functional architecture and acceptance plan](axiom-v2-functional-architecture-acceptance.md)
+consolidates the maintainer's 4 December clarification, the 22 capability areas,
+adapter contracts and ordered remaining work. Its functional acceptance criteria
+govern continuation; old output reproduction is required only by specific
+consumer/integrity contracts. Historical evidence and inventories are retained.
+
 This increment implements shared runtime services and the macOS/Linux deployment
 entrypoints. The retained V2 integration candidate `874febe65a9a4a69d19a326eeb15fb0661d14067`
 is a reference, not a wholesale merge or a newly qualified release. Existing

@@ -21,9 +21,15 @@ def strict_json(raw):
 
 
 class RuntimeApplication:
-    def __init__(self, jobs, evidence, *, opa=None, providers=None, authorize=None):
+    def __init__(self, jobs, evidence, *, opa=None, providers=None, ci=None, authorize=None):
         self.jobs, self.evidence, self.opa = jobs, evidence, opa
         self.providers, self.authorize = providers, authorize
+        self.ci = ci
+
+    def ci_registry(self):
+        if self.ci is None:
+            raise RuntimeFault('ci_adapter_unavailable', 503)
+        return self.ci() if callable(self.ci) else self.ci
 
     def provider_registry(self):
         if self.providers is None:
@@ -38,6 +44,7 @@ class RuntimeApplication:
             'evaluate': ({'evidence_id'}, {'evidence_id'}),
             'prepare_proposal': ({'evaluation_job_id', 'description'}, {'evaluation_job_id', 'description'}),
             'apply_proposal': ({'proposal_job_id'}, {'proposal_job_id'}),
+            'inspect_ci': ({'run_id', 'attempt', 'revision'}, {'run_id', 'attempt', 'revision'}),
         }
         if kind not in allowed or type(payload) is not dict:
             raise RuntimeFault('unsupported_submission')
@@ -45,6 +52,9 @@ class RuntimeApplication:
         if set(payload) - permitted or not required <= payload.keys():
             raise RuntimeFault('submission_fields_invalid')
         prepared = dict(payload)
+        if kind == 'inspect_ci':
+            from .ci import validate_selector
+            prepared = validate_selector(payload)
         if kind.startswith('intake_'):
             try:
                 raw = base64.b64decode(payload['content_base64'], validate=True)
@@ -100,7 +110,7 @@ class RuntimeApplication:
     @property
     def handlers(self):
         return {name: self.execute for name in ('intake_evidence', 'intake_source', 'evaluate',
-                                                'prepare_proposal', 'apply_proposal')}
+                                                'prepare_proposal', 'apply_proposal', 'inspect_ci')}
 
     def execute(self, job, cancelled):
         if cancelled():
@@ -108,6 +118,12 @@ class RuntimeApplication:
         payload, repository_id = job['payload'], job['repository_id']
         if self.authorize is not None:
             self.authorize(job)
+        if job['kind'] == 'inspect_ci':
+            result = self.ci_registry().inspect(self.jobs.repository(repository_id), payload, cancelled=cancelled)
+            if cancelled():
+                # The read completed and owns no child process or remote write.
+                raise JobCancelled(cleanup_confirmed=True)
+            return result
         if job['kind'] == 'intake_evidence':
             return self.evidence.put(repository_id, base64.b64decode(payload['content_base64'], validate=True),
                                       payload['metadata'], signature=payload.get('signature'))

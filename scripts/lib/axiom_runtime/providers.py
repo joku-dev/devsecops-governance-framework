@@ -65,6 +65,8 @@ class HTTPSJSONTransport:
                 return _strict_json(raw)
         except HTTPError as error:
             raise ProviderHTTPError(error.code) from None
+        except RuntimeFault:
+            raise
         except (URLError, TimeoutError, OSError, ValueError):
             raise RuntimeFault("provider_transport_failed", 502) from None
 

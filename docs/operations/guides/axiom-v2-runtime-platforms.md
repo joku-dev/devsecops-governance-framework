@@ -5,6 +5,73 @@ macOS and Linux. API and worker have separate entrypoints and share durable
 PostgreSQL state. SQLite is the local reference/test backend. Existing Workbench,
 pilot state and public-snapshot deployments retain their own paths.
 
+## Observe a CI run through a configured adapter
+
+CI and SCM are independent configuration axes. Add an explicit `ci_integrations`
+mapping to the private runtime configuration; its key is the registered opaque
+SCM repository ID, while `native_id` and `path` identify the CI project. This can
+map a GitHub SCM repository to an explicitly configured GitLab CI project.
+That mapping is an operator declaration, not independently verified evidence
+that the CI project checked out that SCM repository.
+
+```json
+{
+  "ci_integrations": {
+    "<registered opaque repository ID>": {
+      "provider": "gitlab-ci",
+      "instance": "https://gitlab.example",
+      "native_id": "42",
+      "path": "group/nested/builds",
+      "token_file": "/absolute/operator/credentials/ci-read-token"
+    }
+  }
+}
+```
+
+The token is an independently provisioned operator-owned regular file with mode
+`0600`. The instance is an HTTPS origin without a trailing slash, credentials,
+query or API path. `gitlab-ci` uses `/api/v4`; `github-actions` uses
+`https://api.github.com` for `https://github.com` and `/api/v3` for an explicitly
+configured enterprise origin. Its CI path is `owner/repository`. Neither the
+request nor a provider response can redirect credentials to a different origin.
+Responses are bounded and redirects are refused.
+
+The authenticated Control Center operation **CI-Lauf prüfen** and HTTP job kind
+`inspect_ci` accept only `run_id`, `attempt` and expected commit `revision`.
+The local CLI enqueues the same durable work:
+
+```bash
+python scripts/axiom_runtime.py inspect-ci --config /absolute/operator/runtime.json \
+  --repository-id '<registered opaque repository ID>' \
+  --run-id 123 --attempt 1 --revision '<expected full commit>' \
+  --subject '<locally granted operator subject>' --idempotency-key ci-123-1
+python scripts/axiom_runtime.py worker --config /absolute/operator/runtime.json --once
+```
+
+Use the isolated runtime environment for these commands. The CLI relies on
+local access to the private runtime configuration and its configured operator
+grant; it is not a remote OIDC login. The worker rechecks that grant before
+executing the job. Reusing the same idempotency key/payload returns the existing
+job. A changed payload requires a new key. Re-observing a changing CI run is an
+explicit new job, never an update of its old observation.
+
+GitHub reads a specific run attempt and checks the returned run, attempt,
+repository and commit. GitLab checks project, pipeline and commit, and exposes
+the **current pipeline snapshot**. Its accepted `attempt=1` is a contract
+convention; it is not proof of the first historical execution. Higher attempts
+are explicitly unsupported. See the upstream
+[GitHub run-attempt contract](https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run-attempt)
+and [GitLab pipeline contract](https://docs.gitlab.com/api/pipelines/#retrieve-a-single-pipeline).
+
+The result retains normalized state/conclusion and original provider status and
+conclusion. A failed CI run can produce a successful observation job whose
+`ci.conclusion` is `failure`; a provider/identity error fails the job. Unknown
+provider states remain unknown. No result grants Governance acceptance, evidence
+Trust or blocking authority. Artifact retrieval and dispatch are explicitly
+unsupported by this port. Bamboo and hosted-target qualification remain open.
+The [functional acceptance map](../planning/axiom-v2-functional-architecture-acceptance.md)
+records the remaining services and tests.
+
 ## Build and verify an immutable package
 
 Use the pinned runtime controller environment, which includes `cryptography`

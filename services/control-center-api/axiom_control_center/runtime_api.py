@@ -68,7 +68,7 @@ class RuntimeRequestBoundary:
 
 class JobSubmission(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    kind: Literal["intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal"]
+    kind: Literal["intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci"]
     repository_id: str = Field(min_length=1, max_length=256)
     payload: dict[str, Any]
 

@@ -14,7 +14,8 @@ test('uncertain outcomes and cancellation requests never imply success', () => {
   assert.match(jobStateLabel('outcome_unknown'), /ungewiss/);
   assert.match(jobStateLabel('cancellation_requested'), /angefordert/);
   assert.match(jobStateLabel('cancelled'), /bestätigt/);
-  assert.equal(Object.keys(runtimeJobLabels).length, 5);
+  assert.equal(Object.keys(runtimeJobLabels).length, 6);
+  assert.equal(runtimeJobLabels.inspect_ci, 'CI-Lauf prüfen');
 });
 
 test('same-origin submission carries CSRF and idempotency but no bearer token', async () => {

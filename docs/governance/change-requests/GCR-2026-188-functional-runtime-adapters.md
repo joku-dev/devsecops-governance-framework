@@ -1,0 +1,54 @@
+# GCR-2026-188 — Functional V2 architecture and CI observation adapters
+
+Date: 7 December 2026. Status: implementation candidate.
+
+The maintainer resumed the V2 Goal with the 4 December clarification: preserve
+business capabilities through modular common services and explicit SCM/CI
+adapters. Historical command layouts, execution order and presentation bytes
+are acceptance requirements only where a specific contract depends on them.
+
+## Artifact classification
+
+| Field | Value |
+| --- | --- |
+| Artifact type | Executable runtime/CI adapter logic, functional acceptance plan and guide |
+| Target paths | `scripts/lib/axiom_runtime/`, native CLI, Control Center API/UI, tests and `docs/operations/` |
+| Owner | AXIOM runtime development / repository maintainer |
+| Source Document Intake required? | No; technical implementation instruction, no new normative source |
+| Evidence contract impact | Additive internal CI-observation result and `inspect_ci` job; no change to accepted result/evidence schemas |
+| Runtime governance impact | Report-only; provider status never grants compliance, Trust or blocking authority |
+| Release impact | Additive runtime candidate; no baseline or released package modification |
+| Validation | Pinned bootstrap/full validation, runtime/API tests, frontend build/tests, strict documentation and revision-bound reviews |
+
+## Change and acceptance
+
+The [functional acceptance map](../../operations/planning/axiom-v2-functional-architecture-acceptance.md)
+maps all 22 areas to shared services, adapters, functional tests and open gaps.
+It retains the 22/135/37/16 inventory and historical evidence, without rewriting
+the old parity matrix or asserting complete V2 acceptance.
+
+`CIRegistry` provides a provider-neutral observation port. The first implemented
+backends are GitHub Actions and GitLab CI, selected by an explicit deployment
+mapping independently of SCM identity. The runtime CLI/API enqueue the same
+durable `inspect_ci` work and existing workers execute it. The Control Center
+shows that operation and its result through the existing authenticated job view.
+
+Acceptance includes positive workflows and wrong-project/run/revision/attempt,
+unknown provider status, missing/unsupported backend, private credentials,
+cancellation, revoked grants and stable error codes. A third synthetic backend
+demonstrates functional connection through the same port. Provider wire fixtures
+do not establish live target compatibility.
+
+GitLab returns a current pipeline snapshot; attempt 1 is an explicit contract
+convention, never a claim of numbered historical retry evidence. Artifact/job
+collection and CI dispatch remain unsupported in this port. Full evaluator,
+source lifecycle, operating and whole-Goal acceptance remain open as recorded
+in the plan.
+
+An oversized transport response previously lost its specific public error code
+because `RuntimeFault` inherits `ValueError`. Preserve existing typed faults
+before mapping transport/JSON failures; a regression case covers the distinction.
+
+Protected pilot fingerprints, source decisions, historical results and released
+baselines are unchanged. Existing uncommitted backup work and user deletions in
+the maintainer checkout are outside this isolated branch.
