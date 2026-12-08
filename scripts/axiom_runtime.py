@@ -17,6 +17,27 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'services/control-center-api'))
 
 
+# Stable operator diagnostics; arbitrary exception text may contain secrets.
+PUBLIC_FAILURE_REASONS = frozenset((
+    'runtime_configuration_requires_private_regular_file', 'runtime_configuration_incomplete',
+    'runtime_configuration_types_invalid', 'repositories_list_required', 'duplicate_repository',
+    'absolute_state_root_required', 'aes256_key_required', 'database_driver_invalid',
+    'database_dsn_required', 'oidc_configuration_required', 'oidc_https_endpoint_required',
+    'oidc_grants_invalid', 'oidc_browser_invalid', 'oidc_browser_incomplete',
+    'session_aes256_key_required', 'shared_identity_callback_migration_required',
+    'package_web_root_escapes_release', 'built_control_center_required',
+    'identity_ca_absolute_path_required', 'identity_ca_unavailable',
+))
+
+
+def public_failure_reason(error):
+    if isinstance(error, ValueError) and str(error) in PUBLIC_FAILURE_REASONS:
+        return str(error)
+    if isinstance(error, OSError) and type(error.errno) is int and 0 <= error.errno <= 4095:
+        return 'runtime_os_error_' + str(error.errno)
+    return 'runtime_configuration_or_operation_failed'
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('check-config', 'serve', 'worker', 'inspect-ci'))
@@ -74,6 +95,7 @@ def main(argv=None):
 if __name__ == '__main__':
     try:
         raise SystemExit(main())
-    except (ValueError, OSError):
-        print('AXIOM runtime configuration or operation failed; inspect private operator configuration.', file=sys.stderr)
+    except (ValueError, OSError) as error:
+        print('AXIOM runtime configuration or operation failed; inspect private operator configuration. '
+              '[reason=' + public_failure_reason(error) + ']', file=sys.stderr)
         raise SystemExit(2)

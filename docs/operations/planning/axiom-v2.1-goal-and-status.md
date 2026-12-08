@@ -156,7 +156,11 @@ Der neue vollständige Ubuntu-amd64-Installationsjob in `48018811034` scheiterte
 innerhalb der Installation. Der Test erhält eine Diagnose aus festen Feldern,
 damit die konkrete Aufgabe ohne Veröffentlichung privater Protokolle erkennbar
 ist. Dies behebt noch keinen unbekannten Installationsfehler; der erfolgreiche
-Betriebsnachweis bleibt offen.
+Betriebsnachweis bleibt offen. Die Folgeausführung `48020649812` am Stand
+`a4c0727e` grenzt beide Fehler auf fehlende API-Erreichbarkeit nach bestandener
+Paket-/systemd-Vorabprüfung ein. Feste Startfehlercodes und eine begrenzte
+Journalauswertung werden ergänzt; private Ausnahmetexte werden nicht ausgegeben.
+Die aktuelle Runtime-Suite besteht 157 Fälle mit zwei lokalen PostgreSQL-Skips.
 
 Update/Recovery, tatsächlicher Backup/Restore, reale Zielsysteme und das ganze
 Funktionsinventar bleiben offen. Bestehende persönliche VMs wurden nicht verändert.

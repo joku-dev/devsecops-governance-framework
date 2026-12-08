@@ -108,8 +108,14 @@ def main():
                     codes=[code for code in ('systemd_credentials_unavailable','no_new_privileges_not_enforced',
                         'private_tmp_not_enforced','protect_system_not_enforced','insufficient_capacity',
                         'PermissionError','ModuleNotFoundError','AssertionError') if code in diagnostic]
+                    http_status=details.get('status')
+                    if hidden or type(http_status) is not int or http_status not in {-1,*range(100,600)}:
+                        http_status=None
+                    health_json_ok=(not hidden and type(details.get('json')) is dict and
+                                    details['json'].get('status')=='ok')
                     failures.append({'task':task,'rc':rc if type(rc) is int else None,
-                                     'private_details':hidden,'known_codes':codes})
+                                     'private_details':hidden,'known_codes':codes,
+                                     'http_status':http_status,'health_json_ok':health_json_ok})
             print(json.dumps({'check':name,'exit_code':result.returncode,'failed_tasks':failures}),flush=True)
         if success:
             assert result.returncode == 0, f'{name}_failed: {work/(name+".log")}'
@@ -275,6 +281,19 @@ def main():
     finally:
         record['final_failed_units'] = subprocess.getoutput('systemctl --failed --no-legend --plain')
         run(['journalctl', '--no-pager', '-u', units[0], '-u', units[1]], 'service-journal')
+        # A fixed schema exposes startup categories without raw journal content.
+        import re, runpy
+        public_reasons=runpy.run_path(str(ROOT/'scripts/axiom_runtime.py'))['PUBLIC_FAILURE_REASONS']
+        journal=(work/'service-journal.log').read_text(errors='replace')
+        reasons=set()
+        for value in re.findall(r'\[reason=([a-z0-9_]+)\]',journal):
+            if value in public_reasons or value=='runtime_configuration_or_operation_failed' or re.fullmatch(r'runtime_os_error_[0-9]{1,4}',value):
+                reasons.add(value)
+        exceptions=sorted({kind for kind in ('PermissionError','FileNotFoundError','ModuleNotFoundError',
+            'ImportError','psycopg.OperationalError','psycopg.ProgrammingError') if re.search(re.escape(kind)+r':',journal)})
+        statuses=sorted({int(value) for value in re.findall(r'status=([0-9]{1,3})/[A-Z_]+',journal)})
+        print(json.dumps({'service_startup_reasons':sorted(reasons),'exception_categories':exceptions,
+                          'systemd_exit_statuses':statuses}),flush=True)
         # A stopped test IdP must not leave deceptively usable long-lived test services.
         run(['systemctl', 'disable', '--now', *units], 'stop-test-services', success=None)
         save()
