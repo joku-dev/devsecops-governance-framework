@@ -151,6 +151,13 @@ separaten nativen Installations-/API-/Worker-/Neustarttest. Dessen tatsächliche
 Ergebnisse bleiben quellstandsgebunden zu prüfen. Konfigurierte Jobs gelten
 nicht als bestanden. Paket-/Betriebsprotokoll-Uploads sind nicht eingerichtet.
 
+Am Stand `f0cda0fb` bestanden alle fünf bisherigen Runtime-/PostgreSQL-Jobs.
+Der neue vollständige Ubuntu-amd64-Installationsjob in `48018811034` scheiterte
+innerhalb der Installation. Der Test erhält eine Diagnose aus festen Feldern,
+damit die konkrete Aufgabe ohne Veröffentlichung privater Protokolle erkennbar
+ist. Dies behebt noch keinen unbekannten Installationsfehler; der erfolgreiche
+Betriebsnachweis bleibt offen.
+
 Update/Recovery, tatsächlicher Backup/Restore, reale Zielsysteme und das ganze
 Funktionsinventar bleiben offen. Bestehende persönliche VMs wurden nicht verändert.
 

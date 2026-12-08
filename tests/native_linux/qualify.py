@@ -83,6 +83,34 @@ def main():
                                     stderr=subprocess.STDOUT, timeout=1200, **kwargs)
         record['checks'][name] = {'exit_code': result.returncode, 'log': str(work/(name+'.log'))}
         save()
+        if success and result.returncode:
+            # Emit fixed-field diagnostics, never raw Ansible output/configuration.
+            # Task names must be literal names from this checked-in playbook.
+            import re
+            source=(ROOT/'infra/ansible/runtime.yml').read_text()
+            known={line.split('name: ',1)[1].strip() for line in source.splitlines() if 'name: ' in line and '{{' not in line}
+            task=None
+            failures=[]
+            for line in (work/(name+'.log')).read_text(errors='replace').splitlines():
+                match=re.match(r'TASK \[([^]]+)\]',line)
+                if match:
+                    task=match[1] if match[1] in known else None
+                if 'FAILED!' in line and task:
+                    try:
+                        details=json.loads(line.split('=>',1)[1])
+                    except (ValueError,IndexError):
+                        details={}
+                    rc=details.get('rc')
+                    hidden=bool(details.get('_ansible_no_log') or details.get('censored'))
+                    # The command may contain every assertion's source text;
+                    # classify only actual diagnostics, never the command itself.
+                    diagnostic='' if hidden else str(details.get('stderr',''))+'\n'+str(details.get('msg',''))
+                    codes=[code for code in ('systemd_credentials_unavailable','no_new_privileges_not_enforced',
+                        'private_tmp_not_enforced','protect_system_not_enforced','insufficient_capacity',
+                        'PermissionError','ModuleNotFoundError','AssertionError') if code in diagnostic]
+                    failures.append({'task':task,'rc':rc if type(rc) is int else None,
+                                     'private_details':hidden,'known_codes':codes})
+            print(json.dumps({'check':name,'exit_code':result.returncode,'failed_tasks':failures}),flush=True)
         if success:
             assert result.returncode == 0, f'{name}_failed: {work/(name+".log")}'
         elif success is False:
@@ -248,8 +276,10 @@ def main():
         record['final_failed_units'] = subprocess.getoutput('systemctl --failed --no-legend --plain')
         run(['journalctl', '--no-pager', '-u', units[0], '-u', units[1]], 'service-journal')
         # A stopped test IdP must not leave deceptively usable long-lived test services.
-        run(['systemctl', 'stop', *units], 'stop-test-services', success=None)
+        run(['systemctl', 'disable', '--now', *units], 'stop-test-services', success=None)
         save()
+        print(json.dumps({'qualification_status':record.get('status','failed'),
+            'checks':{name:value.get('exit_code',value.get('passed')) for name,value in record['checks'].items()}}),flush=True)
     print(json.dumps({'status': record['status'], 'evidence': str(args.output), 'work_root': str(work)}))
 
 
