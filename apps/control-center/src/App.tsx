@@ -132,7 +132,7 @@ export default function App() {
 
   return <Theme theme="g10"><div className="control-center">
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Zum Inhalt</a>
-    <Header aria-label="AXIOM Control Center" className="axiom-header"><HeaderName href="#repositories" prefix="">AXIOM<span className="header-divider" /><span className="header-product">Control Center</span></HeaderName><div className="header-status"><span className="snapshot-symbol" aria-hidden="true">◇</span>{runtimeMode ? 'Geschützte Runtime' : 'Gespeicherte öffentliche Ergebnisse'}</div></Header>
+    <Header aria-label="AXIOM Control Center" className="axiom-header"><HeaderName href="#repositories" prefix="">AXIOM<span className="header-divider" /><span className="header-product">Control Center · V2.1</span></HeaderName><div className="header-status"><span className="snapshot-symbol" aria-hidden="true">◇</span>{runtimeMode ? 'Geschützte Runtime' : 'Gespeicherte öffentliche Ergebnisse'}</div></Header>
     <main id="main-content" tabIndex={-1} className="app-main">
       <nav className="runtime-actions" aria-label="Arbeitsbereiche"><Button kind={runtimeMode ? 'ghost' : 'tertiary'} size="sm" onClick={() => { setRuntimeMode(false); navigate({ repositoryId: route.repositoryId, section: 'results', controlId: null }); }}>Öffentliche Ergebnisse</Button><Button kind={runtimeMode ? 'tertiary' : 'ghost'} size="sm" onClick={() => { setRuntimeMode(true); window.location.hash = 'runtime'; }}>Runtime und Aufträge</Button></nav>
       {runtimeMode ? <RuntimeView /> : <>

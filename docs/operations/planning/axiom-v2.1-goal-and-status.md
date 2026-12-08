@@ -1,0 +1,127 @@
+# AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
+
+Stand: 8. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
+Status: **aktiv, in Entwicklung; Gesamtziel und Betriebsabnahme offen**.
+
+## Verbindlicher Auftrag
+
+AXIOM V2.1 bis zur nachgewiesenen Fertigstellung auf dem gemeinsamen Branch
+`feat/axiom-v2.1` entwickeln. Die ausdrückliche Präzisierung vom 4. Dezember
+2026 bestimmt Architektur, Priorisierung und Abnahme. Die Bezeichnung V2.1
+wurde am 8. Dezember ausdrücklich beauftragt. Sie ersetzt die aktuelle
+Produkt-/Featurebezeichnung V2 für diese Fortsetzung; sie ist keine neue
+Baseline-Version oder veröffentlichte Produktfreigabe.
+
+Fachliche Gleichwertigkeit zu V1 bedeutet gleiche erforderliche Wirkung,
+Regeln, Entscheidungen und Fehlerbehandlung an den vereinbarten Schnittstellen.
+Gemeinsame Dienste und konsolidierte Abläufe dürfen mehrere alte Einstiegspunkte
+ersetzen. Historische Dateinamen, CLI-Struktur, interne Reihenfolge und
+Darstellungsbytes sind nur verbindlich, wenn ein konkreter Nutzungs-, Sicherheits-,
+Integritäts- oder Schnittstellenvertrag davon abhängt. Bekannte Funktionsfehler
+bleiben zu beheben; historische Nachweise werden nicht nachträglich umetikettiert.
+
+## Architektur und Funktionsumfang
+
+- Ein modularer, anbieterneutraler Kern trägt Fachlogik, Governance-Regeln,
+  normalisierte Modelle, Evidenzprüfung und fachliche Abläufe.
+- Git-Transport und SCM-Plattformoperationen haben unterscheidbare Verträge.
+  Adapter kapseln Plattform-APIs, Authentisierung, Repository- und Reviewoperationen.
+- CI/CD-Adapter kapseln Ereignisse, Pipeline-/Jobkontext sowie benötigte Lauf-,
+  Ergebnis- und Artefaktschnittstellen. SCM- und CI-Anbieter können verschieden sein.
+- Adapterfähigkeiten sind explizit und funktional an den Kern angeschlossen.
+  Ein weiteres Backend muss ohne Anbieterzweige in der Fachlogik ergänzbar sein.
+  Eine leere Adapterklasse oder ein synthetischer Test ersetzt keine reale Abnahme.
+- Formatunabhängiger Source Intake bewahrt Quellenidentität, Version, Herkunft,
+  Originalbytes, Fundstellen und Quellenentscheidungen. Dokumentenimport bleibt
+  erhalten. Ein produktiver OSCAL-Importer und die Ablösung bestehender Quellen
+  sind gesonderte Folgeaufträge; DSCB-Kennungen und Entscheidungen bleiben erhalten.
+
+Die Inventare mit **22 Funktionsbereichen, 135 Einstiegspunkten, 37 CI-Definitionen
+und 16 Betriebsabläufen** bleiben vollständige Such- und Zuordnungsgrundlage.
+Jeder Gegenstand benötigt eine nachvollziehbare Zuordnung zu gemeinsamem Dienst,
+Adapter und fachlichem Positiv-/Negativnachweis. Die Anzahl begründet keine Pflicht
+zu entsprechend vielen getrennten Ersatzkommandos. Die vorhandenen 1.159
+Originaltestfälle, eingefrorenen V1-/Consumer-Referenzen und historischen Ergebnisse
+bleiben nutzbar. Auswahl und Ergänzung der Prüfungen folgen Vertrag und Risiko.
+
+Die [Funktions-/Adapter-/Abnahmematrix](axiom-v2-functional-architecture-acceptance.md)
+führt die 22 Bereiche und ihre Lücken. Die
+[Runtime-Implementierung](axiom-v2-runtime-implementation.md) und der
+[Plattformleitfaden](../guides/axiom-v2-runtime-platforms.md) beschreiben den
+vorhandenen gemeinsamen Kern und die Betriebsgrenzen.
+
+## Ein gemeinsamer Entwicklungsstand
+
+| Gegenstand | Verbindliche Einordnung |
+| --- | --- |
+| Aktiver Integrationsbranch | `feat/axiom-v2.1` |
+| Dauerhaftes Arbeitsverzeichnis | `/Users/joku/DevSpace/axiom-v2.1` |
+| Produkt-/Featurebezeichnung | AXIOM V2.1; Paketversion `2.1.0-dev.0`, unveröffentlichter Entwicklungsstand |
+| Exakter lokaler Quellstand | `git rev-parse HEAD`; offene Änderungen zusätzlich mit `git status --short` prüfen |
+| Ausgangspunkt Runtime | `f421cb1f519fefbed869e9c91397ed57a436d082` |
+| Enthaltener Adapterstand | `c103a2743d9ae90d70e576e67f432d0f317eedc1`, aus PR #449 einschließlich seiner Vorgänger |
+| Eingebundene main-Historie | `7bddab2681723ba9762700fc8fd08db07e5bb286`; dieser Merge ändert den Adapter-Quellbaum nicht |
+| OIDC und internes HTTPS | PR #447, Stand `baccb752bb537bb0f00f62f33c36605423a749fe`; Integration in V2.1 noch offen |
+| PR-Ziel | Ein fortgeführter Integrations-PR von `feat/axiom-v2.1` nach `main`; Link nach Anlage in dessen Branchansicht sichtbar |
+| Bisheriger Maintainer-Checkout | Bleibt auf `feat/axiom-v2-runtime`; enthält unveränderte lokale Nutzerarbeit, unter anderem Backup-Arbeit |
+| Frühere V2-Branches und PRs | Historische Referenzen oder gezielte Funktionslieferanten; keine zusätzliche aktive V2.1-Entwicklungslinie |
+
+Alle weiteren zum Goal gehörenden Änderungen werden auf diesem Branch konsolidiert.
+PR-Titel, aktuelle Produkttexte und Featurebeschreibungen verwenden V2.1.
+Technische API-/Schema-/Signaturversionen und historische Pfade werden nur bei
+inhaltlichem Vertragsbedarf geändert. Die bestehenden Baselines `l1-baseline-v1.1.3`
+und `architecture-baseline-l1-v0.1.0` erhalten durch die Produktkennung keine neue Version.
+
+## Arbeitspakete und Abnahme
+
+| Paket | Erforderliches Ergebnis | Aktueller Stand |
+| --- | --- | --- |
+| V2.1-01 Integration und Orientierung | Ein Branch, verbindliches Goal, sichtbare Kennung, zentrale Statusführung und reviewbarer PR | Einrichtung läuft; Runtime und CI-Beobachtung enthalten, Identität/HTTPS noch zu integrieren |
+| V2.1-02 CI und Evidenz | Begrenzter Job-/Artefaktabruf, korrekte Subjektbindung und gemeinsame Evidenzprüfung | Laufbeobachtung für GitHub/GitLab vorhanden; Job-/Artefaktabruf offen |
+| V2.1-03 Fachliche Bewertung | Vollständige benötigte DevSecOps-/Architekturbewertung über gemeinsame Services | Begrenzter portabler L1-Pfad vorhanden; vollständige Integration und Vergleichsnachweise offen |
+| V2.1-04 Quellen und Review | Dokumentenimport, Quellenänderung, Delta und menschlicher Review durchgängig verbunden | Importadapter vorhanden; Textimport und integrierter Quellen-/Reviewablauf offen |
+| V2.1-05 Governance-Abläufe | Vollständige benötigte Lineage-, Ergebnis-, Trust-, Replay- und Finding-/Maßnahmenabläufe | Bestehende Werkzeuge erhalten; gemeinsame Integration und Abnahme offen |
+| V2.1-06 Betrieb und Sicherheit | Signierte isolierte Mac-/Linux-Installation, Update, Migration, Backup/Restore, Wiederanlauf und erforderliche Transport-/Identitätssicherheit | Runtime-/Paketbausteine vorhanden; endgültige Betriebsabnahme offen |
+| V2.1-07 Reale Adapterziele | Benötigte SCM-/CI-/IdP-Kombinationen mit konkreten Versionen und tatsächlichem Zugriff qualifiziert | Vertrags-/synthetische Nachweise vorhanden; reale Zielabnahme offen |
+| V2.1-08 Gesamtlieferung | Inventar vollständig zugeordnet, fachliche Nachweise, aktuelle Pflichtvalidierung und revisiongebundene Reviews; Integrations-PR nach main | Offen; kein Gesamtabschluss, keine pauschale Fertigstellungsquote |
+
+Ein vollständiger Pilotablauf vom Quellenimport bis zum sichtbaren Ergebnis ist
+ein Zwischenziel. Er ersetzt die Abnahme aller vereinbarten Fähigkeiten nicht.
+Vorhandene Liefer-, Kapazitäts-, Migrations- und Sicherheitsanforderungen bleiben
+anhand ihres Bezugs zum funktionalen Ziel zu prüfen und nachzuweisen. Reale
+Zugangs- oder Freigabeblocker werden je Kriterium mit fehlender Voraussetzung,
+erledigtem unabhängigem Umfang und kleinstem nächsten Schritt ausgewiesen.
+Ein Blocker erfüllt das betreffende Kriterium nicht.
+
+## Nachweisgrenzen und nächste Schritte
+
+Die bisherige Evidenz gehört zum jeweiligen Quellstand: `c103a274` bestand die
+1.159 Basistests (6 Skips) und neun gehostete Workflows. Runtime (153 Fälle,
+1 PostgreSQL-Skip), API (39 Fälle), Frontend (18 Fälle) und das frisch entpackte
+Mac-Testpaket wurden beim ausführbaren Vorgänger `8f72bea8` geprüft; `c103a274`
+ändert dazu nur GCR-Bezeichnung und Dokumentationslink. Das Paket nutzt einen
+Testsignaturschlüssel. Diese Nachweise sind keine Abnahme neuer V2.1-Änderungen,
+einer realen Anbieteranbindung oder des gesamten Produkts.
+
+1. V2.1-Einrichtung aktuell validieren, signiert committen, pushen und als
+   gemeinsamen Draft-Integrations-PR nach main bereitstellen.
+2. OIDC/HTTPS und Runtime zusammenführen; Sitzungs-, Berechtigungs-,
+   Abmelde- und Fehlergrenzen im kombinierten Stand prüfen.
+3. V2.1-02 bis V2.1-07 in kohärenten Schritten implementieren und qualifizieren.
+4. Jede akzeptierte Änderung mit Quellstand, Prüfumfang und offenen Grenzen
+   festhalten; aktuelle Branch-/PR-Zuordnung an dieser Stelle fortführen.
+5. V2.1-08 vollständig nachweisen und die erforderliche menschliche Abnahme
+   getrennt einholen. Ein Merge oder ein bestandener Teiltest beendet das Goal nicht.
+
+## Geschützte Grenzen
+
+Die 24 fingerprintgebundenen Pilotdateien, veröffentlichte Pakete/Tags,
+historische Signaturen, Ergebnisse und Quellenentscheidungen bleiben erhalten.
+Anbieterstatus erteilt keine Governance-, Trust-, Release- oder Blocking-Autorität.
+Neue Consumer bleiben report-only. Reale Dienste und bestehende Installationen
+werden nicht zur Testumgebung umfunktioniert. Prüfprotokolle und private
+Reviewpakete liegen außerhalb des Checkouts; sie ersetzen keine menschliche Freigabe.
+
+Dieser Auftrag erlaubt die autonome Entwicklung, Validierung und Lieferung
+reviewbarer Branchänderungen. Produktive Aktivierung, neue Durchsetzung und
+abschließende menschliche Abnahme behalten ihre gesonderten Entscheidungen.

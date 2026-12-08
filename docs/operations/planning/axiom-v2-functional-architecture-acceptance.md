@@ -1,4 +1,8 @@
-# AXIOM V2: functional architecture and acceptance
+# AXIOM V2.1: functional architecture and acceptance
+
+The [V2.1 Goal and current status](axiom-v2.1-goal-and-status.md) is the central
+continuation entrypoint from 8 December 2026. The 4 December functional criteria
+below remain binding; historical V2 evidence is retained with its original scope.
 
 Technical continuation of `AXIOM-V2-FUNCTIONAL-PARITY-001`, consolidated on
 7 December 2026 against runtime foundation `f421cb1f`. The maintainer's

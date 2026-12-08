@@ -1,4 +1,7 @@
-# AXIOM V2 runtime implementation boundary
+# AXIOM V2.1 runtime implementation boundary
+
+Current continuation: [AXIOM V2.1 Goal and status](axiom-v2.1-goal-and-status.md).
+The retained technical V2 names below identify historical implementation origins.
 
 The [functional architecture and acceptance plan](axiom-v2-functional-architecture-acceptance.md)
 consolidates the maintainer's 4 December clarification, the 22 capability areas,

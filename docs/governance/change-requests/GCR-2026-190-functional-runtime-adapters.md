@@ -64,3 +64,16 @@ correction; failed qualification evidence is retained separately.
 Protected pilot fingerprints, source decisions, historical results and released
 baselines are unchanged. Existing uncommitted backup work and user deletions in
 the maintainer checkout are outside this isolated branch.
+
+## V2.1 continuation — 8 December 2026
+
+The maintainer explicitly requested one continued integration branch and the
+product/feature identifier **AXIOM V2.1**. The
+[central Goal and status](../../operations/planning/axiom-v2.1-goal-and-status.md)
+records `AXIOM-V2.1-FUNCTIONAL-PARITY-001`, the controlling 4 December criteria,
+source/branch/PR disposition and remaining work. It is implementation/planning
+documentation, not a normative source or new released baseline. Current UI,
+CLI help and application development metadata use V2.1 / `2.1.0-dev.0`.
+Existing protocol versions, historical evidence and packages retain their
+identities. Full validation and focused API/frontend/documentation checks are
+required for this continuation; old passing receipts do not validate new bytes.

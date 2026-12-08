@@ -1,4 +1,4 @@
-# AXIOM V2 on macOS and Linux
+# AXIOM V2.1 on macOS and Linux
 
 The candidate runtime uses the same Python modules and signed package format on
 macOS and Linux. API and worker have separate entrypoints and share durable

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the same AXIOM runtime natively on macOS and Linux."""
+"""Run the AXIOM V2.1 development runtime natively on macOS and Linux."""
 from __future__ import annotations
 
 import argparse
