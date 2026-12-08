@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
+import type { SessionScope } from './session.ts';
 import { fileBase64, RuntimeApiError, runtimeApi } from './runtime-api.ts';
 import { jobStateLabel, repositoryIdentity, runtimeJobLabels } from './runtime-types.ts';
 import type { ProposalReview, RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession } from './runtime-types.ts';
@@ -63,7 +64,7 @@ function ProposalPlanReview({ job, session, canReview, busy, onApprove }: {
   </section>;
 }
 
-export function RuntimeView() {
+export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: () => void } = {}) {
   const [session, setSession] = useState<RuntimeSession | null>(null);
   const [repositories, setRepositories] = useState<RuntimeRepository[]>([]);
   const [selected, setSelected] = useState('');
@@ -92,8 +93,8 @@ export function RuntimeView() {
     setLoading(true); setError('');
     runtimeApi.session().then(async value => {
       const data = await runtimeApi.repositories();
-      if (active) { setSession(value); setRepositories(data.repositories); setSelected(previous => previous || repositoryIdentity(data.repositories[0] || {})); }
-    }).catch(reason => { if (active) { setError(message(reason)); setSession(null); } }).finally(() => { if (active) setLoading(false); });
+      if (active && (!scope || scope.isCurrent())) { setSession(value); setRepositories(data.repositories); setSelected(previous => previous || repositoryIdentity(data.repositories[0] || {})); }
+    }).catch(reason => { if (active && (!scope || scope.isCurrent())) { if (reason instanceof RuntimeApiError && reason.status === 401) scope?.unauthorized(); setError(message(reason)); setSession(null); } }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [refresh]);
 
@@ -102,8 +103,8 @@ export function RuntimeView() {
     let active = true;
     setJobs([]); setEvidence([]); setEvents(null);
     const load = () => Promise.all([runtimeApi.jobs(selected), runtimeApi.evidence(selected)]).then(([j, e]) => {
-      if (active) { setJobs(j.jobs); setEvidence(e.evidence); }
-    }).catch(reason => { if (active) setError(message(reason)); });
+      if (active && (!scope || scope.isCurrent())) { setJobs(j.jobs); setEvidence(e.evidence); }
+    }).catch(reason => { if (active && (!scope || scope.isCurrent())) { if (reason instanceof RuntimeApiError && reason.status === 401) scope?.unauthorized(); setError(message(reason)); } });
     void load();
     const timer = window.setInterval(() => { void load(); }, 4000);
     return () => { active = false; window.clearInterval(timer); };
@@ -125,6 +126,7 @@ export function RuntimeView() {
       const signature = JSON.stringify({ kind, repository: selected, payload });
       if (requestKey.current.signature !== signature) requestKey.current = { signature, key: crypto.randomUUID() };
       const response = await runtimeApi.submit(kind, selected, payload, session.csrf, requestKey.current.key);
+      if (scope && !scope.isCurrent()) return;
       setJobs(previous => [response.job, ...previous.filter(job => job.id !== response.job.id)]);
       setRefresh(value => value + 1);
     } catch (reason) { setError(message(reason)); }
@@ -139,7 +141,7 @@ export function RuntimeView() {
 
   return <section className="runtime-workspace" aria-labelledby="runtime-title">
     <div className="section-heading"><div><span className="eyebrow">Geschützter Runtime-Zugriff</span><h2 id="runtime-title">Aufträge und Evidenz</h2></div>
-      {session && <Button kind="ghost" onClick={() => action(async () => { await runtimeApi.logout(session.csrf); setSession(null); })}>Abmelden</Button>}</div>
+      {session && <Button kind="ghost" onClick={() => logout ? logout() : action(async () => { await runtimeApi.logout(session.csrf); setSession(null); })}>Abmelden</Button>}</div>
     <p>Aufträge werden serverseitig ausgeführt und mit ihren tatsächlichen Zuständen angezeigt. Ein abgeschlossener Auftrag ist keine Governance- oder Produktionsfreigabe.</p>
     {loading && <p role="status">Runtime wird geprüft …</p>}
     {error && <InlineNotification kind="warning" title="Vorgang nicht bestätigt" subtitle={error} hideCloseButton />}

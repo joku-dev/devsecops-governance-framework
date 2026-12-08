@@ -131,35 +131,63 @@ def create_runtime(config):
     return RuntimeApplication(jobs, evidence, opa=config.get('opa'), providers=registry, ci=ci_registry, authorize=authorize)
 
 
-def create_api(config, application):
+def create_api(config, application, *, oidc_transport_factory=None):
     from axiom_control_center.app import create_app
     from axiom_control_center.runtime_api import create_runtime_api
     from axiom_control_center.runtime_auth import AccessPolicy, JwtAccessVerifier
     oidc = config['oidc']
+    identity_profile = {field: json.loads(json.dumps(oidc.get(field)))
+                        for field in ('issuer', 'audience', 'jwks_url', 'browser')}
     class CurrentPolicy:
         def principal(self, claims, issuer):
             from axiom_control_center.runtime_auth import AuthenticationError
             current = load_config(config['_config_path']) if config.get('_config_path') else config
             if (current['oidc']['issuer'] != issuer or
-                    any(current['oidc'][field] != oidc[field] for field in ('issuer', 'audience', 'jwks_url'))):
+                    any(current['oidc'].get(field) != value for field, value in identity_profile.items())):
                 raise AuthenticationError('identity_configuration_changed')
             return configured_policy(current).principal(claims, issuer)
     policy = CurrentPolicy()
+    def check_identity_profile(session):
+        from fastapi import HTTPException
+        from axiom_control_center.runtime_auth import AuthenticationError
+        try:
+            policy.principal({'sub': session.subject}, session.issuer)
+        except AuthenticationError:
+            raise HTTPException(401, detail={'code': 'identity_configuration_changed'}) from None
+        except (ValueError, OSError):
+            raise HTTPException(503, detail={'code': 'identity_configuration_unavailable'}) from None
     verifier = JwtAccessVerifier(issuer=oidc['issuer'], audience=oidc['audience'],
                                  jwks_url=oidc['jwks_url'], policy=policy)
+    from axiom_control_center.auth import Identity
+    from axiom_control_center.auth_config import AuthSettings, AuthorizationPolicy
+    identity = Identity(AuthSettings.public())
     browser = None
     if 'browser' in oidc:
-        from axiom_control_center.runtime_auth import EncryptedBrowserSessions, OidcBrowser
+        from axiom_control_center.runtime_auth import EncryptedBrowserSessions, canonical_origin
+        from axiom_control_center.shared_identity import DurableIdentityStore, SharedIdentityBrowser
         settings = oidc['browser']
+        origin = canonical_origin(settings['redirect_uri'])
+        if settings['redirect_uri'] != origin + '/api/v1/auth/callback':
+            raise ValueError('shared_identity_callback_migration_required')
+        policy_data = settings.get('snapshot_policy', {'version': 1, 'grants': []})
+        auth = AuthSettings(mode='oidc', public_origin=origin, issuer=oidc['issuer'],
+                            client_id=settings['client_id'], client_secret=settings['client_secret'],
+                            policy=AuthorizationPolicy.model_validate(policy_data),
+                            ca_file=settings.get('ca_file'),
+                            pinned_endpoints=(('authorization_endpoint', settings['authorization_endpoint']),
+                                              ('token_endpoint', settings['token_endpoint']),
+                                              ('jwks_uri', oidc['jwks_url'])),
+                            allowed_endpoint_origins=tuple(settings.get('allowed_endpoint_origins', ())))
         sessions = EncryptedBrowserSessions(application.jobs.store, base64.b64decode(settings['session_key_base64'], validate=True))
-        browser = OidcBrowser(verifier=verifier, sessions=sessions,
-                              **{name: settings[name] for name in ('authorization_endpoint', 'token_endpoint',
-                                  'client_id', 'client_secret', 'redirect_uri')})
+        identity = Identity(auth, transport_factory=oidc_transport_factory,
+                            store=DurableIdentityStore(sessions, profile=identity_profile), session_guard=check_identity_profile)
+        browser = SharedIdentityBrowser(identity, policy)
     router = create_runtime_api(application.jobs, verifier, application=application, browser=browser,
                                 capabilities={'platform': os.uname().sysname,
                                               'mutation_adapter': bool(config.get('integrations')),
                                               'ci_observation_adapter': bool(config.get('ci_integrations'))})
-    app = create_app(runtime=router)
+    app = create_app(identity=identity, runtime=router, runtime_browser_enabled=browser is not None,
+                     runtime_session_cookie=browser.cookie_name if browser else None)
     if config.get('web_root'):
         from fastapi.staticfiles import StaticFiles
         selected = Path(config['web_root'])

@@ -61,8 +61,8 @@ vorhandenen gemeinsamen Kern und die Betriebsgrenzen.
 | Ausgangspunkt Runtime | `f421cb1f519fefbed869e9c91397ed57a436d082` |
 | Enthaltener Adapterstand | `c103a2743d9ae90d70e576e67f432d0f317eedc1`, aus PR #449 einschließlich seiner Vorgänger |
 | Eingebundene main-Historie | `7bddab2681723ba9762700fc8fd08db07e5bb286`; dieser Merge ändert den Adapter-Quellbaum nicht |
-| OIDC und internes HTTPS | PR #447, Stand `baccb752bb537bb0f00f62f33c36605423a749fe`; Integration in V2.1 noch offen |
-| PR-Ziel | Ein fortgeführter Integrations-PR von `feat/axiom-v2.1` nach `main`; Link nach Anlage in dessen Branchansicht sichtbar |
+| OIDC und internes HTTPS | PR #447, Stand `baccb752bb537bb0f00f62f33c36605423a749fe`; auf diesem Branch integriert; gemeinsame Browser-/Rollen-/Sitzungsprüfung vorhanden, reale Zielabnahme offen |
+| PR-Ziel | [#450](https://github.com/joku-dev/devsecops-governance-framework/pull/450), Draft von `feat/axiom-v2.1` nach `main` |
 | Bisheriger Maintainer-Checkout | Bleibt auf `feat/axiom-v2-runtime`; enthält unveränderte lokale Nutzerarbeit, unter anderem Backup-Arbeit |
 | Frühere V2-Branches und PRs | Historische Referenzen oder gezielte Funktionslieferanten; keine zusätzliche aktive V2.1-Entwicklungslinie |
 
@@ -76,7 +76,7 @@ und `architecture-baseline-l1-v0.1.0` erhalten durch die Produktkennung keine ne
 
 | Paket | Erforderliches Ergebnis | Aktueller Stand |
 | --- | --- | --- |
-| V2.1-01 Integration und Orientierung | Ein Branch, verbindliches Goal, sichtbare Kennung, zentrale Statusführung und reviewbarer PR | Einrichtung läuft; Runtime und CI-Beobachtung enthalten, Identität/HTTPS noch zu integrieren |
+| V2.1-01 Integration und Orientierung | Ein Branch, verbindliches Goal, sichtbare Kennung, zentrale Statusführung und reviewbarer PR | Branch, Goal und PR #450 eingerichtet; Runtime, CI-Beobachtung und OIDC/HTTPS zusammengeführt, gemeinsame Sitzung implementiert; reale Zielabnahme offen |
 | V2.1-02 CI und Evidenz | Begrenzter Job-/Artefaktabruf, korrekte Subjektbindung und gemeinsame Evidenzprüfung | Laufbeobachtung für GitHub/GitLab vorhanden; Job-/Artefaktabruf offen |
 | V2.1-03 Fachliche Bewertung | Vollständige benötigte DevSecOps-/Architekturbewertung über gemeinsame Services | Begrenzter portabler L1-Pfad vorhanden; vollständige Integration und Vergleichsnachweise offen |
 | V2.1-04 Quellen und Review | Dokumentenimport, Quellenänderung, Delta und menschlicher Review durchgängig verbunden | Importadapter vorhanden; Textimport und integrierter Quellen-/Reviewablauf offen |
@@ -103,15 +103,28 @@ Mac-Testpaket wurden beim ausführbaren Vorgänger `8f72bea8` geprüft; `c103a27
 Testsignaturschlüssel. Diese Nachweise sind keine Abnahme neuer V2.1-Änderungen,
 einer realen Anbieteranbindung oder des gesamten Produkts.
 
-1. V2.1-Einrichtung aktuell validieren, signiert committen, pushen und als
-   gemeinsamen Draft-Integrations-PR nach main bereitstellen.
-2. OIDC/HTTPS und Runtime zusammenführen; Sitzungs-, Berechtigungs-,
-   Abmelde- und Fehlergrenzen im kombinierten Stand prüfen.
+1. Den gemeinsamen V2.1-Stand mit OIDC/HTTPS aktuell validieren, signiert
+   committen und auf demselben Branch in Draft-PR #450 fortführen.
+2. Gemeinsame Sitzung und tatsächliche Runtime-Arbeit sind in signierten
+   Test-IdP-/HTTPS-Browserabläufen geprüft; installierte Pakete und reale
+   Zielkombinationen bleiben jeweils anhand eigener Nachweise abzunehmen.
 3. V2.1-02 bis V2.1-07 in kohärenten Schritten implementieren und qualifizieren.
 4. Jede akzeptierte Änderung mit Quellstand, Prüfumfang und offenen Grenzen
    festhalten; aktuelle Branch-/PR-Zuordnung an dieser Stelle fortführen.
 5. V2.1-08 vollständig nachweisen und die erforderliche menschliche Abnahme
    getrennt einholen. Ein Merge oder ein bestandener Teiltest beendet das Goal nicht.
+
+## Integrierte Identität
+
+Die gemeinsame OIDC-Sitzung verbindet gespeicherte Ergebnisse und Runtime.
+Snapshot-Leserollen und konfigurierte Runtime-Rollen bleiben getrennt. Native
+Sitzungen/Anmeldevorgänge sind verschlüsselt, begrenzt und dauerhaft; die bisherige
+Snapshot-Compose-Variante behält ihren expliziten Einzelprozessbetrieb. Callback-
+Migration und unabhängige Snapshot-Policy sind im
+[Plattformleitfaden](../guides/axiom-v2-runtime-platforms.md) dokumentiert.
+[GCR-2026-191](../../governance/change-requests/GCR-2026-191-v2.1-shared-identity.md)
+beschreibt die Integrations- und Abnahmegrenzen. Ein Test-IdP oder eine lokale
+HTTPS-Prüfung ist keine reale Unternehmens-IdP- oder Betriebsfreigabe.
 
 ## Geschützte Grenzen
 

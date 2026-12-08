@@ -428,33 +428,28 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
             failure(exc)
 
     @router.get("/auth/login")
-    def login():
+    async def login(request: Request):
         if browser is None:
             raise HTTPException(503, detail={"code": "browser_login_unavailable"})
-        return browser.begin()
+        return await browser.start_login(request)
 
     @router.get("/auth/callback")
-    def callback(request: Request, code: str = "", state: str = ""):
+    async def callback(request: Request):
         if browser is None:
             raise HTTPException(503, detail={"code": "browser_login_unavailable"})
         try:
-            return browser.callback(code=code, state=state, cookie=request.cookies.get(LOGIN_COOKIE))
+            return await browser.finish_login(request)
         except AuthenticationError as exc:
             failure(exc)
 
     @router.post("/auth/logout")
-    def logout(request: Request):
+    async def logout(request: Request):
         if browser is None:
             raise HTTPException(503, detail={"code": "browser_login_unavailable"})
         try:
-            _, row = browser.session(request)
-            browser.check_csrf(request, row)
-            browser.sessions.delete(request.cookies[SESSION_COOKIE])
+            return await browser.end_session(request)
         except AuthenticationError as exc:
             failure(exc)
-        response = Response(status_code=204, headers={"Cache-Control": "no-store"})
-        response.delete_cookie(SESSION_COOKIE, secure=True, httponly=True, samesite="lax", path="/")
-        return response
 
     for route in router.routes:
         if route.path in (PREFIX + "/health", PREFIX + "/auth/login", PREFIX + "/auth/callback"):
@@ -467,14 +462,14 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
     return router
 
 
-def document_runtime_auth(app):
+def document_runtime_auth(app, *, session_cookie=None):
     """Add transport security definitions only to an explicitly enabled runtime."""
     previous_openapi = app.openapi
     def openapi():
         schema = previous_openapi()
         schema.setdefault("components", {}).setdefault("securitySchemes", {}).update({
             "RuntimeAccessToken": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT access token (at+jwt)"},
-            "RuntimeSession": {"type": "apiKey", "in": "cookie", "name": SESSION_COOKIE},
+            "RuntimeSession": {"type": "apiKey", "in": "cookie", "name": session_cookie or SESSION_COOKIE},
             "RuntimeCSRF": {"type": "apiKey", "in": "header", "name": "X-AXIOM-CSRF"},
         })
         return schema

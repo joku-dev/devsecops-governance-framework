@@ -1,4 +1,4 @@
-# AXIOM Control Center: first read-only pilot
+# AXIOM Control Center: read-only pilot
 
 ## What this increment provides
 
@@ -11,12 +11,16 @@ Measured L1 controls and their matching assurance are a separate view. Source
 timestamps are historical; API load time does not refresh them. The first slice
 does not include the consolidated staging overlay.
 
-This is the `public_snapshot` pilot. It has no persistent audit writes, provider
-calls, live-event subscription, enterprise identity or protected-data access.
-The default exposure is loopback. Do not use this profile to serve private
-Workbench state or enterprise audit data. A protected shared deployment requires
-the identity, authorization and HTTPS work described in the
-[development plan](../planning/AXIOM_Control_Center_Codex_Handover_v0_1.md).
+The data contract remains `public_snapshot`: selected public historical records,
+without persistent audit writes, live activity or private Workbench/audit data.
+Access has two explicit profiles: local anonymous `public`, and `oidc` with login
+and server-side repository read grants. The default Compose exposure is loopback.
+This page describes public mode; see the [identity guide](control-center-identity.md)
+for protected configuration, HTTPS requirements and remaining enterprise acceptance.
+The optional [internal HTTPS profile](control-center-internal-https.md) packages
+the TLS ingress and local CA for an internal installation without an existing proxy.
+The [development plan](../planning/AXIOM_Control_Center_Codex_Handover_v0_1.md)
+retains the broader audit and dynamic-operation roadmap.
 
 ## Local Docker start
 
@@ -52,8 +56,8 @@ docker compose -f deploy/control-center/compose.yaml down
 The initial images contain an explicit allowlist of application code, schemas and
 public data. They do not include the complete Git checkout or local Workbench
 state. The images and services use non-root users, read-only filesystems and
-temporary writable storage. These controls do not substitute for the future
-enterprise access boundary.
+temporary writable storage. The base Compose file explicitly sets
+`AXIOM_AUTH_MODE=public`; the separate OIDC overlay selects protected access.
 
 The data is fixed at image build time. To use a newer accepted snapshot, update
 the source checkout intentionally and rebuild the API image. Restarting the
@@ -70,7 +74,9 @@ It does not claim that the image's data is the latest remote state.
 
 The dedicated `Control Center` GitHub workflow installs the locked application
 dependencies, runs focused tests, builds the frontend and runs the Compose images
-on an isolated CI runner. Read the actual workflow result for the exact commit;
+on an isolated CI runner. It also exercises the HTTPS login journey in Chromium
+with an ephemeral test provider, plus anonymous denial and callback-log redaction
+in the protected container profile. Read the actual workflow result for the exact commit;
 the existence of the workflow is not evidence that it passed.
 
 If the local development host lacks Docker, native API/browser checks can still
@@ -93,7 +99,7 @@ services/control-center-api/.venv/bin/python -m pip install --require-hashes -r 
 Start the API from the repository root:
 
 ```bash
-PYTHONPATH=services/control-center-api services/control-center-api/.venv/bin/python -m uvicorn axiom_control_center.app:create_app --factory --host 127.0.0.1 --port 8767
+AXIOM_AUTH_MODE=public PYTHONPATH=services/control-center-api services/control-center-api/.venv/bin/python -m uvicorn axiom_control_center.app:create_app --factory --host 127.0.0.1 --port 8767 --workers 1 --no-proxy-headers --no-access-log
 ```
 
 In a second terminal:
@@ -109,8 +115,12 @@ server is not a production webserver.
 `AXIOM_DATA_ROOT` can select a compatible local public-data bundle for the API.
 The API implementation and its imported AXIOM library code still require their
 expected schema layout. There is no HTTP parameter for arbitrary filesystem paths
-or remote URLs. A bundle path must not be used to expand this pilot into private
-data service without the later authorization work.
+or remote URLs. Selecting a path does not approve a private data source; this
+increment's data contract and images still contain only the selected public records.
+
+The API requires an explicit access mode. Native starts without `AXIOM_AUTH_MODE`
+fail rather than assuming public access. Clear protected-profile settings when
+starting an intentionally public local instance.
 
 ## API contract
 
@@ -118,11 +128,13 @@ data service without the later authorization work.
 | --- | --- |
 | `GET /api/v1/health` | Readiness for the loaded public snapshot. |
 | `GET /api/v1/openapi.json` | Machine-readable application contract. |
+| `GET /api/v1/auth/session` | Explicit public/OIDC mode and application session state. |
 | `GET /api/v1/repositories` | Repository summaries with separate official and measured results. |
 | `GET /api/v1/repositories/{owner}/{name}` | Selected repository and measured controls. |
 | `GET /api/v1/repositories/{owner}/{name}/controls/{control_id}` | Selected stored control, matching assurance and bound evidence metadata. |
 
-There is no write endpoint. Unknown repository/control identifiers return a
+There is no governance or audit write endpoint. OIDC mode adds login/callback and
+session logout routes described in the identity guide. Unknown repository/control identifiers return a
 not-found response; invalid source data must remain an explicit unavailable/error
 state rather than being converted into empty successful results. The OpenAPI JSON
 is local; no external Swagger/ReDoc assets are required.
@@ -136,10 +148,11 @@ AXIOM_TEST_PYTHON="$PWD/services/control-center-api/.venv/bin/python" npm --pref
 npm --prefix apps/control-center run build
 ```
 
-The integration check starts its own temporary loopback API and exercises React
+The integration check starts its own explicit-public temporary loopback API and exercises React
 DOM interactions against real repository data. It uses jsdom and does not verify
-browser layout or visual accessibility. Browser and container execution remain
-separate checks.
+browser layout or visual accessibility. Separate DOM tests cover session expiry,
+logout errors and delayed-response clearing. Browser and container execution
+remain separate checks; the identity guide includes the Chromium command.
 
 Run the repository's required pinned validation for the intended change:
 
@@ -155,14 +168,15 @@ appear current.
 
 ## Next increments
 
-1. Add enterprise identity and repository-/object-level authorization before any
-   protected shared data is connected.
+1. Accept the implemented OIDC/repository-authorization profile with an actual
+   enterprise IdP, HTTPS ingress and reviewed data selection before protected shared use.
 2. Add persistent audit scope, reviewer assessments, findings, actions and stable
    audit snapshots with PostgreSQL, migration and recovery procedures.
 3. Connect actual runtime observations and then server-sent updates; keep observed
    activity separate from official accepted results.
 4. Integrate additional Dashboard areas through the same explicit data boundary.
 
-See the [ADR](../planning/control-center-foundation-adr.md),
+See the [foundation ADR](../planning/control-center-foundation-adr.md),
+[identity ADR](../planning/control-center-identity-adr.md),
 [source inventory](../planning/control-center-source-inventory.md) and
 [handover](../planning/AXIOM_Control_Center_Codex_Handover_v0_1.md).

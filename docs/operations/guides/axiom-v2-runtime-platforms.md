@@ -188,6 +188,53 @@ Browser login additionally needs the configured browser endpoints, client
 credentials, redirect URI and a separate session-encryption key. Keep private
 configuration and keys outside packages; back them up separately from data.
 
+## One browser identity for V2.1 workspaces
+
+Native `create_api` with `oidc.browser` composes one OIDC login for saved results
+and runtime work. Configure the client callback as
+`https://<control-center-origin>/api/v1/auth/callback`. Updating an old
+`/api/runtime/v1/auth/callback` registration is an explicit migration; the old
+configuration is rejected at startup. Existing old cookies are not promoted to
+new sessions. Retain the session-encryption key across restarts.
+
+The `oidc.browser` configuration retains `client_id`, `client_secret`,
+`authorization_endpoint`, `token_endpoint`, `redirect_uri` and
+`session_key_base64`. Verified discovery must match those configured endpoints
+and `oidc.jwks_url`. Optional `ca_file` adds an operator-provided trusted CA;
+verification is never disabled. Additional endpoint origins require the explicit
+`allowed_endpoint_origins` list. Configuration is trusted local deployment data.
+
+Add `snapshot_policy` with the same version-1 reader policy documented in the
+[Control Center identity guide](control-center.md) to grant saved-result access.
+Omitting that policy gives no snapshot reader grants. Runtime roles remain in
+`oidc.grants`, keyed by subject and opaque runtime repository identity, and are
+rechecked against the current private configuration. Changes to the browser or
+issuer/audience/JWKS profile close both native workspaces until controlled API
+restart; profile-bound old sessions/flows cannot revive pre-change grants after
+restart. Runtime grant-only edits remain effective on each request and worker
+execution. A snapshot reader does not
+receive runtime roles; a runtime viewer cannot submit operator work. Tokens stay
+server-side. API JWTs retain separate audience/type verification.
+
+The native identity-store adapter encrypts durable login/session records. Its
+overall 2,304-record capacity is checked atomically across independent SQLite or
+PostgreSQL connections; expired records are pruned on admission. Login callbacks
+consume their flow once, including after API restart. Both logout entrypoints
+revoke the same browser session and clear both UI workspaces. The snapshot-only
+Compose profile retains its original process-local 256-flow/2,048-session store
+and single-worker requirement. A shared origin is not permission inheritance.
+
+Without `oidc.browser`, native composition deliberately serves only the retained
+public snapshot and authenticated service-token runtime API; no browser runtime
+workspace is advertised. This is a separate explicit composition, never fallback
+after a protected identity error. The standalone snapshot app still requires an
+explicit `AXIOM_AUTH_MODE=public` or complete `oidc` environment profile.
+
+The [internal HTTPS profile](control-center-internal-https.md) from PR447 is retained.
+Native reverse-proxy/service rollout and real enterprise IdP acceptance remain
+separate operating work. The local browser test uses an ephemeral localhost CA
+and test IdP, rather than a production identity or certificate.
+
 ## Automated Linux VM installation
 
 `infra/ansible/runtime.yml` targets one explicit Ubuntu 24.04 or 26.04 host

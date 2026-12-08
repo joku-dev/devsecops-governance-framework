@@ -197,11 +197,11 @@ class EncryptedBrowserSessions:
             raise AuthenticationError("invalid_browser_session")
         return hashlib.sha512(identifier.encode()).hexdigest()
 
-    def put(self, identifier: str, kind: str, value: dict, expires_at: float):
+    def put(self, identifier: str, kind: str, value: dict, expires_at: float, *, capacity=None):
         nonce = secrets.token_bytes(12)
         raw = json.dumps(value, separators=(",", ":"), allow_nan=False).encode()
         sealed = self.cipher.encrypt(nonce, raw, (kind + ":" + identifier).encode())
-        self.store.session_put(self.storage_id(identifier), {"kind": kind, "sealed": base64.b64encode(nonce + sealed).decode()}, expires_at=expires_at)
+        self.store.session_put(self.storage_id(identifier), {"kind": kind, "sealed": base64.b64encode(nonce + sealed).decode()}, expires_at=expires_at, capacity=capacity)
 
     def _open(self, identifier: str, kind: str, row) -> dict | None:
         if row is None:
@@ -244,6 +244,25 @@ class OidcBrowser:
         self.client_id, self.client_secret = client_id, client_secret
         self.origin = canonical_origin(self.redirect_uri)
         self.exchange = exchange or self._exchange
+
+    cookie_name = SESSION_COOKIE
+
+    async def start_login(self, request):
+        return self.begin()
+
+    async def finish_login(self, request):
+        return self.callback(code=request.query_params.get("code", ""),
+                             state=request.query_params.get("state", ""),
+                             cookie=request.cookies.get(LOGIN_COOKIE))
+
+    async def end_session(self, request):
+        from fastapi import Response
+        _, row = self.session(request)
+        self.check_csrf(request, row)
+        self.sessions.delete(request.cookies[SESSION_COOKIE])
+        response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+        response.delete_cookie(SESSION_COOKIE, secure=True, httponly=True, samesite="lax", path="/")
+        return response
 
     def begin(self):
         from fastapi.responses import RedirectResponse

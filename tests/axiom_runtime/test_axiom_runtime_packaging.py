@@ -79,6 +79,23 @@ class RuntimePackagingTests(unittest.TestCase):
         self.assertEqual(verify_installed(destination, self.registry)["release_id"], built["release_id"])
         self.assertEqual(extract_package(self.archive, destination, self.registry)["release_id"], built["release_id"])
 
+    def test_test_identity_servers_are_excluded_even_when_their_parent_is_selected(self):
+        names = ["services/control-center-api/tests/oidc_test_provider.py",
+                 "services/control-center-api/tests/shared_runtime_test_server.py"]
+        for name in names:
+            path = self.source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("TEST_IDENTITY_MUST_NOT_BE_DEPLOYED = True\n")
+        self.git("add", ".")
+        self.build(includes=["services/control-center-api"])
+        destination = self.root / "installed"
+        extract_package(self.archive, destination, self.registry)
+        for name in names:
+            self.assertFalse((destination / name).exists())
+        self.archive.unlink()
+        with self.assertRaisesRegex(PackageError, "test_service_excluded"):
+            self.build(includes=[names[0]])
+
     def test_untracked_candidate_is_explicit_and_head_is_not_content_proof(self):
         candidate = self.source / "scripts/new_runtime.py"
         candidate.write_text("candidate = True\n")

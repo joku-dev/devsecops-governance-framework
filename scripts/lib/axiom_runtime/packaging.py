@@ -36,6 +36,10 @@ RUNTIME_ROOTS = frozenset(("scripts", "services/control-center-api", "schemas", 
 FORBIDDEN_PARTS = frozenset((".git", ".svn", ".hg", "__pycache__", "node_modules", ".DS_Store",
                              ".aws", ".ssh", ".venv", "venv", ".pytest_cache", ".mypy_cache"))
 SECRET_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".sqlite", ".sqlite3", ".db", ".pyc")
+TEST_ONLY_SERVICES = frozenset((
+    "services/control-center-api/tests/oidc_test_provider.py",
+    "services/control-center-api/tests/shared_runtime_test_server.py",
+))
 PRIVATE_KEY_HEADER = re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----")
 COMPATIBILITY_REGISTRY = "config/portable-runtime-compatibility.json"
 # Explicit current architecture baseline; not an admission of historical releases.
@@ -72,6 +76,8 @@ def safe_relative(name: str) -> str:
     if (type(name) is not str or not name or len(name.encode("utf-8")) > 1024 or "\\" in name
             or any(ord(char) < 32 or ord(char) == 127 for char in name)):
         raise PackageError("package_unsafe_path")
+    if name in TEST_ONLY_SERVICES:
+        raise PackageError("package_test_service_excluded")
     path = PurePosixPath(name)
     if path.is_absolute() or any(part in ("", ".", "..") for part in name.split("/")):
         raise PackageError("package_unsafe_path")
@@ -118,6 +124,8 @@ def _git(root: Path, arguments: list[str]) -> bytes:
 
 
 def _default_selected(name: str) -> bool:
+    if name in TEST_ONLY_SERVICES:
+        return False
     return (any(name == prefix or name.startswith(prefix + "/") for prefix in RUNTIME_ROOTS)
             or ("/" not in name and name.startswith("requirements-") and name.endswith((".txt", ".lock"))))
 
@@ -273,6 +281,8 @@ def _included(root: Path, includes: tuple[str, ...]) -> set[str]:
             if entry.is_symlink():
                 raise PackageError("package_candidate_symlink")
             if entry.is_file():
+                if relative in TEST_ONLY_SERVICES:
+                    continue
                 safe_relative(relative)
                 paths.add(relative)
     return paths

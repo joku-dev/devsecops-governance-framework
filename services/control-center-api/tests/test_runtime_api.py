@@ -294,14 +294,15 @@ class RuntimeApiTests(unittest.TestCase):
     def test_explicit_mount_has_typed_openapi_and_default_snapshot_stays_separate(self):
         from axiom_control_center.app import create_app
         from axiom_control_center.source import CODE_ROOT, Settings
-        app = create_app(Settings(CODE_ROOT), runtime=create_runtime_api(self.jobs, self.verifier, application=Application()))
+        from axiom_control_center.auth_config import AuthSettings
+        app = create_app(Settings(CODE_ROOT), AuthSettings.public(), runtime=create_runtime_api(self.jobs, self.verifier, application=Application()))
         schema = app.openapi()
         self.assertIn("RuntimeAccessToken", schema["components"]["securitySchemes"])
         operation = schema["paths"][PREFIX + "/jobs"]["post"]
         self.assertTrue(operation["responses"]["202"]["content"]["application/json"]["schema"]["$ref"].endswith("/JobResponse"))
         self.assertEqual(operation["parameters"][0]["name"], "Idempotency-Key")
         self.assertEqual(operation["security"][0], {"RuntimeAccessToken": []})
-        self.assertNotIn(PREFIX + "/health", create_app(Settings(CODE_ROOT)).openapi()["paths"])
+        self.assertNotIn(PREFIX + "/health", create_app(Settings(CODE_ROOT), AuthSettings.public()).openapi()["paths"])
 
     def test_body_limit_is_enforced_for_chunked_requests(self):
         async def run():

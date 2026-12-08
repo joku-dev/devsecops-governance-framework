@@ -168,12 +168,21 @@ class BaseStore:
             if row is None:
                 session.execute("INSERT INTO axiom_runtime_schema(singleton,version) VALUES (1,?)", (SCHEMA_VERSION,))
 
-    def session_put(self, session_id, data, *, expires_at):
+    def session_put(self, session_id, data, *, expires_at, capacity=None):
         label(session_id, maximum=256, code="session_id_invalid")
         if type(data) is not dict or type(expires_at) not in (float, int) or not math.isfinite(expires_at) or expires_at <= time.time():
             raise RuntimeFault("session_invalid")
+        if capacity is not None and (type(capacity) is not int or not 1 <= capacity <= 16384):
+            raise RuntimeFault("session_capacity_invalid")
         raw = self.encode_document(data, table="sessions", column="document", record_id=session_id)
         with self.transaction() as session:
+            if self.dialect == "postgresql":
+                session.execute("SELECT pg_advisory_xact_lock(19800817, 2)")
+            session.execute("DELETE FROM axiom_runtime_sessions WHERE expires_at<=?", (time.time(),))
+            if capacity is not None:
+                count = session.execute("SELECT COUNT(*) AS count FROM axiom_runtime_sessions").fetchone()["count"]
+                if count >= capacity:
+                    raise RuntimeFault("session_capacity_exceeded", 503)
             cursor = session.execute("INSERT INTO axiom_runtime_sessions(id,document,expires_at) VALUES (?,?,?) ON CONFLICT(id) DO NOTHING",
                                      (session_id, raw, expires_at))
             if cursor.rowcount != 1:

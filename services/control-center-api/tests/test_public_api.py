@@ -15,6 +15,7 @@ import unittest
 import httpx
 
 from axiom_control_center.app import create_app
+from axiom_control_center.auth_config import AuthSettings
 from axiom_control_center.source import CODE_ROOT, INDEXES, SCHEMAS, Settings
 
 
@@ -46,7 +47,7 @@ def write(path: Path, value: dict) -> None:
 class PublicContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = create_app(Settings(CODE_ROOT))
+        cls.app = create_app(Settings(CODE_ROOT), AuthSettings.public())
 
     def test_real_domain_latest_is_preserved_and_measured_is_report_only(self):
         response = request(self.app, REPO_URL)
@@ -123,8 +124,11 @@ class PublicContractTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(request(self.app, path).status_code, 404)
         spec = request(self.app, "/api/v1/openapi.json").json()
-        self.assertEqual(len(spec["paths"]), 4)
-        self.assertTrue(all(set(methods) == {"get"} for methods in spec["paths"].values()))
+        data_paths = {path: methods for path, methods in spec["paths"].items()
+                      if not path.startswith("/api/v1/auth/")}
+        self.assertEqual(len(data_paths), 4)
+        self.assertTrue(all(set(methods) == {"get"} for methods in data_paths.values()))
+        self.assertEqual(set(spec["paths"]["/api/v1/auth/logout"]), {"post"})
 
 
 class PublicBundleTests(unittest.TestCase):
@@ -150,7 +154,7 @@ class PublicBundleTests(unittest.TestCase):
                 shutil.copytree(CODE_ROOT / "status" / name, self.root / "status" / name)
 
     def app(self):
-        return create_app(Settings(self.root))
+        return create_app(Settings(self.root), AuthSettings.public())
 
     def measured_path(self):
         return self.root / "status/measured-l1-results/joku-dev__ha-CPsWMS/run-36997124065-attempt-2.json"
