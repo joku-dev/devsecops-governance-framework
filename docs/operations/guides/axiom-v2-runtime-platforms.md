@@ -367,3 +367,22 @@ early. Full-VM qualification and production readiness remain separate. A selecte
 health/restart, worker execution, authenticated job/evidence, and backup/restore
 checks. Remote use requires the configured HTTPS/OIDC boundary; a signed package
 does not prove PQ transport or formal BSI conformity.
+
+### Confirmed disposable Ubuntu profiles
+
+The source tree `9b758378` passed the complete native harness in
+[run48025358833](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48025358833):
+
+| Profile | Native installation result | Job |
+| --- | --- | --- |
+| Ubuntu24.04 amd64 / system Python3.12 | Passed | `147336521481` |
+| Ubuntu24.04 arm64 / system Python3.12 | Passed | `147336521268` |
+
+Both use separate Python3.13 runtime-crypto/Ansible controllers, a test-only
+ML-DSA-65 signer, actual local PostgreSQL/service identities and an ephemeral
+trusted HTTPS JWKS. They exercise API/worker/evidence and restart/idempotence,
+not only liveness. PR merge context `e80287ac` has the exact same Git tree as
+`9b758378`; package metadata retains the observed merge revision. These selected
+profile proofs do not establish real enterprise IdP/SCM/CI qualification,
+Ubuntu26.04, native reverse proxy/PQ transport, controlled update/recovery,
+actual backup/restore, release publication or complete product acceptance.

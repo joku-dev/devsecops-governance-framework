@@ -81,7 +81,7 @@ und `architecture-baseline-l1-v0.1.0` erhalten durch die Produktkennung keine ne
 | V2.1-03 Fachliche Bewertung | Vollständige benötigte DevSecOps-/Architekturbewertung über gemeinsame Services | Begrenzter portabler L1-Pfad vorhanden; vollständige Integration und Vergleichsnachweise offen |
 | V2.1-04 Quellen und Review | Dokumentenimport, Quellenänderung, Delta und menschlicher Review durchgängig verbunden | Importadapter vorhanden; Textimport und integrierter Quellen-/Reviewablauf offen |
 | V2.1-05 Governance-Abläufe | Vollständige benötigte Lineage-, Ergebnis-, Trust-, Replay- und Finding-/Maßnahmenabläufe | Bestehende Werkzeuge erhalten; gemeinsame Integration und Abnahme offen |
-| V2.1-06 Betrieb und Sicherheit | Signierte isolierte Mac-/Linux-Installation, Update, Migration, Backup/Restore, Wiederanlauf und erforderliche Transport-/Identitätssicherheit | Runtime-/Paketbausteine vorhanden; endgültige Betriebsabnahme offen |
+| V2.1-06 Betrieb und Sicherheit | Signierte isolierte Mac-/Linux-Installation, Update, Migration, Backup/Restore, Wiederanlauf und erforderliche Transport-/Identitätssicherheit | Testsignierte Mac-Prüfung und native Ubuntu-24.04-Installation auf amd64/arm64 bestanden; tatsächlicher Backup/Restore, Update/Recovery und endgültige Betriebsabnahme offen |
 | V2.1-07 Reale Adapterziele | Benötigte SCM-/CI-/IdP-Kombinationen mit konkreten Versionen und tatsächlichem Zugriff qualifiziert | Vertrags-/synthetische Nachweise vorhanden; reale Zielabnahme offen |
 | V2.1-08 Gesamtlieferung | Inventar vollständig zugeordnet, fachliche Nachweise, aktuelle Pflichtvalidierung und revisiongebundene Reviews; Integrations-PR nach main | Offen; kein Gesamtabschluss, keine pauschale Fertigstellungsquote |
 
@@ -171,6 +171,23 @@ zusätzliche Nutzer-, Gruppen- und öffentliche Rechte bleiben abgewiesen.
 162 lokale Runtime-Fälle bestehen (zwei PostgreSQL- und ein Linux-ACL-Skip auf Mac);
 echte Linux-Kernel- und Dienstnutzerprüfungen bestehen zusätzlich. Die komplette
 VM-Installation mit dieser Korrektur bleibt bis zum tatsächlichen Ergebnis offen.
+
+**Vollständiger nativer Prüflauf bestanden:** Quellbaum `9b758378` besteht in
+[Lauf 48025358833](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48025358833)
+alle sieben Jobs. Die vollständigen Ubuntu-24.04-Prüfungen auf amd64
+(Job `147336521481`) und arm64 (Job `147336521268`) prüfen signierte Paketaufnahme,
+private Konfiguration und Dienstidentität, tatsächlichen HTTPS-JWKS-Abruf,
+authentisierten HTTP-Auftrag bis zur Worker-Evidenz, Idempotenz, Neustart,
+unveränderte Paketintegrität sowie Ablehnung von Dienstkonflikten und Manipulation.
+Die fünf anderen Jobs prüfen Mac/Ubuntu mit Python 3.12/3.13 und PostgreSQL.
+
+Ausgeführt wurde der PR-Mergekontext `e80287ac1cecedb1b69e7205229d9484db9476e6`;
+sein Git-Baum `0bb74e4ea36bbf8a8f2c155add42250d74e91d3c` ist nachweislich identisch
+mit `9b758378a95e3a201aa82632bc738fefdecb1635`. Archiv-/Evidenzmetadaten behalten
+diesen tatsächlichen Kontext. Die Prüfung verwendet Testsignierer und Test-JWKS,
+keinen realen Unternehmens-IdP und keine produktive Release-/Blocking-Autorität.
+Der Linux-Startfehler ist damit für diese Profile behoben. Historische Fehlläufe
+bleiben erhalten; das gesamte Betriebs- und Funktionsgoal bleibt offen.
 
 Update/Recovery, tatsächlicher Backup/Restore, reale Zielsysteme und das ganze
 Funktionsinventar bleiben offen. Bestehende persönliche VMs wurden nicht verändert.
