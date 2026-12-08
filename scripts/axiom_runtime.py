@@ -40,7 +40,7 @@ def public_failure_reason(error):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('check-config', 'serve', 'worker', 'inspect-ci'))
+    parser.add_argument('action', choices=('check-config', 'serve', 'worker', 'inspect-ci', 'catalog-ci', 'collect-ci'))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
@@ -49,6 +49,8 @@ def main(argv=None):
     parser.add_argument('--run-id')
     parser.add_argument('--attempt', type=int)
     parser.add_argument('--revision')
+    parser.add_argument('--job-id')
+    parser.add_argument('--artifact-id')
     parser.add_argument('--subject', help='Operator subject in the trusted local OIDC grant configuration')
     parser.add_argument('--idempotency-key')
     args = parser.parse_args(argv)
@@ -61,19 +63,24 @@ def main(argv=None):
     if args.action == 'check-config':
         print('AXIOM runtime configuration valid; database and service health not tested.')
         return 0
-    if args.action == 'inspect-ci':
+    if args.action in ('inspect-ci', 'catalog-ci', 'collect-ci'):
         if not all((args.repository_id, args.run_id, args.attempt, args.revision, args.subject, args.idempotency_key)):
-            parser.error('inspect-ci requires repository-id, run-id, attempt, revision, subject and idempotency-key')
+            parser.error('CI actions require repository-id, run-id, attempt, revision, subject and idempotency-key')
         from lib.axiom_runtime.bootstrap import configured_policy
         from lib.axiom_runtime.contracts import RuntimeFault
         principal = configured_policy(config).principal({'sub': args.subject}, config['oidc']['issuer'])
         if not principal.permits(args.repository_id, 'operator'):
             raise RuntimeFault('operator_authority_required', 403)
     application = create_runtime(config)
-    if args.action == 'inspect-ci':
-        payload = application.prepare_submission('inspect_ci', args.repository_id,
-            {'run_id': args.run_id, 'attempt': args.attempt, 'revision': args.revision})
-        job = application.jobs.submit('inspect_ci', args.repository_id, payload,
+    if args.action in ('inspect-ci', 'catalog-ci', 'collect-ci'):
+        kind = args.action.replace('-', '_')
+        selected = {'run_id': args.run_id, 'attempt': args.attempt, 'revision': args.revision}
+        if kind == 'collect_ci':
+            if not args.job_id or not args.artifact_id:
+                parser.error('collect-ci requires job-id and artifact-id from catalog-ci')
+            selected.update({'job_id': args.job_id, 'artifact_id': args.artifact_id})
+        payload = application.prepare_submission(kind, args.repository_id, selected)
+        job = application.jobs.submit(kind, args.repository_id, payload,
             idempotency_key=args.idempotency_key, actor=principal.actor)
         print(json.dumps({'job_id': job['id'], 'state': job['state']}))
     elif args.action == 'serve':

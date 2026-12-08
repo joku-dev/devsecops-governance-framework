@@ -77,7 +77,7 @@ und `architecture-baseline-l1-v0.1.0` erhalten durch die Produktkennung keine ne
 | Paket | Erforderliches Ergebnis | Aktueller Stand |
 | --- | --- | --- |
 | V2.1-01 Integration und Orientierung | Ein Branch, verbindliches Goal, sichtbare Kennung, zentrale Statusführung und reviewbarer PR | Branch, Goal und PR #450 eingerichtet; Runtime, CI-Beobachtung und OIDC/HTTPS zusammengeführt, gemeinsame Sitzung implementiert; reale Zielabnahme offen |
-| V2.1-02 CI und Evidenz | Begrenzter Job-/Artefaktabruf, korrekte Subjektbindung und gemeinsame Evidenzprüfung | Laufbeobachtung für GitHub/GitLab vorhanden; Job-/Artefaktabruf offen |
+| V2.1-02 CI und Evidenz | Begrenzter Job-/Artefaktabruf, korrekte Subjektbindung und gemeinsame Evidenzprüfung | Lauf-/Job-/Artefaktadapter für GitHub/GitLab mit gemeinsamer Archivprüfung und verschlüsselter Evidenzaufnahme implementiert; reale Zielabnahme und vollständiger Herkunfts-/Kontextnachweis offen |
 | V2.1-03 Fachliche Bewertung | Vollständige benötigte DevSecOps-/Architekturbewertung über gemeinsame Services | Begrenzter portabler L1-Pfad vorhanden; vollständige Integration und Vergleichsnachweise offen |
 | V2.1-04 Quellen und Review | Dokumentenimport, Quellenänderung, Delta und menschlicher Review durchgängig verbunden | Importadapter vorhanden; Textimport und integrierter Quellen-/Reviewablauf offen |
 | V2.1-05 Governance-Abläufe | Vollständige benötigte Lineage-, Ergebnis-, Trust-, Replay- und Finding-/Maßnahmenabläufe | Bestehende Werkzeuge erhalten; gemeinsame Integration und Abnahme offen |
@@ -216,3 +216,21 @@ Reviewpakete liegen außerhalb des Checkouts; sie ersetzen keine menschliche Fre
 Dieser Auftrag erlaubt die autonome Entwicklung, Validierung und Lieferung
 reviewbarer Branchänderungen. Produktive Aktivierung, neue Durchsetzung und
 abschließende menschliche Abnahme behalten ihre gesonderten Entscheidungen.
+
+## CI-Artefaktaufnahme: aktueller Implementierungsstand
+
+[GCR-2026-193](../../governance/change-requests/GCR-2026-193-v2.1-ci-artifact-acquisition.md)
+verbindet `catalog_ci` und `collect_ci` über CLI, API und Control Center mit dem
+gemeinsamen Prüfdienst und `EvidenceStore`. Originalarchive und Dateien erhalten
+getrennte SHA-512-/AES-GCM-Nachweise; ein Paketbestandteil gelangt im Test bis zur
+tatsächlichen report-only OPA-Bewertung. Anbieterfalsche Zuordnung, veränderte
+Downloads, Digestfehler, gefährliche Archive und Credential-Weitergabe werden
+gezielt geprüft. Ein drittes synthetisches Backend nutzt denselben Kern.
+
+GitHubs Artefakt-API bestätigt keinen Job-/Versuchsbezug. Dieser bleibt ausdrücklich
+`unavailable`; eine vom Nutzer gewählte Jobkennung oder ein Zeitfenster schließt
+die Lücke nicht. GitLab bindet das Archiv an die native Jobkennung; Pipelineversuch 1
+bleibt die Konvention für den aktuellen Snapshot. Diese Implementierung ersetzt
+keine reale Zielqualifikation, unabhängige Produzentenherkunft, vollständige
+SCM-/Checkout-Kontextprüfung oder vollständige fachliche Bewertung. Gesamtgoal,
+Betriebsabnahme und menschliche Freigaben bleiben offen.

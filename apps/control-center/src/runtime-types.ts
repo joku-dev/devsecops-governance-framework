@@ -29,7 +29,7 @@ export type RuntimeJob = {
   cancellation_requested: boolean;
 };
 
-export type RuntimeJobKind = 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci';
+export type RuntimeJobKind = 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci';
 
 export type ProposalReview = {
   version: 1;
@@ -86,6 +86,8 @@ export const runtimeJobLabels: Record<RuntimeJobKind, string> = {
   prepare_proposal: 'Maßnahme vorschlagen',
   apply_proposal: 'Freigegebene Maßnahme beauftragen',
   inspect_ci: 'CI-Lauf prüfen',
+  catalog_ci: 'CI-Jobs und Artefakte anzeigen',
+  collect_ci: 'CI-Artefakt aufnehmen',
 };
 
 export function repositoryIdentity(repository: RuntimeRepository): string {

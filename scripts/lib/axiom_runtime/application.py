@@ -45,6 +45,9 @@ class RuntimeApplication:
             'prepare_proposal': ({'evaluation_job_id', 'description'}, {'evaluation_job_id', 'description'}),
             'apply_proposal': ({'proposal_job_id'}, {'proposal_job_id'}),
             'inspect_ci': ({'run_id', 'attempt', 'revision'}, {'run_id', 'attempt', 'revision'}),
+            'catalog_ci': ({'run_id', 'attempt', 'revision'}, {'run_id', 'attempt', 'revision'}),
+            'collect_ci': ({'run_id', 'attempt', 'revision', 'job_id', 'artifact_id'},
+                           {'run_id', 'attempt', 'revision', 'job_id', 'artifact_id'}),
         }
         if kind not in allowed or type(payload) is not dict:
             raise RuntimeFault('unsupported_submission')
@@ -52,9 +55,13 @@ class RuntimeApplication:
         if set(payload) - permitted or not required <= payload.keys():
             raise RuntimeFault('submission_fields_invalid')
         prepared = dict(payload)
-        if kind == 'inspect_ci':
+        if kind in ('inspect_ci', 'catalog_ci', 'collect_ci'):
             from .ci import validate_selector
-            prepared = validate_selector(payload)
+            from .contracts import label
+            prepared = validate_selector({key: payload[key] for key in ('run_id', 'attempt', 'revision')})
+            if kind == 'collect_ci':
+                for key in ('job_id', 'artifact_id'):
+                    prepared[key] = label(payload[key], maximum=128, code='ci_selection_invalid')
         if kind.startswith('intake_'):
             try:
                 raw = base64.b64decode(payload['content_base64'], validate=True)
@@ -110,7 +117,7 @@ class RuntimeApplication:
     @property
     def handlers(self):
         return {name: self.execute for name in ('intake_evidence', 'intake_source', 'evaluate',
-                                                'prepare_proposal', 'apply_proposal', 'inspect_ci')}
+                                                'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci')}
 
     def execute(self, job, cancelled):
         if cancelled():
@@ -124,6 +131,25 @@ class RuntimeApplication:
                 # The read completed and owns no child process or remote write.
                 raise JobCancelled(cleanup_confirmed=True)
             return result
+        if job['kind'] == 'catalog_ci':
+            return self.ci_registry().catalog(self.jobs.repository(repository_id), payload, cancelled=cancelled)
+        if job['kind'] == 'collect_ci':
+            selector = {key: payload[key] for key in ('run_id', 'attempt', 'revision')}
+            raw, members, metadata = self.ci_registry().collect(self.jobs.repository(repository_id), selector,
+                job_id=payload['job_id'], artifact_id=payload['artifact_id'], cancelled=cancelled)
+            if cancelled():
+                raise JobCancelled(cleanup_confirmed=True)
+            metadata = {**metadata, 'capture_job_id': job['id'], 'origin': 'ci_artifact_acquisition'}
+            archive = self.evidence.put(repository_id, raw, {**metadata, 'role': 'original_archive'})
+            retained = []
+            for name, content in members:
+                receipt = self.evidence.put(repository_id, content,
+                    {**metadata, 'role': 'archive_member', 'member': name, 'archive_evidence_id': archive['id']})
+                retained.append({'name': name, 'evidence_id': receipt['id'], 'content_digest': receipt['content_digest'],
+                                 'verification': receipt['verification']})
+            return {'schema_version': 1, 'repository_id': repository_id, 'archive_evidence_id': archive['id'],
+                    'members': retained, 'acquisition': metadata, 'governance_assessment': False,
+                    'blocking_authorized': False}
         if job['kind'] == 'intake_evidence':
             return self.evidence.put(repository_id, base64.b64decode(payload['content_base64'], validate=True),
                                       payload['metadata'], signature=payload.get('signature'))

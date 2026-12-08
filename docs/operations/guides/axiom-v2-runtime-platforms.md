@@ -34,7 +34,8 @@ query or API path. `gitlab-ci` uses `/api/v4`; `github-actions` uses
 `https://api.github.com` for `https://github.com` and `/api/v3` for an explicitly
 configured enterprise origin. Its CI path is `owner/repository`. Neither the
 request nor a provider response can redirect credentials to a different origin.
-Responses are bounded and redirects are refused.
+JSON responses are bounded and redirects are refused. Binary artifact redirects
+use the separate explicit-origin contract below.
 
 The authenticated Control Center operation **CI-Lauf prüfen** and HTTP job kind
 `inspect_ci` accept only `run_id`, `attempt` and expected commit `revision`.
@@ -67,10 +68,76 @@ The result retains normalized state/conclusion and original provider status and
 conclusion. A failed CI run can produce a successful observation job whose
 `ci.conclusion` is `failure`; a provider/identity error fails the job. Unknown
 provider states remain unknown. No result grants Governance acceptance, evidence
-Trust or blocking authority. Artifact retrieval and dispatch are explicitly
-unsupported by this port. Bamboo and hosted-target qualification remain open.
+Trust or blocking authority. Dispatch remains unsupported. Bamboo and
+hosted-target qualification remain open.
 The [functional acceptance map](../planning/axiom-v2-functional-architecture-acceptance.md)
 records the remaining services and tests.
+
+## Collect CI artifacts into the shared evidence store
+
+The Control Center operations **CI-Jobs und Artefakte anzeigen** (`catalog_ci`)
+and **CI-Artefakt aufnehmen** (`collect_ci`) use the same durable operator jobs
+as the CLI. First request the catalog with the exact run, attempt and revision;
+then select native job and artifact IDs from its result. The collection payload
+adds only `job_id` and `artifact_id`. URLs, credentials, origins and filesystem
+destinations are never request fields.
+
+```bash
+python scripts/axiom_runtime.py catalog-ci --config /absolute/operator/runtime.json \
+  --repository-id '<registered opaque repository ID>' \
+  --run-id 123 --attempt 1 --revision '<expected full commit>' \
+  --subject '<locally granted operator subject>' --idempotency-key catalog-123-1
+python scripts/axiom_runtime.py worker --config /absolute/operator/runtime.json --once
+python scripts/axiom_runtime.py collect-ci --config /absolute/operator/runtime.json \
+  --repository-id '<registered opaque repository ID>' \
+  --run-id 123 --attempt 1 --revision '<expected full commit>' \
+  --job-id '<native job ID>' --artifact-id '<native artifact ID>' \
+  --subject '<locally granted operator subject>' --idempotency-key capture-123-1
+python scripts/axiom_runtime.py worker --config /absolute/operator/runtime.json --once
+```
+
+GitHub catalogs jobs through the specific attempt endpoint and artifacts through
+the workflow-run endpoint. Its artifact response binds run/repository/head SHA
+but provides no reliable job or attempt association. Consequently collection
+retains the selected job as **requested**, and reports artifact job/attempt
+binding as `unavailable`, including on a later attempt. Names, timestamps and
+successful upload steps never substitute for this missing identity. GitLab
+catalogs pipeline jobs including retries; each retry has a distinct native job
+ID. Its archive is fetched by that job ID. Pipeline `attempt=1` keeps its
+current-snapshot meaning. See the upstream
+[GitHub artifact API](https://docs.github.com/en/rest/actions/artifacts),
+[GitHub job API](https://docs.github.com/en/rest/actions/workflow-jobs), and
+[GitLab jobs/artifacts APIs](https://docs.gitlab.com/api/job_artifacts/).
+
+An optional private profile field `artifact_origins` lists exact HTTPS origins
+allowed for signed storage redirects, for example
+`["https://operator-confirmed-storage.example"]`. There is no wildcard, implicit
+storage trust or response-selected allowlist. Provision the actual required
+origin for the selected installation; without it redirected downloads fail.
+Every redirect drops the bearer credential, even when it returns to the API
+origin. Binary requests ignore proxy environment settings, verify TLS and permit
+at most three redirects. Signed URLs and response bodies are absent from errors.
+JSON catalogs have at most ten pages of 100 rows per collection.
+
+Collection requires a completed run/job, checks catalog identity both before
+and after download and checks a provider SHA-256 digest when supplied. Downloads
+are limited to 16 MiB; ZIP contents to 256 entries and 16 MiB total expansion,
+with an expansion-ratio limit. All members and CRCs are checked in memory before
+any receipt is stored. Traversal, absolute/ambiguous paths, duplicate names,
+case aliases, file/directory conflicts, encryption, special files and links are
+rejected. Files are never extracted to provider-chosen paths.
+
+The original ZIP and each regular member pass through the common encrypted
+`EvidenceStore`, with independent SHA-512 receipts and immutable acquisition
+metadata. The job result returns archive/member evidence IDs; a suitable JSON
+bundle member can be submitted to the existing `evaluate` job. That evaluation
+continues to declare its input provenance. Acquisition metadata, operator SCM/CI
+mapping and checksums do not verify producer claims. Producer signatures,
+complete SCM/checkout context closure, full-domain evaluation, controlled retry
+health reporting and real hosted-target qualification remain separate open
+requirements. No official result index/latest state, Trust level or blocking
+mode is updated. An interrupted storage write can leave retained private
+receipts; only a succeeded capture job presents a completed member set.
 
 ## Build and verify an immutable package
 

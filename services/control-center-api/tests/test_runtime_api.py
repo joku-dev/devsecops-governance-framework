@@ -132,6 +132,25 @@ class RuntimeApiTests(unittest.TestCase):
                           token=self.signing.token(), headers={"Idempotency-Key": "ci-invalid"})
         self.assertEqual(invalid.status_code, 400)
 
+    def test_ci_catalog_and_collection_keep_the_http_operator_boundary(self):
+        from lib.axiom_runtime.application import RuntimeApplication
+        app = FastAPI()
+        app.include_router(create_runtime_api(self.jobs, self.verifier, application=RuntimeApplication(self.jobs, None)))
+        selector = {"run_id": "123", "attempt": 1, "revision": "a" * 40}
+        for kind in ("catalog_ci", "collect_ci"):
+            payload = {**selector, **({"job_id": "7", "artifact_id": "9"} if kind == "collect_ci" else {})}
+            body = {"kind": kind, "repository_id": self.repo, "payload": payload}
+            allowed = request(app, "/jobs", method="POST", body=body,
+                token=self.signing.token(), headers={"Idempotency-Key": kind})
+            self.assertEqual(allowed.status_code, 202, allowed.text)
+            for subject in ("reader", "bob"):
+                denied = request(app, "/jobs", method="POST", body=body,
+                    token=self.signing.token(subject=subject), headers={"Idempotency-Key": kind + subject})
+                self.assertEqual(denied.status_code, 403)
+            invalid = request(app, "/jobs", method="POST", body={**body, "payload": {**payload, "url": "https://untrusted.example"}},
+                token=self.signing.token(), headers={"Idempotency-Key": kind + "-url"})
+            self.assertEqual(invalid.status_code, 400)
+
     def test_only_minimal_liveness_is_public(self):
         response = request(self.app, "/health")
         self.assertEqual(response.json(), {"status": "ok", "mode": "runtime"})

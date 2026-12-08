@@ -1,8 +1,9 @@
 """Read-only GitHub Actions and GitLab CI wire adapters.
 
 Provider-specific routes, credentials and status vocabulary stay at this boundary.
-Only fixed deployment origins receive credentials; no provider URLs from jobs or
-responses are followed. Transport enforces HTTPS, no redirects and bounded reads.
+Only fixed deployment origins receive credentials; API routes are constructed
+locally. JSON redirects are refused. Binary redirects require explicit origins,
+drop credentials and retain bounded reads and TLS verification.
 """
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import re
 from urllib.parse import quote, urlsplit
 
 from .ci import CIObservation
+from .ci_artifacts import CIArtifact, CICatalog, CIJob, HTTPSArtifactTransport
 from .contracts import JobCancelled, RuntimeFault, label
 from .providers import HTTPSJSONTransport, ProviderHTTPError, _token_file
 
@@ -50,21 +52,36 @@ class ReadClient:
         if github:
             self.headers.update({'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'})
 
-    def get(self, route):
+    def get(self, route, *, expected=dict):
         if self.cancelled():
             raise JobCancelled(cleanup_confirmed=True)
         try:
             value = self.transport.request('GET', self.base + route, headers=self.headers)
         except ProviderHTTPError as error:
             raise RuntimeFault('ci_provider_http_' + str(error.status), 503) from None
-        if type(value) is not dict:
+        if type(value) is not expected:
             raise RuntimeFault('ci_provider_response_invalid', 502)
         return value
 
 
+    def pages(self, route, *, field=None):
+        rows = []
+        for page in range(1, 11):
+            value = self.get(route + ('&' if '?' in route else '?') + 'per_page=100&page=' + str(page),
+                             expected=dict if field else list)
+            batch = value.get(field) if field else value
+            if type(batch) is not list or len(batch) > 100 or any(type(row) is not dict for row in batch):
+                raise RuntimeFault('ci_provider_page_invalid', 502)
+            rows.extend(batch)
+            if len(batch) < 100:
+                return rows
+        raise RuntimeFault('ci_provider_pagination_limit', 502)
+
+
 class GitHubActionsAdapter:
-    def __init__(self, transport):
+    def __init__(self, transport, artifact_transport=None):
         self.transport = transport
+        self.artifact_transport = artifact_transport or HTTPSArtifactTransport()
 
     def inspect(self, profile, selector, *, cancelled):
         _native_id(selector['run_id'])
@@ -102,9 +119,38 @@ class GitHubActionsAdapter:
             attempt_semantics='specific_run_attempt', provider_conclusion=conclusion)
 
 
+    def catalog(self, profile, selector, *, cancelled):
+        observation = self.inspect(profile, selector, cancelled=cancelled)
+        client = ReadClient(profile, self.transport, cancelled, github=True)
+        route = '/repos/' + '/'.join(quote(part, safe='') for part in profile['path'].split('/'))
+        jobs, artifacts = [], []
+        try:
+            for row in client.pages(route + '/actions/runs/' + selector['run_id'] + '/attempts/' + str(selector['attempt']) + '/jobs', field='jobs'):
+                if _native_id(row['run_id']) != selector['run_id'] or row['head_sha'] != selector['revision']:
+                    raise RuntimeFault('ci_job_binding_mismatch', 409)
+                jobs.append(CIJob(_native_id(row['id']), row['name'], row['status']))
+            for row in client.pages(route + '/actions/runs/' + selector['run_id'] + '/artifacts', field='artifacts'):
+                run = row['workflow_run']
+                if (_native_id(run['id']) != selector['run_id'] or _native_id(run['repository_id']) != profile['native_id']
+                        or run['head_sha'] != selector['revision']):
+                    raise RuntimeFault('ci_artifact_binding_mismatch', 409)
+                artifacts.append(CIArtifact(_native_id(row['id']), row['name'], None,
+                    selector['run_id'], selector['revision'], row['expired'], row.get('digest')))
+        except (KeyError, TypeError):
+            raise RuntimeFault('ci_provider_response_invalid', 502) from None
+        return CICatalog(observation, tuple(jobs), tuple(artifacts))
+
+    def download(self, profile, artifact, *, cancelled):
+        client = ReadClient(profile, self.transport, cancelled, github=True)
+        route = '/repos/' + '/'.join(quote(part, safe='') for part in profile['path'].split('/'))
+        return self.artifact_transport.download(client.base + route + '/actions/artifacts/' + quote(artifact.id, safe='') + '/zip',
+            headers=client.headers, redirect_origins=profile.get('artifact_origins', []), cancelled=cancelled)
+
+
 class GitLabCIAdapter:
-    def __init__(self, transport):
+    def __init__(self, transport, artifact_transport=None):
         self.transport = transport
+        self.artifact_transport = artifact_transport or HTTPSArtifactTransport()
 
     def inspect(self, profile, selector, *, cancelled):
         _native_id(selector['run_id'])
@@ -134,6 +180,36 @@ class GitLabCIAdapter:
             **selector, state=state, conclusion=terminal.get(status), provider_status=status,
             reference=profile['instance'] + '/' + profile['path'] + '/-/pipelines/' + selector['run_id'],
             attempt_semantics='current_pipeline_snapshot', provider_conclusion=status if state == 'completed' else None)
+
+
+    def catalog(self, profile, selector, *, cancelled):
+        observation = self.inspect(profile, selector, cancelled=cancelled)
+        client = ReadClient(profile, self.transport, cancelled)
+        route = '/projects/' + quote(profile['native_id'], safe='')
+        jobs, artifacts = [], []
+        try:
+            for row in client.pages(route + '/pipelines/' + selector['run_id'] + '/jobs?include_retried=true'):
+                run = row['pipeline']
+                if (_native_id(run['id']) != selector['run_id'] or _native_id(run['project_id']) != profile['native_id']
+                        or run['sha'] != selector['revision'] or row['commit']['id'] != selector['revision']):
+                    raise RuntimeFault('ci_job_binding_mismatch', 409)
+                job_id = _native_id(row['id'])
+                jobs.append(CIJob(job_id, row['name'], row['status']))
+                archive = row.get('artifacts_file')
+                if archive:
+                    if type(archive) is not dict or type(archive.get('size')) is not int or archive['size'] < 0:
+                        raise RuntimeFault('ci_provider_response_invalid', 502)
+                    artifacts.append(CIArtifact(job_id, archive['filename'], job_id,
+                        selector['run_id'], selector['revision'], False))
+        except (KeyError, TypeError):
+            raise RuntimeFault('ci_provider_response_invalid', 502) from None
+        return CICatalog(observation, tuple(jobs), tuple(artifacts))
+
+    def download(self, profile, artifact, *, cancelled):
+        client = ReadClient(profile, self.transport, cancelled)
+        return self.artifact_transport.download(client.base + '/projects/' + quote(profile['native_id'], safe='')
+            + '/jobs/' + quote(artifact.job_id, safe='') + '/artifacts', headers=client.headers,
+            redirect_origins=profile.get('artifact_origins', []), cancelled=cancelled)
 
 
 def builtin_adapters(transport=None):

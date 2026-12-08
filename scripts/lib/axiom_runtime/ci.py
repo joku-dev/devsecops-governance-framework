@@ -8,9 +8,11 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import asdict, dataclass
 import re
+import hashlib
 from typing import Protocol
 
 from .contracts import JobCancelled, RuntimeFault, label, repository_identity
+from .ci_artifacts import CIArtifact, CICatalog, CIJob, MAX_ARCHIVE_BYTES, https_origin, verified_members
 
 
 def validate_selector(value):
@@ -44,6 +46,8 @@ class CIAdapter(Protocol):
     """Implemented only by trusted composition, never loaded from request data."""
 
     def inspect(self, profile: dict, selector: dict, *, cancelled) -> CIObservation: ...
+    def catalog(self, profile: dict, selector: dict, *, cancelled) -> CICatalog: ...
+    def download(self, profile: dict, artifact: CIArtifact, *, cancelled) -> bytes: ...
 
 
 class CIRegistry:
@@ -56,13 +60,13 @@ class CIRegistry:
             adapters = builtin_adapters(transport)
         self.adapters = dict(adapters)
 
-    def inspect(self, repository, selector, *, cancelled=lambda: False):
-        selector = validate_selector(selector)
+    def _composition(self, repository):
         repository_id, _ = repository_identity(repository)
         if repository_id not in self.config:
             raise RuntimeFault('ci_adapter_not_configured', 503)
         profile = deepcopy(self.config[repository_id])
-        if (type(profile) is not dict or set(profile) != {'provider', 'instance', 'native_id', 'path', 'token_file'}
+        if (type(profile) is not dict or set(profile) - {'provider', 'instance', 'native_id', 'path', 'token_file', 'artifact_origins'}
+                or not {'provider', 'instance', 'native_id', 'path', 'token_file'} <= profile.keys()
                 or type(profile.get('provider')) is not str):
             raise RuntimeFault('ci_configuration_invalid', 503)
         for field in ('provider', 'instance', 'native_id', 'path'):
@@ -70,11 +74,15 @@ class CIRegistry:
         adapter = self.adapters.get(profile['provider'])
         if adapter is None:
             raise RuntimeFault('ci_provider_unsupported', 503)
-        if cancelled():
-            raise JobCancelled(cleanup_confirmed=True)
-        result = adapter.inspect(profile, selector, cancelled=cancelled)
-        if cancelled():
-            raise JobCancelled(cleanup_confirmed=True)
+        origins = profile.get('artifact_origins', [])
+        if type(origins) is not list or len(origins) > 16:
+            raise RuntimeFault('ci_download_origins_invalid', 503)
+        for origin in origins:
+            https_origin(origin, origin_only=True)
+        return repository_id, profile, adapter
+
+    @staticmethod
+    def _observation(result, profile, selector):
         if type(result) is not CIObservation:
             raise RuntimeFault('ci_adapter_result_invalid', 502)
         observation = asdict(result)
@@ -89,7 +97,104 @@ class CIRegistry:
             label(observation[field], maximum=2048, code='ci_adapter_result_invalid')
         if result.provider_conclusion is not None:
             label(result.provider_conclusion, maximum=128, code='ci_adapter_result_invalid')
+        return observation
+
+    def inspect(self, repository, selector, *, cancelled=lambda: False):
+        selector = validate_selector(selector)
+        repository_id, profile, adapter = self._composition(repository)
+        if cancelled():
+            raise JobCancelled(cleanup_confirmed=True)
+        result = adapter.inspect(profile, selector, cancelled=cancelled)
+        if cancelled():
+            raise JobCancelled(cleanup_confirmed=True)
+        observation = self._observation(result, profile, selector)
         return {'schema_version': 1, 'repository_id': repository_id, 'ci': observation,
-                'capabilities': {'inspect_run': True, 'artifacts': False, 'dispatch': False},
+                'capabilities': {'inspect_run': True, 'artifacts': callable(getattr(adapter, 'download', None)), 'dispatch': False},
                 'provenance': 'provider_observed', 'governance_assessment': False,
                 'blocking_authorized': False}
+
+    def _catalog(self, adapter, profile, selector, cancelled):
+        if cancelled():
+            raise JobCancelled(cleanup_confirmed=True)
+        if not callable(getattr(adapter, 'catalog', None)):
+            raise RuntimeFault('ci_catalog_unsupported', 503)
+        result = adapter.catalog(profile, selector, cancelled=cancelled)
+        if cancelled():
+            raise JobCancelled(cleanup_confirmed=True)
+        if (type(result) is not CICatalog or type(result.jobs) is not tuple or type(result.artifacts) is not tuple
+                or len(result.jobs) > 1000 or len(result.artifacts) > 1000):
+            raise RuntimeFault('ci_catalog_invalid', 502)
+        self._observation(result.observation, profile, selector)
+        jobs, artifacts = set(), set()
+        for job in result.jobs:
+            if type(job) is not CIJob:
+                raise RuntimeFault('ci_catalog_invalid', 502)
+            for field in (job.id, job.name, job.status):
+                label(field, maximum=512, code='ci_catalog_invalid')
+            if job.id in jobs:
+                raise RuntimeFault('ci_catalog_duplicate', 502)
+            jobs.add(job.id)
+        for artifact in result.artifacts:
+            if (type(artifact) is not CIArtifact or artifact.run_id != selector['run_id']
+                    or artifact.revision != selector['revision'] or type(artifact.expired) is not bool
+                    or artifact.job_id is not None and artifact.job_id not in jobs
+                    or artifact.digest is not None and (type(artifact.digest) is not str
+                        or not re.fullmatch('sha256:[a-f0-9]{64}', artifact.digest))):
+                raise RuntimeFault('ci_artifact_binding_invalid', 502)
+            label(artifact.id, maximum=128, code='ci_catalog_invalid')
+            label(artifact.name, maximum=512, code='ci_catalog_invalid')
+            if artifact.id in artifacts:
+                raise RuntimeFault('ci_catalog_duplicate', 502)
+            artifacts.add(artifact.id)
+        return result
+
+    def catalog(self, repository, selector, *, cancelled=lambda: False):
+        selector = validate_selector(selector)
+        repository_id, profile, adapter = self._composition(repository)
+        result = self._catalog(adapter, profile, selector, cancelled)
+        return {'schema_version': 1, 'repository_id': repository_id,
+                'ci': asdict(result.observation), 'jobs': [asdict(job) for job in result.jobs],
+                'artifacts': [asdict(artifact) for artifact in result.artifacts],
+                'provenance': 'provider_observed', 'governance_assessment': False, 'blocking_authorized': False}
+
+    def collect(self, repository, selector, *, job_id, artifact_id, cancelled=lambda: False):
+        selector = validate_selector(selector)
+        label(job_id, maximum=128, code='ci_job_id_invalid')
+        label(artifact_id, maximum=128, code='ci_artifact_id_invalid')
+        repository_id, profile, adapter = self._composition(repository)
+        before = self._catalog(adapter, profile, selector, cancelled)
+        selected = [artifact for artifact in before.artifacts if artifact.id == artifact_id]
+        selected_jobs = [job for job in before.jobs if job.id == job_id]
+        if len(selected) != 1 or len(selected_jobs) != 1:
+            raise RuntimeFault('ci_selection_not_found', 404)
+        artifact, job = selected[0], selected_jobs[0]
+        if artifact.expired:
+            raise RuntimeFault('ci_artifact_expired', 410)
+        if artifact.job_id is not None and artifact.job_id != job_id:
+            raise RuntimeFault('ci_artifact_job_mismatch', 409)
+        if before.observation.state != 'completed' or job.status not in ('completed', 'success', 'failed', 'canceled', 'skipped'):
+            raise RuntimeFault('ci_capture_requires_completed_run_job', 409)
+        if not callable(getattr(adapter, 'download', None)):
+            raise RuntimeFault('ci_artifact_download_unsupported', 503)
+        raw = adapter.download(profile, artifact, cancelled=cancelled)
+        if type(raw) is not bytes or len(raw) > MAX_ARCHIVE_BYTES:
+            raise RuntimeFault('ci_archive_byte_limit', 413)
+        calculated = 'sha256:' + hashlib.sha256(raw).hexdigest()
+        if artifact.digest is not None and artifact.digest != calculated:
+            raise RuntimeFault('ci_archive_provider_digest_mismatch', 422)
+        members = verified_members(raw, cancelled=cancelled)
+        after = self._catalog(adapter, profile, selector, cancelled)
+        if (artifact not in after.artifacts or job not in after.jobs
+                or after.observation.state != 'completed'):
+            raise RuntimeFault('ci_capture_changed', 409)
+        # GitHub's artifact API has no job/run-attempt identity. Do not infer it
+        # from a caller-selected job, upload-step name or overlapping timestamps.
+        linked = artifact.job_id == job_id
+        metadata = {'ci': asdict(before.observation), 'requested_job': asdict(job),
+                    'artifact': asdict(artifact), 'archive_sha256': calculated,
+                    'binding': {'run_revision': 'provider_observed',
+                                'artifact_job': 'provider_observed' if linked else 'unavailable',
+                                'artifact_attempt': before.observation.attempt_semantics if linked else 'unavailable'},
+                    'producer_provenance': 'unverified', 'governance_assessment': False,
+                    'blocking_authorized': False}
+        return raw, members, metadata
