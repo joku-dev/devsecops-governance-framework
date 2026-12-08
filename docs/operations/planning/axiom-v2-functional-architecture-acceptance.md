@@ -111,3 +111,22 @@ Run the pinned repository checks and the separate hash-locked runtime/API and
 frontend tests on the final source. Retain the actual logs privately and report
 their results in the PR. This plan itself is not a passing receipt or a new
 completion percentage. No historical matrix entry is relabelled as verified.
+
+## Shared domain and operating continuation
+
+The current team increment adds `assess_evidence` with all selected existing V1
+control evaluators (16 released L1 /46 current model controls) and four architecture
+gates, explicit not-tested/inapplicable coverage and source/OPA/input binding.
+Released-package and repository-model authority stay distinct. Specialized
+measured-consumer normalization, complete producer/checkout closure and the whole
+inventory are still open; gate execution does not prove individual architecture
+requirements or whole compliance. See [GCR194](../../governance/change-requests/GCR-2026-194-v2.1-shared-domain-assessment.md).
+
+Controlled single-host native snapshots now cover actual terminal runtime state,
+encrypted evidence, closed references and fresh SQLite/PostgreSQL restoration;
+external keys/configuration and session reauthentication are explicit. In-place
+switch, update/production recovery and full operating acceptance stay open. See
+[GCR195](../../governance/change-requests/GCR-2026-195-v2.1-controlled-runtime-snapshots.md).
+
+These additions refine the service/evidence map. They do not retrospectively mark
+all22 areas or all135/37/16 inventory entries accepted.

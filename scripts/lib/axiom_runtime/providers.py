@@ -9,18 +9,22 @@ from __future__ import annotations
 import base64
 from copy import deepcopy
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
-from urllib.request import Request, build_opener
+from urllib.request import ProxyHandler, Request, build_opener
 
 from lib.portable.adapters import NoRedirect
 from lib.portable_intake.operations import SCM, branch
 from lib.private_credentials import check_private_file
+
+from .http_deadlines import _DeadlineHTTPSHandler
 
 from .contracts import JobCancelled, MutationNotStarted, RuntimeFault, canonical_json, digest, label, repository_identity
 
@@ -54,11 +58,24 @@ def _strict_json(raw):
 class HTTPSJSONTransport:
     """No redirects, response-body errors or tokens in URLs/logs."""
 
-    def request(self, method, url, *, headers, payload=None):
+    def __init__(self, *, total_timeout=60.0):
+        if type(total_timeout) not in (int, float) or not 0 < total_timeout <= 300:
+            raise RuntimeFault('provider_deadline_invalid', 503)
+        self.total_timeout = total_timeout
+
+    def request(self, method, url, *, headers, payload=None, cancelled=lambda: False):
         request = Request(url, method=method, headers=headers,
                           data=canonical_json(payload).encode("utf-8") if payload is not None else None)
+        deadline = time.monotonic() + self.total_timeout
+        def check():
+            if cancelled():
+                raise JobCancelled(cleanup_confirmed=True)
+            if time.monotonic() >= deadline:
+                raise RuntimeFault('provider_deadline_exceeded', 504)
         try:
-            with build_opener(NoRedirect).open(request, timeout=30) as response:
+            check()
+            with build_opener(NoRedirect, ProxyHandler({}), _DeadlineHTTPSHandler(check, deadline)).open(
+                    request, timeout=min(10, max(.001, deadline - time.monotonic()))) as response:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
                 if len(raw) > MAX_RESPONSE_BYTES:
                     raise RuntimeFault("provider_response_too_large", 502)
@@ -67,7 +84,7 @@ class HTTPSJSONTransport:
             raise ProviderHTTPError(error.code) from None
         except RuntimeFault:
             raise
-        except (URLError, TimeoutError, OSError, ValueError):
+        except (URLError, TimeoutError, OSError, ValueError, http.client.HTTPException):
             raise RuntimeFault("provider_transport_failed", 502) from None
 
 

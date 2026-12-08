@@ -1,0 +1,203 @@
+"""Actual pinned OPA domain parity, scope boundaries and source-bound failures."""
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from lib.axiom_runtime import assessments as service
+from lib.axiom_runtime.contracts import JobCancelled, RuntimeFault
+from control_evaluation import generate_control_evaluation_report
+
+OPA = Path(os.environ.get('AXIOM_RUNTIME_TEST_OPA', str(ROOT / '.venv-validation/bin/opa')))
+REPOSITORY = {'provider': 'github', 'instance': 'https://github.com', 'native_id': '42', 'path': 'team/service'}
+REVISION = 'a' * 40
+
+
+def bundle(domain='devsecops', profile='repository-model', *, findings=False):
+    name = 'release-candidate' if domain == 'devsecops' else 'architecture-release-candidate' + ('-findings' if findings else '')
+    payload = json.loads((ROOT / ('policies/example-input.' + name + '.json')).read_text())
+    payload['target_repository'] = {'path': REPOSITORY['path'], 'commit': REVISION}
+    if domain == 'devsecops':
+        payload.update(contract_version='1.0', required_platform_level='PRA-Level 1' if profile == 'released-l1' else 'PRA-Level 3')
+        payload['repository']['repository_id'] = REPOSITORY['path']
+        payload['pipeline']['commit_id'] = REVISION
+        payload.update(traceability={'requirements_linked': True, 'testcases_linked': True, 'reports_linked': True},
+            source_control={'approved_vcs': True, 'identifiable_authors': True, 'review_records_present': True},
+            static_analysis={'performed': True, 'findings_reviewed': True},
+            operations={'deployed_versions_recorded': True, 'security_events_recorded': True},
+            release_approval={'approved': True, 'approver': 'DECLARED-TEST-APPROVER', 'approved_artifact_only': True})
+    elif not findings:
+        for item in payload['architecture']['marker_assessments']: item['score'] = 5
+        ids = {item['id'] for item in payload['architecture']['marker_assessments']}
+        for identity in ('B5', 'P11'):
+            if identity not in ids: payload['architecture']['marker_assessments'].append({'id': identity, 'score': 5})
+        for field in ('runtime_evidence', 'review_evidence', 'exception_evidence', 'feedback_evidence'):
+            payload['architecture'][field]['exists'] = True
+    return {'schema_version': 1, 'domain': domain, 'profile': profile, 'repository': deepcopy(REPOSITORY),
+            'revision': REVISION, 'payload': payload}
+
+
+@unittest.skipUnless(OPA.is_file(), 'Pinned OPA required; set AXIOM_RUNTIME_TEST_OPA')
+class DomainAssessmentTests(unittest.TestCase):
+    def prepare(self, value): return service.prepare_assessment(value, REPOSITORY, opa=OPA)
+    def assess(self, value): return service.assess(value, REPOSITORY, opa=OPA, expected_binding=self.prepare(value))
+
+    def test_released_l1_processes_all16_controls_and_preserves_no_authority(self):
+        result = self.assess(bundle(profile='released-l1'))
+        evaluation = result['evaluation']
+        self.assertEqual(evaluation['summary']['total_controls'], 16)
+        self.assertEqual(evaluation['summary']['pass'], 16)
+        self.assertEqual({row['control_id'] for row in evaluation['controls']}, {f'DSCB-L1-REQ-{number:03}' for number in range(1, 17)})
+        self.assertEqual(evaluation['binding']['baseline']['id'], 'l1-baseline-v1.1.3')
+        self.assertEqual(evaluation['binding']['opa']['version'], '1.18.2')
+        self.assertIsNone(evaluation['release_gate'], 'A policy absent from the released package must not come from current source')
+        self.assertFalse(evaluation['full_baseline_assessment'])
+        self.assertFalse(result['governance_acceptance'])
+        self.assertFalse(result['blocking_authorized'])
+        self.assertEqual((result['provenance'], result['evidence_trust']), ('declared_input', 'unverified'))
+
+    def test_current_full_model_preserves_v1_controls_and_summary_exactly(self):
+        value = bundle()
+        with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {'PATH': str(OPA.parent) + os.pathsep + os.environ.get('PATH', '')}):
+            path = Path(temporary) / 'input.json'; path.write_text(json.dumps(value['payload']))
+            legacy = generate_control_evaluation_report(path)
+            result = self.assess(value)['evaluation']
+        self.assertEqual(result['summary'], legacy['summary'])
+        self.assertEqual(result['controls'], legacy['controls'])
+        self.assertEqual(result['policy_results'], legacy['policy_results'])
+        self.assertEqual(result['summary']['total_controls'], 46)
+        self.assertEqual(result['summary']['not_tested'], 11)
+        self.assertEqual(result['summary']['not_applicable'], 5)
+        self.assertIsNone(result['binding']['baseline'])
+        self.assertEqual(result['binding']['authority'], 'repository_source_snapshot_not_released_baseline')
+        self.assertIsNotNone(result['release_gate'])
+
+    def test_real_missing_traceability_operations_and_critical_scan_fail_correct_controls(self):
+        value = bundle(profile='released-l1')
+        value['payload']['traceability']['testcases_linked'] = False
+        value['payload']['operations']['security_events_recorded'] = False
+        value['payload']['vulnerabilities'] = [{'id': 'SYNTHETIC-CRITICAL', 'severity': 'critical'}]
+        value['payload']['evidence']['vulnerability_scan']['max_severity'] = 'critical'
+        result = self.assess(value)['evaluation']
+        rows = {item['control_id']: item for item in result['controls']}
+        self.assertEqual(rows['DSCB-L1-REQ-001']['status'], 'fail')
+        self.assertEqual(rows['DSCB-L1-REQ-016']['status'], 'fail')
+        self.assertEqual(rows['DSCB-L1-REQ-010']['status'], 'fail')
+        self.assertEqual(result['decision'], 'findings')
+        self.assertTrue(result['findings'])
+
+    def test_nonrelease_run_keeps_release_controls_not_applicable(self):
+        value = bundle(profile='released-l1')
+        value['payload']['release_candidate'] = False
+        value['payload']['run_context'] = {'release_context': False, 'purpose': 'branch_validation', 'event': 'push'}
+        result = self.assess(value)['evaluation']
+        rows = {item['control_id']: item for item in result['controls']}
+        self.assertEqual(rows['DSCB-L1-REQ-013']['status'], 'not_applicable')
+        self.assertEqual(rows['DSCB-L1-REQ-014']['status'], 'not_applicable')
+
+    def test_both_architecture_profiles_execute_all_four_gates_without_individual_requirement_claim(self):
+        for profile in ('released-l1', 'repository-model'):
+            with self.subTest(profile=profile):
+                result = self.assess(bundle('architecture', profile))['evaluation']
+                self.assertEqual(result['summary']['gate_count'], 4)
+                self.assertEqual(result['summary']['passed'], 4)
+                self.assertTrue(result['scope_coverage']['all_v1_gates_executed'])
+                self.assertEqual(result['scope_coverage']['individually_assessed_requirements'], 0)
+                self.assertTrue(all(row['status'] == 'not_individually_assessed' for row in result['requirements']))
+                self.assertFalse(result['full_baseline_assessment'])
+                if profile == 'released-l1': self.assertEqual(result['binding']['baseline']['id'], 'architecture-baseline-l1-v0.1.0')
+
+    def test_architecture_findings_remediations_and_advice_equal_actual_v1_report(self):
+        value = bundle('architecture', findings=True)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); input_path = root / 'input.json'; output = root / 'result.json'
+            input_path.write_text(json.dumps(value['payload']))
+            env = dict(os.environ, PATH=str(OPA.parent) + os.pathsep + os.environ.get('PATH', ''))
+            legacy_run = subprocess.run([sys.executable, str(ROOT / 'scripts/generate_architecture_governance_report.py'),
+                '--input', str(input_path), '--output-json', str(output), '--output-md', str(root / 'result.md')],
+                capture_output=True, timeout=60, env=env)
+            self.assertEqual(legacy_run.returncode, 0, legacy_run.stderr)
+            legacy = json.loads(output.read_text())
+        result = self.assess(value)['evaluation']
+        for field in ('gates', 'detailed_evidence', 'advisories', 'summary'): self.assertEqual(result[field], legacy[field], field)
+        self.assertEqual(result['summary']['finding_count'], 12)
+        self.assertEqual(result['summary']['with_findings'], 3)
+        self.assertTrue(any(gate['remediations'] for gate in result['gates']))
+
+    def test_envelope_and_v1_payload_identity_contradictions_are_refused(self):
+        for domain in ('devsecops', 'architecture'):
+            for change in ('repository', 'revision', 'payload_commit', 'payload_repository'):
+                value = bundle(domain)
+                if change == 'repository': value['repository']['native_id'] = '999'
+                elif change == 'revision': value['revision'] = 'b' * 40
+                elif change == 'payload_commit': value['payload']['target_repository']['commit'] = 'b' * 40
+                elif domain == 'devsecops': value['payload']['repository']['repository_id'] = 'other/service'
+                else: value['payload']['target_repository']['path'] = 'other/service'
+                with self.subTest(domain=domain, change=change), self.assertRaises(RuntimeFault): self.prepare(value)
+
+    def test_invalid_profiles_fields_schemas_markers_and_json_fail_before_opa(self):
+        values = []
+        for key, changed in [('domain', ['architecture']), ('profile', 'arbitrary-code'), ('schema_version', True), ('revision', 'short')]:
+            value = bundle(); value[key] = changed; values.append(value)
+        value = bundle(); value['handler'] = 'arbitrary'; values.append(value)
+        value = bundle(); value['payload']['required_platform_level'] = 'unknown'; values.append(value)
+        value = bundle('architecture'); value['payload']['architecture']['marker_assessments'].append(deepcopy(value['payload']['architecture']['marker_assessments'][0])); values.append(value)
+        value = bundle(); value['payload']['anything'] = float('nan'); values.append(value)
+        with patch.object(service, '_opa_identity') as opa_identity:
+            for value in values:
+                with self.subTest(value=value), self.assertRaises(RuntimeFault): self.prepare(value)
+            opa_identity.assert_not_called()
+
+    def test_profile_model_and_opa_binding_drift_are_refused(self):
+        value = bundle(); frozen = self.prepare(value)
+        for key in ('source_digest', 'input_digest', 'profile', 'selected_item_count', 'opa'):
+            wrong = deepcopy(frozen); wrong[key] = 'changed'
+            with self.subTest(key=key), self.assertRaisesRegex(RuntimeFault, 'assessment_binding_changed'):
+                service.assess(value, REPOSITORY, opa=OPA, expected_binding=wrong)
+        value['payload']['operations']['security_events_recorded'] = False
+        with self.assertRaisesRegex(RuntimeFault, 'assessment_binding_changed'):
+            service.assess(value, REPOSITORY, opa=OPA, expected_binding=frozen)
+
+    def test_release_manifest_and_content_tampering_are_refused_without_editing_package(self):
+        value = bundle(profile='released-l1'); original = service._read
+        for target in ('checksums.sha256', 'dscb-l1.yaml'):
+            def altered(path):
+                raw = original(path)
+                return raw + b'altered' if path.name == target else raw
+            with self.subTest(target=target), patch.object(service, '_read', side_effect=altered), self.assertRaisesRegex(RuntimeFault, 'assessment_baseline_'):
+                self.prepare(value)
+
+    def test_unpinned_opa_is_never_executed_and_cancellation_prevents_work(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            fake = Path(temporary) / 'opa'; fake.write_text('#!/bin/sh\nexit 0\n'); fake.chmod(0o700)
+            with patch.object(service.subprocess, 'Popen') as process, self.assertRaisesRegex(RuntimeFault, 'assessment_opa_checksum_mismatch'):
+                service.prepare_assessment(bundle(), REPOSITORY, opa=fake)
+            process.assert_not_called()
+        with self.assertRaises(JobCancelled) as raised:
+            service.assess(bundle(), REPOSITORY, opa=OPA, cancelled=lambda: True)
+        self.assertTrue(raised.exception.cleanup_confirmed)
+
+    def test_actual_child_is_terminated_when_cancelled_or_timed_out(self):
+        children = []
+        original = subprocess.Popen
+        def start(*args, **kwargs):
+            child = original(*args, **kwargs); children.append(child); return child
+        began = time.monotonic()
+        with patch.object(service.subprocess, 'Popen', side_effect=start), self.assertRaises(JobCancelled) as raised:
+            service._process([sys.executable, '-c', 'import time; time.sleep(30)'],
+                cancelled=lambda: time.monotonic() - began > .15, timeout=5)
+        self.assertTrue(raised.exception.cleanup_confirmed)
+        self.assertIsNotNone(children[0].poll())
+        with self.assertRaisesRegex(RuntimeFault, 'assessment_opa_timeout'):
+            service._process([sys.executable, '-c', 'import time; time.sleep(30)'], cancelled=lambda: False, timeout=.1)
+
+
+if __name__ == '__main__': unittest.main()

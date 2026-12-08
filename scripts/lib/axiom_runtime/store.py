@@ -139,9 +139,18 @@ class BaseStore:
 
     @contextmanager
     def transaction(self, *, write=True):
+        lease = getattr(self, 'runtime_lease', None)
+        if lease is not None:
+            lease.assert_current()
         connection = self._connect()
         try:
             connection.execute("BEGIN IMMEDIATE" if self.dialect == "sqlite" and write else "BEGIN")
+            if lease is not None and self.dialect == 'postgresql':
+                from .snapshots import LEASE_LOCK_KEY
+                row = connection.execute('SELECT pg_try_advisory_xact_lock_shared(%s,%s) AS admitted', LEASE_LOCK_KEY).fetchone()
+                if row['admitted'] is not True:
+                    raise RuntimeFault('snapshot_runtime_operation_excluded', 503)
+                lease.assert_current()
             yield Session(connection, self.dialect)
             connection.execute("COMMIT")
         except BaseException:
@@ -223,7 +232,8 @@ class SQLiteStore(BaseStore):
 
     dialect = "sqlite"
 
-    def __init__(self, path, *, encryption_key=None):
+    def __init__(self, path, *, encryption_key=None, runtime_lease=None):
+        self.runtime_lease = runtime_lease
         self._configure_codec(encryption_key)
         self._keeper = None
         if str(path) == ":memory:":
@@ -262,7 +272,8 @@ class SQLiteStore(BaseStore):
 class PostgresStore(BaseStore):
     dialect = "postgresql"
 
-    def __init__(self, dsn, *, encryption_key=None):
+    def __init__(self, dsn, *, encryption_key=None, runtime_lease=None):
+        self.runtime_lease = runtime_lease
         self._configure_codec(encryption_key)
         label(dsn, maximum=8192, code="runtime_database_configuration_invalid")
         self.dsn = dsn

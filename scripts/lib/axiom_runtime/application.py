@@ -21,10 +21,42 @@ def strict_json(raw):
 
 
 class RuntimeApplication:
-    def __init__(self, jobs, evidence, *, opa=None, providers=None, ci=None, authorize=None):
+    def __init__(self, jobs, evidence, *, opa=None, providers=None, ci=None, authorize=None, runtime_lease=None):
         self.jobs, self.evidence, self.opa = jobs, evidence, opa
         self.providers, self.authorize = providers, authorize
         self.ci = ci
+        self.runtime_lease = runtime_lease
+        self._closed = False
+
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            try:
+                if self.evidence is not None:
+                    self.evidence.close()
+            finally:
+                self.jobs.store.close()
+        finally:
+            if self.runtime_lease is not None:
+                self.runtime_lease.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
+
+    def assert_operating_lease(self):
+        if self.runtime_lease is not None:
+            self.runtime_lease.assert_current()
 
     def ci_registry(self):
         if self.ci is None:
@@ -37,11 +69,13 @@ class RuntimeApplication:
         return self.providers() if callable(self.providers) else self.providers
 
     def prepare_submission(self, kind, repository_id, payload):
+        self.assert_operating_lease()
         repository = self.jobs.repository(repository_id)
         allowed = {
             'intake_evidence': ({'content_base64', 'metadata', 'signature'}, {'content_base64', 'metadata'}),
             'intake_source': ({'source_id', 'format', 'content_base64', 'version'}, {'source_id', 'format', 'content_base64'}),
             'evaluate': ({'evidence_id'}, {'evidence_id'}),
+            'assess_evidence': ({'evidence_id'}, {'evidence_id'}),
             'prepare_proposal': ({'evaluation_job_id', 'description'}, {'evaluation_job_id', 'description'}),
             'apply_proposal': ({'proposal_job_id'}, {'proposal_job_id'}),
             'inspect_ci': ({'run_id', 'attempt', 'revision'}, {'run_id', 'attempt', 'revision'}),
@@ -75,10 +109,24 @@ class RuntimeApplication:
             raise RuntimeFault('signature_invalid')
         if kind == 'intake_source' and payload['format'] not in ('text', 'markdown', 'docx'):
             raise RuntimeFault('source_format_unsupported')
-        if kind == 'evaluate':
-            raw, _ = self.evidence.get(repository_id, payload['evidence_id'])
+        if kind == 'assess_evidence':
+            if not self.opa:
+                raise RuntimeFault('opa_not_configured', 503)
+            from .assessments import prepare_assessment
+            raw, receipt = self.evidence.get(repository_id, payload['evidence_id'])
             try:
                 bundle = strict_json(raw)
+            except (ValueError, TypeError, UnicodeError):
+                raise RuntimeFault('assessment_bundle_invalid') from None
+            from .evidence_context import verify_acquired_context
+            verify_acquired_context(bundle, receipt, self.jobs)
+            prepared['binding'] = prepare_assessment(bundle, repository, opa=self.opa)
+        if kind == 'evaluate':
+            raw, receipt = self.evidence.get(repository_id, payload['evidence_id'])
+            try:
+                bundle = strict_json(raw)
+                from .evidence_context import verify_acquired_context
+                verify_acquired_context(bundle, receipt, self.jobs)
                 context = bundle['context']
                 scm = context['scm']
                 from .contracts import repository_identity
@@ -102,24 +150,27 @@ class RuntimeApplication:
         if kind in ('prepare_proposal', 'apply_proposal'):
             parent_id = payload['evaluation_job_id'] if kind == 'prepare_proposal' else payload['proposal_job_id']
             parent = self.jobs.get(parent_id)
-            expected = 'evaluate' if kind == 'prepare_proposal' else 'prepare_proposal'
-            if parent['repository_id'] != repository_id or parent['kind'] != expected or parent['state'] != 'succeeded':
+            expected = ('evaluate', 'assess_evidence') if kind == 'prepare_proposal' else ('prepare_proposal',)
+            if parent['repository_id'] != repository_id or parent['kind'] not in expected or parent['state'] != 'succeeded':
                 raise RuntimeFault('proposal_parent_invalid', 409)
             prepared['parent_result_digest'] = digest(parent['result'])
         return prepared
 
     def list_evidence(self, repository_id):
+        self.assert_operating_lease()
         return self.evidence.list(repository_id)
 
     def get_evidence(self, repository_id, evidence_id):
+        self.assert_operating_lease()
         return self.evidence.get(repository_id, evidence_id)[1]
 
     @property
     def handlers(self):
         return {name: self.execute for name in ('intake_evidence', 'intake_source', 'evaluate',
-                                                'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci')}
+                                                'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci', 'assess_evidence')}
 
     def execute(self, job, cancelled):
+        self.assert_operating_lease()
         if cancelled():
             raise JobCancelled(cleanup_confirmed=True)
         payload, repository_id = job['payload'], job['repository_id']
@@ -160,12 +211,24 @@ class RuntimeApplication:
                                      version=payload.get('version'), status='candidate')
             imported = import_source(source, base64.b64decode(payload['content_base64'], validate=True))
             return {'source': imported.as_dict(), 'authority': 'candidate', 'derivation_authorized': False}
+        if job['kind'] == 'assess_evidence':
+            from .assessments import assess
+            from .evidence_context import verify_acquired_context
+            content, receipt = self.evidence.get(repository_id, payload['evidence_id'])
+            bundle = strict_json(content)
+            verify_acquired_context(bundle, receipt, self.jobs)
+            result = assess(bundle, self.jobs.repository(repository_id), opa=self.opa,
+                            expected_binding=payload['binding'], cancelled=cancelled)
+            self.assert_operating_lease()
+            return result
         if job['kind'] == 'evaluate':
             if not self.opa:
                 raise RuntimeFault('opa_not_configured', 503)
             from lib.portable.runtime import evaluate
-            content, _ = self.evidence.get(repository_id, payload['evidence_id'])
+            content, receipt = self.evidence.get(repository_id, payload['evidence_id'])
             bundle = strict_json(content)
+            from .evidence_context import verify_acquired_context
+            verify_acquired_context(bundle, receipt, self.jobs)
             if digest(bundle) != payload['binding']['content_digest']:
                 raise RuntimeFault('evaluation_input_changed', 409)
             result = evaluate(bundle['context'], bundle['payload'], bundle['subjects'], opa=self.opa, mode='report-only')

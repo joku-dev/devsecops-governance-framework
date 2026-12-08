@@ -121,7 +121,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
         if (!file) throw new Error('Bitte eine Datei auswählen.');
         payload = kind === 'intake_evidence' ? { content_base64: await fileBase64(file), metadata: {} }
           : { content_base64: await fileBase64(file), source_id: sourceId, format };
-      } else if (kind === 'evaluate') payload = { evidence_id: reference };
+      } else if (kind === 'evaluate' || kind === 'assess_evidence') payload = { evidence_id: reference };
       else if (kind === 'prepare_proposal') payload = { evaluation_job_id: reference, description };
       else if (kind === 'inspect_ci' || kind === 'catalog_ci' || kind === 'collect_ci') {
         payload = { run_id: reference, attempt: Number(ciAttempt), revision: ciRevision };
@@ -160,13 +160,14 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
           <label className="runtime-field">Vorgang<select value={kind} onChange={event => { setKind(event.target.value as RuntimeJobKind); setReference(''); }}>{Object.entries(runtimeJobLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
           {kind === 'intake_source' && <><label className="runtime-field">Quellenkennung<input required value={sourceId} onChange={event => setSourceId(event.target.value)} /></label><label className="runtime-field">Quellenformat<select value={format} onChange={event => setFormat(event.target.value)}><option value="markdown">Markdown</option><option value="text">Text</option><option value="docx">Word</option></select></label></>}
           {(kind === 'intake_source' || kind === 'intake_evidence') ? <label className="runtime-field">{kind === 'intake_evidence' ? 'Evidenzpaket (JSON)' : 'Quelldatei'}<input type="file" required accept={kind === 'intake_evidence' ? '.json,application/json' : '.md,.txt,.docx'} onChange={event => setFile(event.target.files?.[0] || null)} /></label>
-            : <label className="runtime-field">{['inspect_ci', 'catalog_ci', 'collect_ci'].includes(kind) ? 'CI-Laufkennung' : kind === 'evaluate' ? 'Evidenzkennung' : kind === 'prepare_proposal' ? 'Kennung des Bewertungsauftrags' : 'Kennung des Maßnahmenvorschlags'}<input required value={reference} onChange={event => setReference(event.target.value)} /></label>}
+            : <label className="runtime-field">{['inspect_ci', 'catalog_ci', 'collect_ci'].includes(kind) ? 'CI-Laufkennung' : ['evaluate', 'assess_evidence'].includes(kind) ? 'Evidenzkennung' : kind === 'prepare_proposal' ? 'Kennung des Bewertungsauftrags' : 'Kennung des Maßnahmenvorschlags'}<input required value={reference} onChange={event => setReference(event.target.value)} /></label>}
           {['inspect_ci', 'catalog_ci', 'collect_ci'].includes(kind) && <><label className="runtime-field">Laufversuch<input type="number" min="1" step="1" required value={ciAttempt} onChange={event => setCiAttempt(event.target.value)} /></label>
             <label className="runtime-field">Erwartete Commit-Revision<input required pattern="[a-f0-9]{40}|[a-f0-9]{64}" value={ciRevision} onChange={event => setCiRevision(event.target.value)} /></label>
             <p>Der Anbieterstatus wird für genau diesen Lauf, Versuch und Commit gelesen. Er ist keine Governance-Bewertung. GitLab-Pipelines verwenden Versuch 1; ein Job-Retry ist kein neuer Pipeline-Versuch.</p></>}
           {kind === 'collect_ci' && <><label className="runtime-field">Jobkennung aus dem CI-Katalog<input required value={ciJobId} onChange={event => setCiJobId(event.target.value)} /></label>
             <label className="runtime-field">Artefaktkennung aus dem CI-Katalog<input required value={ciArtifactId} onChange={event => setCiArtifactId(event.target.value)} /></label>
             <p>Zuerst Jobs und Artefakte anzeigen. Das Archiv und seine geprüften Dateien erhalten Evidenzkennungen. Bei GitHub bleibt die Zuordnung des Artefakts zu Job und Versuch unbestätigt; die Aufnahme erteilt keine Herkunfts- oder Governance-Freigabe.</p></>}
+          {kind === 'assess_evidence' && <p>Die Evidenzdatei enthält Domain, Profil, Repository, Revision und Bewertungsinput. Freigegebenes L1-Paket und aktuelles Repository-Modell werden getrennt ausgewiesen. Fehlende Nachweise bleiben sichtbar; eine Bewertung ist keine Freigabe.</p>}
           {kind === 'prepare_proposal' && <label className="runtime-field">Maßnahmenbeschreibung<textarea required value={description} onChange={event => setDescription(event.target.value)} /></label>}
           {kind === 'apply_proposal' && <p>Die Ausführung benötigt eine gesonderte Freigabe des konkreten Plans. Nicht verfügbare Ausführungsadapter werden ausdrücklich abgewiesen.</p>}
           <Button type="submit" disabled={busy}>Auftrag anlegen</Button>

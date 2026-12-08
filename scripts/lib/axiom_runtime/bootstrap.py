@@ -76,59 +76,72 @@ def create_runtime(config):
     from .store import PostgresStore, SQLiteStore
     root = Path(config['state_root'])
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
-    database = config['database']
-    from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-    key = base64.b64decode(config['evidence_key_base64'], validate=True)
-    database_key = HKDF(algorithm=hashes.SHA512(), length=32, salt=None,
-                        info=b'axiom-runtime/database/v1').derive(key)
-    store = (PostgresStore(database['dsn'], encryption_key=database_key)
-             if database['driver'] == 'postgresql'
-             else SQLiteStore(root / 'runtime.sqlite3', encryption_key=database_key))
-    jobs = RuntimeJobs(store)
-    for repository in config['repositories']:
-        jobs.register_repository(repository)
-    signer = None
-    if config.get('evidence_trust_registry'):
-        class CurrentEvidenceVerifier:
-            def verify(self, content, metadata, signature):
-                from .crypto import CryptographySigner, CryptoError
-                from .packaging import load_trust_registry
-                current = load_config(config['_config_path']) if config.get('_config_path') else config
-                selected = current.get('evidence_trust_registry')
-                if not selected:
-                    raise CryptoError('evidence_trust_registry_unavailable')
-                return CryptographySigner(load_trust_registry(selected)).verify(content, metadata, signature)
-        signer = CurrentEvidenceVerifier()
-    evidence = EvidenceStore(root / 'evidence', base64.b64decode(config['evidence_key_base64'], validate=True), signer=signer)
-    def current_config():
-        return load_config(config['_config_path']) if config.get('_config_path') else config
+    from .snapshots import RuntimeLease
+    lease = RuntimeLease(root, database=config['database'])
+    store = evidence = None
+    try:
+        database = config['database']
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+        key = base64.b64decode(config['evidence_key_base64'], validate=True)
+        database_key = HKDF(algorithm=hashes.SHA512(), length=32, salt=None,
+                            info=b'axiom-runtime/database/v1').derive(key)
+        store = (PostgresStore(database['dsn'], encryption_key=database_key, runtime_lease=lease)
+                 if database['driver'] == 'postgresql'
+                 else SQLiteStore(root / 'runtime.sqlite3', encryption_key=database_key, runtime_lease=lease))
+        jobs = RuntimeJobs(store)
+        for repository in config['repositories']:
+            jobs.register_repository(repository)
+        signer = None
+        if config.get('evidence_trust_registry'):
+            class CurrentEvidenceVerifier:
+                def verify(self, content, metadata, signature):
+                    from .crypto import CryptographySigner, CryptoError
+                    from .packaging import load_trust_registry
+                    current = load_config(config['_config_path']) if config.get('_config_path') else config
+                    selected = current.get('evidence_trust_registry')
+                    if not selected:
+                        raise CryptoError('evidence_trust_registry_unavailable')
+                    return CryptographySigner(load_trust_registry(selected)).verify(content, metadata, signature)
+            signer = CurrentEvidenceVerifier()
+        evidence = EvidenceStore(root / 'evidence', base64.b64decode(config['evidence_key_base64'], validate=True), signer=signer)
+        def current_config():
+            return load_config(config['_config_path']) if config.get('_config_path') else config
 
-    def registry():
-        from .providers import ProviderRegistry
-        return ProviderRegistry(current_config().get('integrations', {}))
+        def registry():
+            from .providers import ProviderRegistry
+            return ProviderRegistry(current_config().get('integrations', {}))
 
-    def ci_registry():
-        from .ci import CIRegistry
-        return CIRegistry(current_config().get('ci_integrations', {}))
+        def ci_registry():
+            from .ci import CIRegistry
+            return CIRegistry(current_config().get('ci_integrations', {}))
 
-    def authorize(job):
-        from .contracts import MutationNotStarted
-        current = current_config()
-        policy = configured_policy(current)
-        issuer = current['oidc']['issuer']
-        def permits(actor, role):
-            return any(policy.principal({'sub': subject}, issuer).actor == actor
-                       and policy.principal({'sub': subject}, issuer).permits(job['repository_id'], role)
-                       for subject in policy.grants)
-        if not permits(job['actor'], 'operator'):
-            raise MutationNotStarted('operator_authority_revoked', 403)
-        if job['kind'] == 'apply_proposal':
-            approval = job.get('approval')
-            if not approval or approval['revoked'] or not permits(approval['actor'], 'reviewer'):
-                raise MutationNotStarted('reviewer_authority_revoked', 403)
+        def authorize(job):
+            from .contracts import MutationNotStarted
+            current = current_config()
+            policy = configured_policy(current)
+            issuer = current['oidc']['issuer']
+            def permits(actor, role):
+                return any(policy.principal({'sub': subject}, issuer).actor == actor
+                           and policy.principal({'sub': subject}, issuer).permits(job['repository_id'], role)
+                           for subject in policy.grants)
+            if not permits(job['actor'], 'operator'):
+                raise MutationNotStarted('operator_authority_revoked', 403)
+            if job['kind'] == 'apply_proposal':
+                approval = job.get('approval')
+                if not approval or approval['revoked'] or not permits(approval['actor'], 'reviewer'):
+                    raise MutationNotStarted('reviewer_authority_revoked', 403)
 
-    return RuntimeApplication(jobs, evidence, opa=config.get('opa'), providers=registry, ci=ci_registry, authorize=authorize)
+        return RuntimeApplication(jobs, evidence, opa=config.get('opa'), providers=registry, ci=ci_registry, authorize=authorize, runtime_lease=lease)
+    except BaseException:
+        try:
+            if evidence is not None:
+                evidence.close()
+            if store is not None:
+                store.close()
+        finally:
+            lease.close()
+        raise
 
 
 def create_api(config, application, *, oidc_transport_factory=None):
@@ -198,4 +211,14 @@ def create_api(config, application, *, oidc_transport_factory=None):
         if not (web_root / 'index.html').is_file():
             raise ValueError('built_control_center_required')
         app.mount('/', StaticFiles(directory=str(web_root), html=True), name='control-center')
+    from contextlib import asynccontextmanager
+    original_lifespan = app.router.lifespan_context
+    @asynccontextmanager
+    async def operating_lifespan(api):
+        try:
+            async with original_lifespan(api) as state:
+                yield state
+        finally:
+            application.close()
+    app.router.lifespan_context = operating_lifespan
     return app

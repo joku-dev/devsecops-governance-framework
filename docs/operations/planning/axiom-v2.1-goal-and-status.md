@@ -78,10 +78,10 @@ und `architecture-baseline-l1-v0.1.0` erhalten durch die Produktkennung keine ne
 | --- | --- | --- |
 | V2.1-01 Integration und Orientierung | Ein Branch, verbindliches Goal, sichtbare Kennung, zentrale Statusführung und reviewbarer PR | Branch, Goal und PR #450 eingerichtet; Runtime, CI-Beobachtung und OIDC/HTTPS zusammengeführt, gemeinsame Sitzung implementiert; reale Zielabnahme offen |
 | V2.1-02 CI und Evidenz | Begrenzter Job-/Artefaktabruf, korrekte Subjektbindung und gemeinsame Evidenzprüfung | Lauf-/Job-/Artefaktadapter für GitHub/GitLab mit gemeinsamer Archivprüfung und verschlüsselter Evidenzaufnahme implementiert; reale Zielabnahme und vollständiger Herkunfts-/Kontextnachweis offen |
-| V2.1-03 Fachliche Bewertung | Vollständige benötigte DevSecOps-/Architekturbewertung über gemeinsame Services | Begrenzter portabler L1-Pfad vorhanden; vollständige Integration und Vergleichsnachweise offen |
+| V2.1-03 Fachliche Bewertung | Vollständige benötigte DevSecOps-/Architekturbewertung über gemeinsame Services | Gemeinsamer Fachbewertungsdienst für 16 freigegebene L1-/46 aktuelle Modellcontrols und vier Architektur-Gates mit V1-Vergleich/HTTP-Worker-Nachweisen implementiert; vollständige Mess-/Herkunfts-/Gesamtabnahme offen |
 | V2.1-04 Quellen und Review | Dokumentenimport, Quellenänderung, Delta und menschlicher Review durchgängig verbunden | Importadapter vorhanden; Textimport und integrierter Quellen-/Reviewablauf offen |
 | V2.1-05 Governance-Abläufe | Vollständige benötigte Lineage-, Ergebnis-, Trust-, Replay- und Finding-/Maßnahmenabläufe | Bestehende Werkzeuge erhalten; gemeinsame Integration und Abnahme offen |
-| V2.1-06 Betrieb und Sicherheit | Signierte isolierte Mac-/Linux-Installation, Update, Migration, Backup/Restore, Wiederanlauf und erforderliche Transport-/Identitätssicherheit | Testsignierte Mac-Prüfung und native Ubuntu-24.04-Installation auf amd64/arm64 bestanden; tatsächlicher Backup/Restore, Update/Recovery und endgültige Betriebsabnahme offen |
+| V2.1-06 Betrieb und Sicherheit | Signierte isolierte Mac-/Linux-Installation, Update, Migration, Backup/Restore, Wiederanlauf und erforderliche Transport-/Identitätssicherheit | Testsignierte Mac-Prüfung und native Ubuntu-24.04-Installation auf amd64/arm64 bestanden; quiescent Backup/Restore in frische SQLite-/PostgreSQL-Ziele implementiert und isoliert geprüft; Update/In-place-Recovery und endgültige Betriebsabnahme offen |
 | V2.1-07 Reale Adapterziele | Benötigte SCM-/CI-/IdP-Kombinationen mit konkreten Versionen und tatsächlichem Zugriff qualifiziert | Vertrags-/synthetische Nachweise vorhanden; reale Zielabnahme offen |
 | V2.1-08 Gesamtlieferung | Inventar vollständig zugeordnet, fachliche Nachweise, aktuelle Pflichtvalidierung und revisiongebundene Reviews; Integrations-PR nach main | Offen; kein Gesamtabschluss, keine pauschale Fertigstellungsquote |
 
@@ -234,3 +234,32 @@ bleibt die Konvention für den aktuellen Snapshot. Diese Implementierung ersetzt
 keine reale Zielqualifikation, unabhängige Produzentenherkunft, vollständige
 SCM-/Checkout-Kontextprüfung oder vollständige fachliche Bewertung. Gesamtgoal,
 Betriebsabnahme und menschliche Freigaben bleiben offen.
+
+## Beauftragtes spezialisiertes Agententeam
+
+Am 8. Dezember hat der Nutzer die Weiterentwicklung mit einem spezialisierten
+Team beauftragt und das Goal wieder aktiviert. Die tatsächliche Ausführung
+besteht jetzt aus einem Koordinator und drei separaten Subagenten:
+
+| Ausführender | Zuständigkeit und Schreibgrenze |
+| --- | --- |
+| Koordinator | Gemeinsame Schnittstellen, Application/API/CLI/UI/Store-Anschluss, Integration, zentrale Docs/Validierung und signierter Branch/PR |
+| `domain_assessment` | Assessmentdienst und zugewiesene Fach-/HTTP-/Operator-CLI-Tests; übrige Dateien nur lesen |
+| `controlled_operations` | Backup-/Snapshotmodule und ihre Tests; Originalnutzerarbeit nur lesen |
+| `security_evidence_review` | Separater Read-only-Review, konkrete Reproduktionen und Korrekturprüfung; keine Quellschreibrechte |
+
+Dies sind tatsächlich ausgeführte Subagenten. Sie sind von den früheren vier
+Rollenlinsen eines einzelnen Koordinators zu unterscheiden. Implementierung,
+separater Agentenreview und menschliche Abnahme bleiben unterscheidbare Vorgänge.
+Nur der Koordinator integriert und publiziert auf `feat/axiom-v2.1`/PR #450;
+Dateizuständigkeiten verhindern parallele Änderungen derselben Schnittstellen.
+Private Notizen/Reviews bleiben außerhalb des Checkouts. Revisionsgebundene
+Rollenreviews und Steward-Synthese erfolgen nach stabiler Integration.
+
+[GCR-2026-194](../../governance/change-requests/GCR-2026-194-v2.1-shared-domain-assessment.md)
+und [GCR-2026-195](../../governance/change-requests/GCR-2026-195-v2.1-controlled-runtime-snapshots.md)
+führen Fachbewertung und tatsächliche Snapshotabläufe samt Sicherheitskorrekturen.
+Der separate Review reproduzierte Kontextwidersprüche, langsame Netzwerkreads,
+fehlende Evidenzreferenzen und eine fehlende explizite Signieridentitätsbindung;
+diese Befunde werden vor Auslieferung korrigiert und erneut geprüft. Das gesamte
+Goal, vollständige Fach-/Betriebsabnahme und menschliche Freigaben bleiben offen.

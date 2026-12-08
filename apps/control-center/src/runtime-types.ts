@@ -29,7 +29,7 @@ export type RuntimeJob = {
   cancellation_requested: boolean;
 };
 
-export type RuntimeJobKind = 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci';
+export type RuntimeJobKind = 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci' | 'assess_evidence';
 
 export type ProposalReview = {
   version: 1;
@@ -82,12 +82,13 @@ export function validateProposalReview(input: unknown, job: RuntimeJob): Proposa
 export const runtimeJobLabels: Record<RuntimeJobKind, string> = {
   intake_source: 'Governance-Quelle aufnehmen',
   intake_evidence: 'Evidenz aufnehmen',
-  evaluate: 'Evidenz bewerten',
+  evaluate: 'Pipeline-L1-Gates bewerten',
   prepare_proposal: 'Maßnahme vorschlagen',
   apply_proposal: 'Freigegebene Maßnahme beauftragen',
   inspect_ci: 'CI-Lauf prüfen',
   catalog_ci: 'CI-Jobs und Artefakte anzeigen',
   collect_ci: 'CI-Artefakt aufnehmen',
+  assess_evidence: 'Fachmodell bewerten',
 };
 
 export function repositoryIdentity(repository: RuntimeRepository): string {

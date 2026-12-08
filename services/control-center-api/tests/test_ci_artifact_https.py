@@ -8,14 +8,16 @@ from pathlib import Path
 import ssl
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 import zipfile
 
 from test_runtime_jwks_tls import make_tls
 from lib.axiom_runtime.ci import CIRegistry
+from lib.axiom_runtime.providers import HTTPSJSONTransport
 from lib.axiom_runtime.ci_artifacts import HTTPSArtifactTransport
-from lib.axiom_runtime.contracts import RuntimeFault, repository_identity
+from lib.axiom_runtime.contracts import JobCancelled, RuntimeFault, repository_identity
 
 
 class CIArtifactHTTPSTests(unittest.TestCase):
@@ -26,6 +28,7 @@ class CIArtifactHTTPSTests(unittest.TestCase):
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, 'w') as archive: archive.writestr('evidence.json', b'{"measured":true}')
         self.raw, self.visits = buffer.getvalue(), []
+        self.cancelled = threading.Event()
         self.revision = 'a' * 40
         outer = self
         class Handler(BaseHTTPRequestHandler):
@@ -33,6 +36,19 @@ class CIArtifactHTTPSTests(unittest.TestCase):
             def do_GET(self):
                 outer.visits.append((self.path, self.headers.get('Authorization')))
                 base = '/api/v3/repos/team/builds'
+                if self.path in ('/slow-header', '/slow-body'):
+                    try:
+                        if self.path == '/slow-header':
+                            self.connection.sendall(b'HTTP/1.1 200 OK\r\nX-Slow: ')
+                        else:
+                            self.send_response(200); self.send_header('Content-Length', '4096'); self.end_headers()
+                            self.wfile.write(b'x'); self.wfile.flush()
+                            timer = threading.Timer(.15, outer.cancelled.set); timer.daemon = True; timer.start()
+                        for _ in range(4096):
+                            self.connection.sendall(b'x'); time.sleep(.02)
+                    except (OSError, ssl.SSLError):
+                        pass
+                    return
                 if self.path == '/storage':
                     self.send_response(200); self.end_headers(); self.wfile.write(outer.raw); return
                 if self.headers.get('Authorization') != 'Bearer EPHEMERAL-TEST':
@@ -88,6 +104,30 @@ class CIArtifactHTTPSTests(unittest.TestCase):
                 HTTPSArtifactTransport().download(self.origin + '/api/v3/repos/team/builds/actions/artifacts/9/zip',
                     headers={'Authorization': 'Bearer EPHEMERAL-TEST'})
         self.assertFalse(any(path == '/storage' for path, _ in self.visits))
+
+    def test_slow_body_is_cancelled_inside_a_partial_chunk(self):
+        start = time.monotonic()
+        with patch.dict(os.environ, {'SSL_CERT_FILE': str(self.ca)}):
+            with self.assertRaises(JobCancelled) as raised:
+                HTTPSArtifactTransport().download(self.origin + '/slow-body', headers={}, cancelled=self.cancelled.is_set)
+        self.assertTrue(raised.exception.cleanup_confirmed)
+        self.assertLess(time.monotonic() - start, 1.5)
+        self.assertIn(('/slow-body', None), self.visits)
+
+    def test_dripping_response_headers_cannot_renew_the_total_deadline(self):
+        start = time.monotonic()
+        with patch.dict(os.environ, {'SSL_CERT_FILE': str(self.ca)}):
+            with self.assertRaisesRegex(RuntimeFault, 'ci_download_deadline_exceeded'):
+                HTTPSArtifactTransport(total_timeout=.3).download(self.origin + '/slow-header', headers={})
+        self.assertLess(time.monotonic() - start, 1.5)
+        self.assertIn(('/slow-header', None), self.visits)
+
+    def test_json_provider_transport_has_the_same_header_deadline_and_body_cancellation(self):
+        with patch.dict(os.environ, {'SSL_CERT_FILE': str(self.ca)}):
+            with self.assertRaisesRegex(RuntimeFault, 'provider_deadline_exceeded'):
+                HTTPSJSONTransport(total_timeout=.3).request('GET', self.origin + '/slow-header', headers={})
+            with self.assertRaises(JobCancelled):
+                HTTPSJSONTransport().request('GET', self.origin + '/slow-body', headers={}, cancelled=self.cancelled.is_set)
 
 
 if __name__ == '__main__': unittest.main()

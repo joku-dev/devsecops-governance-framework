@@ -40,6 +40,8 @@ jobs:
         env:
           AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
       - run: python -m unittest discover -s services/control-center-api/tests
+        env:
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
   postgres:
     runs-on: ubuntu-latest
     services:
@@ -61,6 +63,22 @@ jobs:
       - run: python -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
       - run: python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_jobs.py
       - run: python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_sessions.py
+      - name: Prepare disposable snapshot source and target databases
+        run: |
+          python - <<'PYDB'
+          import os
+          import psycopg
+          with psycopg.connect(os.environ['AXIOM_RUNTIME_TEST_POSTGRES_DSN'], autocommit=True) as db:
+              db.execute('CREATE DATABASE snapshot_source')
+              db.execute('CREATE DATABASE snapshot_target')
+          PYDB
+      - name: Qualify real PostgreSQL capture, restore and transaction fencing
+        run: |
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_snapshots.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_operating_lease.py
+        env:
+          AXIOM_SNAPSHOT_TEST_POSTGRES_SOURCE_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_source
+          AXIOM_SNAPSHOT_TEST_POSTGRES_TARGET_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_target
 
   native-installation:
     strategy:

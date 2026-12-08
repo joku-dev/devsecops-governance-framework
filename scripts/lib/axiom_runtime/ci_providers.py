@@ -56,7 +56,8 @@ class ReadClient:
         if self.cancelled():
             raise JobCancelled(cleanup_confirmed=True)
         try:
-            value = self.transport.request('GET', self.base + route, headers=self.headers)
+            value = self.transport.request('GET', self.base + route, headers=self.headers,
+                **({'cancelled': self.cancelled} if isinstance(self.transport, HTTPSJSONTransport) else {}))
         except ProviderHTTPError as error:
             raise RuntimeFault('ci_provider_http_' + str(error.status), 503) from None
         if type(value) is not expected:
@@ -116,7 +117,8 @@ class GitHubActionsAdapter:
         return CIObservation(profile['provider'], profile['instance'], profile['native_id'], profile['path'],
             **selector, state=state, conclusion=final, provider_status=status,
             reference=profile['instance'] + '/' + profile['path'] + '/actions/runs/' + selector['run_id'] + '/attempts/' + str(selector['attempt']),
-            attempt_semantics='specific_run_attempt', provider_conclusion=conclusion)
+            attempt_semantics='specific_run_attempt', provider_conclusion=conclusion,
+            revision_role='source' if run.get('event') in ('push', 'pull_request', 'workflow_dispatch', 'schedule') else 'unknown')
 
 
     def catalog(self, profile, selector, *, cancelled):
@@ -179,7 +181,8 @@ class GitLabCIAdapter:
         return CIObservation(profile['provider'], profile['instance'], profile['native_id'], profile['path'],
             **selector, state=state, conclusion=terminal.get(status), provider_status=status,
             reference=profile['instance'] + '/' + profile['path'] + '/-/pipelines/' + selector['run_id'],
-            attempt_semantics='current_pipeline_snapshot', provider_conclusion=status if state == 'completed' else None)
+            attempt_semantics='current_pipeline_snapshot', provider_conclusion=status if state == 'completed' else None,
+            revision_role='tested')
 
 
     def catalog(self, profile, selector, *, cancelled):

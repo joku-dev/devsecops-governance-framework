@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import io
+import http.client
+import time
 from pathlib import PurePosixPath
 import stat
 from typing import TYPE_CHECKING
@@ -18,6 +20,7 @@ import zlib
 
 from lib.portable.adapters import NoRedirect
 from .contracts import JobCancelled, RuntimeFault
+from .http_deadlines import _DeadlineHTTPSHandler
 
 if TYPE_CHECKING:
     from .ci import CIObservation
@@ -44,24 +47,33 @@ def https_origin(url, *, origin_only=False):
 class HTTPSArtifactTransport:
     """Explicit origins, TLS verification, no proxy inheritance or bearer redirects."""
 
+    def __init__(self, *, total_timeout=60.0):
+        if type(total_timeout) not in (int, float) or not 0 < total_timeout <= 300:
+            raise RuntimeFault('ci_download_deadline_invalid', 503)
+        self.total_timeout = total_timeout
+
     def download(self, url, *, headers, redirect_origins=(), cancelled=lambda: False):
         https_origin(url)
         if type(redirect_origins) not in (list, tuple) or len(redirect_origins) > 16:
             raise RuntimeFault('ci_download_origins_invalid', 503)
         allowed = {https_origin(origin, origin_only=True) for origin in redirect_origins}
-        opener = build_opener(NoRedirect, ProxyHandler({}))
-        selected_headers = dict(headers)
-        for hop in range(4):
+        deadline = time.monotonic() + self.total_timeout
+        def check():
             if cancelled():
                 raise JobCancelled(cleanup_confirmed=True)
+            if time.monotonic() >= deadline:
+                raise RuntimeFault('ci_download_deadline_exceeded', 504)
+        opener = build_opener(NoRedirect, ProxyHandler({}), _DeadlineHTTPSHandler(check, deadline))
+        selected_headers = dict(headers)
+        for hop in range(4):
+            check()
             try:
-                with opener.open(Request(url, headers=selected_headers, method='GET'), timeout=30) as response:
+                with opener.open(Request(url, headers=selected_headers, method='GET'), timeout=min(10, max(.001, deadline - time.monotonic()))) as response:
                     if response.status != 200:
                         raise RuntimeFault('ci_download_status_invalid', 502)
                     parts, total = [], 0
                     while True:
-                        if cancelled():
-                            raise JobCancelled(cleanup_confirmed=True)
+                        check()
                         chunk = response.read(min(65536, MAX_ARCHIVE_BYTES + 1 - total))
                         if not chunk:
                             return b''.join(parts)
@@ -84,7 +96,7 @@ class HTTPSArtifactTransport:
                     selected_headers = {'Accept': 'application/octet-stream', 'User-Agent': 'axiom-runtime/2'}
                 finally:
                     error.close()
-            except (URLError, TimeoutError, OSError):
+            except (URLError, TimeoutError, OSError, http.client.HTTPException):
                 raise RuntimeFault('ci_download_transport_failed', 502) from None
         raise RuntimeFault('ci_download_redirect_limit', 502)
 

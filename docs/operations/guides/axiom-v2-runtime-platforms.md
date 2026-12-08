@@ -139,6 +139,119 @@ requirements. No official result index/latest state, Trust level or blocking
 mode is updated. An interrupted storage write can leave retained private
 receipts; only a succeeded capture job presents a completed member set.
 
+## Assess the selected domain model
+
+Upload a domain assessment JSON through **Evidenz aufnehmen**, then select
+**Fachmodell bewerten** with its returned evidence ID. HTTP uses
+`assess_evidence` with only `evidence_id`; callers cannot select executable paths,
+OPA arguments or enforcement modes. The CLI enqueues the same job:
+
+```bash
+python scripts/axiom_runtime.py assess-evidence --config /absolute/operator/runtime.json \
+  --repository-id '<registered opaque repository ID>' --evidence-id '<stored evidence ID>' \
+  --subject '<locally granted operator subject>' --idempotency-key assessment-1
+python scripts/axiom_runtime.py worker --config /absolute/operator/runtime.json --once
+```
+
+Configure the checksum-approved absolute `opa` binary in the private runtime
+configuration. The input envelope contains `schema_version:1`, `domain`
+(`devsecops` or `architecture`), `profile`, `repository`, full commit `revision`
+and the existing V1 `payload`. Complete, explicitly synthetic fixtures are
+[DevSecOps](../../examples/axiom-v2.1-assessment-devsecops.synthetic.json) and
+[architecture](../../examples/axiom-v2.1-assessment-architecture.synthetic.json).
+They declare positive test claims for `team/service`, native ID42 and revision
+`aaaa…`; they are not observed project evidence or approvals. Use a matching
+isolated fixture repository to reproduce them. Actual assessments need their
+actual identity/revision/input rather than copied positive declarations.
+
+`released-l1` evaluates the unchanged selected released package:16 DevSecOps L1
+controls or four architecture gates. `repository-model` evaluates current source
+bytes:46 DevSecOps model controls or four architecture gates. The latter is a
+source-bound assessment, not an approved replacement baseline. The service
+freezes input, repository/revision, model/schema/policy/helper bytes, release
+checksums and actual OPA identity; queued work rejects drift before execution.
+
+The result retains V1 control states, including `not_tested` and
+`not_applicable`, architecture findings/remediations and advisory evidence.
+Architecture gate execution does not supply individual requirement decisions.
+Results remain declared-input/unverified/report-only; the existing proposal
+preparation can attach them to a reviewable candidate. No official latest state,
+Trust, source decision, release or blocking permission follows from a pass.
+The old **Pipeline-L1-Gates bewerten** operation keeps its limited portable scope.
+
+For CI-acquired members, both evaluation paths first verify the completed local
+capture and exact member/archive receipt custody. Known typed CI and nested V1
+run/revision/repository contradictions are rejected. GitHub source-head and PR
+merge checkout stay distinct; unknown role or missing artifact job/attempt proof
+is not invented. All provider HTTP header/body reads share the monotonic deadline
+and cancellation checks; connect/handshake have separate timeout bounds and system
+DNS still follows resolver limits. No hard guarantee against a blocked system
+resolver is claimed.
+
+## Capture and restore a controlled native snapshot
+
+The operator path supports a single host with one shared private state root per
+deployment, SQLite or PostgreSQL, and a fresh restore destination. It is not an
+HTTP/worker job: an ordinary runtime would itself hold the shared operating lease
+that an exclusive snapshot must refuse. Stop all API/worker processes for that
+state through the normal service procedure before capture. Running jobs must
+reach a terminal state; backup refuses active work.
+
+Run the commands as the runtime-state owner. Supply a separate private32-byte raw
+AES backup-key file, ML-DSA-65 signing private key and independently pinned trust
+registry. Keep all input/output/key/trust paths absolute and outside state.
+The backup key must differ from the runtime evidence/DB key. Existing snapshot
+files are not replaced. Do not copy keys or configuration into the state tree.
+
+```bash
+python scripts/axiom_runtime.py backup-runtime --config /absolute/operator/source-runtime.json \
+  --snapshot-file /absolute/operator/backups/snapshot-1.json \
+  --backup-key-file /absolute/operator/keys/backup.aes256 \
+  --backup-trust-registry /absolute/operator/trust/backup-publishers.json \
+  --backup-signing-key /absolute/operator/keys/backup-publisher.private.pem \
+  --backup-signing-key-id backup-publisher-1 --deployment-id deployment-1 \
+  --snapshot-id snapshot-1 --runtime-revision '<actual captured runtime revision>'
+python scripts/axiom_runtime.py restore-runtime --config /absolute/operator/fresh-runtime.json \
+  --snapshot-file /absolute/operator/backups/snapshot-1.json \
+  --backup-key-file /absolute/operator/keys/backup.aes256 \
+  --backup-trust-registry /absolute/operator/trust/backup-publishers.json \
+  --backup-signing-key-id backup-publisher-1 --deployment-id deployment-1 \
+  --snapshot-id snapshot-1 --runtime-revision '<same expected runtime revision>'
+```
+
+Provision the fresh target configuration/runtime key independently. Its state
+root may contain only the persistent operation lock, and its PostgreSQL database
+must have no runtime state. Select the matching deployment, snapshot, runtime
+revision, repositories, backend/schema/layout and expected signer deliberately;
+metadata assertions do not independently prove installed code or rollback age.
+The trust registry has the same pinned public-key structure as package trust
+below. Root administration of another service UID, automatic chown/migration and
+service switching are not qualified by these commands.
+
+All native runtimes take a lifetime shared local/PG lease before opening state.
+Their store transactions also take the matching shared PG transaction fence;
+lost/replaced leases fail closed. Capture takes exclusive local/PG leases plus
+PG table locks. Authentic jobs/events/approvals and evidence, including known
+receipt/archive/member/parent references, are checked before signing. Missing
+referenced state, wrong table layout, or a nonterminal job prevents success.
+Sessions and login flows are excluded: restored users reauthenticate.
+
+The explicit v2 snapshot envelope supports64MiB canonical content,4,096 evidence
+files and10,000 rows per table. A real16MiB evidence blob is included in tests;
+exceeding capacity is refused. AES-GCM encrypts captured state and ML-DSA signs
+its bound envelope. Restore checks actual signer identity, expected context,
+layout, authenticated content and complete references before staging. A different
+trusted signer cannot substitute for the expected signer. Files are published
+without replacing the lock/root anchor; an incomplete marker blocks runtime
+startup after interruption and is removed only after successful restoration.
+
+The configuration, runtime key, independent backup key, signing private key and
+trust registry remain separate operator responsibilities. Retained terminal
+approval history does not reactivate jobs. In-place switching, controlled
+update/rollback, production recovery, independent monotonic replay detection,
+HA/NFS and complete operating acceptance remain open. No running personal VM or
+user database is modified by the isolated qualification tests.
+
 ## Build and verify an immutable package
 
 Use the pinned runtime controller environment, which includes `cryptography`

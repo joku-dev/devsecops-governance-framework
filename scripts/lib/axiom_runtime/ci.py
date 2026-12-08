@@ -40,6 +40,7 @@ class CIObservation:
     reference: str
     attempt_semantics: str
     provider_conclusion: str | None = None
+    revision_role: str = 'unknown'
 
 
 class CIAdapter(Protocol):
@@ -89,6 +90,7 @@ class CIRegistry:
         validate_selector({key: observation[key] for key in selector})
         if (any(observation[field] != profile[field] for field in ('provider', 'instance', 'native_id', 'path'))
                 or any(observation[field] != selector[field] for field in selector)
+                or result.revision_role not in ('source', 'tested', 'unknown')
                 or result.state not in ('queued', 'running', 'completed', 'unknown')
                 or result.conclusion not in (None, 'success', 'failure', 'cancelled', 'skipped', 'unknown')
                 or result.state != 'completed' and result.conclusion is not None):

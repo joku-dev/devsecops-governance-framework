@@ -40,62 +40,80 @@ def public_failure_reason(error):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('check-config', 'serve', 'worker', 'inspect-ci', 'catalog-ci', 'collect-ci'))
+    submissions = ('inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence')
+    snapshots = ('backup-runtime', 'restore-runtime')
+    parser.add_argument('action', choices=('check-config', 'serve', 'worker', *submissions, *snapshots))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
     parser.add_argument('--once', action='store_true')
-    parser.add_argument('--repository-id')
-    parser.add_argument('--run-id')
+    for flag in ('repository-id', 'run-id', 'revision', 'job-id', 'artifact-id', 'evidence-id',
+                 'snapshot-file', 'backup-key-file', 'backup-trust-registry', 'backup-signing-key',
+                 'backup-signing-key-id', 'deployment-id', 'snapshot-id', 'runtime-revision', 'idempotency-key'):
+        parser.add_argument('--' + flag)
     parser.add_argument('--attempt', type=int)
-    parser.add_argument('--revision')
-    parser.add_argument('--job-id')
-    parser.add_argument('--artifact-id')
     parser.add_argument('--subject', help='Operator subject in the trusted local OIDC grant configuration')
-    parser.add_argument('--idempotency-key')
     args = parser.parse_args(argv)
     if not args.config:
         parser.error('--config or AXIOM_RUNTIME_CONFIG is required')
     if not 1024 <= args.port <= 65535:
-        parser.error('port must be between 1024 and 65535')
+        parser.error('port must be between1024 and65535')
     from lib.axiom_runtime.bootstrap import load_config, create_runtime, create_api
     config = load_config(args.config)
     if args.action == 'check-config':
         print('AXIOM runtime configuration valid; database and service health not tested.')
         return 0
-    if args.action in ('inspect-ci', 'catalog-ci', 'collect-ci'):
-        if not all((args.repository_id, args.run_id, args.attempt, args.revision, args.subject, args.idempotency_key)):
-            parser.error('CI actions require repository-id, run-id, attempt, revision, subject and idempotency-key')
+    if args.action in snapshots:
+        required = ('snapshot_file', 'backup_key_file', 'backup_trust_registry', 'backup_signing_key_id',
+                    'deployment_id', 'snapshot_id', 'runtime_revision')
+        if not all(getattr(args, field) for field in required) or args.action == 'backup-runtime' and not args.backup_signing_key:
+            parser.error('snapshot actions require snapshot-file, backup-key-file, backup-trust-registry, backup-signing-key-id, deployment-id, snapshot-id and runtime-revision; backup also needs backup-signing-key')
+        from lib.axiom_runtime.operator_backups import operate
+        print(json.dumps(operate(config, args)))
+        return 0
+    if args.action in submissions:
+        if not all((args.repository_id, args.subject, args.idempotency_key)):
+            parser.error('submission requires repository-id, subject and idempotency-key')
+        if args.action == 'assess-evidence':
+            if not args.evidence_id:
+                parser.error('assess-evidence requires evidence-id')
+        elif not all((args.run_id, args.attempt, args.revision)):
+            parser.error('CI actions require run-id, attempt and revision')
+        if args.action == 'collect-ci' and not all((args.job_id, args.artifact_id)):
+            parser.error('collect-ci requires job-id and artifact-id from catalog-ci')
         from lib.axiom_runtime.bootstrap import configured_policy
         from lib.axiom_runtime.contracts import RuntimeFault
         principal = configured_policy(config).principal({'sub': args.subject}, config['oidc']['issuer'])
         if not principal.permits(args.repository_id, 'operator'):
             raise RuntimeFault('operator_authority_required', 403)
     application = create_runtime(config)
-    if args.action in ('inspect-ci', 'catalog-ci', 'collect-ci'):
-        kind = args.action.replace('-', '_')
-        selected = {'run_id': args.run_id, 'attempt': args.attempt, 'revision': args.revision}
-        if kind == 'collect_ci':
-            if not args.job_id or not args.artifact_id:
-                parser.error('collect-ci requires job-id and artifact-id from catalog-ci')
-            selected.update({'job_id': args.job_id, 'artifact_id': args.artifact_id})
-        payload = application.prepare_submission(kind, args.repository_id, selected)
-        job = application.jobs.submit(kind, args.repository_id, payload,
-            idempotency_key=args.idempotency_key, actor=principal.actor)
-        print(json.dumps({'job_id': job['id'], 'state': job['state']}))
-    elif args.action == 'serve':
-        import uvicorn
-        uvicorn.run(create_api(config, application), host=args.host, port=args.port,
-                    access_log=False, proxy_headers=False)
-    else:
-        stopped = threading.Event()
-        for sig in (signal.SIGINT, signal.SIGTERM):
-            signal.signal(sig, lambda *_: stopped.set())
-        while not stopped.is_set():
-            application.jobs.run_one(application.handlers, worker_id='worker-' + str(os.getpid()), stop_event=stopped)
-            if args.once:
-                break
-            stopped.wait(1)
+    try:
+        if args.action in submissions:
+            kind = args.action.replace('-', '_')
+            payload = ({'evidence_id': args.evidence_id} if kind == 'assess_evidence'
+                       else {'run_id': args.run_id, 'attempt': args.attempt, 'revision': args.revision})
+            if kind == 'collect_ci':
+                payload.update(job_id=args.job_id, artifact_id=args.artifact_id)
+            prepared = application.prepare_submission(kind, args.repository_id, payload)
+            job = application.jobs.submit(kind, args.repository_id, prepared,
+                idempotency_key=args.idempotency_key, actor=principal.actor)
+            print(json.dumps({'job_id': job['id'], 'state': job['state']}))
+        elif args.action == 'serve':
+            import uvicorn
+            uvicorn.run(create_api(config, application), host=args.host, port=args.port,
+                        access_log=False, proxy_headers=False)
+        else:
+            stopped = threading.Event()
+            for sig in (signal.SIGINT, signal.SIGTERM):
+                signal.signal(sig, lambda *_: stopped.set())
+            while not stopped.is_set():
+                application.assert_operating_lease()
+                application.jobs.run_one(application.handlers, worker_id='worker-' + str(os.getpid()), stop_event=stopped)
+                if args.once:
+                    break
+                stopped.wait(1)
+    finally:
+        application.close()
     return 0
 
 
