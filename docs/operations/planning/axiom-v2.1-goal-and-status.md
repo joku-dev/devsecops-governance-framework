@@ -103,6 +103,25 @@ Mac-Testpaket wurden beim ausführbaren Vorgänger `8f72bea8` geprüft; `c103a27
 Testsignaturschlüssel. Diese Nachweise sind keine Abnahme neuer V2.1-Änderungen,
 einer realen Anbieteranbindung oder des gesamten Produkts.
 
+Der Integrationsstand `842346bb` ist signiert und in PR #450 veröffentlicht.
+Er besteht die lokalen 1.159 Basistests (6 Skips), 156 Runtime-Tests (2 lokale
+PostgreSQL-Skips), 70 API-Tests, 25 Frontend-Tests, beide DOM-Integrationen sowie
+vier HTTPS-Chromium-Abläufe. Dieselben vier Browserabläufe bestanden aus dem
+frisch entpackten ML-DSA-testsignierten Mac-Paket mit unveränderter Integrität.
+Separate OIDC-/Caddy-Containerprüfungen einschließlich CA-Erhalt bestanden.
+
+Im gehosteten PostgreSQL-Job scheiterte die neue Sitzungsprüfung zunächst am
+fehlenden Modul-Importpfad, bevor sie die Datenbank erreichte. Die CI-Korrektur
+wird hier fortgeführt; gegen den exakt gepinnten separaten PostgreSQL-Container
+bestanden 45 Job-/Store-Fälle und beide SQLite-/PostgreSQL-Kapazitätsfälle ohne
+Skip. Die gehostete Wiederholung wird gesondert nachgewiesen.
+
+Der vorhandene Workflow **VM installation** prüft den bestehenden Deployment-/
+Collector-Pfad auf einem wegwerfbaren Ubuntu-Host. Er nimmt die neue native
+V2.1-Installation aus `infra/ansible/runtime.yml` nicht vollständig ab. Diese
+Installation und ihre Betriebs-/Recoveryprüfung bleiben ausdrücklich offen;
+die bestehende persönliche Ziel-VM wird nicht als Testmaschine verwendet.
+
 1. Den gemeinsamen V2.1-Stand mit OIDC/HTTPS aktuell validieren, signiert
    committen und auf demselben Branch in Draft-PR #450 fortführen.
 2. Gemeinsame Sitzung und tatsächliche Runtime-Arbeit sind in signierten
