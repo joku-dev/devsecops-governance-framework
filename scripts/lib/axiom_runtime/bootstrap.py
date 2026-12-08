@@ -5,16 +5,13 @@ import base64
 import json
 import os
 from pathlib import Path
-import stat
 
 
 def load_config(path):
     path = Path(path).expanduser()
-    info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
-        raise ValueError('runtime_configuration_requires_private_regular_file')
+    from .permissions import read_private_configuration
     from .application import strict_json
-    config = strict_json(path.read_bytes())
+    config = strict_json(read_private_configuration(path))
     required = {'state_root', 'database', 'evidence_key_base64', 'repositories', 'oidc'}
     if not isinstance(config, dict) or not required <= config.keys():
         raise ValueError('runtime_configuration_incomplete')

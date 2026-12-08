@@ -188,6 +188,16 @@ operator-provisioned CA file for API-token JWKS HTTPS. Invalid or unreadable CA
 configuration fails startup; system trust is used when omitted. Redirects and
 certificate/hostname errors are refused. Proxy environment variables cannot
 redirect this identity traffic.
+On Linux, systemd may expose a root-owned credential through a per-user POSIX
+ACL. Its apparent group bits represent an ACL mask; they do not prove group
+access. The runtime recognizes a valid ACL only when effective access is limited
+to root and the current reader, with no group/other access. Unknown or malformed
+ACLs fail closed; an ordinary group/world-readable file is still rejected.
+The type/permissions and bytes are checked through the same no-follow descriptor.
+This addresses the documented
+[systemd credential ACL behavior](https://github.com/systemd/systemd/issues/29435)
+without replacing the private-configuration requirement.
+
 Browser login additionally needs the configured browser endpoints, client
 credentials, redirect URI and a separate session-encryption key. Keep private
 configuration and keys outside packages; back them up separately from data.

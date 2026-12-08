@@ -162,6 +162,16 @@ Paket-/systemd-Vorabprüfung ein. Feste Startfehlercodes und eine begrenzte
 Journalauswertung werden ergänzt; private Ausnahmetexte werden nicht ausgegeben.
 Die aktuelle Runtime-Suite besteht 157 Fälle mit zwei lokalen PostgreSQL-Skips.
 
+Am Stand `1bb4e7a5` zeigt Lauf `48022541712` auf beiden vollständigen VMs
+`runtime_configuration_requires_private_regular_file`. Ein echter Linux-ACL-
+Reproduktionstest mit dem Dienstnutzer erzeugt denselben Fehler im alten Loader:
+die sichtbare Gruppenmaske wurde mit tatsächlichem Gruppenzugriff verwechselt.
+Die Korrektur prüft effektive ACL-Rechte und akzeptiert nur root/aktuellen Leser;
+zusätzliche Nutzer-, Gruppen- und öffentliche Rechte bleiben abgewiesen.
+162 lokale Runtime-Fälle bestehen (zwei PostgreSQL- und ein Linux-ACL-Skip auf Mac);
+echte Linux-Kernel- und Dienstnutzerprüfungen bestehen zusätzlich. Die komplette
+VM-Installation mit dieser Korrektur bleibt bis zum tatsächlichen Ergebnis offen.
+
 Update/Recovery, tatsächlicher Backup/Restore, reale Zielsysteme und das ganze
 Funktionsinventar bleiben offen. Bestehende persönliche VMs wurden nicht verändert.
 
