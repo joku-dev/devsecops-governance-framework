@@ -111,10 +111,10 @@ frisch entpackten ML-DSA-testsignierten Mac-Paket mit unveränderter Integrität
 Separate OIDC-/Caddy-Containerprüfungen einschließlich CA-Erhalt bestanden.
 
 Im gehosteten PostgreSQL-Job scheiterte die neue Sitzungsprüfung zunächst am
-fehlenden Modul-Importpfad, bevor sie die Datenbank erreichte. Die CI-Korrektur
-wird hier fortgeführt; gegen den exakt gepinnten separaten PostgreSQL-Container
+fehlenden Modul-Importpfad, bevor sie die Datenbank erreichte. Die signierte CI-Korrektur `05f4fdfb` bestand den gehosteten Lauf
+`48009957918` mit allen fünf Jobs (Mac/Ubuntu und echtem PostgreSQL); gegen den exakt gepinnten separaten PostgreSQL-Container
 bestanden 45 Job-/Store-Fälle und beide SQLite-/PostgreSQL-Kapazitätsfälle ohne
-Skip. Die gehostete Wiederholung wird gesondert nachgewiesen.
+Skip. Dieser Nachweis qualifiziert die Tests, nicht den neuen nativen Installer.
 
 Der vorhandene Workflow **VM installation** prüft den bestehenden Deployment-/
 Collector-Pfad auf einem wegwerfbaren Ubuntu-Host. Er nimmt die neue native
@@ -132,6 +132,27 @@ die bestehende persönliche Ziel-VM wird nicht als Testmaschine verwendet.
    festhalten; aktuelle Branch-/PR-Zuordnung an dieser Stelle fortführen.
 5. V2.1-08 vollständig nachweisen und die erforderliche menschliche Abnahme
    getrennt einholen. Ein Merge oder ein bestandener Teiltest beendet das Goal nicht.
+
+## Native Linux-Qualifizierung
+
+[GCR-2026-192](../../governance/change-requests/GCR-2026-192-v2.1-native-linux-qualification.md)
+führt die aktuelle Betriebsarbeit: explizite interne CA für API-JWKS, eindeutige
+Installations-/Dienstzuordnung, geschützte PostgreSQL-Identität und Prüfung der
+tatsächlich wirksamen systemd-Härtung vor der Installation. Vier zusätzliche
+echte HTTPS-Fälle bestehen; die vollständige API-Suite umfasst jetzt 74 Fälle,
+die Runtime-Suite weiterhin 156 Fälle mit zwei lokalen PostgreSQL-Skips.
+
+Auf der eigenen isolierten Ubuntu-24.04-arm64-OrbStack-Maschine bestand die
+signierte Paketaufnahme. Der Dienststart scheiterte, weil ein globales Drop-in
+Credentials und Härtung außer Kraft setzt. Die Testdienste sind gestoppt; dieser
+Fehllauf wird erhalten und zählt nicht als Betriebsabnahme. Die Rolle weist eine
+solche Umgebung künftig früh ab. Vollständige Ubuntu-CI-VMs erhalten einen
+separaten nativen Installations-/API-/Worker-/Neustarttest. Dessen tatsächliche
+Ergebnisse bleiben quellstandsgebunden zu prüfen. Konfigurierte Jobs gelten
+nicht als bestanden. Paket-/Betriebsprotokoll-Uploads sind nicht eingerichtet.
+
+Update/Recovery, tatsächlicher Backup/Restore, reale Zielsysteme und das ganze
+Funktionsinventar bleiben offen. Bestehende persönliche VMs wurden nicht verändert.
 
 ## Integrierte Identität
 

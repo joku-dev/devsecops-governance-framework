@@ -8,6 +8,10 @@ on:
       - scripts/validate_axiom_runtime.sh
       - services/control-center-api/**
       - tests/axiom_runtime/**
+      - tests/native_linux/**
+      - requirements-deployment.lock
+      - apps/control-center/**
+      - .node-version
       - infra/ansible/runtime.yml
       - infra/ansible/templates/runtime.service.j2
       - .github/workflows/axiom-runtime.yml
@@ -56,3 +60,41 @@ jobs:
       - run: python -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
       - run: python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_jobs.py
       - run: python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_sessions.py
+
+  native-installation:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: Separate hash-locked runtime and Ansible controllers
+        run: |
+          python -m venv "$RUNNER_TEMP/native-runtime"
+          "$RUNNER_TEMP/native-runtime/bin/pip" install --require-hashes -r services/control-center-api/requirements-runtime.lock
+          python -m venv "$RUNNER_TEMP/native-ansible"
+          "$RUNNER_TEMP/native-ansible/bin/pip" install --require-hashes -r requirements-deployment.lock
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+          cache-dependency-path: apps/control-center/package-lock.json
+      - name: Build the packaged Control Center
+        working-directory: apps/control-center
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+      - name: Qualify signed installation and real systemd API/worker operation
+        run: |
+          sudo "$RUNNER_TEMP/native-runtime/bin/python" tests/native_linux/qualify.py \
+            --disposable-machine-id "$(cat /etc/machine-id)" \
+            --ansible-playbook "$RUNNER_TEMP/native-ansible/bin/ansible-playbook" \
+            --web-dist "$GITHUB_WORKSPACE/apps/control-center/dist" \
+            --output "$RUNNER_TEMP/native-installation.json"

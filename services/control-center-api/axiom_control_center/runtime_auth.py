@@ -13,6 +13,8 @@ import hmac
 import json
 import re
 import secrets
+import ssl
+from pathlib import Path
 import threading
 import time
 from typing import Callable, Mapping
@@ -82,12 +84,23 @@ class AccessPolicy:
         return Principal(subject, issuer, self.grants.get(subject, {}), subject in self.service_subjects)
 
 
+def identity_tls_context(ca_file: str | None = None) -> ssl.SSLContext:
+    """Use system roots or an explicitly configured operator CA; never bypass TLS."""
+    if ca_file is not None and (not isinstance(ca_file, str) or not Path(ca_file).is_absolute()):
+        raise ValueError("identity_ca_absolute_path_required")
+    try:
+        return ssl.create_default_context(cafile=ca_file)
+    except (OSError, ssl.SSLError) as exc:
+        raise ValueError("identity_ca_unavailable") from exc
+
+
 class JwtAccessVerifier:
     """Validate API access JWTs against fixed trusted HTTPS JWKS configuration."""
 
     def __init__(self, *, issuer: str, audience: str, jwks_url: str,
                  policy: AccessPolicy, algorithms=("RS256", "PS256", "ES256", "ES384"),
-                 access_types=("at+jwt",), jwks_loader: Callable | None = None):
+                 access_types=("at+jwt",), jwks_loader: Callable | None = None,
+                 ca_file: str | None = None):
         self.issuer, self.jwks_url = secure_url(issuer), secure_url(jwks_url)
         if not audience or not algorithms or any(a not in {"RS256", "PS256", "ES256", "ES384", "EdDSA"} for a in algorithms):
             raise ValueError("invalid_access_token_profile")
@@ -95,13 +108,14 @@ class JwtAccessVerifier:
             raise ValueError("explicit_access_token_type_required")
         self.audience, self.policy = audience, policy
         self.algorithms, self.access_types = tuple(algorithms), tuple(access_types)
+        self.tls_context = identity_tls_context(ca_file)
         self.loader = jwks_loader or self._load
         self._keys, self._expires, self._last_refresh = {}, 0.0, 0.0
         self._lock = threading.Lock()
 
     def _load(self) -> dict:
         import httpx
-        with httpx.Client(timeout=5, follow_redirects=False, trust_env=False) as client:
+        with httpx.Client(timeout=5, follow_redirects=False, trust_env=False, verify=self.tls_context) as client:
             with client.stream("GET", self.jwks_url, headers={"Accept": "application/json"}) as response:
                 response.raise_for_status()
                 raw = bytearray()

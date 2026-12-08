@@ -9,6 +9,10 @@
     axiom_v2_state: /var/lib/axiom-v2
     axiom_v2_user: axiom-v2
     axiom_v2_port: 8768
+    axiom_v2_unit_prefix: axiom-v2
+    axiom_v2_config_dir: '/etc/{{ axiom_v2_unit_prefix }}'
+    axiom_v2_database_name: axiom_v2
+    axiom_v2_owner_marker: '# AXIOM-INSTALLATION base={{ axiom_v2_base }} state={{ axiom_v2_state }} config={{ axiom_v2_config_dir }} user={{ axiom_v2_user }} units={{ axiom_v2_unit_prefix }} database={{ axiom_v2_database_name }}'
     axiom_v2_min_free_bytes: 9663676416
     axiom_v2_local_postgres: true
     axiom_v2_controller_python: '{{ ansible_playbook_python }}'
@@ -37,6 +41,9 @@
           - axiom_v2_runtime_config is defined
           - axiom_v2_port | int >= 1024
           - axiom_v2_port | int <= 65535
+          - axiom_v2_unit_prefix is match('^[a-z][a-z0-9_-]{0,30}$')
+          - axiom_v2_database_name is match('^[a-z][a-z0-9_]{0,30}$')
+          - axiom_v2_config_dir is match('^/etc/[a-zA-Z0-9_-]+$')
           - axiom_v2_user is match('^[a-z][a-z0-9_-]{0,30}$')
           - axiom_v2_base is match('^/opt/[a-zA-Z0-9_-]+$')
           - axiom_v2_state is match('^/var/lib/[a-zA-Z0-9_-]+$')
@@ -108,7 +115,7 @@
           - axiom_v2_previous == '' or axiom_v2_previous is match('^' + axiom_v2_base + '/releases/[a-f0-9]{128}$')
     - name: Inspect potentially conflicting service units
       ansible.builtin.stat:
-        path: '/etc/systemd/system/axiom-v2-{{ item }}.service'
+        path: '/etc/systemd/system/{{ axiom_v2_unit_prefix }}-{{ item }}.service'
         follow: false
       loop: [api, worker]
       register: axiom_v2_existing_units
@@ -126,8 +133,19 @@
     - name: Reject conflicting unit names not owned by this runtime role
       ansible.builtin.assert:
         that:
-          - (item.content | b64decode).startswith('# AXIOM-V2-SIGNED-RUNTIME-MANAGED-v1')
-        fail_msg: Existing AXIOM service units are unmanaged by this signed-runtime role and were preserved. Select a separate installation or perform an explicit reviewed migration.
+          - (item.content | b64decode).startswith('# AXIOM-V2-SIGNED-RUNTIME-MANAGED-v1\n')
+          - >-
+            axiom_v2_owner_marker in (item.content | b64decode).splitlines() or
+            ('# AXIOM-INSTALLATION ' not in (item.content | b64decode) and
+             axiom_v2_base == '/opt/axiom-v2' and axiom_v2_state == '/var/lib/axiom-v2' and
+             axiom_v2_config_dir == '/etc/axiom-v2' and axiom_v2_unit_prefix == 'axiom-v2' and
+             axiom_v2_user == 'axiom-v2' and axiom_v2_database_name == 'axiom_v2' and
+             'WorkingDirectory=/opt/axiom-v2/current' in (item.content | b64decode).splitlines() and
+             'User=axiom-v2' in (item.content | b64decode).splitlines() and
+             'Group=axiom-v2' in (item.content | b64decode).splitlines() and
+             'ReadWritePaths=/var/lib/axiom-v2' in (item.content | b64decode).splitlines() and
+             'LoadCredential=runtime.json:/etc/axiom-v2/runtime.json' in (item.content | b64decode).splitlines())
+        fail_msg: Existing units belong to another or unmanaged installation and were preserved. Select a distinct unit prefix, paths, account and database or perform an explicit reviewed migration.
       loop: '{{ axiom_v2_existing_unit_contents.results }}'
       when: item.content is defined
     - name: Require reviewed database compatibility and a verified backup before upgrade
@@ -137,6 +155,54 @@
           - axiom_v2_database_backup_verified | default(false) | bool
         fail_msg: Verify a database backup and backward-compatible schema transition before upgrading. These operator declarations are not generated backup evidence. This playbook never restores or downgrades database history.
       when: axiom_v2_previous != '' and axiom_v2_previous != axiom_v2_release
+    - name: Verify the target actually enforces required systemd isolation and credentials
+      block:
+        - name: Create a disposable private-tmp visibility probe
+          ansible.builtin.tempfile:
+            state: file
+            prefix: axiom-systemd-preflight-
+          register: axiom_v2_systemd_probe
+        - name: Execute required security controls in a real transient service
+          ansible.builtin.command:
+            argv:
+              - systemd-run
+              - --quiet
+              - --wait
+              - --pipe
+              - --collect
+              - '--unit={{ axiom_v2_unit_prefix }}-preflight'
+              - --property=LoadCredential=axiom-probe:/etc/os-release
+              - --property=NoNewPrivileges=true
+              - --property=ProtectSystem=strict
+              - --property=ProtectHome=true
+              - --property=PrivateTmp=true
+              - /usr/bin/python3
+              - -I
+              - -c
+              - |
+                import errno,os,pathlib,sys
+                credentials=os.environ.get('CREDENTIALS_DIRECTORY')
+                assert credentials and (pathlib.Path(credentials)/'axiom-probe').is_file(), 'systemd_credentials_unavailable'
+                status=pathlib.Path('/proc/self/status').read_text().splitlines()
+                assert any(line.split()==['NoNewPrivs:', '1'] for line in status), 'no_new_privileges_not_enforced'
+                assert not pathlib.Path(sys.argv[1]).exists(), 'private_tmp_not_enforced'
+                try:
+                    fd=os.open('/etc/'+sys.argv[2]+'-readonly-probe', os.O_WRONLY|os.O_CREAT|os.O_EXCL, 0o600)
+                except OSError as error:
+                    assert error.errno==errno.EROFS, 'protect_system_not_enforced'
+                else:
+                    os.close(fd); os.unlink('/etc/'+sys.argv[2]+'-readonly-probe')
+                    raise AssertionError('protect_system_not_enforced')
+                print('required_systemd_security_controls_verified')
+              - '{{ axiom_v2_systemd_probe.path }}'
+              - '{{ axiom_v2_unit_prefix }}'
+          changed_when: false
+      always:
+        - name: Remove only this disposable systemd preflight file
+          ansible.builtin.file:
+            path: '{{ axiom_v2_systemd_probe.path }}'
+            state: absent
+          when: axiom_v2_systemd_probe.path is defined
   tasks:
     - name: Install native Python and optional database prerequisites
       ansible.builtin.apt:
@@ -170,14 +236,30 @@
       when: axiom_v2_local_postgres | bool and axiom_v2_pg_role.stdout == ''
     - name: Inspect the dedicated database
       ansible.builtin.command:
-        argv: [psql, -Atqc, "SELECT 1 FROM pg_database WHERE datname='axiom_v2'"]
+        argv: [psql, -Atqc, "SELECT 1 FROM pg_database WHERE datname='{{ axiom_v2_database_name }}'"]
       become_user: postgres
       register: axiom_v2_pg_database
       changed_when: false
       when: axiom_v2_local_postgres | bool
+    - name: Check existing database role privilege boundaries
+      ansible.builtin.command:
+        argv: [psql, -Atqc, "SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls FROM pg_roles WHERE rolname='{{ axiom_v2_user }}'"]
+      become_user: postgres
+      changed_when: false
+      register: axiom_v2_pg_privileges
+      failed_when: axiom_v2_pg_privileges.stdout != 'f'
+      when: axiom_v2_local_postgres | bool
+    - name: Check existing database is owned by this installation account
+      ansible.builtin.command:
+        argv: [psql, -Atqc, "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='{{ axiom_v2_database_name }}'"]
+      become_user: postgres
+      changed_when: false
+      register: axiom_v2_pg_owner
+      failed_when: axiom_v2_pg_owner.stdout != axiom_v2_user
+      when: axiom_v2_local_postgres | bool and axiom_v2_pg_database.stdout != ''
     - name: Create the dedicated database
       ansible.builtin.command:
-        argv: [createdb, --owner, '{{ axiom_v2_user }}', axiom_v2]
+        argv: [createdb, --owner, '{{ axiom_v2_user }}', '{{ axiom_v2_database_name }}']
       become_user: postgres
       when: axiom_v2_local_postgres | bool and axiom_v2_pg_database.stdout == ''
     - name: Create separate code, environments, configuration and state directories
@@ -191,7 +273,7 @@
         - {path: '{{ axiom_v2_base }}/releases', owner: root, mode: '0755'}
         - {path: '{{ axiom_v2_base }}/environments', owner: root, mode: '0755'}
         - {path: '{{ axiom_v2_base }}/archives', owner: root, mode: '0755'}
-        - {path: /etc/axiom-v2, owner: root, mode: '0700'}
+        - {path: '{{ axiom_v2_config_dir }}', owner: root, mode: '0700'}
         - {path: '{{ axiom_v2_state }}', owner: '{{ axiom_v2_user }}', mode: '0700'}
     - name: Extract verified package on controller and transfer immutable payload
       block:
@@ -242,14 +324,31 @@
             prefix: .candidate-
           register: axiom_v2_remote_stage
           when: not axiom_v2_existing_release.stat.exists
-        - name: Transfer the verified release files once
-          ansible.builtin.copy:
-            src: '{{ axiom_v2_stage.path }}/release/'
+        - name: Assemble a transport archive from controller-verified regular files
+          ansible.builtin.command:
+            argv:
+              - '{{ axiom_v2_controller_python }}'
+              - -I
+              - -c
+              - |
+                import pathlib,sys,tarfile
+                root=pathlib.Path(sys.argv[1])
+                with tarfile.open(sys.argv[2], 'w') as archive:
+                    for path in sorted(root.rglob('*')):
+                        assert not path.is_symlink() and (path.is_dir() or path.is_file())
+                        if path.is_file(): archive.add(path, arcname=path.relative_to(root).as_posix(), recursive=False)
+              - '{{ axiom_v2_stage.path }}/release'
+              - '{{ axiom_v2_stage.path }}/transport.tar'
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          when: not axiom_v2_existing_release.stat.exists
+        - name: Transfer and extract verified payload once into private unpublished staging
+          ansible.builtin.unarchive:
+            src: '{{ axiom_v2_stage.path }}/transport.tar'
             dest: '{{ axiom_v2_remote_stage.path }}/'
             owner: root
             group: root
-            mode: preserve
-            directory_mode: '0755'
           when: not axiom_v2_existing_release.stat.exists
         - name: Select existing immutable release or unpublished candidate for verification
           ansible.builtin.set_fact:
@@ -312,26 +411,26 @@
     - name: Stage private candidate configuration
       ansible.builtin.copy:
         src: '{{ axiom_v2_runtime_config }}'
-        dest: /etc/axiom-v2/runtime.candidate.json
+        dest: '{{ axiom_v2_config_dir }}/runtime.candidate.json'
         owner: root
         group: root
         mode: '0600'
       no_log: true
     - name: Validate configuration before any service switch
       ansible.builtin.command:
-        argv: ['{{ axiom_v2_base }}/environments/{{ axiom_v2_package.release_id }}/bin/python', '{{ axiom_v2_release }}/scripts/axiom_runtime.py', check-config, --config, /etc/axiom-v2/runtime.candidate.json]
+        argv: ['{{ axiom_v2_base }}/environments/{{ axiom_v2_package.release_id }}/bin/python', '{{ axiom_v2_release }}/scripts/axiom_runtime.py', check-config, --config, '{{ axiom_v2_config_dir }}/runtime.candidate.json']
       environment:
         PYTHONDONTWRITEBYTECODE: '1'
       changed_when: false
       no_log: true
     - name: Inspect previously active private configuration
       ansible.builtin.stat:
-        path: /etc/axiom-v2/runtime.json
+        path: '{{ axiom_v2_config_dir }}/runtime.json'
       register: axiom_v2_previous_config
     - name: Preserve previous configuration for service rollback
       ansible.builtin.copy:
-        src: /etc/axiom-v2/runtime.json
-        dest: /etc/axiom-v2/runtime.previous.json
+        src: '{{ axiom_v2_config_dir }}/runtime.json'
+        dest: '{{ axiom_v2_config_dir }}/runtime.previous.json'
         remote_src: true
         owner: root
         group: root
@@ -340,7 +439,7 @@
       when: axiom_v2_previous_config.stat.exists
     - name: Read candidate configuration for private schema preflight
       ansible.builtin.slurp:
-        src: /etc/axiom-v2/runtime.candidate.json
+        src: '{{ axiom_v2_config_dir }}/runtime.candidate.json'
       register: axiom_v2_candidate_config
       no_log: true
     - name: Capture current schema version with service database identity
@@ -355,14 +454,14 @@
       block:
         - name: Stop existing services before switching paired code and environment
           ansible.builtin.systemd_service:
-            name: 'axiom-v2-{{ item }}'
+            name: '{{ axiom_v2_unit_prefix }}-{{ item }}'
             state: stopped
           loop: [api, worker]
           when: axiom_v2_previous != '' and axiom_v2_previous != axiom_v2_release
         - name: Activate validated private configuration
           ansible.builtin.copy:
-            src: /etc/axiom-v2/runtime.candidate.json
-            dest: /etc/axiom-v2/runtime.json
+            src: '{{ axiom_v2_config_dir }}/runtime.candidate.json'
+            dest: '{{ axiom_v2_config_dir }}/runtime.json'
             remote_src: true
             owner: root
             group: root
@@ -388,7 +487,7 @@
         - name: Install stable API and worker systemd units
           ansible.builtin.template:
             src: runtime.service.j2
-            dest: '/etc/systemd/system/axiom-v2-{{ item }}.service'
+            dest: '/etc/systemd/system/{{ axiom_v2_unit_prefix }}-{{ item }}.service'
             owner: root
             group: root
             mode: '0644'
@@ -396,7 +495,7 @@
           register: axiom_v2_units_changed
         - name: Start or restart services when release or configuration changed
           ansible.builtin.systemd_service:
-            name: 'axiom-v2-{{ item }}'
+            name: '{{ axiom_v2_unit_prefix }}-{{ item }}'
             enabled: true
             state: '{{ "restarted" if axiom_v2_previous != axiom_v2_release or axiom_v2_config_changed.changed or axiom_v2_units_changed.changed else "started" }}'
             daemon_reload: true
@@ -412,13 +511,13 @@
           delay: 5
         - name: Confirm both systemd units remain active
           ansible.builtin.command:
-            argv: [systemctl, is-active, 'axiom-v2-{{ item }}.service']
+            argv: [systemctl, is-active, '{{ axiom_v2_unit_prefix }}-{{ item }}.service']
           loop: [api, worker]
           changed_when: false
       rescue:
         - name: Stop failed candidate units
           ansible.builtin.systemd_service:
-            name: 'axiom-v2-{{ item }}'
+            name: '{{ axiom_v2_unit_prefix }}-{{ item }}'
             state: stopped
           loop: [api, worker]
           failed_when: false
@@ -433,8 +532,8 @@
           register: axiom_v2_schema_after
         - name: Restore prior configuration only with unchanged observed schema
           ansible.builtin.copy:
-            src: /etc/axiom-v2/runtime.previous.json
-            dest: /etc/axiom-v2/runtime.json
+            src: '{{ axiom_v2_config_dir }}/runtime.previous.json'
+            dest: '{{ axiom_v2_config_dir }}/runtime.json'
             remote_src: true
             owner: root
             group: root
@@ -448,9 +547,18 @@
             - {target: '{{ axiom_v2_previous }}', link: '{{ axiom_v2_base }}/current'}
             - {target: '{{ axiom_v2_base }}/environments/{{ axiom_v2_previous | basename }}', link: '{{ axiom_v2_base }}/current-env'}
           when: axiom_v2_previous != '' and axiom_v2_schema_after.rc == 0 and axiom_v2_schema_after.stdout == axiom_v2_schema_before.stdout
+        - name: Restore prior owned units only with unchanged observed schema
+          ansible.builtin.copy:
+            content: '{{ item.content | b64decode }}'
+            dest: '{{ item.item.stat.path }}'
+            owner: root
+            group: root
+            mode: '0644'
+          loop: '{{ axiom_v2_existing_unit_contents.results }}'
+          when: item.content is defined and axiom_v2_previous != '' and axiom_v2_previous_config.stat.exists and axiom_v2_schema_after.rc == 0 and axiom_v2_schema_after.stdout == axiom_v2_schema_before.stdout
         - name: Restart prior compatible services only with unchanged observed schema
           ansible.builtin.systemd_service:
-            name: 'axiom-v2-{{ item }}'
+            name: '{{ axiom_v2_unit_prefix }}-{{ item }}'
             state: restarted
             daemon_reload: true
           loop: [api, worker]

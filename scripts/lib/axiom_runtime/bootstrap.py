@@ -43,6 +43,9 @@ def load_config(path):
         url = urlsplit(oidc[field])
         if url.scheme != 'https' or not url.hostname or url.username or url.password or url.fragment:
             raise ValueError('oidc_https_endpoint_required')
+    if oidc.get('ca_file') is not None:
+        from axiom_control_center.runtime_auth import identity_tls_context
+        identity_tls_context(oidc['ca_file'])
     if not isinstance(oidc.get('grants', {}), dict):
         raise ValueError('oidc_grants_invalid')
     if 'browser' in oidc:
@@ -137,7 +140,7 @@ def create_api(config, application, *, oidc_transport_factory=None):
     from axiom_control_center.runtime_auth import AccessPolicy, JwtAccessVerifier
     oidc = config['oidc']
     identity_profile = {field: json.loads(json.dumps(oidc.get(field)))
-                        for field in ('issuer', 'audience', 'jwks_url', 'browser')}
+                        for field in ('issuer', 'audience', 'jwks_url', 'ca_file', 'browser')}
     class CurrentPolicy:
         def principal(self, claims, issuer):
             from axiom_control_center.runtime_auth import AuthenticationError
@@ -157,7 +160,7 @@ def create_api(config, application, *, oidc_transport_factory=None):
         except (ValueError, OSError):
             raise HTTPException(503, detail={'code': 'identity_configuration_unavailable'}) from None
     verifier = JwtAccessVerifier(issuer=oidc['issuer'], audience=oidc['audience'],
-                                 jwks_url=oidc['jwks_url'], policy=policy)
+                                 jwks_url=oidc['jwks_url'], policy=policy, ca_file=oidc.get('ca_file'))
     from axiom_control_center.auth import Identity
     from axiom_control_center.auth_config import AuthSettings, AuthorizationPolicy
     identity = Identity(AuthSettings.public())
@@ -173,7 +176,7 @@ def create_api(config, application, *, oidc_transport_factory=None):
         auth = AuthSettings(mode='oidc', public_origin=origin, issuer=oidc['issuer'],
                             client_id=settings['client_id'], client_secret=settings['client_secret'],
                             policy=AuthorizationPolicy.model_validate(policy_data),
-                            ca_file=settings.get('ca_file'),
+                            ca_file=settings.get('ca_file', oidc.get('ca_file')),
                             pinned_endpoints=(('authorization_endpoint', settings['authorization_endpoint']),
                                               ('token_endpoint', settings['token_endpoint']),
                                               ('jwks_uri', oidc['jwks_url'])),

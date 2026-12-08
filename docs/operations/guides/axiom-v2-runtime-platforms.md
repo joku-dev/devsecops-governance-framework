@@ -183,7 +183,11 @@ reference backend and does not disable authentication.
 Configuration is an operator-owned regular JSON file with mode `0600`. It
 contains an absolute `state_root`, `database` (`driver`: `postgresql`, `dsn`),
 `evidence_key_base64` (a randomly generated 32-byte AES key), `repositories` and
-`oidc` (`issuer`, `audience`, `jwks_url`, server-side subject-to-repository grants).
+`oidc` (`issuer`, `audience`, `jwks_url`, server-side subject-to-repository grants). Optional `oidc.ca_file` is an absolute
+operator-provisioned CA file for API-token JWKS HTTPS. Invalid or unreadable CA
+configuration fails startup; system trust is used when omitted. Redirects and
+certificate/hostname errors are refused. Proxy environment variables cannot
+redirect this identity traffic.
 Browser login additionally needs the configured browser endpoints, client
 credentials, redirect URI and a separate session-encryption key. Keep private
 configuration and keys outside packages; back them up separately from data.
@@ -200,8 +204,10 @@ new sessions. Retain the session-encryption key across restarts.
 The `oidc.browser` configuration retains `client_id`, `client_secret`,
 `authorization_endpoint`, `token_endpoint`, `redirect_uri` and
 `session_key_base64`. Verified discovery must match those configured endpoints
-and `oidc.jwks_url`. Optional `ca_file` adds an operator-provided trusted CA;
-verification is never disabled. Additional endpoint origins require the explicit
+and `oidc.jwks_url`. Optional browser `ca_file` selects an operator-provided trusted CA; it inherits
+`oidc.ca_file` when omitted. API-token JWKS and browser discovery/exchange keep
+separate configuration scopes, and CA selection belongs to the frozen identity
+profile. TLS verification is never disabled. Additional endpoint origins require the explicit
 `allowed_endpoint_origins` list. Configuration is trusted local deployment data.
 
 Add `snapshot_policy` with the same version-1 reader policy documented in the
@@ -250,8 +256,10 @@ enabled. Private deployment variables include:
 
 - `axiom_v2_archive`, `axiom_v2_archive_sha512`, `axiom_v2_trust_registry` and
   `axiom_v2_runtime_config`: controller paths/digest selected by the operator.
-- Optional `axiom_v2_controller_python`: defaults to the Ansible interpreter and
-  must have the pinned runtime cryptography dependencies installed.
+- `axiom_v2_controller_python`: explicitly select the separate pinned runtime
+  interpreter with cryptography 51.0.1 / ML-DSA-65. The Ansible controller requires
+  Python 3.13 and `requirements-deployment.lock` (cryptography 50.0.2); keep those
+  environments separate. Combining the locks cannot provide the required signer.
 - `axiom_v2_local_postgres`: defaults to true; false selects an explicitly
   managed external PostgreSQL instance.
 
@@ -264,11 +272,18 @@ ansible-playbook -i /private/inventory.yml infra/ansible/runtime.yml \
 
 Check mode verifies the signed package on the controller and then ends. It does
 not simulate installation or prove database migrations, remote dependencies or
-service health. Normal execution checks free space, creates an unprivileged
+service health. Normal execution first executes a transient service to prove
+credentials, no-new-privileges, private temporary storage and read-only system
+protection actually work. A systemd-compatible command alone is insufficient.
+An unsupported environment is rejected before package/account/database changes.
+Normal execution then checks free space, creates an unprivileged
 service account and optional dedicated PostgreSQL database, installs hash-locked
 dependencies, validates private configuration and starts API/worker units.
 Private configuration is hidden from command output and delivered through
-systemd credentials.
+systemd credentials. Credentials are snapshots taken at service start: apply
+configuration/grant changes through the playbook so both services restart with
+the new credentials. Editing `/etc/.../runtime.json` alone does not hot-reload
+the credential copies of already running services.
 
 The local database uses the `axiom-v2` role and `axiom_v2` database with DSN
 `postgresql:///axiom_v2?host=/var/run/postgresql` and peer authentication.
@@ -277,6 +292,27 @@ code under `/opt/axiom-v2/releases/<release_id>`, separate environments under
 `/opt/axiom-v2/environments/<release_id>`, and stable `current`/`current-env`
 links. Reapplying an identical release verifies existing bytes and does not
 rewrite them. Runtime imports must not write bytecode into the release.
+
+Use explicit separate values for a V2.1 installation, for example base
+`/opt/axiom-v2-1`, state `/var/lib/axiom-v2-1`, account/unit prefix `axiom-v2-1`,
+configuration `/etc/axiom-v2-1` and database `axiom_v2_1`. Set respectively
+`axiom_v2_base`, `axiom_v2_state`, `axiom_v2_user`, `axiom_v2_unit_prefix`,
+`axiom_v2_config_dir` and `axiom_v2_database_name`, and update private DSN and
+`state_root` to match. Legacy technical variable names/defaults are preserved;
+changing paths never authorizes reuse of another installation's units.
+
+Each generated unit binds its installation paths, service account, unit prefix
+and database name in an ownership marker. Conflicting managed and unmanaged
+units are rejected before installation. The older marker is accepted only with
+its original default paths/account/database and matching unit directives.
+Existing database roles must be unprivileged and the database must belong to
+the selected account. A failed compatible activation also restores prior unit
+bytes alongside prior code/environment and private configuration.
+
+A single transport archive carries controller-verified regular files into a
+private unpublished target directory. The complete target manifest/digest/mode
+check still precedes immutable publication. This avoids thousands of separate
+Ansible file transfers without changing signed admission or target integrity.
 
 ## Upgrade and recovery boundaries
 
@@ -302,8 +338,22 @@ match do not prove all application workflows or semantic database compatibility.
 Package tests use real ML-DSA-65 signatures and include altered files, metadata,
 permissions, duplicates, links, traversal, extra/missing members, changed source
 bytes, external trust and web-dist cases. Ansible syntax checks are separate
-from actual VM execution. No new VM deployment or production readiness is
-established by this guide. A selected-host acceptance still needs installation,
+from actual VM execution. `tests/native_linux/qualify.py` is an explicit,
+destructive test for a disposable Ubuntu/systemd machine with matching
+`--disposable-machine-id`, separate `--ansible-playbook`, built `--web-dist` and
+new `--output`. It refuses pre-existing AXIOM installations, uses a unique test
+namespace and test-only keys, and stops its services after the run. The native
+workflow runs it on separate Ubuntu 24.04 amd64/arm64 runners. It checks signed
+admission, private credentials, actual HTTPS JWKS, unauthorized/viewer rejection,
+API submission into the systemd worker and PostgreSQL, immutable integrity,
+restart/idempotence, conflicting-unit refusal and tamper rejection. Detailed
+private evidence stays on each test host; the workflow uploads no package or
+operating-log artifacts. A configured job is not a passing execution.
+
+The 8 December OrbStack attempt revealed a global service drop-in disabling
+credentials and hardening; it failed service activation and was stopped. It is
+not a passing native operating proof. The installer now rejects that environment
+early. Full-VM qualification and production readiness remain separate. A selected-host acceptance still needs installation,
 health/restart, worker execution, authenticated job/evidence, and backup/restore
 checks. Remote use requires the configured HTTPS/OIDC boundary; a signed package
 does not prove PQ transport or formal BSI conformity.

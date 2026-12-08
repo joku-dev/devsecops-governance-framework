@@ -1,0 +1,257 @@
+"""Destructive native installer qualification: explicit disposable Linux guest only.
+
+Run with the pinned runtime interpreter, and pass the separate pinned Ansible
+executable. Never use on a workstation or an existing AXIOM target. Test keys
+remain in a private work directory; they are not publisher/production keys.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT/'scripts'), str(ROOT/'services/control-center-api'),
+                str(ROOT/'services/control-center-api/tests')]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--disposable-machine-id', required=True)
+    parser.add_argument('--ansible-playbook', required=True, type=Path)
+    parser.add_argument('--web-dist', required=True, type=Path)
+    parser.add_argument('--output', required=True, type=Path)
+    args = parser.parse_args()
+    assert platform.system() == 'Linux' and os.geteuid() == 0, 'disposable_root_linux_required'
+    assert Path('/proc/1/exe').resolve().name == 'systemd', 'real_systemd_required'
+    machine_id = Path('/etc/machine-id').read_text().strip()
+    assert machine_id and args.disposable_machine_id == machine_id, 'explicit_machine_identity_required'
+    os_release = Path('/etc/os-release').read_text()
+    assert 'ID=ubuntu' in os_release, 'ubuntu_guest_required'
+    assert args.ansible_playbook.is_absolute() and args.ansible_playbook.is_file()
+    assert args.web_dist.is_absolute() and (args.web_dist/'index.html').is_file()
+    assert not args.output.exists(), 'new_evidence_output_required'
+    for parent in (Path('/opt'), Path('/etc'), Path('/var/lib'), Path('/etc/systemd/system')):
+        assert all(p.name.startswith('axiom-v21-test-') for p in parent.glob('axiom*')), 'existing_axiom_target_refused'
+
+    # A unique test namespace never reuses or stops existing service units.
+    prefix = 'axiom-v21-test-' + uuid.uuid4().hex[:8]
+    work = Path(tempfile.mkdtemp(prefix=prefix+'-', dir='/var/tmp'))
+    work.chmod(0o700)
+    base, state, config_dir = Path('/opt')/prefix, Path('/var/lib')/prefix, Path('/etc')/prefix
+    db_name = prefix.replace('-', '_')
+    for path in (base, state, config_dir):
+        assert not path.exists() and not path.is_symlink(), 'fresh_namespace_required'
+    assert not list(Path('/etc/systemd/system').glob(prefix+'*'))
+    import socket
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1', 18768))
+    # Root on a hosted VM reads the runner-owned checkout through one explicit
+    # per-test Git trust entry; never change global host settings or use '*'.
+    git_config = work/'gitconfig'
+    git_config.write_text('[safe]\n\tdirectory = '+str(ROOT)+'\n')
+    os.environ['GIT_CONFIG_GLOBAL'] = str(git_config)
+    record = {'machine_id': machine_id, 'platform': platform.platform(), 'architecture': platform.machine(),
+              'namespace': prefix, 'work_root': str(work), 'test_only_signer': True,
+              'source_revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+              'source_delta': subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True),
+              'source_bindings': {name: hashlib.sha512((ROOT/name).read_bytes()).hexdigest() for name in (
+                  'infra/ansible/runtime.yml', 'infra/ansible/templates/runtime.service.j2',
+                  'scripts/lib/axiom_runtime/bootstrap.py',
+                  'services/control-center-api/axiom_control_center/runtime_auth.py',
+                  'services/control-center-api/tests/test_runtime_jwks_tls.py', 'tests/native_linux/qualify.py')},
+              'checks': {}, 'initial_failed_units': subprocess.getoutput('systemctl --failed --no-legend --plain')}
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+
+    def save():
+        args.output.write_text(json.dumps(record, indent=2)+'\n')
+        args.output.chmod(0o600)
+
+    def run(argv, name, *, success=True, **kwargs):
+        with (work/(name+'.log')).open('wb') as log:
+            result = subprocess.run([str(x) for x in argv], cwd=ROOT, stdout=log,
+                                    stderr=subprocess.STDOUT, timeout=1200, **kwargs)
+        record['checks'][name] = {'exit_code': result.returncode, 'log': str(work/(name+'.log'))}
+        save()
+        if success:
+            assert result.returncode == 0, f'{name}_failed: {work/(name+".log")}'
+        elif success is False:
+            assert result.returncode != 0, f'{name}_unexpectedly_accepted'
+        return result
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+    from lib.axiom_runtime.contracts import repository_identity
+    from lib.axiom_runtime.crypto import CryptographySigner
+    from lib.axiom_runtime.packaging import build_package, load_trust_registry, verify_installed
+    from test_runtime_api import SigningFixture, AUDIENCE
+    from test_runtime_jwks_tls import jwks_server
+    import httpx
+
+    material = MLDSA65PrivateKey.generate()
+    private, public = work/'publisher-TEST.private.pem', work/'publisher-TEST.public.pem'
+    private.write_bytes(material.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                              serialization.NoEncryption())); private.chmod(0o600)
+    public.write_bytes(material.public_key().public_bytes(serialization.Encoding.PEM,
+                                                         serialization.PublicFormat.SubjectPublicKeyInfo))
+    registry_path = work/'trust.json'
+    registry_path.write_text(json.dumps({'schema_version': 1, 'keys': [{'key_id': 'native-TEST-only',
+        'public_key_path': str(public), 'public_key_sha512': hashlib.sha512(public.read_bytes()).hexdigest(),
+        'not_before': '2020-01-01T00:00:00Z', 'not_after': '2100-01-01T00:00:00Z', 'revoked': False}]}))
+    registry = load_trust_registry(registry_path)
+    archive = work/'candidate.tar.gz'
+    package = build_package(ROOT, archive, signer=CryptographySigner(registry),
+        key_id='native-TEST-only', private_key_path=private, web_dist=args.web_dist)
+    record.update(release_id=package['release_id'], archive_sha512=package['archive_sha512'])
+    inventory = work/'inventory.ini'
+    inventory.write_text('[axiom]\nlocalhost ansible_connection=local ansible_python_interpreter=/usr/bin/python3\n')
+    variables = {'axiom_v2_archive': str(archive), 'axiom_v2_archive_sha512': package['archive_sha512'],
+        'axiom_v2_trust_registry': str(registry_path), 'axiom_v2_controller_python': sys.executable,
+        'axiom_v2_runtime_config': str(work/'runtime.json'), 'axiom_v2_base': str(base),
+        'axiom_v2_state': str(state), 'axiom_v2_user': prefix, 'axiom_v2_unit_prefix': prefix,
+        'axiom_v2_config_dir': str(config_dir), 'axiom_v2_database_name': db_name, 'axiom_v2_port': 18768}
+    vars_path = work/'deployment.json'
+
+    def play(name, extra=None, *, success=True, check=False):
+        vars_path.write_text(json.dumps({**variables, **(extra or {})})); vars_path.chmod(0o600)
+        argv = [args.ansible_playbook, '-i', inventory, ROOT/'infra/ansible/runtime.yml', '-e', '@'+str(vars_path)]
+        if check:
+            argv.append('--check')
+        return run(argv, name, success=success, env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1',
+            'ANSIBLE_NOCOLOR': '1', 'ANSIBLE_LOCAL_TEMP': str(work/'ansible-local')})
+
+    units = [prefix+'-'+kind+'.service' for kind in ('api', 'worker')]
+    signing = SigningFixture()
+    save()
+    try:
+        with jwks_server(work, signing) as (origin, ca, visits):
+            trust_dir = Path('/etc')/(prefix+'-trust')
+            trust_dir.mkdir(mode=0o755)
+            selected_ca = trust_dir/'ca.pem'
+            shutil.copyfile(ca, selected_ca); selected_ca.chmod(0o644)
+            repo = {'provider': 'github', 'instance': 'https://github.com', 'native_id': '42', 'path': 'test/project'}
+            repo_id = repository_identity(repo)[0]
+            config = {'state_root': str(state), 'database': {'driver': 'postgresql',
+                'dsn': f'postgresql:///{db_name}?host=/var/run/postgresql'},
+                'evidence_key_base64': base64.b64encode(os.urandom(32)).decode(), 'repositories': [repo],
+                'web_root': 'web', 'oidc': {'issuer': origin, 'audience': AUDIENCE, 'jwks_url': origin+'/jwks',
+                    'ca_file': str(selected_ca), 'grants': {'alice': {repo_id: ['operator']},
+                                                          'reader': {repo_id: ['viewer']}}}}
+            private_config = work/'runtime.json'
+            private_config.write_text(json.dumps(config)); private_config.chmod(0o600)
+            play('signed-preflight', check=True)
+            assert not base.exists() and not state.exists() and not config_dir.exists()
+            # A different selected archive digest must be rejected before apt or activation.
+            play('wrong-archive-digest', {'axiom_v2_archive_sha512': '0'*128}, success=False)
+            assert not base.exists()
+            play('install')
+            installed = base/'releases'/package['release_id']
+            verify_installed(installed, registry, expected_release_id=package['release_id'])
+            assert (base/'current').resolve() == installed
+            assert (base/'current-env').resolve() == base/'environments'/package['release_id']
+            assert (config_dir/'runtime.json').stat().st_mode & 0o777 == 0o600
+            assert (config_dir/'runtime.json').stat().st_uid == 0
+            run(['runuser', '-u', prefix, '--', 'test', '!', '-r', config_dir/'runtime.json'], 'private-config-boundary')
+            run(['systemctl', 'is-active', *units], 'services-active')
+            properties = subprocess.check_output(['systemctl', 'show', units[0], '-p', 'User', '-p', 'ProtectSystem',
+                '-p', 'ProtectHome', '-p', 'PrivateTmp', '-p', 'NoNewPrivileges', '-p', 'LoadCredential'], text=True)
+            assert 'User='+prefix in properties and 'ProtectSystem=strict' in properties
+            assert 'ProtectHome=yes' in properties and 'PrivateTmp=yes' in properties and 'NoNewPrivileges=yes' in properties
+            record['service_properties'] = properties
+            # Tokens are sent only over local loopback; remote plaintext binds stay forbidden.
+            client = httpx.Client(base_url='http://127.0.0.1:18768', trust_env=False, timeout=15)
+            token = signing.token(issuer=origin)
+            headers = {'Authorization': 'Bearer '+token}
+            path = '/api/runtime/v1'
+            assert client.get('/').status_code == 200
+            assert client.get(path+'/repositories').status_code == 401
+            assert client.get(path+'/repositories', headers=headers).status_code == 200
+            payload = {'kind': 'intake_evidence', 'repository_id': repo_id, 'payload': {
+                'content_base64': base64.b64encode(b'native systemd authenticated evidence').decode(),
+                'metadata': {'revision': record['source_revision'], 'run_id': 'native-test'}}}
+            reader = {'Authorization': 'Bearer '+signing.token(subject='reader', issuer=origin), 'Idempotency-Key': 'reader'}
+            assert client.post(path+'/jobs', headers=reader, json=payload).status_code == 403
+            submit_headers = {**headers, 'Idempotency-Key': 'native-systemd-roundtrip'}
+            response = client.post(path+'/jobs', headers=submit_headers, json=payload)
+            assert response.status_code == 202, response.text
+            identifier = response.json()['job']['id']
+            for _ in range(90):
+                job = client.get(path+'/jobs/'+identifier, headers=headers).json()['job']
+                if job['state'] in ('succeeded', 'failed', 'cancelled'):
+                    break
+                time.sleep(1)
+            assert job['state'] == 'succeeded', job
+            assert job['result']['verification']['provenance'] == 'unverified'
+            record['authenticated_job'] = job
+            result_id = job['result']['id']
+            evidence_path = path+'/repositories/'+repo_id+'/evidence/'+result_id
+            evidence = client.get(evidence_path, headers=headers)
+            assert evidence.status_code == 200, evidence.text
+            record['evidence'] = evidence.json()
+            assert visits, 'real_https_jwks_not_loaded'
+            record['checks']['authenticated-worker-evidence'] = {'passed': True}
+            # Reapply identical package; existing immutable bytes and job identity survive.
+            before_pid = subprocess.check_output(['systemctl', 'show', units[0], '-p', 'MainPID', '--value'], text=True)
+            play('idempotent-reapply')
+            after_pid = subprocess.check_output(['systemctl', 'show', units[0], '-p', 'MainPID', '--value'], text=True)
+            assert before_pid == after_pid, 'unchanged_install_restarted_service'
+            run(['systemctl', 'restart', *units], 'restart')
+            for _ in range(60):
+                try:
+                    if client.get(path+'/health').status_code == 200:
+                        break
+                except httpx.TransportError:
+                    pass
+                time.sleep(1)
+            assert client.get(path+'/jobs/'+identifier, headers=headers).json()['job']['state'] == 'succeeded'
+            repeated = client.post(path+'/jobs', headers=submit_headers, json=payload)
+            assert repeated.status_code == 202 and repeated.json()['job']['id'] == identifier
+            assert client.get(evidence_path, headers=headers).json() == evidence.json()
+            verify_installed(installed, registry, expected_release_id=package['release_id'])
+            record['checks']['restart-durable-state-and-idempotency'] = {'passed': True}
+            # A second base must never hijack this namespace's existing units.
+            unit_hashes = {u: hashlib.sha512((Path('/etc/systemd/system')/u).read_bytes()).hexdigest() for u in units}
+            play('conflicting-installation', {'axiom_v2_base': str(base)+'-other'}, success=False)
+            assert not Path(str(base)+'-other').exists()
+            assert all(hashlib.sha512((Path('/etc/systemd/system')/u).read_bytes()).hexdigest() == v for u,v in unit_hashes.items())
+            # Verify tamper refusal on a separate extraction; retain signed active history untouched.
+            from lib.axiom_runtime.packaging import extract_package, PackageError
+            tampered = work/'tamper-test'
+            extract_package(archive, tampered, registry)
+            (tampered/'scripts/axiom_runtime.py').write_bytes(b'altered\n')
+            try:
+                verify_installed(tampered, registry)
+            except PackageError:
+                record['checks']['tamper-rejected'] = {'passed': True}
+            else:
+                raise AssertionError('tampered_package_accepted')
+            verify_installed(installed, registry, expected_release_id=package['release_id'])
+            record['jwks_https_requests'] = list(visits)
+            record['status'] = 'passed'
+            record['remaining_scope'] = ['controlled update/recovery and actual backup/restore',
+                'real enterprise SCM/CI/IdP qualification', 'full functional Goal and human acceptance']
+            client.close()
+    except Exception as error:
+        record.update(status='failed', failure_type=type(error).__name__, failure=str(error))
+        raise
+    finally:
+        record['final_failed_units'] = subprocess.getoutput('systemctl --failed --no-legend --plain')
+        run(['journalctl', '--no-pager', '-u', units[0], '-u', units[1]], 'service-journal')
+        # A stopped test IdP must not leave deceptively usable long-lived test services.
+        run(['systemctl', 'stop', *units], 'stop-test-services', success=None)
+        save()
+    print(json.dumps({'status': record['status'], 'evidence': str(args.output), 'work_root': str(work)}))
+
+
+if __name__ == '__main__':
+    main()

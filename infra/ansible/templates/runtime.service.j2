@@ -1,6 +1,7 @@
 # AXIOM-V2-SIGNED-RUNTIME-MANAGED-v1
+{{ axiom_v2_owner_marker }}
 [Unit]
-Description=AXIOM V2 {{ item }}
+Description=AXIOM V2.1 {{ item }}
 After=network-online.target
 Wants=network-online.target
 
@@ -9,7 +10,7 @@ Type=simple
 User={{ axiom_v2_user }}
 Group={{ axiom_v2_user }}
 WorkingDirectory={{ axiom_v2_base }}/current
-LoadCredential=runtime.json:/etc/axiom-v2/runtime.json
+LoadCredential=runtime.json:{{ axiom_v2_config_dir }}/runtime.json
 Environment=AXIOM_RUNTIME_CONFIG=%d/runtime.json
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=PYTHONUNBUFFERED=1
