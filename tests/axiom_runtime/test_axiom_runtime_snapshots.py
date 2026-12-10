@@ -62,6 +62,61 @@ class NativeSnapshotTests(unittest.TestCase):
     def restore(self,bundle,config=None,**kwargs):
         return restore_runtime(config or self.target(),bundle,expected_context=self.context,encryption_key=self.backup_key,verifier=self.signer,**kwargs)
 
+    def source_chain(self):
+        from lib.axiom_runtime.bootstrap import create_runtime
+        from lib.axiom_runtime.contracts import principal_key
+        self.config['oidc']={'issuer':'https://identity.example','audience':'axiom','jwks_url':'https://identity.example/jwks',
+            'grants':{'operator':{self.repo_id:['operator']},'reviewer':{self.repo_id:['reviewer']}}}
+        with create_runtime(self.config) as app:
+            def run(kind,payload,subject='operator'):
+                actor=principal_key(self.config['oidc']['issuer'],subject)
+                frozen=app.prepare_submission(kind,self.repo_id,payload,actor=actor)
+                job=app.jobs.submit(kind,self.repo_id,frozen,idempotency_key='source-'+str(len(app.jobs.list_jobs(self.repo_id))),actor=actor)
+                app.jobs.run_one(app.handlers)
+                completed=app.jobs.get(job['id']);self.assertEqual(completed['state'],'succeeded',completed.get('error'))
+                return completed
+            before=run('intake_source',{'source_id':'POLICY','source_path':'original/policy.txt','format':'text','version':'1',
+                'content_base64':base64.b64encode(b'[DSCB-L1-REQ-001] Retain evidence for30days.').decode()})
+            after=run('intake_source',{'source_id':'POLICY','source_path':'original/policy.txt','format':'text','version':'2',
+                'content_base64':base64.b64encode(b'[DSCB-L1-REQ-001] Retain evidence for90days.').decode()})
+            compared=run('compare_sources',{'old_source_job_id':before['id'],'new_source_job_id':after['id']})
+            reviewed=run('record_source_review',{'comparison_job_id':compared['id'],
+                'comparison_digest':compared['result']['comparison']['comparison_digest'],
+                'decision':'request_changes','rationale':'Owner must decide changed retention.'},'reviewer')
+            return before,after,compared,reviewed
+
+    def test_source_original_comparison_and_independent_review_restore_as_one_bound_chain(self):
+        from lib.axiom_runtime.bootstrap import create_runtime
+        from lib.axiom_runtime.source_jobs import comparison,original,validate_snapshot
+        chain=self.source_chain();bundle=self.seal();self.restore(bundle)
+        with create_runtime(self.target()) as app:
+            for job in chain:
+                self.assertEqual(app.jobs.get(job['id']),job)
+                validate_snapshot(app,job)
+            _,version,_=original(app,self.repo_id,chain[0]['id'])
+            self.assertEqual(version.original_bytes,b'[DSCB-L1-REQ-001] Retain evidence for30days.')
+            _,delta,_,_=comparison(app,self.repo_id,chain[2]['id'])
+            self.assertEqual(delta['summary']['changed'],1)
+            self.assertFalse(app.jobs.get(chain[3]['id'])['result']['review']['derivation_authorized'])
+
+    def test_each_missing_source_receipt_blocks_capture_and_signed_restore(self):
+        from lib.axiom_runtime.snapshots import _state_bytes
+        chain=self.source_chain();bundle=self.seal()
+        pristine=json.loads(open_snapshot(bundle,self.context,encryption_key=self.backup_key,verifier=self.signer))
+        references=[(chain[0],'original_evidence_id'),(chain[2],'comparison_evidence_id'),(chain[3],'review_evidence_id')]
+        for number,(job,field) in enumerate(references):
+            evidence_id=job['result'][field]
+            relative=next(item['path'] for item in pristine['evidence'] if item['path'].endswith('/'+evidence_id+'.receipt'))
+            path=self.source/'evidence'/relative;raw=path.read_bytes();path.unlink()
+            try:
+                with self.assertRaises(BackupError):self.seal()
+            finally:path.write_bytes(raw);path.chmod(0o600)
+            payload=deepcopy(pristine);payload['evidence']=[item for item in payload['evidence'] if item['path']!=relative]
+            forged=seal_snapshot(_state_bytes(payload),self.context,encryption_key=self.backup_key,signer=self.signer,key_id='backup-test',private_key_path=self.private)
+            target=self.target('missing-source-'+str(number))
+            with self.assertRaises(BackupError):self.restore(forged,target)
+            self.assertFalse(Path(target['state_root']).exists())
+
     def test_actual_state_restored_and_native_sessions_are_not_reactivated(self):
         bundle=self.seal();self.assertNotIn(b'ACTUAL-RESTORED-CONTENT',bundle)
         result=self.restore(bundle);self.assertTrue(result['restored']);self.assertFalse(result['sessions_restored'])
@@ -232,6 +287,8 @@ class NativeSnapshotTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('AXIOM_SNAPSHOT_TEST_POSTGRES_SOURCE_DSN') and os.environ.get('AXIOM_SNAPSHOT_TEST_POSTGRES_TARGET_DSN'), 'Two explicitly isolated PostgreSQL snapshot databases required')
 class PostgresSnapshotTests(unittest.TestCase):
+    source_chain=NativeSnapshotTests.source_chain
+    test_source_original_comparison_and_independent_review_restore_as_one_bound_chain=NativeSnapshotTests.test_source_original_comparison_and_independent_review_restore_as_one_bound_chain
     seal=NativeSnapshotTests.seal
     restore=NativeSnapshotTests.restore
 

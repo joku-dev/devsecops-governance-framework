@@ -566,3 +566,30 @@ not only liveness. PR merge context `e80287ac` has the exact same Git tree as
 profile proofs do not establish real enterprise IdP/SCM/CI qualification,
 Ubuntu26.04, native reverse proxy/PQ transport, controlled update/recovery,
 actual backup/restore, release publication or complete product acceptance.
+
+## Quellenworkflow in V2.1
+
+Im Control Center zuerst beide Quellversionen mit Quellenkennung, tatsächlichem
+Dateinamen und deklarierter Version aufnehmen. Die erfolgreichen Importaufträge
+liefern separate Original-Evidenzkennungen. Danach „Quellversionen vergleichen“
+mit den beiden Auftragskennungen ausführen. Im abgeschlossenen Auftrag zeigt
+„Quellenvergleich prüfen“ beide Versionen und explizite Anforderungsdeltas.
+Eine getrennte, berechtigte Reviewer-Identität kann eine begründete Empfehlung
+zu genau diesem Vergleich dokumentieren. Import- und Vergleichsinitiator sind
+für diesen Review ausgeschlossen. Die zuständige Quellenentscheidung bleibt nötig.
+
+Die API verwendet die Jobs `intake_source`, `compare_sources` und
+`record_source_review`; sie ist identisch an den gemeinsamen Kerndienst angeschlossen.
+Lokale Operator können den Vergleich auch über `compare-sources` mit
+`--old-source-job-id` und `--new-source-job-id` einreihen. `record-source-review`
+benötigt `--comparison-job-id`, `--comparison-digest`, `--decision` und `--rationale`.
+Beide benötigen `--config`, `--repository-id`, `--subject` und `--idempotency-key`.
+`--subject` bezeichnet einen Grant der vertrauenswürdigen lokalen Konfiguration;
+die CLI führt damit keine interaktive OIDC-Anmeldung durch. Der separate Worker
+prüft die aktuellen Rollen vor Ausführung erneut.
+
+Zulässige Empfehlungen: `recommend_approval`, `request_changes`, `reject_candidate`.
+Kein Ergebnis aktiviert abgeleitete Governance oder ändert das Quellenregister.
+Historische Importe ohne Originalreceipt müssen für diesen Ablauf explizit neu
+aufgenommen werden. Details und Nachweisgrenzen stehen in
+[GCR-2026-197](../../governance/change-requests/GCR-2026-197-v2.1-source-lifecycle.md).

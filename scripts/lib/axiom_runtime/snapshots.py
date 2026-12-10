@@ -370,6 +370,10 @@ def _stage_state(payload, config, folder):
                 if repository_identity(document)[1]!=identity: raise BackupError('snapshot_repository_mismatch')
             for source in payload['tables']['axiom_runtime_jobs']:
                 job=jobs.get(source[0]);repo=job['repository_id'];kind=job['kind'];request=job['payload'];result=job['result']
+                if kind in ('intake_source', 'compare_sources', 'record_source_review'):
+                    from types import SimpleNamespace
+                    from .source_jobs import validate_snapshot
+                    validate_snapshot(SimpleNamespace(jobs=jobs, evidence=records), job)
                 if kind in ('evaluate','assess_evidence') and 'evidence_id' in request:
                     records.get(repo,request['evidence_id'])
                 if kind in ('prepare_proposal','apply_proposal'):

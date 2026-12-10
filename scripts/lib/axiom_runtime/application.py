@@ -68,12 +68,14 @@ class RuntimeApplication:
             raise RuntimeFault('proposal_execution_adapter_unavailable', 503)
         return self.providers() if callable(self.providers) else self.providers
 
-    def prepare_submission(self, kind, repository_id, payload):
+    def prepare_submission(self, kind, repository_id, payload, *, actor=None):
         self.assert_operating_lease()
         repository = self.jobs.repository(repository_id)
         allowed = {
             'intake_evidence': ({'content_base64', 'metadata', 'signature'}, {'content_base64', 'metadata'}),
-            'intake_source': ({'source_id', 'format', 'content_base64', 'version'}, {'source_id', 'format', 'content_base64'}),
+            'intake_source': ({'source_id', 'format', 'content_base64', 'version', 'source_path'}, {'source_id', 'format', 'content_base64'}),
+            'compare_sources': ({'old_source_job_id', 'new_source_job_id'}, {'old_source_job_id', 'new_source_job_id'}),
+            'record_source_review': ({'comparison_job_id', 'comparison_digest', 'decision', 'rationale', 'decision_ref'}, {'comparison_job_id', 'comparison_digest', 'decision', 'rationale'}),
             'evaluate': ({'evidence_id'}, {'evidence_id'}),
             'assess_evidence': ({'evidence_id'}, {'evidence_id'}),
             'prepare_proposal': ({'evaluation_job_id', 'description'}, {'evaluation_job_id', 'description'}),
@@ -107,8 +109,13 @@ class RuntimeApplication:
             raise RuntimeFault('metadata_invalid')
         if kind == 'intake_evidence' and 'signature' in payload and type(payload['signature']) is not dict:
             raise RuntimeFault('signature_invalid')
-        if kind == 'intake_source' and payload['format'] not in ('text', 'markdown', 'docx'):
-            raise RuntimeFault('source_format_unsupported')
+        if kind in ('intake_source', 'compare_sources', 'record_source_review'):
+            from .source_jobs import prepare
+            from .sources import SourceError
+            try:
+                prepared = prepare(self, kind, repository_id, payload, actor=actor)
+            except SourceError:
+                raise RuntimeFault('source_request_invalid', 400) from None
         if kind == 'assess_evidence':
             if not self.opa:
                 raise RuntimeFault('opa_not_configured', 503)
@@ -167,7 +174,7 @@ class RuntimeApplication:
     @property
     def handlers(self):
         return {name: self.execute for name in ('intake_evidence', 'intake_source', 'evaluate',
-                                                'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci', 'assess_evidence')}
+                                                'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci', 'assess_evidence', 'compare_sources', 'record_source_review')}
 
     def execute(self, job, cancelled):
         self.assert_operating_lease()
@@ -204,13 +211,13 @@ class RuntimeApplication:
         if job['kind'] == 'intake_evidence':
             return self.evidence.put(repository_id, base64.b64decode(payload['content_base64'], validate=True),
                                       payload['metadata'], signature=payload.get('signature'))
-        if job['kind'] == 'intake_source':
-            from .sources import SourceReference, import_source
-            suffix = {'text': '.txt', 'markdown': '.md', 'docx': '.docx'}[payload['format']]
-            source = SourceReference(source_id=payload['source_id'], source_path='source' + suffix,
-                                     version=payload.get('version'), status='candidate')
-            imported = import_source(source, base64.b64decode(payload['content_base64'], validate=True))
-            return {'source': imported.as_dict(), 'authority': 'candidate', 'derivation_authorized': False}
+        if job['kind'] in ('intake_source', 'compare_sources', 'record_source_review'):
+            from .source_jobs import execute
+            from .sources import SourceError
+            try:
+                return execute(self, job, cancelled)
+            except SourceError:
+                raise RuntimeFault('source_processing_invalid', 400) from None
         if job['kind'] == 'assess_evidence':
             from .assessments import assess
             from .evidence_context import verify_acquired_context

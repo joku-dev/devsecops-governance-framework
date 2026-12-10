@@ -66,7 +66,7 @@ def request(app, path, *, method="GET", token=None, body=None, headers=None):
 
 
 class Application:
-    def prepare_submission(self, kind, repository_id, payload):
+    def prepare_submission(self, kind, repository_id, payload, *, actor=None):
         if kind == "evaluate" and set(payload) != {"evidence_id"}:
             raise RuntimeFault("evaluation_payload_invalid")
         return {**payload, "resolved_revision": "a" * 40, "baseline_id": "fixture-baseline"}

@@ -6,6 +6,16 @@ fallback:
   path_prefixes: [.agents/, .codex/, .github/, scripts/, model/, tests/, apps/]
   agents: [governance-analyst]
 rules:
+  - path_prefix: scripts/lib/axiom_runtime/source
+    agents: [source-document-intake, governance-analyst, evidence-and-intake, release-manager]
+  - path_prefix: config/axiom-v2.1-functional-
+    agents: [governance-analyst, evidence-and-intake, release-manager]
+  - path_prefix: schemas/axiom-v2.1-functional-coverage.schema.json
+    agents: [governance-analyst, evidence-and-intake, release-manager]
+  - path_prefix: scripts/generate_axiom_functional_coverage.py
+    agents: [governance-analyst, evidence-and-intake, release-manager]
+  - path_prefix: generated/reports/axiom-v2.1-functional-coverage
+    agents: [governance-analyst, evidence-and-intake, release-manager]
   - path_prefix: scripts/lib/axiom_runtime/assessments.py
     agents: [governance-analyst, devsecops-baseline, architecture-runtime-governance, policy-as-code, evidence-and-intake, release-manager]
   - path_prefix: scripts/lib/axiom_runtime/evidence_context.py

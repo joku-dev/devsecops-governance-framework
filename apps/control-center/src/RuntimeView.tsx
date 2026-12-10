@@ -64,6 +64,48 @@ function ProposalPlanReview({ job, session, canReview, busy, onApprove }: {
   </section>;
 }
 
+export function SourceComparisonReview({ job, canReview, busy, onSubmit }: {
+  job: RuntimeJob; canReview: boolean; busy: boolean;
+  onSubmit: (payload: Record<string, unknown>, key: string) => Promise<void>;
+}) {
+  const [opened, setOpened] = useState(false);
+  const [decision, setDecision] = useState('request_changes');
+  const [rationale, setRationale] = useState('');
+  const request = useRef({ signature: '', key: '' });
+  const comparison = job.result?.comparison as Record<string, unknown> | undefined;
+  const comparisonDigest = comparison?.comparison_digest;
+  const deltas = Array.isArray(comparison?.deltas) ? comparison.deltas as Record<string, unknown>[] : [];
+  const sourceLabel = (binding: unknown) => {
+    const source = (binding as { source?: { source_id?: string; version?: string } })?.source;
+    return source ? `${source.source_id} · Version ${source.version || '(ohne Versionsangabe)'}` : '(nicht verfügbar)';
+  };
+  return <section aria-label="Quellenvergleich prüfen">
+    <Button kind="tertiary" size="sm" disabled={busy} onClick={() => setOpened(value => !value)}>{opened ? 'Quellenvergleich schließen' : 'Quellenvergleich prüfen'}</Button>
+    {opened && comparison && <>
+      <p>Gespeicherter Vergleich beider Originale mit Version, Kennung, Fundstellen und SHA-512. Die Empfehlung benötigt eine vom Import und Vergleich getrennte berechtigte Identität. Die Quellenentscheidung durch den zuständigen Owner bleibt erforderlich.</p>
+      <dl><dt>Bisherige Quelle</dt><dd>{sourceLabel(comparison.before)}</dd><dt>Neue Quelle</dt><dd>{sourceLabel(comparison.after)}</dd></dl>
+      <table><caption>Explizite Anforderungsänderungen</caption><thead><tr><th>Status</th><th>Bisher</th><th>Neu</th></tr></thead><tbody>{deltas.map((delta, index) => {
+        const before = delta.target_requirement as { source_requirement_id?: string; statement?: string } | null;
+        const after = delta.candidate_requirement as { source_requirement_id?: string; statement?: string } | null;
+        return <tr key={index}><td>{String(delta.status)}</td><td>{before ? `${before.source_requirement_id}: ${before.statement}` : '—'}</td><td>{after ? `${after.source_requirement_id}: ${after.statement}` : '—'}</td></tr>;
+      })}</tbody></table>
+      <details><summary>Vollständiger Vergleich mit Originalbezügen</summary><pre aria-label="Gebundener Quellenvergleich">{JSON.stringify(comparison, null, 2)}</pre></details>
+      {canReview && <form onSubmit={event => {
+        event.preventDefault();
+        if (typeof comparisonDigest !== 'string' || !rationale.trim()) return;
+        const payload = { comparison_job_id: job.id, comparison_digest: comparisonDigest, decision, rationale };
+        const signature = JSON.stringify(payload);
+        if (request.current.signature !== signature) request.current = { signature, key: crypto.randomUUID() };
+        void onSubmit(payload, request.current.key);
+      }}>
+        <label className="runtime-field">Review-Empfehlung<select value={decision} onChange={event => setDecision(event.target.value)}><option value="request_changes">Überarbeitung anfordern</option><option value="recommend_approval">Freigabe empfehlen</option><option value="reject_candidate">Kandidat ablehnen</option></select></label>
+        <label className="runtime-field">Begründung<textarea required maxLength={16384} value={rationale} onChange={event => setRationale(event.target.value)} /></label>
+        <Button type="submit" size="sm" disabled={busy || typeof comparisonDigest !== 'string' || !rationale.trim()}>Geprüfte Empfehlung dokumentieren</Button>
+      </form>}
+    </>}
+  </section>;
+}
+
 export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: () => void } = {}) {
   const [session, setSession] = useState<RuntimeSession | null>(null);
   const [repositories, setRepositories] = useState<RuntimeRepository[]>([]);
@@ -77,6 +119,8 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
   const [ciJobId, setCiJobId] = useState('');
   const [ciArtifactId, setCiArtifactId] = useState('');
   const [sourceId, setSourceId] = useState('');
+  const [sourceVersion, setSourceVersion] = useState('');
+  const [newSourceJob, setNewSourceJob] = useState('');
   const [format, setFormat] = useState('markdown');
   const [description, setDescription] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -120,8 +164,9 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
       if (kind === 'intake_evidence' || kind === 'intake_source') {
         if (!file) throw new Error('Bitte eine Datei auswählen.');
         payload = kind === 'intake_evidence' ? { content_base64: await fileBase64(file), metadata: {} }
-          : { content_base64: await fileBase64(file), source_id: sourceId, format };
-      } else if (kind === 'evaluate' || kind === 'assess_evidence') payload = { evidence_id: reference };
+          : { content_base64: await fileBase64(file), source_id: sourceId, format, source_path: file.name, ...(sourceVersion ? { version: sourceVersion } : {}) };
+      } else if (kind === 'compare_sources') payload = { old_source_job_id: reference, new_source_job_id: newSourceJob };
+      else if (kind === 'evaluate' || kind === 'assess_evidence') payload = { evidence_id: reference };
       else if (kind === 'prepare_proposal') payload = { evaluation_job_id: reference, description };
       else if (kind === 'inspect_ci' || kind === 'catalog_ci' || kind === 'collect_ci') {
         payload = { run_id: reference, attempt: Number(ciAttempt), revision: ciRevision };
@@ -157,16 +202,17 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
       {selected && <>
         {canOperate && <form className="runtime-form" onSubmit={submit}>
           <h3>Auftrag vorbereiten</h3>
-          <label className="runtime-field">Vorgang<select value={kind} onChange={event => { setKind(event.target.value as RuntimeJobKind); setReference(''); }}>{Object.entries(runtimeJobLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-          {kind === 'intake_source' && <><label className="runtime-field">Quellenkennung<input required value={sourceId} onChange={event => setSourceId(event.target.value)} /></label><label className="runtime-field">Quellenformat<select value={format} onChange={event => setFormat(event.target.value)}><option value="markdown">Markdown</option><option value="text">Text</option><option value="docx">Word</option></select></label></>}
-          {(kind === 'intake_source' || kind === 'intake_evidence') ? <label className="runtime-field">{kind === 'intake_evidence' ? 'Evidenzpaket (JSON)' : 'Quelldatei'}<input type="file" required accept={kind === 'intake_evidence' ? '.json,application/json' : '.md,.txt,.docx'} onChange={event => setFile(event.target.files?.[0] || null)} /></label>
-            : <label className="runtime-field">{['inspect_ci', 'catalog_ci', 'collect_ci'].includes(kind) ? 'CI-Laufkennung' : ['evaluate', 'assess_evidence'].includes(kind) ? 'Evidenzkennung' : kind === 'prepare_proposal' ? 'Kennung des Bewertungsauftrags' : 'Kennung des Maßnahmenvorschlags'}<input required value={reference} onChange={event => setReference(event.target.value)} /></label>}
+          <label className="runtime-field">Vorgang<select value={kind} onChange={event => { setKind(event.target.value as RuntimeJobKind); setReference(''); }}>{Object.entries(runtimeJobLabels).filter(([id]) => id !== 'record_source_review').map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          {kind === 'intake_source' && <><label className="runtime-field">Quellenkennung<input required value={sourceId} onChange={event => setSourceId(event.target.value)} /></label><label className="runtime-field">Version<input value={sourceVersion} onChange={event => setSourceVersion(event.target.value)} /></label><label className="runtime-field">Quellenformat<select value={format} onChange={event => setFormat(event.target.value)}><option value="markdown">Markdown</option><option value="text">Text</option><option value="docx">Word</option><option value="pdf">PDF</option></select></label></>}
+          {(kind === 'intake_source' || kind === 'intake_evidence') ? <label className="runtime-field">{kind === 'intake_evidence' ? 'Evidenzpaket (JSON)' : 'Quelldatei'}<input type="file" required accept={kind === 'intake_evidence' ? '.json,application/json' : '.md,.markdown,.txt,.docx,.pdf'} onChange={event => setFile(event.target.files?.[0] || null)} /></label>
+            : <label className="runtime-field">{['inspect_ci', 'catalog_ci', 'collect_ci'].includes(kind) ? 'CI-Laufkennung' : ['evaluate', 'assess_evidence'].includes(kind) ? 'Evidenzkennung' : kind === 'compare_sources' ? 'Auftragskennung der bisherigen Quelle' : kind === 'prepare_proposal' ? 'Kennung des Bewertungsauftrags' : 'Kennung des Maßnahmenvorschlags'}<input required value={reference} onChange={event => setReference(event.target.value)} /></label>}
           {['inspect_ci', 'catalog_ci', 'collect_ci'].includes(kind) && <><label className="runtime-field">Laufversuch<input type="number" min="1" step="1" required value={ciAttempt} onChange={event => setCiAttempt(event.target.value)} /></label>
             <label className="runtime-field">Erwartete Commit-Revision<input required pattern="[a-f0-9]{40}|[a-f0-9]{64}" value={ciRevision} onChange={event => setCiRevision(event.target.value)} /></label>
             <p>Der Anbieterstatus wird für genau diesen Lauf, Versuch und Commit gelesen. Er ist keine Governance-Bewertung. GitLab-Pipelines verwenden Versuch 1; ein Job-Retry ist kein neuer Pipeline-Versuch.</p></>}
           {kind === 'collect_ci' && <><label className="runtime-field">Jobkennung aus dem CI-Katalog<input required value={ciJobId} onChange={event => setCiJobId(event.target.value)} /></label>
             <label className="runtime-field">Artefaktkennung aus dem CI-Katalog<input required value={ciArtifactId} onChange={event => setCiArtifactId(event.target.value)} /></label>
             <p>Zuerst Jobs und Artefakte anzeigen. Das Archiv und seine geprüften Dateien erhalten Evidenzkennungen. Bei GitHub bleibt die Zuordnung des Artefakts zu Job und Versuch unbestätigt; die Aufnahme erteilt keine Herkunfts- oder Governance-Freigabe.</p></>}
+          {kind === 'compare_sources' && <><label className="runtime-field">Auftragskennung der neuen Quelle<input required value={newSourceJob} onChange={event => setNewSourceJob(event.target.value)} /></label><p>Beide aufgenommenen Originaldateien bleiben erhalten. Explizite Anforderungen werden verglichen; eine Empfehlung erteilt keine Quellenfreigabe.</p></>}
           {kind === 'assess_evidence' && <p>Die Evidenzdatei enthält Domain, Profil, Repository, Revision und Bewertungsinput. Freigegebenes L1-Paket und aktuelles Repository-Modell werden getrennt ausgewiesen. Fehlende Nachweise bleiben sichtbar; eine Bewertung ist keine Freigabe.</p>}
           {kind === 'prepare_proposal' && <label className="runtime-field">Maßnahmenbeschreibung<textarea required value={description} onChange={event => setDescription(event.target.value)} /></label>}
           {kind === 'apply_proposal' && <p>Die Ausführung benötigt eine gesonderte Freigabe des konkreten Plans. Nicht verfügbare Ausführungsadapter werden ausdrücklich abgewiesen.</p>}
@@ -181,6 +227,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
               {canReview && job.kind === 'apply_proposal' && ['queued', 'running'].includes(job.state) && <Button kind="danger--ghost" size="sm" disabled={busy} onClick={() => action(() => runtimeApi.revoke(job.id, session.csrf))}>Freigabe widerrufen</Button>}
             </div>
             {job.kind === 'apply_proposal' && <ProposalPlanReview job={job} session={session} canReview={canReview} busy={busy} onApprove={digest => { void action(() => runtimeApi.approve(job.id, digest, session.csrf)); }} />}
+            {job.kind === 'compare_sources' && job.state === 'succeeded' && <SourceComparisonReview job={job} canReview={canReview} busy={busy} onSubmit={(payload, key) => action(async () => { await runtimeApi.submit('record_source_review', selected, payload, session.csrf, key); })} />}
             {job.result && <details><summary>Ergebnis und Nachweisbezüge</summary><pre>{JSON.stringify(job.result, null, 2)}</pre></details>}
           </article>)}</div>
         </section>

@@ -15,9 +15,11 @@ from pathlib import Path
 import tempfile
 from typing import Protocol
 import zipfile
+import xml.etree.ElementTree as ET
 
 from ..explicit_requirements import extract_explicit_requirements
-from ..source_document_text import extract_source_document, line_for_markdown_parser
+from ..source_document_text import (ExtractedSourceDocument, SourceLine,
+    extract_source_document, line_for_markdown_parser)
 from .crypto import canonical_bytes, hash_bytes
 
 
@@ -90,8 +92,9 @@ class DocumentSourceAdapter:
 
     def parse(self, payload: bytes, source: SourceReference) -> ParsedSource:
         suffix = Path(source.source_path).suffix.lower()
-        if suffix not in (".md", ".markdown", ".docx", ".pdf"):
+        if suffix not in (".md", ".markdown", ".txt", ".docx", ".pdf"):
             raise SourceError("source_format_not_supported")
+        docx_warnings = set()
         if suffix == ".docx":
             try:
                 with zipfile.ZipFile(io.BytesIO(payload)) as archive:
@@ -100,14 +103,45 @@ class DocumentSourceAdapter:
                             or sum(entry.file_size for entry in entries) > 32 * 1024 * 1024
                             or any(entry.file_size > 16 * 1024 * 1024 for entry in entries)):
                         raise SourceError("source_docx_expansion_limit")
+                    if "word/document.xml" in archive.namelist():
+                        document_xml = ET.fromstring(archive.read("word/document.xml"))
+                        namespace = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+                        if any(item.tag == namespace + "hyperlink" for item in document_xml.iter()):
+                            docx_warnings.add("docx_hyperlink_targets_not_included_review_required")
+                        if any(item.tag == namespace + "instrText" for item in document_xml.iter()):
+                            docx_warnings.add("docx_field_codes_not_included_review_required")
+                        body = document_xml.find(".//" + namespace + "body")
+                        if body is not None and any(block.tag not in {namespace + "p", namespace + "tbl", namespace + "sectPr"}
+                                and any(item.text for item in block.iter() if item.tag == namespace + "t") for block in body):
+                            docx_warnings.add("docx_non_body_content_not_included_review_required")
+                        if any(name.startswith(("word/header", "word/footer", "word/footnotes", "word/endnotes"))
+                                and name.endswith(".xml") for name in archive.namelist()):
+                            docx_warnings.add("docx_non_body_content_not_included_review_required")
+            except ET.ParseError:
+                raise SourceError("source_invalid_docx") from None
             except zipfile.BadZipFile as error:
                 raise SourceError("source_invalid_docx") from error
-        # Existing parsers only accept paths. The controlled private copy contains
-        # exactly admitted bytes; the caller's source path is never opened.
-        with tempfile.TemporaryDirectory(prefix="axiom-source-") as temporary:
-            path = Path(temporary) / ("source" + suffix)
-            path.write_bytes(payload)
-            document = extract_source_document(path)
+        if suffix == ".txt":
+            try:
+                text = payload.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                raise SourceError("source_text_utf8_required") from None
+            if "\x00" in text:
+                raise SourceError("source_text_binary_content_rejected")
+            # The existing declaration grammar includes multiline paragraphs,
+            # explicit ID headings/lists and ID/Requirement tables. Physical line
+            # numbers retain blank gaps, so unrelated prose is not joined across
+            # paragraphs. No new SHALL/MUST inference is introduced.
+            document = ExtractedSourceDocument("markdown", tuple(
+                SourceLine(number, "line:" + str(number), " ".join(line.split()))
+                for number, line in enumerate(text.splitlines(), 1) if line.strip()), ())
+        else:
+            # Existing parsers only accept paths. The controlled private copy
+            # contains exactly admitted bytes; the caller's path is never opened.
+            with tempfile.TemporaryDirectory(prefix="axiom-source-") as temporary:
+                path = Path(temporary) / ("source" + suffix)
+                path.write_bytes(payload)
+                document = extract_source_document(path)
         headings = {}
         stack = []
         for line in document.lines:
@@ -120,7 +154,8 @@ class DocumentSourceAdapter:
         requirements = tuple(ImportedRequirement(item.identifier, item.statement, item.source_line.locator,
             item.source_line.number, item.context, item.strength, item.extraction_row_id,
             headings[item.source_line.number]) for item in extract_explicit_requirements(document))
-        return ParsedSource(document.format, requirements, document.warnings)
+        return ParsedSource("text" if suffix == ".txt" else document.format, requirements,
+                            tuple(sorted(set(document.warnings) | docx_warnings)))
 
 
 def import_source(source: SourceReference, payload: bytes, adapter: SourceAdapter | None = None,

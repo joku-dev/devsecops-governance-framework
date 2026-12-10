@@ -68,7 +68,7 @@ class RuntimeRequestBoundary:
 
 class JobSubmission(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    kind: Literal["intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence"]
+    kind: Literal["intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review"]
     repository_id: str = Field(min_length=1, max_length=256)
     payload: dict[str, Any]
 
@@ -254,14 +254,14 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
                                                 "schema": {"type": "string", "minLength": 1, "maxLength": 128}}]})
     def submit(body: JobSubmission, request: Request, response: Response):
         user = principal(request, write=True)
-        allowed(user, body.repository_id, "operator")
+        allowed(user, body.repository_id, "reviewer" if body.kind == "record_source_review" else "operator")
         key = request.headers.get("Idempotency-Key", "")
         if not 1 <= len(key) <= 128 or any(ord(c) < 33 or ord(c) > 126 for c in key):
             raise HTTPException(400, detail={"code": "idempotency_key_required"})
         if application is None:
             raise HTTPException(503, detail={"code": "runtime_application_unavailable"})
         try:
-            payload = application.prepare_submission(body.kind, body.repository_id, body.payload)
+            payload = application.prepare_submission(body.kind, body.repository_id, body.payload, actor=user.actor)
             job = jobs.submit(body.kind, body.repository_id, payload, idempotency_key=key, actor=user.actor)
         except Exception as exc:
             failure(exc)

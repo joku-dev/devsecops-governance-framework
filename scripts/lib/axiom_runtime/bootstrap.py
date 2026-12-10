@@ -125,8 +125,9 @@ def create_runtime(config):
                 return any(policy.principal({'sub': subject}, issuer).actor == actor
                            and policy.principal({'sub': subject}, issuer).permits(job['repository_id'], role)
                            for subject in policy.grants)
-            if not permits(job['actor'], 'operator'):
-                raise MutationNotStarted('operator_authority_revoked', 403)
+            required_role = 'reviewer' if job['kind'] == 'record_source_review' else 'operator'
+            if not permits(job['actor'], required_role):
+                raise MutationNotStarted(required_role + '_authority_revoked', 403)
             if job['kind'] == 'apply_proposal':
                 approval = job.get('approval')
                 if not approval or approval['revoked'] or not permits(approval['actor'], 'reviewer'):

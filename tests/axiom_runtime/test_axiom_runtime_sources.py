@@ -28,6 +28,24 @@ class RuntimeSourcesTests(unittest.TestCase):
         self.assertFalse(imported.derivation_authorized)
         self.assertEqual(imported.as_dict()["source"]["status"], "candidate")
 
+    def test_plain_text_reuses_explicit_multiline_declarations_and_physical_locators(self):
+        reference=replace(self.reference,source_path='incoming/DSCB.txt')
+        payload=b'\xef\xbb\xbf# Security\n\n[DSCB-L1-REQ-001]\nRetain authenticated evidence.\nAcross the documented retention period.\n\nThe system MUST remain secure.\n'
+        imported=import_source(reference,payload)
+        self.assertEqual(imported.parsed.format,'text')
+        self.assertEqual(len(imported.parsed.requirements),1)
+        item=imported.parsed.requirements[0]
+        self.assertEqual(item.identifier,'DSCB-L1-REQ-001')
+        self.assertEqual(item.locator,'line:3')
+        self.assertEqual(item.statement,'Retain authenticated evidence. Across the documented retention period.')
+        self.assertEqual(item.hierarchy,('Security',))
+        self.assertFalse(imported.derivation_authorized)
+
+    def test_plain_text_invalid_encoding_and_binary_nuls_are_not_silently_normalized(self):
+        reference=replace(self.reference,source_path='source.txt')
+        for payload in (b'\xffinvalid UTF8',b'[DSCB-L1-REQ-001] Never guess.\x00hidden'):
+            with self.subTest(payload=payload),self.assertRaises(SourceError):import_source(reference,payload)
+
     def test_approved_source_context_is_not_derivation_authority(self):
         approved = replace(self.reference, status="approved")
         result = import_source(approved, self.payload, source_metadata={"id": "DSCB", "status": "approved"})

@@ -211,6 +211,43 @@ try {
   noRepositoryData();
   checks.push('expiry removes data without an API request');
 
+  // The concrete persisted comparison must be opened before a recommendation.
+  const { SourceComparisonReview } = await vite.ssrLoadModule('/src/RuntimeView.tsx');
+  await act(async () => root.unmount());
+  root = createRoot(document.getElementById('root'));
+  const reviewCalls = [];
+  const comparisonJob = { id: 'synthetic-comparison-job', repository_id: 'synthetic-repository',
+    kind: 'compare_sources', state: 'succeeded', result: { comparison: {
+      comparison_digest: 'a'.repeat(128), before: { source: { source_id: 'POLICY', version: '1' } },
+      after: { source: { source_id: 'POLICY', version: '2' } },
+      deltas: [{ status: 'changed', target_requirement: { source_requirement_id: 'DSCB-L1-REQ-001', statement: 'Retain30days.' },
+        candidate_requirement: { source_requirement_id: 'DSCB-L1-REQ-001', statement: 'Retain90days.' } }],
+    } } };
+  const reviewProps = { job: comparisonJob, canReview: true, busy: false,
+    onSubmit: async (payload, key) => { reviewCalls.push({ payload, key }); } };
+  await act(async () => root.render(React.createElement(SourceComparisonReview, reviewProps)));
+  assert.equal(button('Geprüfte Empfehlung dokumentieren'), undefined);
+  await click(button('Quellenvergleich prüfen'));
+  assert.ok(document.body.textContent.includes('POLICY · Version 1'));
+  assert.ok(document.body.textContent.includes('Retain30days.'));
+  assert.ok(document.body.textContent.includes('Retain90days.'));
+  assert.equal(button('Geprüfte Empfehlung dokumentieren').disabled, true);
+  const textarea = document.querySelector('textarea');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value').set.call(textarea, 'Owner must resolve retention.');
+    textarea.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  });
+  assert.equal(button('Geprüfte Empfehlung dokumentieren').disabled, false);
+  await act(async () => document.querySelector('form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
+  await act(async () => document.querySelector('form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
+  assert.equal(reviewCalls.length, 2);
+  assert.equal(reviewCalls[0].key, reviewCalls[1].key);
+  assert.deepEqual(reviewCalls[0].payload, { comparison_job_id: comparisonJob.id, comparison_digest: 'a'.repeat(128),
+    decision: 'request_changes', rationale: 'Owner must resolve retention.' });
+  await act(async () => root.render(React.createElement(SourceComparisonReview, { ...reviewProps, canReview: false })));
+  assert.equal(document.querySelector('form'), null);
+  checks.push('source review opens concrete versions/deltas and submits an exact bound recommendation with idempotency');
+
   console.log(JSON.stringify({ check: 'React DOM session boundaries (synthetic test responses)', checks, result: 'passed' }, null, 2));
 } finally {
   if (root && act) await act(async () => root.unmount());

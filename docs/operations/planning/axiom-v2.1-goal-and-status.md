@@ -1,6 +1,6 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
-Stand: 8. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
+Stand: 10. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv, in Entwicklung; Gesamtziel und Betriebsabnahme offen**.
 
 ## Verbindlicher Auftrag
@@ -79,11 +79,11 @@ und `architecture-baseline-l1-v0.1.0` erhalten durch die Produktkennung keine ne
 | V2.1-01 Integration und Orientierung | Ein Branch, verbindliches Goal, sichtbare Kennung, zentrale Statusführung und reviewbarer PR | Branch, Goal und PR #450 eingerichtet; Runtime, CI-Beobachtung und OIDC/HTTPS zusammengeführt, gemeinsame Sitzung implementiert; reale Zielabnahme offen |
 | V2.1-02 CI und Evidenz | Begrenzter Job-/Artefaktabruf, korrekte Subjektbindung und gemeinsame Evidenzprüfung | Lauf-/Job-/Artefaktadapter für GitHub/GitLab mit gemeinsamer Archivprüfung und verschlüsselter Evidenzaufnahme implementiert; reale Zielabnahme und vollständiger Herkunfts-/Kontextnachweis offen |
 | V2.1-03 Fachliche Bewertung | Vollständige benötigte DevSecOps-/Architekturbewertung über gemeinsame Services | Gemeinsamer Fachbewertungsdienst für 16 freigegebene L1-/46 aktuelle Modellcontrols und vier Architektur-Gates mit V1-Vergleich/HTTP-Worker-Nachweisen implementiert; vollständige Mess-/Herkunfts-/Gesamtabnahme offen |
-| V2.1-04 Quellen und Review | Dokumentenimport, Quellenänderung, Delta und menschlicher Review durchgängig verbunden | Importadapter vorhanden; Textimport und integrierter Quellen-/Reviewablauf offen |
+| V2.1-04 Quellen und Review | Dokumentenimport, Quellenänderung, Delta und menschlicher Review durchgängig verbunden | Originale, Text-/Dokumentenimport, gebundener Versionsvergleich und getrennte Review-Empfehlung implementiert; normative Owner-/Quellenentscheidung und Gesamtabnahme weiterhin separat offen |
 | V2.1-05 Governance-Abläufe | Vollständige benötigte Lineage-, Ergebnis-, Trust-, Replay- und Finding-/Maßnahmenabläufe | Bestehende Werkzeuge erhalten; gemeinsame Integration und Abnahme offen |
 | V2.1-06 Betrieb und Sicherheit | Signierte isolierte Mac-/Linux-Installation, Update, Migration, Backup/Restore, Wiederanlauf und erforderliche Transport-/Identitätssicherheit | Testsignierte Mac-Prüfung und native Ubuntu-24.04-Installation auf amd64/arm64 bestanden; quiescent Backup/Restore in frische SQLite-/PostgreSQL-Ziele implementiert und isoliert geprüft; Update/In-place-Recovery und endgültige Betriebsabnahme offen |
 | V2.1-07 Reale Adapterziele | Benötigte SCM-/CI-/IdP-Kombinationen mit konkreten Versionen und tatsächlichem Zugriff qualifiziert | Vertrags-/synthetische Nachweise vorhanden; reale Zielabnahme offen |
-| V2.1-08 Gesamtlieferung | Inventar vollständig zugeordnet, fachliche Nachweise, aktuelle Pflichtvalidierung und revisiongebundene Reviews; Integrations-PR nach main | Offen; kein Gesamtabschluss, keine pauschale Fertigstellungsquote |
+| V2.1-08 Gesamtlieferung | Inventar vollständig zugeordnet, fachliche Nachweise, aktuelle Pflichtvalidierung und revisiongebundene Reviews; Integrations-PR nach main | 210 Gegenstände versioniert gemeinsamen Diensten und Nachweisdefinitionen zugeordnet; alle Abnahmen offen, aktuelle Ausführung getrennt dokumentiert |
 
 Ein vollständiger Pilotablauf vom Quellenimport bis zum sichtbaren Ergebnis ist
 ein Zwischenziel. Er ersetzt die Abnahme aller vereinbarten Fähigkeiten nicht.
@@ -263,3 +263,40 @@ Der separate Review reproduzierte Kontextwidersprüche, langsame Netzwerkreads,
 fehlende Evidenzreferenzen und eine fehlende explizite Signieridentitätsbindung;
 diese Befunde werden vor Auslieferung korrigiert und erneut geprüft. Das gesamte
 Goal, vollständige Fach-/Betriebsabnahme und menschliche Freigaben bleiben offen.
+
+## Fortsetzung am 10. Dezember: Inventar und Quellenworkflow
+
+[GCR-2026-196](../../governance/change-requests/GCR-2026-196-v2.1-functional-inventory.md)
+führt die vollständige öffentliche Referenz mit 22/135/37/16 Gegenständen und die
+[generierte Zuordnung](https://github.com/joku-dev/devsecops-governance-framework/blob/feat/axiom-v2.1/generated/reports/axiom-v2.1-functional-coverage.md)
+zu gemeinsamen Diensten, Adaptern und konkreten Testdefinitionen. Alle 210
+Gegenstände bleiben unaccepted; Mapping und Testdefinitionen sind keine Ausführung
+oder Abnahme. Die historische V1-Referenz und aktuelle, bewusst versionierbare
+Quellbindungen sind getrennt. Es besteht kein pauschales Änderungsverbot für die
+172 ursprünglichen Script-/CI-Dateien.
+
+[GCR-2026-197](../../governance/change-requests/GCR-2026-197-v2.1-source-lifecycle.md)
+verbindet Originaldatei, Versionsdelta und getrennte Review-Empfehlung mit Runtime,
+API, CLI, Control Center und Backup/Restore. Zuständige Owner-Entscheidung,
+Registerpromotion und Ableitung bleiben gesonderte Schritte. Reine Prosa oder
+SHALL/MUST ohne explizite Deklaration erzeugt keine Anforderungen; übermittelte
+Autoritätsangaben verleihen keine Quellenfreigabe.
+
+Der vorherige signierte Stand `fc596dca` besteht inzwischen zusätzlich beide Jobs
+im getrennten [VM-Installationslauf 48043024913](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48043024913),
+einschließlich tatsächlicher systemd-Installation, UID-/Credential-Trennung und
+Collector-Prüfungen. Die acht Jobs des nativen
+[Runtime-Laufs 48043024865](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48043024865)
+sind ebenfalls erfolgreich. Diese Nachweise gehören zum damaligen Quellstand;
+neue Quellen-/Inventaränderungen benötigen eigene aktuelle Validierung. Reale
+Zielsysteme, Herkunfts-/Messsicherheit, vollständige Governance-Abläufe, kontrolliertes
+Update/Recovery und das Gesamtgoal bleiben offen.
+
+Die lokale Prüfung dieses Quellen-/Inventarinkrements besteht 1.171 Basistests
+(sechs bestehende Skips), 267 Runtime-Fälle mit tatsächlichen PostgreSQL-Job-,
+Sitzungs- und Source-Chain-Restoreprüfungen (ein Linux-ACL-Skip auf Mac), 98
+API-Fälle, 25 Frontend-Fälle, Build, beide DOM-/API-Integrationen und strikten
+Dokumentationsbau. Source-/Viewer-Generatoren und Coverage-Driftprüfung wurden
+zusätzlich ausgeführt. Die Testdefinitionen in der Inventarmatrix behalten ihre
+getrennte Semantik; dieser lokale Prüflauf setzt dort keine Abnahmeflags.
+Gehostete Ergebnisse neuer Commits bleiben bis zur tatsächlichen Ausführung offen.

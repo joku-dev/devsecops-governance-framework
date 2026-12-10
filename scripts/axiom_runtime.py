@@ -40,7 +40,7 @@ def public_failure_reason(error):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    submissions = ('inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence')
+    submissions = ('inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review')
     snapshots = ('backup-runtime', 'restore-runtime')
     parser.add_argument('action', choices=('check-config', 'serve', 'worker', *submissions, *snapshots))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
@@ -49,7 +49,8 @@ def main(argv=None):
     parser.add_argument('--once', action='store_true')
     for flag in ('repository-id', 'run-id', 'revision', 'job-id', 'artifact-id', 'evidence-id',
                  'snapshot-file', 'backup-key-file', 'backup-trust-registry', 'backup-signing-key',
-                 'backup-signing-key-id', 'deployment-id', 'snapshot-id', 'runtime-revision', 'idempotency-key'):
+                 'backup-signing-key-id', 'deployment-id', 'snapshot-id', 'runtime-revision', 'idempotency-key', 'old-source-job-id', 'new-source-job-id',
+                 'comparison-job-id', 'comparison-digest', 'decision', 'rationale', 'decision-ref'):
         parser.add_argument('--' + flag)
     parser.add_argument('--attempt', type=int)
     parser.add_argument('--subject', help='Operator subject in the trusted local OIDC grant configuration')
@@ -77,6 +78,12 @@ def main(argv=None):
         if args.action == 'assess-evidence':
             if not args.evidence_id:
                 parser.error('assess-evidence requires evidence-id')
+        elif args.action == 'compare-sources':
+            if not all((args.old_source_job_id, args.new_source_job_id)):
+                parser.error('compare-sources requires old-source-job-id and new-source-job-id')
+        elif args.action == 'record-source-review':
+            if not all((args.comparison_job_id, args.comparison_digest, args.decision, args.rationale)):
+                parser.error('record-source-review requires comparison-job-id, comparison-digest, decision and rationale')
         elif not all((args.run_id, args.attempt, args.revision)):
             parser.error('CI actions require run-id, attempt and revision')
         if args.action == 'collect-ci' and not all((args.job_id, args.artifact_id)):
@@ -84,17 +91,25 @@ def main(argv=None):
         from lib.axiom_runtime.bootstrap import configured_policy
         from lib.axiom_runtime.contracts import RuntimeFault
         principal = configured_policy(config).principal({'sub': args.subject}, config['oidc']['issuer'])
-        if not principal.permits(args.repository_id, 'operator'):
-            raise RuntimeFault('operator_authority_required', 403)
+        role = 'reviewer' if args.action == 'record-source-review' else 'operator'
+        if not principal.permits(args.repository_id, role):
+            raise RuntimeFault(role + '_authority_required', 403)
     application = create_runtime(config)
     try:
         if args.action in submissions:
             kind = args.action.replace('-', '_')
             payload = ({'evidence_id': args.evidence_id} if kind == 'assess_evidence'
                        else {'run_id': args.run_id, 'attempt': args.attempt, 'revision': args.revision})
+            if kind == 'compare_sources':
+                payload = {'old_source_job_id': args.old_source_job_id, 'new_source_job_id': args.new_source_job_id}
+            elif kind == 'record_source_review':
+                payload = {'comparison_job_id': args.comparison_job_id, 'comparison_digest': args.comparison_digest,
+                           'decision': args.decision, 'rationale': args.rationale}
+                if args.decision_ref:
+                    payload['decision_ref'] = args.decision_ref
             if kind == 'collect_ci':
                 payload.update(job_id=args.job_id, artifact_id=args.artifact_id)
-            prepared = application.prepare_submission(kind, args.repository_id, payload)
+            prepared = application.prepare_submission(kind, args.repository_id, payload, actor=principal.actor)
             job = application.jobs.submit(kind, args.repository_id, prepared,
                 idempotency_key=args.idempotency_key, actor=principal.actor)
             print(json.dumps({'job_id': job['id'], 'state': job['state']}))
