@@ -163,6 +163,21 @@
         {
           "kind": "retained_operator_route",
           "path": "scripts/lib/axiom_runtime/evidence.py"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/evidence_assurance.py",
+          "symbol": "prepare_verification"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/evidence_assurance.py",
+          "symbol": "verify"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/evidence_assurance_jobs.py",
+          "symbol": "execute"
         }
       ]
     },
@@ -858,6 +873,48 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
       "symbol": "ProviderRegistryTests.test_stale_base_is_rejected_before_first_write",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-cc008d51d21d244b",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_evidence_assurance.py",
+      "symbol": "EvidenceAssuranceTests.test_real_v1_observations_original_hashes_and_declared_integrity_only",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-a064054a854a84f6",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_evidence_assurance.py",
+      "symbol": "EvidenceAssuranceTests.test_optimistic_scan_and_valid_receipt_signature_never_grant_authority",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b9273e4364f11bb9",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_evidence_assurance_jobs.py",
+      "symbol": "EvidenceAssuranceJobsTests.test_both_builtin_provider_collectors_join_original_archive_members",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c2f95ccbf5f74370",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_evidence_assurance_jobs.py",
+      "symbol": "EvidenceAssuranceJobsTests.test_same_bytes_and_copied_acquisition_metadata_do_not_transfer_custody",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-977654f39ff3c49e",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_evidence_assurance_api.py",
+      "symbol": "EvidenceAssuranceAPITests.test_signed_http_worker_recomputes_originals_and_keeps_scope_after_restart",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-6fac507d940fa81e",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_evidence_assurance_api.py",
+      "symbol": "EvidenceAssuranceAPITests.test_worker_rechecks_revoked_operator_before_any_derived_receipt",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -888,12 +945,12 @@
     },
     {
       "gap_id": "GAP-ci-evidence",
-      "description": "Byte acquisition and known context checks are connected. Existing typed/container/measured normalizers and scanner/checkout/producer-signature contracts must feed common verification without inventing GitHub artifact job/attempt identity.",
+      "description": "Byte acquisition and known context checks now feed the bounded normalized vulnerability-scan verifier through original archive/member receipts. Complete typed/container/measured normalization, checkout/producer-signature and real target contracts remain open; no GitHub artifact job/attempt identity is invented.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
       "gap_id": "GAP-measured-typed",
-      "description": "Specialized measured/typed V1 implementations are retained. The generic CI ZIP store and declared-input assessment do not yet establish equivalent measured-control assurance or complete native typed/measurement intake.",
+      "description": "A bounded native repository-normalized vulnerability-scan/subject verification profile is connected through exact receipts, source/model bindings and separate typed output. Full measured-L1/per-control assurance, additional typed profiles and real large-image storage remain open; retained specialized V1 routes still apply.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
@@ -1082,12 +1139,18 @@
       "positive_evidence_ids": [
         "TEST-1058905faedac9db",
         "TEST-b88f066e2856e2da",
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-cc008d51d21d244b",
+        "TEST-b9273e4364f11bb9",
+        "TEST-977654f39ff3c49e"
       ],
       "negative_evidence_ids": [
         "TEST-a466c7491be2bf8b",
         "TEST-aaa54e49f5b318bf",
-        "TEST-ef07d49a86992e45"
+        "TEST-ef07d49a86992e45",
+        "TEST-a064054a854a84f6",
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6fac507d940fa81e"
       ],
       "gap_ids": [
         "GAP-controls",
@@ -1159,12 +1222,18 @@
       ],
       "positive_evidence_ids": [
         "TEST-1058905faedac9db",
-        "TEST-9680d570a33390ca"
+        "TEST-9680d570a33390ca",
+        "TEST-cc008d51d21d244b",
+        "TEST-b9273e4364f11bb9",
+        "TEST-977654f39ff3c49e"
       ],
       "negative_evidence_ids": [
         "TEST-33395ef85bf67ea2",
         "TEST-7de133a65ba3faef",
-        "TEST-aaa54e49f5b318bf"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-a064054a854a84f6",
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6fac507d940fa81e"
       ],
       "gap_ids": [
         "GAP-ci-evidence",
@@ -1198,11 +1267,17 @@
       ],
       "positive_evidence_ids": [
         "TEST-1058905faedac9db",
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-cc008d51d21d244b",
+        "TEST-b9273e4364f11bb9",
+        "TEST-977654f39ff3c49e"
       ],
       "negative_evidence_ids": [
         "TEST-aaa54e49f5b318bf",
-        "TEST-ef7e1762b1e3855a"
+        "TEST-ef7e1762b1e3855a",
+        "TEST-a064054a854a84f6",
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6fac507d940fa81e"
       ],
       "gap_ids": [
         "GAP-results",
@@ -3353,10 +3428,16 @@
         "SVC-measured-typed"
       ],
       "positive_evidence_ids": [
-        "TEST-1058905faedac9db"
+        "TEST-1058905faedac9db",
+        "TEST-cc008d51d21d244b",
+        "TEST-b9273e4364f11bb9",
+        "TEST-977654f39ff3c49e"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-a064054a854a84f6",
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6fac507d940fa81e"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -3478,10 +3559,16 @@
         "SVC-measured-typed"
       ],
       "positive_evidence_ids": [
-        "TEST-1058905faedac9db"
+        "TEST-1058905faedac9db",
+        "TEST-cc008d51d21d244b",
+        "TEST-b9273e4364f11bb9",
+        "TEST-977654f39ff3c49e"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-a064054a854a84f6",
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6fac507d940fa81e"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -3553,10 +3640,16 @@
         "SVC-measured-typed"
       ],
       "positive_evidence_ids": [
-        "TEST-1058905faedac9db"
+        "TEST-1058905faedac9db",
+        "TEST-cc008d51d21d244b",
+        "TEST-b9273e4364f11bb9",
+        "TEST-977654f39ff3c49e"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-a064054a854a84f6",
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6fac507d940fa81e"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -3578,10 +3671,16 @@
         "SVC-measured-typed"
       ],
       "positive_evidence_ids": [
-        "TEST-1058905faedac9db"
+        "TEST-1058905faedac9db",
+        "TEST-cc008d51d21d244b",
+        "TEST-b9273e4364f11bb9",
+        "TEST-977654f39ff3c49e"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-a064054a854a84f6",
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6fac507d940fa81e"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -3629,10 +3728,16 @@
         "SVC-measured-typed"
       ],
       "positive_evidence_ids": [
-        "TEST-1058905faedac9db"
+        "TEST-1058905faedac9db",
+        "TEST-cc008d51d21d244b",
+        "TEST-b9273e4364f11bb9",
+        "TEST-977654f39ff3c49e"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-a064054a854a84f6",
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6fac507d940fa81e"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -5440,10 +5545,16 @@
         "SVC-measured-typed"
       ],
       "positive_evidence_ids": [
-        "TEST-1058905faedac9db"
+        "TEST-1058905faedac9db",
+        "TEST-cc008d51d21d244b",
+        "TEST-b9273e4364f11bb9",
+        "TEST-977654f39ff3c49e"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-a064054a854a84f6",
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6fac507d940fa81e"
       ],
       "gap_ids": [
         "GAP-measured-typed"

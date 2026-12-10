@@ -248,6 +248,44 @@ try {
   assert.equal(document.querySelector('form'), null);
   checks.push('source review opens concrete versions/deltas and submits an exact bound recommendation with idempotency');
 
+  const { RuntimeView } = await vite.ssrLoadModule('/src/RuntimeView.tsx');
+  await act(async () => root.unmount());
+  root = createRoot(document.getElementById('root'));
+  const typedRequests = [];
+  handler = (path, init) => {
+    if (path === '/api/runtime/v1/session') return json({ subject: 'typed-operator', service_identity: false,
+      csrf: 'typed-test-csrf', repository_roles: { 'typed-test-repository': ['operator'] } });
+    if (path === '/api/runtime/v1/repositories') return json({ repositories: [{ id: 'typed-test-repository', provider: 'github', path: 'test/repository' }] });
+    if (path.endsWith('/jobs') && init?.method === 'POST') {
+      typedRequests.push({ body: JSON.parse(init.body), csrf: new Headers(init.headers).get('X-AXIOM-CSRF'), key: new Headers(init.headers).get('Idempotency-Key') });
+      return json({ job: { id: 'typed-test-job', repository_id: 'typed-test-repository', kind: 'verify_evidence', state: 'queued', error: null, result: null } }, 202);
+    }
+    if (path.endsWith('/jobs')) return json({ jobs: [] });
+    if (path.endsWith('/evidence')) return json({ evidence: [] });
+    throw new Error(`Unexpected typed runtime request: ${path}`);
+  };
+  await act(async () => root.render(React.createElement(RuntimeView)));
+  await waitFor(() => button('Auftrag anlegen'), 'Runtime operator form should load');
+  const operation = [...document.querySelectorAll('label')].find(item => item.textContent.startsWith('Vorgang')).querySelector('select');
+  await act(async () => { operation.value = 'verify_evidence'; operation.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
+  async function fillRuntime(label, value) {
+    const input = [...document.querySelectorAll('label')].find(item => item.textContent.startsWith(label)).querySelector('input');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(input, value);
+      input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    });
+  }
+  await fillRuntime('Scanner-Evidenzkennung', 'a'.repeat(32));
+  await fillRuntime('Evidenzkennung des geprüften Artefakts', 'b'.repeat(32));
+  await fillRuntime('Deklarierte getestete Commit-Revision', 'c'.repeat(40));
+  await act(async () => document.querySelector('.runtime-form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
+  await waitFor(() => typedRequests.length === 1, 'Typed verification request should be submitted');
+  assert.deepEqual(typedRequests[0].body, { kind: 'verify_evidence', repository_id: 'typed-test-repository',
+    payload: { profile: 'vulnerability-scan-v1', scan_evidence_id: 'a'.repeat(32), subject_evidence_id: 'b'.repeat(32), revision: 'c'.repeat(40) } });
+  assert.equal(typedRequests[0].csrf, 'typed-test-csrf');
+  assert.ok(typedRequests[0].key.length > 10);
+  checks.push('scanner verification form binds both original receipt IDs, declared revision, profile, CSRF and idempotency');
+
   console.log(JSON.stringify({ check: 'React DOM session boundaries (synthetic test responses)', checks, result: 'passed' }, null, 2));
 } finally {
   if (root && act) await act(async () => root.unmount());

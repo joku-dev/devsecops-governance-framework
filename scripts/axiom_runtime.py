@@ -40,7 +40,7 @@ def public_failure_reason(error):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    submissions = ('inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review')
+    submissions = ('inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence')
     snapshots = ('backup-runtime', 'restore-runtime')
     parser.add_argument('action', choices=('check-config', 'serve', 'worker', *submissions, *snapshots))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
@@ -50,9 +50,11 @@ def main(argv=None):
     for flag in ('repository-id', 'run-id', 'revision', 'job-id', 'artifact-id', 'evidence-id',
                  'snapshot-file', 'backup-key-file', 'backup-trust-registry', 'backup-signing-key',
                  'backup-signing-key-id', 'deployment-id', 'snapshot-id', 'runtime-revision', 'idempotency-key', 'old-source-job-id', 'new-source-job-id',
-                 'comparison-job-id', 'comparison-digest', 'decision', 'rationale', 'decision-ref'):
+                 'comparison-job-id', 'comparison-digest', 'decision', 'rationale', 'decision-ref',
+                 'scan-evidence-id', 'subject-evidence-id'):
         parser.add_argument('--' + flag)
     parser.add_argument('--attempt', type=int)
+    parser.add_argument('--profile', choices=('vulnerability-scan-v1',), default='vulnerability-scan-v1')
     parser.add_argument('--subject', help='Operator subject in the trusted local OIDC grant configuration')
     args = parser.parse_args(argv)
     if not args.config:
@@ -78,6 +80,9 @@ def main(argv=None):
         if args.action == 'assess-evidence':
             if not args.evidence_id:
                 parser.error('assess-evidence requires evidence-id')
+        elif args.action == 'verify-evidence':
+            if not all((args.scan_evidence_id, args.subject_evidence_id, args.revision)):
+                parser.error('verify-evidence requires scan-evidence-id, subject-evidence-id and revision')
         elif args.action == 'compare-sources':
             if not all((args.old_source_job_id, args.new_source_job_id)):
                 parser.error('compare-sources requires old-source-job-id and new-source-job-id')
@@ -100,7 +105,10 @@ def main(argv=None):
             kind = args.action.replace('-', '_')
             payload = ({'evidence_id': args.evidence_id} if kind == 'assess_evidence'
                        else {'run_id': args.run_id, 'attempt': args.attempt, 'revision': args.revision})
-            if kind == 'compare_sources':
+            if kind == 'verify_evidence':
+                payload = {'profile': args.profile, 'scan_evidence_id': args.scan_evidence_id,
+                           'subject_evidence_id': args.subject_evidence_id, 'revision': args.revision}
+            elif kind == 'compare_sources':
                 payload = {'old_source_job_id': args.old_source_job_id, 'new_source_job_id': args.new_source_job_id}
             elif kind == 'record_source_review':
                 payload = {'comparison_job_id': args.comparison_job_id, 'comparison_digest': args.comparison_digest,

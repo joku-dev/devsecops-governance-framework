@@ -593,3 +593,21 @@ Kein Ergebnis aktiviert abgeleitete Governance oder ändert das Quellenregister.
 Historische Importe ohne Originalreceipt müssen für diesen Ablauf explizit neu
 aufgenommen werden. Details und Nachweisgrenzen stehen in
 [GCR-2026-197](../../governance/change-requests/GCR-2026-197-v2.1-source-lifecycle.md).
+
+## Scanner-Nachweise über Originalbelege prüfen
+
+Zuerst den repository-normalisierten Scannerbericht gemäß
+`schemas/vulnerability-scan-input.schema.json` und das zugehörige Artefakt als
+getrennte Evidenz aufnehmen oder aus geprüfter CI-Aufnahme auswählen. Danach
+„Scanner-Nachweis prüfen“ mit beiden Evidenzkennungen und deklarierter getesteter
+Commit-Revision ausführen. Die Ausgabe trennt Inhaltsintegrität, Findings,
+deklarierte Produktionzeit, aktuelle Signaturprüfung und fehlende Herkunftsnachweise.
+Ein ausgewähltes Paar beweist keine tatsächliche Scannerprüfung dieses Artefakts.
+
+CLI: `verify-evidence --scan-evidence-id … --subject-evidence-id … --revision …`
+mit `--config`, `--repository-id`, `--subject` und `--idempotency-key`.
+Profil ist derzeit `vulnerability-scan-v1`. Unterstützt ist der bestehende
+normalisierte Inputvertrag; native Scannerformate benötigen ihre passenden
+Normalisierer. Vollständige gemessene L1-Bewertung und große Imagearchive sind
+separate noch offene Anschlüsse. [GCR-2026-198](../../governance/change-requests/GCR-2026-198-v2.1-receipt-bound-scan-verification.md)
+beschreibt die tatsächlichen Bindungen und Grenzen.

@@ -300,3 +300,20 @@ Dokumentationsbau. Source-/Viewer-Generatoren und Coverage-Driftprüfung wurden
 zusätzlich ausgeführt. Die Testdefinitionen in der Inventarmatrix behalten ihre
 getrennte Semantik; dieser lokale Prüflauf setzt dort keine Abnahmeflags.
 Gehostete Ergebnisse neuer Commits bleiben bis zur tatsächlichen Ausführung offen.
+
+## Weiterentwicklung: receiptgebundene Scannerverifikation und VM-Testfixture
+
+[GCR-2026-198](../../governance/change-requests/GCR-2026-198-v2.1-receipt-bound-scan-verification.md)
+verbindet den bestehenden normalisierten Scannerinput mit Originalbelegen,
+Fachprüfung und separater typisierter Ausgabe über Runtime, API, CLI und Control
+Center. Die Inventarzuordnung bleibt candidate/unaccepted; vollständiger gemessener
+L1-Assurancejoin, weitere Typen, große Imagearchive und reale Herkunftsqualifikation
+bleiben offen. Eine positive Inhaltsprüfung erteilt keine Governancefreigabe.
+
+Alle acht Jobs des nativen Runtime-Laufs `48507190172` für `fc64fdbc` bestanden.
+Der getrennte VM-Lauf `48507190381` bestand den Consumer-Smoke, scheiterte aber an
+der synthetischen Erstinstallationsfixture. Die absichtlich veränderte V1-Helferdatei
+benötigt eine explizite aktuelle Quellbindung; absolute historische Gleichheitszähler
+in Tests waren zusätzlich zu starr. [GCR-2026-199](../../governance/change-requests/GCR-2026-199-v2.1-disposable-vm-fixture-bindings.md)
+führt die reproduzierte Ursache und Korrektur. Ein neuer tatsächlicher Ubuntu-
+Aktivierungs-/Recoverylauf bleibt bis zu seinem Ergebnis offen.

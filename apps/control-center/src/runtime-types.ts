@@ -29,7 +29,7 @@ export type RuntimeJob = {
   cancellation_requested: boolean;
 };
 
-export type RuntimeJobKind = 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci' | 'assess_evidence' | 'compare_sources' | 'record_source_review';
+export type RuntimeJobKind = 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci' | 'assess_evidence' | 'compare_sources' | 'record_source_review' | 'verify_evidence';
 
 export type ProposalReview = {
   version: 1;
@@ -80,6 +80,7 @@ export function validateProposalReview(input: unknown, job: RuntimeJob): Proposa
 }
 
 export const runtimeJobLabels: Record<RuntimeJobKind, string> = {
+  verify_evidence: 'Scanner-Nachweis prüfen',
   compare_sources: 'Quellversionen vergleichen',
   record_source_review: 'Quellenreview dokumentieren',
   intake_source: 'Governance-Quelle aufnehmen',

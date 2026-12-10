@@ -5,6 +5,7 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 import unittest
 
@@ -47,8 +48,10 @@ class FunctionalCoverageTests(unittest.TestCase):
         self.assertEqual(summary['subjects'],210)
         self.assertEqual({key:value['subjects'] for key,value in summary['by_kind'].items()},coverage.EXPECTED_COUNTS)
         self.assertEqual(summary['current_source_bindings_checked'],172)
-        self.assertEqual(summary['historical_byte_and_mode_equal'],172)
-        self.assertEqual(summary['intentional_source_changes_qualification_pending'],0)
+        self.assertEqual(summary['historical_byte_and_mode_equal'] +
+                         summary['intentional_source_changes_qualification_pending'], 172)
+        self.assertGreaterEqual(summary['historical_byte_and_mode_equal'], 0)
+        self.assertGreaterEqual(summary['intentional_source_changes_qualification_pending'], 0)
         self.assertEqual(summary['accepted'],0)
         self.assertFalse(report['functional_acceptance'])
         self.assertTrue(all(row['accepted'] is False for row in report['subjects']))
@@ -109,25 +112,51 @@ class FunctionalCoverageTests(unittest.TestCase):
 
     def test_intentional_versioned_helper_change_keeps_reference_and_qualification_open(self):
         subject=next(row for row in self.original['subjects'] if row['kind']=='entrypoints')
+        before=coverage.build_report(self.root)['summary']
+        selected=next(row for row in self.document(coverage.COVERAGE)['mappings'] if row['subject_id']==subject['subject_id'])
+        was_historical=selected['current_source_binding']['historical_relation']=='unchanged'
         path=self.root/subject['original_path'];path.write_bytes(path.read_bytes()+b'\n# Intentional fixture-only helper correction\n')
         digest=hashlib.sha256(path.read_bytes()).hexdigest()
         def edit(value):
             row=next(row for row in value['mappings'] if row['subject_id']==subject['subject_id'])
-            row['current_source_binding'].update(binding_revision=2,sha256=digest,historical_relation='intentional_change',
+            row['current_source_binding'].update(binding_revision=row['current_source_binding']['binding_revision']+1,sha256=digest,historical_relation='intentional_change',
                 change_note='Intentional fixture-only helper correction; semantic qualification remains pending.')
         self.changed(edit)
         report=coverage.build_report(self.root)
-        self.assertEqual(report['summary']['historical_byte_and_mode_equal'],171)
-        self.assertEqual(report['summary']['intentional_source_changes_qualification_pending'],1)
+        self.assertEqual(report['summary']['historical_byte_and_mode_equal'],before['historical_byte_and_mode_equal']-int(was_historical))
+        self.assertEqual(report['summary']['intentional_source_changes_qualification_pending'],before['intentional_source_changes_qualification_pending']+int(was_historical))
         row=next(row for row in report['subjects'] if row['subject_id']==subject['subject_id'])
         self.assertEqual(row['original_sha256'],subject['original_sha256'])
         self.assertEqual(row['current_source_binding']['semantic_qualification'],'pending')
         self.assertFalse(row['accepted']);self.assertEqual(report['summary']['accepted'],0)
 
+    def test_disposable_activation_fixture_rebinds_only_current_source_and_reports(self):
+        spec=importlib.util.spec_from_file_location('vm_disposable_fixture',ROOT/'tests/integration/run_vm_deployment.py')
+        fixture=importlib.util.module_from_spec(spec);spec.loader.exec_module(fixture)
+        original=self.document(coverage.REFERENCE)
+        before=coverage.build_report(self.root)['summary']
+        subject=next(row for row in original['subjects'] if row.get('original_path')=='scripts/serve_governance_workbench.py')
+        selected=next(row for row in self.document(coverage.COVERAGE)['mappings'] if row['subject_id']==subject['subject_id'])
+        was_historical=selected['current_source_binding']['historical_relation']=='unchanged'
+        path=self.root/'scripts/serve_governance_workbench.py'
+        path.write_text(path.read_text().replace('def main():\n',
+            'def main():\n    if str(ROOT) == "/srv/axiom/repository":\n        raise SystemExit("Synthetic activation failure")\n',1))
+        with self.assertRaisesRegex(coverage.CoverageError,'current_source_binding_drift'):
+            coverage.build_report(self.root)
+        fixture.rebind_fixture_coverage(self.root,['scripts/serve_governance_workbench.py'],sys.executable)
+        report=coverage.generate(self.root,check=True)
+        self.assertEqual(report['summary']['historical_byte_and_mode_equal'],before['historical_byte_and_mode_equal']-int(was_historical))
+        self.assertEqual(report['summary']['intentional_source_changes_qualification_pending'],before['intentional_source_changes_qualification_pending']+int(was_historical))
+        self.assertEqual(report['summary']['accepted'],0)
+        self.assertEqual(self.document(coverage.REFERENCE),original)
+        before=self.document(coverage.COVERAGE)
+        fixture.rebind_fixture_coverage(self.root,['scripts/serve_governance_workbench.py'],sys.executable)
+        self.assertEqual(self.document(coverage.COVERAGE),before)
+
     def test_changed_hash_without_intent_revision_and_note_is_not_an_authorized_rebinding(self):
         subject=next(row for row in self.original['subjects'] if row['kind']=='entrypoints')
         path=self.root/subject['original_path'];path.write_bytes(path.read_bytes()+b'\n# drift\n')
-        self.changed(lambda value:next(row for row in value['mappings'] if row['subject_id']==subject['subject_id'])['current_source_binding'].update(sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
+        self.changed(lambda value:next(row for row in value['mappings'] if row['subject_id']==subject['subject_id'])['current_source_binding'].update(sha256=hashlib.sha256(path.read_bytes()).hexdigest(),binding_revision=1,historical_relation='unchanged'))
         with self.assertRaisesRegex(coverage.CoverageError,'intentional_source_change_requires_versioned_pending_binding'):coverage.build_report(self.root)
 
     def test_native_private_paths_traversal_and_symlinks_are_refused(self):

@@ -117,6 +117,61 @@ class NativeSnapshotTests(unittest.TestCase):
             with self.assertRaises(BackupError):self.restore(forged,target)
             self.assertFalse(Path(target['state_root']).exists())
 
+    def assurance_chain(self):
+        from lib.axiom_runtime.bootstrap import create_runtime
+        from lib.axiom_runtime.contracts import principal_key
+        self.config['oidc']={'issuer':'https://identity.example','audience':'axiom','jwks_url':'https://identity.example/jwks',
+            'grants':{'operator':{self.repo_id:['operator']}}}
+        with create_runtime(self.config) as app:
+            actor=principal_key(self.config['oidc']['issuer'],'operator')
+            def run(kind,payload):
+                frozen=app.prepare_submission(kind,self.repo_id,payload,actor=actor)
+                job=app.jobs.submit(kind,self.repo_id,frozen,idempotency_key='assurance-'+str(len(app.jobs.list_jobs(self.repo_id))),actor=actor)
+                app.jobs.run_one(app.handlers)
+                completed=app.jobs.get(job['id']);self.assertEqual(completed['state'],'succeeded',completed.get('error'))
+                return completed
+            scan=json.dumps({'scanner':'Trivy','produced_at':'2020-01-01T00:00:00Z',
+                'findings':[{'id':'SYNTHETIC-CVE','severity':'critical'}],'max_severity':'low'}).encode()
+            parents=[]
+            for raw in (scan,b'ACTUAL-ASSURANCE-SUBJECT'):
+                parents.append(run('intake_evidence',{'content_base64':base64.b64encode(raw).decode(),
+                    'metadata':{'origin':'declared_snapshot_fixture'}}))
+            verified=run('verify_evidence',{'profile':'vulnerability-scan-v1','revision':'a'*40,
+                'scan_evidence_id':parents[0]['result']['id'],'subject_evidence_id':parents[1]['result']['id']})
+            return [*parents,verified]
+
+    def test_typed_verification_originals_and_historical_result_restore_without_reassessment(self):
+        from lib.axiom_runtime.bootstrap import create_runtime
+        from lib.axiom_runtime import evidence_assurance
+        from lib.axiom_runtime.evidence_assurance_jobs import validate_snapshot
+        chain=self.assurance_chain()
+        with patch.object(evidence_assurance,'verify',side_effect=AssertionError('Historical restore must not rerun newer assessment rules')):
+            bundle=self.seal();self.restore(bundle)
+        with create_runtime(self.target()) as app:
+            for job in chain:self.assertEqual(app.jobs.get(job['id']),job)
+            restored=app.jobs.get(chain[-1]['id']);validate_snapshot(app,restored)
+            typed=restored['result']['verification']['typed_result']
+            self.assertEqual(typed['observations']['observed_max_severity'],'critical')
+            self.assertEqual(typed['trust']['effective_level'],'integrity_verified')
+            self.assertFalse(typed['production_approval'])
+            self.assertFalse(typed['full_measured_assessment'])
+
+    def test_missing_typed_result_receipt_blocks_capture_and_signed_restore(self):
+        from lib.axiom_runtime.snapshots import _state_bytes
+        chain=self.assurance_chain();bundle=self.seal()
+        payload=json.loads(open_snapshot(bundle,self.context,encryption_key=self.backup_key,verifier=self.signer))
+        evidence_id=chain[-1]['result']['verification_evidence_id']
+        relative=next(item['path'] for item in payload['evidence'] if item['path'].endswith('/'+evidence_id+'.receipt'))
+        path=self.source/'evidence'/relative;raw=path.read_bytes();path.unlink()
+        try:
+            with self.assertRaises(BackupError):self.seal()
+        finally:path.write_bytes(raw);path.chmod(0o600)
+        payload['evidence']=[item for item in payload['evidence'] if item['path']!=relative]
+        forged=seal_snapshot(_state_bytes(payload),self.context,encryption_key=self.backup_key,signer=self.signer,key_id='backup-test',private_key_path=self.private)
+        target=self.target('missing-typed-result')
+        with self.assertRaises(BackupError):self.restore(forged,target)
+        self.assertFalse(Path(target['state_root']).exists())
+
     def test_actual_state_restored_and_native_sessions_are_not_reactivated(self):
         bundle=self.seal();self.assertNotIn(b'ACTUAL-RESTORED-CONTENT',bundle)
         result=self.restore(bundle);self.assertTrue(result['restored']);self.assertFalse(result['sessions_restored'])
@@ -287,6 +342,8 @@ class NativeSnapshotTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('AXIOM_SNAPSHOT_TEST_POSTGRES_SOURCE_DSN') and os.environ.get('AXIOM_SNAPSHOT_TEST_POSTGRES_TARGET_DSN'), 'Two explicitly isolated PostgreSQL snapshot databases required')
 class PostgresSnapshotTests(unittest.TestCase):
+    assurance_chain=NativeSnapshotTests.assurance_chain
+    test_typed_verification_originals_and_historical_result_restore_without_reassessment=NativeSnapshotTests.test_typed_verification_originals_and_historical_result_restore_without_reassessment
     source_chain=NativeSnapshotTests.source_chain
     test_source_original_comparison_and_independent_review_restore_as_one_bound_chain=NativeSnapshotTests.test_source_original_comparison_and_independent_review_restore_as_one_bound_chain
     seal=NativeSnapshotTests.seal

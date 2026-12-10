@@ -374,6 +374,10 @@ def _stage_state(payload, config, folder):
                     from types import SimpleNamespace
                     from .source_jobs import validate_snapshot
                     validate_snapshot(SimpleNamespace(jobs=jobs, evidence=records), job)
+                if kind == 'verify_evidence':
+                    from types import SimpleNamespace
+                    from .evidence_assurance_jobs import validate_snapshot
+                    validate_snapshot(SimpleNamespace(jobs=jobs, evidence=records), job)
                 if kind in ('evaluate','assess_evidence') and 'evidence_id' in request:
                     records.get(repo,request['evidence_id'])
                 if kind in ('prepare_proposal','apply_proposal'):

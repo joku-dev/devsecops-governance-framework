@@ -78,6 +78,7 @@ class RuntimeApplication:
             'record_source_review': ({'comparison_job_id', 'comparison_digest', 'decision', 'rationale', 'decision_ref'}, {'comparison_job_id', 'comparison_digest', 'decision', 'rationale'}),
             'evaluate': ({'evidence_id'}, {'evidence_id'}),
             'assess_evidence': ({'evidence_id'}, {'evidence_id'}),
+            'verify_evidence': ({'profile', 'scan_evidence_id', 'subject_evidence_id', 'revision'}, {'profile', 'scan_evidence_id', 'subject_evidence_id', 'revision'}),
             'prepare_proposal': ({'evaluation_job_id', 'description'}, {'evaluation_job_id', 'description'}),
             'apply_proposal': ({'proposal_job_id'}, {'proposal_job_id'}),
             'inspect_ci': ({'run_id', 'attempt', 'revision'}, {'run_id', 'attempt', 'revision'}),
@@ -116,6 +117,9 @@ class RuntimeApplication:
                 prepared = prepare(self, kind, repository_id, payload, actor=actor)
             except SourceError:
                 raise RuntimeFault('source_request_invalid', 400) from None
+        if kind == 'verify_evidence':
+            from .evidence_assurance_jobs import prepare
+            prepared = prepare(self, repository_id, payload)
         if kind == 'assess_evidence':
             if not self.opa:
                 raise RuntimeFault('opa_not_configured', 503)
@@ -174,7 +178,7 @@ class RuntimeApplication:
     @property
     def handlers(self):
         return {name: self.execute for name in ('intake_evidence', 'intake_source', 'evaluate',
-                                                'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci', 'assess_evidence', 'compare_sources', 'record_source_review')}
+                                                'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci', 'assess_evidence', 'compare_sources', 'record_source_review', 'verify_evidence')}
 
     def execute(self, job, cancelled):
         self.assert_operating_lease()
@@ -218,6 +222,9 @@ class RuntimeApplication:
                 return execute(self, job, cancelled)
             except SourceError:
                 raise RuntimeFault('source_processing_invalid', 400) from None
+        if job['kind'] == 'verify_evidence':
+            from .evidence_assurance_jobs import execute
+            return execute(self, job, cancelled)
         if job['kind'] == 'assess_evidence':
             from .assessments import assess
             from .evidence_context import verify_acquired_context

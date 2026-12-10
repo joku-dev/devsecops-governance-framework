@@ -6,6 +6,8 @@ fallback:
   path_prefixes: [.agents/, .codex/, .github/, scripts/, model/, tests/, apps/]
   agents: [governance-analyst]
 rules:
+  - path_prefix: scripts/lib/axiom_runtime/evidence_assurance
+    agents: [governance-analyst, devsecops-baseline, policy-as-code, evidence-and-intake, release-manager]
   - path_prefix: scripts/lib/axiom_runtime/source
     agents: [source-document-intake, governance-analyst, evidence-and-intake, release-manager]
   - path_prefix: config/axiom-v2.1-functional-
