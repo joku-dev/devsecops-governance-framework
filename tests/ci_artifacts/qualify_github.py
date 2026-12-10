@@ -22,8 +22,38 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'services/control-center-api'))
 from lib.portable.adapters import NoRedirect
 from lib.axiom_runtime.bootstrap import create_runtime
+from lib.axiom_runtime.ci import CIRegistry
 from lib.axiom_runtime.ci_providers import ReadClient
 from lib.axiom_runtime.contracts import RuntimeFault, principal_key, repository_identity
+
+
+def completed_fixture(reader, route, catalog_for):
+    """Select at most ten real artifacts, never a still-running producer.
+
+    Uploaded artifacts can become visible before their producing run/job ends.
+    Skipping an ineligible fixture does not retry or relabel that provider run.
+    """
+    rows = reader.get(route + '/actions/artifacts?name=agent-review-status&per_page=10')['artifacts']
+    for selected in rows[:10]:
+        if not (selected['name'] == 'agent-review-status' and selected['expired'] is False
+                and re.fullmatch(r'sha256:[a-f0-9]{64}', selected.get('digest') or '')
+                and type(selected['size_in_bytes']) is int and 0 < selected['size_in_bytes'] <= 65536):
+            continue
+        run_id = str(selected['workflow_run']['id'])
+        run = reader.get(route + '/actions/runs/' + quote(run_id, safe=''))
+        if run['status'] != 'completed':
+            continue
+        selector = {'run_id': run_id, 'attempt': run['run_attempt'], 'revision': run['head_sha']}
+        catalog = catalog_for(selector)
+        if catalog['ci']['state'] != 'completed':
+            continue
+        job = next((row for row in catalog['jobs'] if row['status'] == 'completed'), None)
+        artifact = next((row for row in catalog['artifacts']
+            if row['id'] == str(selected['id']) and row['expired'] is False
+            and row['digest'] == selected['digest']), None)
+        if job is not None and artifact is not None:
+            return selected, selector, job
+    raise RuntimeFault('github_qualification_completed_public_metadata_fixture_unavailable')
 
 
 def qualify():
@@ -40,15 +70,10 @@ def qualify():
         from lib.axiom_runtime.providers import HTTPSJSONTransport
         reader = ReadClient(profile, HTTPSJSONTransport(), lambda: False, github=True)
         route = '/repos/' + profile['path']
-        rows = reader.get(route + '/actions/artifacts?name=agent-review-status&per_page=10')['artifacts']
-        selected = next((row for row in rows if row['name'] == 'agent-review-status'
-            and row['expired'] is False and re.fullmatch(r'sha256:[a-f0-9]{64}', row.get('digest') or '')
-            and type(row['size_in_bytes']) is int and 0 < row['size_in_bytes'] <= 65536), None)
-        if selected is None:
-            raise RuntimeFault('github_qualification_public_metadata_fixture_unavailable')
-        run_id = str(selected['workflow_run']['id'])
-        run = reader.get(route + '/actions/runs/' + quote(run_id, safe=''))
-        selector = {'run_id': run_id, 'attempt': run['run_attempt'], 'revision': run['head_sha']}
+        repository = {'provider': 'github', 'instance': profile['instance'], 'native_id': profile['native_id'], 'path': profile['path']}
+        identity = repository_identity(repository)[0]
+        selected, selector, job = completed_fixture(reader, route,
+            lambda value: CIRegistry({identity: profile}).catalog(repository, value))
         # Operator test profile: learn one exact signed-storage origin from the
         # authenticated GitHub API, restricted here to Azure's public blob domain.
         # This fixture provisioning is outside the runtime's trust decision.
@@ -66,8 +91,6 @@ def qualify():
                 profile['artifact_origins'] = ['https://' + location.netloc]
             finally:
                 error.close()
-        repository = {'provider': 'github', 'instance': profile['instance'], 'native_id': profile['native_id'], 'path': profile['path']}
-        identity = repository_identity(repository)[0]
         issuer = 'https://ephemeral-ci-test.invalid'
         config = {'state_root': str(root / 'state'), 'database': {'driver': 'sqlite'},
             'evidence_key_base64': base64.b64encode(os.urandom(32)).decode(), 'repositories': [repository],
@@ -75,8 +98,6 @@ def qualify():
             'jwks_url': issuer + '/jwks', 'grants': {'ephemeral-test-operator': {identity: ['operator']}}}}
         app = create_runtime(config)
         try:
-            catalog = app.ci_registry().catalog(repository, selector)
-            job = next(row for row in catalog['jobs'] if row['status'] == 'completed')
             payload = app.prepare_submission('collect_ci', identity,
                 {**selector, 'job_id': job['id'], 'artifact_id': str(selected['id'])})
             app.jobs.submit('collect_ci', identity, payload, idempotency_key='read-public-review-metadata',

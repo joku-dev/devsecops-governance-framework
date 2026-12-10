@@ -53,6 +53,28 @@ Die Gesamtverantwortung und der vollständige Auftrag vom 4. Dezember bleiben
 beim Koordinator. Die 210 Inventargegenstände sind jetzt 77 konkreten
 Nachweisdefinitionen zugeordnet; alle Produktabnahmen bleiben offen.
 
+## Liefernachweis und gezielte CI-Korrektur
+
+Der Ausbau wurde als `c1a59dec` signiert und auf `feat/axiom-v2.1` gepusht.
+Das frisch aus diesem Commit gebaute Mac-Paket besteht alle 13 installierten
+HTTP-/CLI-/Messabläufe, inklusive 105 Originalrollen, echter lokaler TLS-Provider,
+getrennter Worker und signiertem Freshrestore. Paketintegrität und tatsächliche
+Quellbindungen blieben unverändert. Ein früherer Sandboxversuch mit zwei
+Loopback-Bindfehlern bleibt getrennt als Infrastrukturfehler erhalten.
+
+Der neue native CI-Lauf `48555148142` entdeckte eine Auswahlrace in der
+GitHub-Artefaktqualifikation: Ein bereits sichtbares Artefakt kann aus einem noch
+laufenden Quelljob stammen. [GCR-2026-201](../../governance/change-requests/GCR-2026-201-v2.1-ci-metadata-fixture-selection.md)
+führt die begrenzte Auswahl tatsächlich abgeschlossener Quellen und konkrete
+Regressionen. Dieser fehlgeschlagene Lauf wird nicht durch ältere grüne Läufe
+ersetzt. Der unabhängige Lifecycle-Guard meldet zusätzlich HTTP401 für einen
+Zugang; dieser Zustand benötigt eine separate Zugangsklärung.
+
+Der branchgebundene PR bleibt Draft; neue Paket-/CI-/VM-Ergebnisse werden erst
+nach tatsächlicher Ausführung und mit ihrer eigenen Revision ausgewiesen.
+Alle 210 Produktabnahmen, erforderliche reale Integrationen, Governance-/Betriebs-
+und Recoveryabschlüsse bleiben Bestandteile des aktiven Gesamtgoals.
+
 ## Verbindlicher Auftrag
 
 AXIOM V2.1 bis zur nachgewiesenen Fertigstellung auf dem gemeinsamen Branch
