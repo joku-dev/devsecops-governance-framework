@@ -14,6 +14,8 @@ import threading
 import time
 import uuid
 
+from . import recovery
+
 from .contracts import (
     JOB_KINDS, MUTATING_KINDS, TERMINAL_STATES, JobCancelled,
     MutationNotStarted, RuntimeFault, canonical_json, digest, label,
@@ -30,6 +32,8 @@ class RuntimeJobs:
         self.store, self.clock = store, clock
 
     def register_repository(self, repository):
+        if recovery.ANCHOR in repository:
+            recovery.fail('reserved_repository_field', 400)
         repository_id, identity = repository_identity(repository)
         document = dict(repository)
         document.update(identity)
@@ -37,9 +41,14 @@ class RuntimeJobs:
         raw = self.store.encode_document(document, table="repositories", column="document", record_id=repository_id)
         identity_json = self.store.encode_document(identity, table="repositories", column="identity", record_id=repository_id)
         with self.store.transaction() as session:
+            recovery.assert_anchor_closure(self, session)
             old = session.execute("SELECT document FROM axiom_runtime_repositories WHERE id=?" + session.lock_row,
                                   (repository_id,)).fetchone()
             if old:
+                previous = self.store.decode_document(old['document'], table='repositories', column='document', record_id=repository_id)
+                if recovery.anchor(previous) is not None:
+                    document[recovery.ANCHOR] = previous[recovery.ANCHOR]
+                    raw = self.store.encode_document(document, table='repositories', column='document', record_id=repository_id)
                 # Registration is deployment configuration. A path/name update
                 # leaves the native identity and all earlier job payloads intact.
                 session.execute("UPDATE axiom_runtime_repositories SET document=? WHERE id=?", (raw, repository_id))
@@ -50,25 +59,60 @@ class RuntimeJobs:
 
     def repositories(self):
         with self.store.transaction(write=False) as session:
+            recovery.assert_anchor_closure(self, session)
             rows = session.execute("SELECT id,document FROM axiom_runtime_repositories ORDER BY id").fetchall()
             # The opaque id is needed as authenticated encryption context.
-            return [self.store.decode_document(row["document"], table="repositories", column="document", record_id=row["id"]) for row in rows]
+            return [recovery.public_repository(self.store.decode_document(row["document"], table="repositories", column="document", record_id=row["id"])) for row in rows]
 
     def repository(self, repository_id):
         with self.store.transaction(write=False) as session:
+            recovery.assert_anchor_closure(self, session)
             row = session.execute("SELECT document FROM axiom_runtime_repositories WHERE id=?", (repository_id,)).fetchone()
             if row is None:
                 raise RuntimeFault("repository_not_found", 404)
-            return self.store.decode_document(row["document"], table="repositories", column="document", record_id=repository_id)
+            return recovery.public_repository(self.store.decode_document(row["document"], table="repositories", column="document", record_id=repository_id))
+
+    @staticmethod
+    def _snapshot_columns(*, headers_only=False):
+        """PG statement snapshot; never combine this projection with FOR UPDATE.
+
+        A waiting row lock can return a newer target row under READ COMMITTED.
+        Locked writers instead read their own events after acquiring the job lock.
+        """
+        columns = ('id,kind,repository_id,actor,idempotency_key,request_digest,plan_digest,header,state_document,'
+            'state,created_at,updated_at,attempt,error,worker_id,lease_until,claim_token,cancellation_requested')
+        selected = ','.join('j.' + name for name in columns.split(',')) if headers_only else 'j.*'
+        events = """(SELECT COALESCE(json_agg(json_build_object(
+            'sequence',e.sequence,'timestamp',e.timestamp,'kind',e.kind,'actor',e.actor,'data',e.data)
+            ORDER BY e.sequence),'[]'::json) FROM axiom_runtime_events e WHERE e.job_id=j.id) AS _snapshot_events"""
+        approval = '' if headers_only else ',(SELECT row_to_json(a) FROM axiom_runtime_approvals a WHERE a.job_id=j.id) AS _snapshot_approval'
+        return selected + ',' + events + approval
 
     def _row(self, session, job_id, *, locked=False):
-        row = session.execute("SELECT * FROM axiom_runtime_jobs WHERE id=?" + (session.lock_row if locked else ""),
-                              (job_id,)).fetchone()
+        if locked:
+            # Uniform gated lock order: repository anchors, then this own job.
+            recovery.assert_anchor_closure(self, session)
+        if session.dialect == 'postgresql' and not locked:
+            query = 'SELECT ' + self._snapshot_columns() + ' FROM axiom_runtime_jobs j WHERE j.id=?'
+        else:
+            query = 'SELECT * FROM axiom_runtime_jobs WHERE id=?' + (session.lock_row if locked else '')
+        row = session.execute(query, (job_id,)).fetchone()
         if row is None:
             raise RuntimeFault("job_not_found", 404)
         self._validate_header(row)
         self._validate_state(session, row)
         return row
+
+    @staticmethod
+    def _event_summary(session, row):
+        if '_snapshot_events' in row.keys():
+            events = row['_snapshot_events']
+            if type(events) is not list:
+                raise RuntimeFault('job_event_integrity_failed', 503)
+            return (events[-1] if events else None), len(events)
+        tail = session.execute('SELECT sequence,data FROM axiom_runtime_events WHERE job_id=? ORDER BY sequence DESC LIMIT 1', (row['id'],)).fetchone()
+        count = session.execute('SELECT COUNT(*) AS count FROM axiom_runtime_events WHERE job_id=?', (row['id'],)).fetchone()['count']
+        return tail, count
 
     @staticmethod
     def _header_values(row):
@@ -83,21 +127,38 @@ class RuntimeJobs:
         repository/kind/actor columns. This independent authenticated header
         closes that reassignment path, including idempotency lookup changes.
         """
-        expected = self._header_values(row)
-        header = self.store.decode_document(row["header"], table="jobs", column="header", record_id=row["id"])
-        if header != expected:
-            raise RuntimeFault("job_metadata_integrity_failed", 503)
+        header = self._validate_identity_header(row)
         payload = self.store.decode_document(row["payload"], table="jobs", column="payload", record_id=row["id"])
         plan = digest({"kind": row["kind"], "repository_id": row["repository_id"], "payload": payload})
         if plan != header["plan_digest"] or plan != header["request_digest"]:
             raise RuntimeFault("job_payload_binding_failed", 503)
         return payload
 
+    def _validate_identity_header(self, row):
+        expected = self._header_values(row)
+        header = self.store.decode_document(row['header'], table='jobs', column='header', record_id=row['id'])
+        if header != expected:
+            raise RuntimeFault('job_metadata_integrity_failed', 503)
+        return header
+
+    def _validate_metadata_state(self, session, row):
+        # Global marker closure does not read/decrypt historical payload/result
+        # bodies. Their full integrity remains checked at the actual job port.
+        protected = self.store.decode_document(row['state_document'], table='jobs', column='state_document', record_id=row['id'])
+        tail, count = self._event_summary(session, row)
+        expected = {'version': 2, 'job_id': row['id'], 'plan_digest': row['plan_digest'],
+            **{key: row[key] for key in ('state','updated_at','attempt','error','worker_id','lease_until','claim_token','cancellation_requested')},
+            'event_count': count, 'last_event_sequence': tail['sequence'] if tail else 0,
+            'last_event_digest': hashlib.sha512(tail['data'].encode()).hexdigest() if tail else None,
+            'result_digest': protected.get('result_digest') if type(protected) is dict else None}
+        result_digest = expected['result_digest']
+        if (protected != expected or count != expected['last_event_sequence']
+                or result_digest is not None and (type(result_digest) is not str or len(result_digest) != 128)):
+            raise RuntimeFault('job_execution_integrity_failed', 503)
+
     @staticmethod
     def _state_values(session, row):
-        tail = session.execute("SELECT sequence,data FROM axiom_runtime_events WHERE job_id=? ORDER BY sequence DESC LIMIT 1",
-                               (row["id"],)).fetchone()
-        count = session.execute("SELECT COUNT(*) AS count FROM axiom_runtime_events WHERE job_id=?", (row["id"],)).fetchone()["count"]
+        tail, count = RuntimeJobs._event_summary(session, row)
         if (row["result"] is not None and type(row["result"]) is not str) or (tail is not None and type(tail["data"]) is not str):
             raise RuntimeFault("job_execution_integrity_failed", 503)
         return {"version": 2, "job_id": row["id"], "plan_digest": row["plan_digest"],
@@ -126,8 +187,12 @@ class RuntimeJobs:
     def _events(self, session, row):
         self._validate_header(row)
         self._validate_state(session, row)
-        rows = session.execute("SELECT sequence,timestamp,kind,actor,data FROM axiom_runtime_events WHERE job_id=? ORDER BY sequence",
-                               (row["id"],)).fetchall()
+        return self._event_headers(session, row)
+
+    def _event_headers(self, session, row):
+        rows = row['_snapshot_events'] if '_snapshot_events' in row.keys() else session.execute(
+            "SELECT sequence,timestamp,kind,actor,data FROM axiom_runtime_events WHERE job_id=? ORDER BY sequence",
+            (row["id"],)).fetchall()
         events = []
         for expected_sequence, event in enumerate(rows, 1):
             document = self.store.decode_document(event["data"], table="events", column="data",
@@ -149,7 +214,8 @@ class RuntimeJobs:
 
     def _approval(self, session, row):
         self._validate_header(row)
-        approval = session.execute("SELECT * FROM axiom_runtime_approvals WHERE job_id=?", (row["id"],)).fetchone()
+        approval = row['_snapshot_approval'] if '_snapshot_approval' in row.keys() else session.execute(
+            "SELECT * FROM axiom_runtime_approvals WHERE job_id=?", (row["id"],)).fetchone()
         if approval is None:
             return None
         values = self._approval_values(row, approval)
@@ -178,12 +244,17 @@ class RuntimeJobs:
             "revoked_at": _iso(approval["revoked_at"]) if approval["revoked_at"] is not None else None,
             "revoked_by": approval["revoked_by"],
         }
+        recovery_status = recovery.job_recovery(self, session, row)
+        if recovery_status is not None:
+            job['recovery'] = recovery_status
         # A lease token fences worker writes; it is not part of a public DTO.
         job.pop("claim_token", None)
         job.pop("request_digest", None)
         job.pop("idempotency_key", None)
         job.pop("header", None)
         job.pop("state_document", None)
+        job.pop("_snapshot_events", None)
+        job.pop("_snapshot_approval", None)
         return job
 
     def _event(self, session, job_id, kind, actor, data=None):
@@ -207,14 +278,18 @@ class RuntimeJobs:
         if type(limit) is not int or not 1 <= limit <= 100:
             raise RuntimeFault("job_list_limit_invalid")
         with self.store.transaction(write=False) as session:
+            recovery.assert_anchor_closure(self, session)
             if session.execute("SELECT id FROM axiom_runtime_repositories WHERE id=?", (repository_id,)).fetchone() is None:
                 raise RuntimeFault("repository_not_found", 404)
-            rows = session.execute("SELECT * FROM axiom_runtime_jobs WHERE repository_id=? ORDER BY created_at DESC,id DESC LIMIT ?",
-                                   (repository_id, limit)).fetchall()
+            query = ('SELECT ' + self._snapshot_columns() + ' FROM axiom_runtime_jobs j WHERE j.repository_id=? ORDER BY j.created_at DESC,j.id DESC LIMIT ?'
+                if session.dialect == 'postgresql' else
+                'SELECT * FROM axiom_runtime_jobs WHERE repository_id=? ORDER BY created_at DESC,id DESC LIMIT ?')
+            rows = session.execute(query, (repository_id, limit)).fetchall()
             return [self._job(session, row) for row in rows]
 
     def events(self, job_id):
         with self.store.transaction(write=False) as session:
+            recovery.assert_anchor_closure(self, session)
             return self._events(session, self._row(session, job_id))
 
     def submit(self, kind, repository_id, payload, *, idempotency_key, actor):
@@ -235,6 +310,7 @@ class RuntimeJobs:
             table="jobs", column="header", record_id=job_id)
         state = "awaiting_approval" if kind in MUTATING_KINDS else "queued"
         with self.store.transaction() as session:
+            recovery.assert_all_admitted(self, session)
             if session.execute("SELECT id FROM axiom_runtime_repositories WHERE id=?", (repository_id,)).fetchone() is None:
                 raise RuntimeFault("repository_not_found", 404)
             # ON CONFLICT waits for a concurrent PostgreSQL transaction without
@@ -258,6 +334,8 @@ class RuntimeJobs:
         actor = label(actor, code="actor_invalid")
         with self.store.transaction() as session:
             row = self._row(session, job_id, locked=True)
+            recovery.assert_all_admitted(self, session)
+            recovery_status = recovery.job_recovery(self, session, row, executing=True)
             if row["kind"] not in MUTATING_KINDS or row["state"] not in ("awaiting_approval", "queued"):
                 raise RuntimeFault("approval_not_applicable", 409)
             if row["actor"] == actor:
@@ -266,6 +344,8 @@ class RuntimeJobs:
                 raise RuntimeFault("approval_plan_changed", 409)
             old = self._approval(session, row)
             if old is not None and old["revoked_at"] is None:
+                if recovery_status is not None:
+                    recovery.fail('fresh_review_required')
                 if old["actor"] == actor and old["plan_digest"] == plan_digest:
                     return self._job(session, row)
                 raise RuntimeFault("approval_already_recorded", 409)
@@ -279,11 +359,16 @@ class RuntimeJobs:
                 revoked_at=NULL,revoked_by=NULL,document=excluded.document""", (job_id, actor, plan_digest, at, document))
             session.execute("UPDATE axiom_runtime_jobs SET state='queued',updated_at=?,cancellation_requested=0 WHERE id=?", (at, job_id))
             self._event(session, job_id, "approved", actor, {"plan_digest": plan_digest, "approval_digest": digest(values)})
+            checkpoint = recovery.anchor(recovery._repository_document(self, session, row['repository_id']))
+            if checkpoint is not None and recovery._marker(self, session, self._row(session, job_id)) is not None:
+                self._event(session, job_id, 'recovery_review_released', actor,
+                    {'checkpoint_id': checkpoint['checkpoint_id'], 'plan_digest': plan_digest})
             return self._job(session, self._row(session, job_id))
 
     def revoke(self, job_id, *, actor):
         actor = label(actor, code="actor_invalid")
         with self.store.transaction() as session:
+            recovery.assert_not_retired(self, session)
             row = self._row(session, job_id, locked=True)
             if row["kind"] not in MUTATING_KINDS or row["state"] in TERMINAL_STATES:
                 raise RuntimeFault("approval_not_applicable", 409)
@@ -305,6 +390,7 @@ class RuntimeJobs:
     def cancel(self, job_id, *, actor):
         actor = label(actor, code="actor_invalid")
         with self.store.transaction() as session:
+            recovery.assert_not_retired(self, session)
             row = self._row(session, job_id, locked=True)
             if row["state"] in TERMINAL_STATES:
                 return self._job(session, row)
@@ -315,11 +401,20 @@ class RuntimeJobs:
                 self._event(session, job_id, state, actor)
             return self._job(session, self._row(session, job_id))
 
-    def recover(self):
+    def recover(self, *, _recovery_lease=None):
         """Only expired leases are recovered; live workers are never displaced."""
+        if _recovery_lease is not None:
+            from .snapshots import RuntimeLease
+            if (not isinstance(_recovery_lease, RuntimeLease) or not _recovery_lease.exclusive
+                    or getattr(self.store, '_recovery_operator_lease', None) is not _recovery_lease):
+                recovery.fail('exclusive_operator_lease_required', 403)
+            _recovery_lease.assert_current()
         recovered = []
         at = self.clock()
         with self.store.transaction() as session:
+            recovery.assert_anchor_closure(self, session)
+            if _recovery_lease is None:
+                recovery.assert_all_admitted(self, session)
             rows = session.execute("SELECT * FROM axiom_runtime_jobs WHERE state IN ('running','cancellation_requested') AND lease_until<=?" + session.skip_locked,
                                    (at,)).fetchall()
             for row in rows:
@@ -341,11 +436,22 @@ class RuntimeJobs:
 
     def _claim(self, worker_id, lease_seconds):
         with self.store.transaction() as session:
-            row = session.execute("SELECT * FROM axiom_runtime_jobs WHERE state='queued' ORDER BY created_at,id LIMIT 1" + session.skip_locked).fetchone()
-            if row is None:
-                return None
-            self._validate_header(row)
-            self._validate_state(session, row)
+            recovery.assert_all_admitted(self, session)
+            after = None
+            for _ in range(recovery.MAX_JOBS):
+                condition = '' if after is None else ' AND (created_at>? OR (created_at=? AND id>?))'
+                parameters = () if after is None else (after[0], after[0], after[1])
+                row = session.execute("SELECT * FROM axiom_runtime_jobs WHERE state='queued'" + condition +
+                    " ORDER BY created_at,id LIMIT 1" + session.skip_locked, parameters).fetchone()
+                if row is None:
+                    return None
+                self._validate_header(row)
+                self._validate_state(session, row)
+                if recovery.assert_execution(self, session, row, held_ok=True):
+                    break
+                after = (row['created_at'], row['id'])
+            else:
+                recovery.fail('job_inventory_limit', 413)
             if row["kind"] in MUTATING_KINDS:
                 approval = self._approval(session, row)
                 if approval is None or approval["revoked_at"] is not None or approval["plan_digest"] != row["plan_digest"]:
@@ -361,6 +467,7 @@ class RuntimeJobs:
     def _heartbeat(self, job_id, token, lease_seconds):
         with self.store.transaction() as session:
             row = self._row(session, job_id, locked=True)
+            recovery.assert_execution(self, session, row)
             if row["claim_token"] != token or row["state"] not in ("running", "cancellation_requested") or row["lease_until"] <= self.clock():
                 raise RuntimeFault("worker_lease_lost", 409)
             approval = self._approval(session, row) if row["kind"] in MUTATING_KINDS else None
@@ -372,6 +479,7 @@ class RuntimeJobs:
         raw = self.store.encode_document(result, table="jobs", column="result", record_id=job_id) if result is not None else None
         with self.store.transaction() as session:
             row = self._row(session, job_id, locked=True)
+            recovery.assert_execution(self, session, row)
             if row["claim_token"] != token or row["state"] not in ("running", "cancellation_requested") or row["lease_until"] <= self.clock():
                 raise RuntimeFault("worker_lease_lost", 409)
             session.execute("UPDATE axiom_runtime_jobs SET state=?,result=?,error=?,worker_id=NULL,claim_token=NULL,lease_until=NULL,updated_at=? WHERE id=?",
@@ -384,6 +492,7 @@ class RuntimeJobs:
         """Fence a short local publication; never hold across data/network I/O."""
         with self.store.transaction() as session:
             row = self._row(session, job_id, locked=True)
+            recovery.assert_execution(self, session, row)
             if (row['claim_token'] != token or row['state'] not in ('running', 'cancellation_requested')
                     or row['lease_until'] <= self.clock()):
                 raise RuntimeFault('worker_lease_lost', 409)

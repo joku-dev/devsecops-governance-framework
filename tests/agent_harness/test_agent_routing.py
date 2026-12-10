@@ -139,10 +139,16 @@ class AgentRoutingTests(unittest.TestCase):
         base = {'governance-analyst', 'evidence-and-intake', 'release-manager', REPO_STEWARD}
         cases = {
             'scripts/lib/axiom_runtime/measured_jobs.py': base | {'devsecops-baseline', 'policy-as-code'},
+            'scripts/lib/axiom_runtime/consolidated_jobs.py': base | {'devsecops-baseline', 'policy-as-code'},
+            'scripts/lib/staging_deployment.py': base | {'devsecops-baseline', 'policy-as-code'},
+            'scripts/lib/consolidated_l1.py': base | {'devsecops-baseline', 'policy-as-code'},
             'scripts/lib/control_evidence_assurance.py': base | {'devsecops-baseline', 'policy-as-code'},
             'scripts/lib/container_typed_evidence.py': base | {'devsecops-baseline', 'policy-as-code'},
             'scripts/lib/axiom_runtime/originals.py': base | {'architecture-runtime-governance'},
             'scripts/lib/axiom_runtime/jobs.py': base | {'architecture-runtime-governance'},
+            'scripts/lib/axiom_runtime/recovery.py': base | {'architecture-runtime-governance'},
+            'scripts/lib/axiom_runtime/bootstrap.py': base | {'architecture-runtime-governance'},
+            'scripts/lib/axiom_runtime/operator_backups.py': base | {'architecture-runtime-governance'},
             'scripts/lib/axiom_runtime/streaming_snapshots.py': base | {'architecture-runtime-governance'},
             'scripts/lib/axiom_runtime/scm_sources.py': base | {'devsecops-baseline'},
             'scripts/lib/axiom_runtime/ci_original_jobs.py': base | {'devsecops-baseline'},

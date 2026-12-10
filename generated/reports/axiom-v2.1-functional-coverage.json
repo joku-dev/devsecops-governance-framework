@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "5e9d941d9a77d503e18c307da1fd7a409f5abd6048d24666d18037a4ca1318df",
+  "coverage_canonical_sha256": "3ac738fe8e5f6b8b49e66687d457b7a98e4cc9bb18955d20f6351c301f9cfb99",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -546,6 +546,167 @@
       "kind": "test_definition",
       "path": "services/control-center-api/tests/test_original_streaming_api.py",
       "symbol": "OriginalStreamingAPITests.test_process_exit_before_finish_is_discoverable_and_explicitly_audited_via_cli"
+    },
+    {
+      "evidence_id": "TEST-eba8b98a771d7931",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py",
+      "symbol": "ConsolidatedJobsTests.test_native_full105_parent_actual14_original_capture_and16_plus16_preserve_parent"
+    },
+    {
+      "evidence_id": "TEST-301130d81b40b791",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py",
+      "symbol": "ConsolidatedJobsTests.test_native_ci_archive_producer_is_distinct_from_the_measured_subject_run"
+    },
+    {
+      "evidence_id": "TEST-f22e08e4b4b6a26f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py",
+      "symbol": "ConsolidatedJobsTests.test_signed_snapshot_fresh_restore_retains_the_complete27_job_join"
+    },
+    {
+      "evidence_id": "TEST-fb966b9683aeac87",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_consolidated_pipeline_api.py",
+      "symbol": "ConsolidatedPipelineAPITests.test_signed_http_full105_parent_actual14_scm_originals_consolidated_and_fresh_signed_restore"
+    },
+    {
+      "evidence_id": "TEST-6aa90f3ac5effee3",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_consolidated_assurance.py",
+      "symbol": "ConsolidatedAssuranceTests.test_hash_bound_compose_types_and_known_elevation_cannot_claim_static_pass"
+    },
+    {
+      "evidence_id": "TEST-0dd06a86ba973a94",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_consolidated_assurance.py",
+      "symbol": "ConsolidatedAssuranceTests.test_checksum_consistent_wrong_attempt_target_same_kind_id_counts_or_boundary_fails"
+    },
+    {
+      "evidence_id": "TEST-aa7c73139269aa24",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py",
+      "symbol": "ConsolidatedJobsTests.test_ci_stage_archive_physical_closure_and_chunk_abort_precede_child_publication"
+    },
+    {
+      "evidence_id": "TEST-9a6f7682c1f372c0",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py",
+      "symbol": "ConsolidatedJobsTests.test_prepare_metadata_only_and_worker_parent_chunk_cancellation_or_lease_loss"
+    },
+    {
+      "evidence_id": "TEST-09520b61e0ed6143",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_consolidated_pipeline_api.py",
+      "symbol": "ConsolidatedPipelineAPITests.test_signed_http_rejects_caller_authority_and_reader_then_worker_rejects_budget_drift"
+    },
+    {
+      "evidence_id": "TEST-589f1c1ec3d3c179",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_recovery.py",
+      "symbol": "QueueRecoveryTests.test_actual_queue_roundtrip_boot_gate_resume_and_real_handler"
+    },
+    {
+      "evidence_id": "TEST-a52d0b7578776c1d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_recovery.py",
+      "symbol": "QueueRecoveryTests.test_large_finished_input_checkpoint_resume_actual_worker_capacity"
+    },
+    {
+      "evidence_id": "TEST-ed058e4caeb5faab",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_recovery_pipeline_api.py",
+      "symbol": "RecoveryPipelineAPITests.test_actual_cli_inventory_resume_and_worker_with_private_source_configuration"
+    },
+    {
+      "evidence_id": "TEST-3fd5fa88063aa779",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_recovery.py",
+      "symbol": "QueueRecoveryTests.test_terminal_marker_and_untrusted_sql_classifiers_never_allow_legacy_fallback"
+    },
+    {
+      "evidence_id": "TEST-79786ffcf03c61bd",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_recovery.py",
+      "symbol": "QueueRecoveryTests.test_source_change_after_checkpoint_blocks_resume_without_retirement"
+    },
+    {
+      "evidence_id": "TEST-7a47d0aa79e271fb",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_recovery.py",
+      "symbol": "QueueRecoveryTests.test_old_approval_is_really_revoked_then_new_independent_review_claims_once"
+    },
+    {
+      "evidence_id": "TEST-62d7a17961370a06",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_recovery_pipeline_api.py",
+      "symbol": "RecoveryPipelineAPITests.test_signed_restore_http_preserves_gate_and_requires_fresh_independent_exact_plan"
+    },
+    {
+      "evidence_id": "TEST-b0c8bf591396e563",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_recovery_pipeline_api.py",
+      "symbol": "RecoveryPipelineAPITests.test_actual_cli_discard_is_bound_to_current_inventory_and_exact_input_actor"
+    },
+    {
+      "evidence_id": "TEST-855f9c1f8f81db6f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_recovery_pipeline_api.py",
+      "symbol": "RecoveryPipelineAPITests.test_actual_queue_backup_restore_cli_requires_source_context_then_resumes_real_worker"
+    },
+    {
+      "evidence_id": "TEST-1e6656066b1a43a4",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_consolidated_postgresql.py",
+      "symbol": "ConsolidatedPostgreSQLTests.test_full105_staging16_assurance_signed_fresh_postgresql_restore"
+    },
+    {
+      "evidence_id": "TEST-fdbe83f00e78b1f7",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_jobs.py",
+      "symbol": "PostgreSQLRuntimeJobsTests.test_transactional_backend_and_fenced_parallel_claims"
+    },
+    {
+      "evidence_id": "TEST-80613b890f619539",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_recovery.py",
+      "symbol": "PostgreSQLQueueRecoveryTests.test_global_closure_keeps_one_statement_snapshot_across_legitimate_cancel"
+    },
+    {
+      "evidence_id": "TEST-6972cc9cb4e567f0",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_recovery.py",
+      "symbol": "PostgreSQLQueueRecoveryTests.test_read_ports_keep_job_events_and_approval_in_one_snapshot"
+    },
+    {
+      "evidence_id": "TEST-0e08e2825ba6b71a",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_recovery.py",
+      "symbol": "PostgreSQLQueueRecoveryTests.test_gated_heartbeat_takes_anchor_before_own_job_and_real_cancel_does_not_deadlock"
     }
   ],
   "functional_acceptance": false,
@@ -581,7 +742,7 @@
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
-      "description": "Native selected94/full105-role measured processing, actual five-image verification and both16-row technical/assurance results are connected through original/capture/source receipts. Source/model/role/budget binding and conservative mixed-evidence confidence are implemented. Additional typed profiles, producer/scanner attestation, replay, accepted publication and complete real-context acceptance remain open.",
+      "description": "Native selected94/full105-role measured processing and a separate13-staging/one-compose original join preserve16 technical plus16 assurance rows. Parent, capture, physical archive, source/model/role/budget binding and conservative confidence are connected. Additional typed profiles, producer/scanner attestation, replay, accepted publication and actual current-target context acceptance remain open.",
       "gap_id": "GAP-measured-typed",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
@@ -616,7 +777,7 @@
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
-      "description": "Fresh-target byte/streaming backup/restore, raw schema admission, lifetime/claim fencing and scoped audited unfinished-input reconciliation are implemented and tested. Terminal-only snapshots do not recover queued work; incomplete unowned legacy reservations, all update/migration/cutover/multihost effects and real deployed operating acceptance remain separate Goal work.",
+      "description": "Fresh-target byte/streaming terminal snapshots and explicit gated queue checkpoints preserve pending work/inputs with exact inventory reconciliation, source retirement and fresh independent approval. Queue recovery currently requires the same package and available exclusively fenced source. Complete source-host-loss, cross-version update/migration/cutover, multihost effects, unowned legacy reservations and deployed operating acceptance remain separate Goal work.",
       "gap_id": "GAP-operations",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
@@ -875,6 +1036,21 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/measured_jobs.py",
           "symbol": "execute"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/consolidated_assurance.py",
+          "symbol": "prepare_consolidation"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/consolidated_assurance.py",
+          "symbol": "assess_consolidation"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/consolidated_jobs.py",
+          "symbol": "execute"
         }
       ],
       "service_id": "SVC-measured-typed"
@@ -1023,7 +1199,7 @@
       "service_id": "SVC-packaging"
     },
     {
-      "name": "Application lifetime lease and quiesced signed snapshot/restore",
+      "name": "Application lifetime lease, signed snapshots and gated same-package source-available queue recovery",
       "routes": [
         {
           "kind": "shared_service",
@@ -1060,6 +1236,31 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/snapshot_closure.py",
           "symbol": "validate_closure"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/streaming_snapshots.py",
+          "symbol": "backup_checkpoint"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/streaming_snapshots.py",
+          "symbol": "restore_checkpoint"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/recovery.py",
+          "symbol": "inventory"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/recovery.py",
+          "symbol": "resume"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/recovery.py",
+          "symbol": "discard_attempt"
         }
       ],
       "service_id": "SVC-operations"
@@ -1383,7 +1584,12 @@
         "TEST-a466c7491be2bf8b",
         "TEST-aaa54e49f5b318bf",
         "TEST-c2f95ccbf5f74370",
-        "TEST-ef07d49a86992e45"
+        "TEST-ef07d49a86992e45",
+        "TEST-6aa90f3ac5effee3",
+        "TEST-0dd06a86ba973a94",
+        "TEST-aa7c73139269aa24",
+        "TEST-9a6f7682c1f372c0",
+        "TEST-09520b61e0ed6143"
       ],
       "original_json_pointer": "/areas/4",
       "positive_evidence_ids": [
@@ -1395,7 +1601,12 @@
         "TEST-b9273e4364f11bb9",
         "TEST-cc008d51d21d244b",
         "TEST-d2b38ae9fc9d0d52",
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-eba8b98a771d7931",
+        "TEST-301130d81b40b791",
+        "TEST-f22e08e4b4b6a26f",
+        "TEST-fb966b9683aeac87",
+        "TEST-1e6656066b1a43a4"
       ],
       "service_ids": [
         "SVC-controls",
@@ -1486,7 +1697,12 @@
         "TEST-a064054a854a84f6",
         "TEST-aaa54e49f5b318bf",
         "TEST-c2f95ccbf5f74370",
-        "TEST-f7ffc1f3dacba456"
+        "TEST-f7ffc1f3dacba456",
+        "TEST-6aa90f3ac5effee3",
+        "TEST-0dd06a86ba973a94",
+        "TEST-aa7c73139269aa24",
+        "TEST-9a6f7682c1f372c0",
+        "TEST-09520b61e0ed6143"
       ],
       "original_json_pointer": "/areas/8",
       "positive_evidence_ids": [
@@ -1500,7 +1716,12 @@
         "TEST-b9273e4364f11bb9",
         "TEST-beabf8dd57c4f7b1",
         "TEST-cc008d51d21d244b",
-        "TEST-d2b38ae9fc9d0d52"
+        "TEST-d2b38ae9fc9d0d52",
+        "TEST-eba8b98a771d7931",
+        "TEST-301130d81b40b791",
+        "TEST-f22e08e4b4b6a26f",
+        "TEST-fb966b9683aeac87",
+        "TEST-1e6656066b1a43a4"
       ],
       "service_ids": [
         "SVC-ci-evidence",
@@ -1544,7 +1765,12 @@
         "TEST-a064054a854a84f6",
         "TEST-aaa54e49f5b318bf",
         "TEST-c2f95ccbf5f74370",
-        "TEST-ef7e1762b1e3855a"
+        "TEST-ef7e1762b1e3855a",
+        "TEST-6aa90f3ac5effee3",
+        "TEST-0dd06a86ba973a94",
+        "TEST-aa7c73139269aa24",
+        "TEST-9a6f7682c1f372c0",
+        "TEST-09520b61e0ed6143"
       ],
       "original_json_pointer": "/areas/10",
       "positive_evidence_ids": [
@@ -1555,7 +1781,12 @@
         "TEST-b9273e4364f11bb9",
         "TEST-cc008d51d21d244b",
         "TEST-d2b38ae9fc9d0d52",
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-eba8b98a771d7931",
+        "TEST-301130d81b40b791",
+        "TEST-f22e08e4b4b6a26f",
+        "TEST-fb966b9683aeac87",
+        "TEST-1e6656066b1a43a4"
       ],
       "service_ids": [
         "SVC-results",
@@ -1747,7 +1978,12 @@
         "TEST-a9c619bd3e487479",
         "TEST-b0d921ccb6c6bd8b",
         "TEST-b6264f6e04439af5",
-        "TEST-ce96fdd427316052"
+        "TEST-ce96fdd427316052",
+        "TEST-3fd5fa88063aa779",
+        "TEST-79786ffcf03c61bd",
+        "TEST-7a47d0aa79e271fb",
+        "TEST-62d7a17961370a06",
+        "TEST-b0c8bf591396e563"
       ],
       "original_json_pointer": "/areas/18",
       "positive_evidence_ids": [
@@ -1755,7 +1991,15 @@
         "TEST-450ec7898de56e15",
         "TEST-6bded1febd0f1707",
         "TEST-abbcc5ab0d3072de",
-        "TEST-c558f82651a8f144"
+        "TEST-c558f82651a8f144",
+        "TEST-589f1c1ec3d3c179",
+        "TEST-a52d0b7578776c1d",
+        "TEST-ed058e4caeb5faab",
+        "TEST-855f9c1f8f81db6f",
+        "TEST-fdbe83f00e78b1f7",
+        "TEST-80613b890f619539",
+        "TEST-6972cc9cb4e567f0",
+        "TEST-0e08e2825ba6b71a"
       ],
       "service_ids": [
         "SVC-operations",
@@ -4414,7 +4658,12 @@
         "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
         "TEST-aaa54e49f5b318bf",
-        "TEST-c2f95ccbf5f74370"
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6aa90f3ac5effee3",
+        "TEST-0dd06a86ba973a94",
+        "TEST-aa7c73139269aa24",
+        "TEST-9a6f7682c1f372c0",
+        "TEST-09520b61e0ed6143"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/75",
@@ -4427,7 +4676,12 @@
         "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
         "TEST-cc008d51d21d244b",
-        "TEST-d2b38ae9fc9d0d52"
+        "TEST-d2b38ae9fc9d0d52",
+        "TEST-eba8b98a771d7931",
+        "TEST-301130d81b40b791",
+        "TEST-f22e08e4b4b6a26f",
+        "TEST-fb966b9683aeac87",
+        "TEST-1e6656066b1a43a4"
       ],
       "service_ids": [
         "SVC-measured-typed"
@@ -4590,7 +4844,12 @@
         "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
         "TEST-aaa54e49f5b318bf",
-        "TEST-c2f95ccbf5f74370"
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6aa90f3ac5effee3",
+        "TEST-0dd06a86ba973a94",
+        "TEST-aa7c73139269aa24",
+        "TEST-9a6f7682c1f372c0",
+        "TEST-09520b61e0ed6143"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/80",
@@ -4603,7 +4862,12 @@
         "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
         "TEST-cc008d51d21d244b",
-        "TEST-d2b38ae9fc9d0d52"
+        "TEST-d2b38ae9fc9d0d52",
+        "TEST-eba8b98a771d7931",
+        "TEST-301130d81b40b791",
+        "TEST-f22e08e4b4b6a26f",
+        "TEST-fb966b9683aeac87",
+        "TEST-1e6656066b1a43a4"
       ],
       "service_ids": [
         "SVC-measured-typed"
@@ -4700,7 +4964,12 @@
         "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
         "TEST-aaa54e49f5b318bf",
-        "TEST-c2f95ccbf5f74370"
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6aa90f3ac5effee3",
+        "TEST-0dd06a86ba973a94",
+        "TEST-aa7c73139269aa24",
+        "TEST-9a6f7682c1f372c0",
+        "TEST-09520b61e0ed6143"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/83",
@@ -4713,7 +4982,12 @@
         "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
         "TEST-cc008d51d21d244b",
-        "TEST-d2b38ae9fc9d0d52"
+        "TEST-d2b38ae9fc9d0d52",
+        "TEST-eba8b98a771d7931",
+        "TEST-301130d81b40b791",
+        "TEST-f22e08e4b4b6a26f",
+        "TEST-fb966b9683aeac87",
+        "TEST-1e6656066b1a43a4"
       ],
       "service_ids": [
         "SVC-measured-typed"
@@ -4744,7 +5018,12 @@
         "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
         "TEST-aaa54e49f5b318bf",
-        "TEST-c2f95ccbf5f74370"
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6aa90f3ac5effee3",
+        "TEST-0dd06a86ba973a94",
+        "TEST-aa7c73139269aa24",
+        "TEST-9a6f7682c1f372c0",
+        "TEST-09520b61e0ed6143"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/84",
@@ -4757,7 +5036,12 @@
         "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
         "TEST-cc008d51d21d244b",
-        "TEST-d2b38ae9fc9d0d52"
+        "TEST-d2b38ae9fc9d0d52",
+        "TEST-eba8b98a771d7931",
+        "TEST-301130d81b40b791",
+        "TEST-f22e08e4b4b6a26f",
+        "TEST-fb966b9683aeac87",
+        "TEST-1e6656066b1a43a4"
       ],
       "service_ids": [
         "SVC-measured-typed"
@@ -4827,7 +5111,12 @@
         "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
         "TEST-aaa54e49f5b318bf",
-        "TEST-c2f95ccbf5f74370"
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6aa90f3ac5effee3",
+        "TEST-0dd06a86ba973a94",
+        "TEST-aa7c73139269aa24",
+        "TEST-9a6f7682c1f372c0",
+        "TEST-09520b61e0ed6143"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/86",
@@ -4840,7 +5129,12 @@
         "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
         "TEST-cc008d51d21d244b",
-        "TEST-d2b38ae9fc9d0d52"
+        "TEST-d2b38ae9fc9d0d52",
+        "TEST-eba8b98a771d7931",
+        "TEST-301130d81b40b791",
+        "TEST-f22e08e4b4b6a26f",
+        "TEST-fb966b9683aeac87",
+        "TEST-1e6656066b1a43a4"
       ],
       "service_ids": [
         "SVC-measured-typed"
@@ -7227,7 +7521,12 @@
         "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
         "TEST-aaa54e49f5b318bf",
-        "TEST-c2f95ccbf5f74370"
+        "TEST-c2f95ccbf5f74370",
+        "TEST-6aa90f3ac5effee3",
+        "TEST-0dd06a86ba973a94",
+        "TEST-aa7c73139269aa24",
+        "TEST-9a6f7682c1f372c0",
+        "TEST-09520b61e0ed6143"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/ci_workflows/22",
@@ -7240,7 +7539,12 @@
         "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
         "TEST-cc008d51d21d244b",
-        "TEST-d2b38ae9fc9d0d52"
+        "TEST-d2b38ae9fc9d0d52",
+        "TEST-eba8b98a771d7931",
+        "TEST-301130d81b40b791",
+        "TEST-f22e08e4b4b6a26f",
+        "TEST-fb966b9683aeac87",
+        "TEST-1e6656066b1a43a4"
       ],
       "service_ids": [
         "SVC-measured-typed"
@@ -7766,14 +8070,27 @@
         "TEST-1d2b74f66c840031",
         "TEST-b0d921ccb6c6bd8b",
         "TEST-b6264f6e04439af5",
-        "TEST-ce96fdd427316052"
+        "TEST-ce96fdd427316052",
+        "TEST-3fd5fa88063aa779",
+        "TEST-79786ffcf03c61bd",
+        "TEST-7a47d0aa79e271fb",
+        "TEST-62d7a17961370a06",
+        "TEST-b0c8bf591396e563"
       ],
       "original_json_pointer": "/operating_workflows/2",
       "positive_evidence_ids": [
         "TEST-116ab8f8d03197dc",
         "TEST-450ec7898de56e15",
         "TEST-6bded1febd0f1707",
-        "TEST-c558f82651a8f144"
+        "TEST-c558f82651a8f144",
+        "TEST-589f1c1ec3d3c179",
+        "TEST-a52d0b7578776c1d",
+        "TEST-ed058e4caeb5faab",
+        "TEST-855f9c1f8f81db6f",
+        "TEST-fdbe83f00e78b1f7",
+        "TEST-80613b890f619539",
+        "TEST-6972cc9cb4e567f0",
+        "TEST-0e08e2825ba6b71a"
       ],
       "service_ids": [
         "SVC-operations"
@@ -7888,14 +8205,27 @@
         "TEST-1d2b74f66c840031",
         "TEST-b0d921ccb6c6bd8b",
         "TEST-b6264f6e04439af5",
-        "TEST-ce96fdd427316052"
+        "TEST-ce96fdd427316052",
+        "TEST-3fd5fa88063aa779",
+        "TEST-79786ffcf03c61bd",
+        "TEST-7a47d0aa79e271fb",
+        "TEST-62d7a17961370a06",
+        "TEST-b0c8bf591396e563"
       ],
       "original_json_pointer": "/operating_workflows/7",
       "positive_evidence_ids": [
         "TEST-116ab8f8d03197dc",
         "TEST-450ec7898de56e15",
         "TEST-6bded1febd0f1707",
-        "TEST-c558f82651a8f144"
+        "TEST-c558f82651a8f144",
+        "TEST-589f1c1ec3d3c179",
+        "TEST-a52d0b7578776c1d",
+        "TEST-ed058e4caeb5faab",
+        "TEST-855f9c1f8f81db6f",
+        "TEST-fdbe83f00e78b1f7",
+        "TEST-80613b890f619539",
+        "TEST-6972cc9cb4e567f0",
+        "TEST-0e08e2825ba6b71a"
       ],
       "service_ids": [
         "SVC-operations"
@@ -7914,14 +8244,27 @@
         "TEST-1d2b74f66c840031",
         "TEST-b0d921ccb6c6bd8b",
         "TEST-b6264f6e04439af5",
-        "TEST-ce96fdd427316052"
+        "TEST-ce96fdd427316052",
+        "TEST-3fd5fa88063aa779",
+        "TEST-79786ffcf03c61bd",
+        "TEST-7a47d0aa79e271fb",
+        "TEST-62d7a17961370a06",
+        "TEST-b0c8bf591396e563"
       ],
       "original_json_pointer": "/operating_workflows/8",
       "positive_evidence_ids": [
         "TEST-116ab8f8d03197dc",
         "TEST-450ec7898de56e15",
         "TEST-6bded1febd0f1707",
-        "TEST-c558f82651a8f144"
+        "TEST-c558f82651a8f144",
+        "TEST-589f1c1ec3d3c179",
+        "TEST-a52d0b7578776c1d",
+        "TEST-ed058e4caeb5faab",
+        "TEST-855f9c1f8f81db6f",
+        "TEST-fdbe83f00e78b1f7",
+        "TEST-80613b890f619539",
+        "TEST-6972cc9cb4e567f0",
+        "TEST-0e08e2825ba6b71a"
       ],
       "service_ids": [
         "SVC-operations"
@@ -7940,14 +8283,27 @@
         "TEST-1d2b74f66c840031",
         "TEST-b0d921ccb6c6bd8b",
         "TEST-b6264f6e04439af5",
-        "TEST-ce96fdd427316052"
+        "TEST-ce96fdd427316052",
+        "TEST-3fd5fa88063aa779",
+        "TEST-79786ffcf03c61bd",
+        "TEST-7a47d0aa79e271fb",
+        "TEST-62d7a17961370a06",
+        "TEST-b0c8bf591396e563"
       ],
       "original_json_pointer": "/operating_workflows/9",
       "positive_evidence_ids": [
         "TEST-116ab8f8d03197dc",
         "TEST-450ec7898de56e15",
         "TEST-6bded1febd0f1707",
-        "TEST-c558f82651a8f144"
+        "TEST-c558f82651a8f144",
+        "TEST-589f1c1ec3d3c179",
+        "TEST-a52d0b7578776c1d",
+        "TEST-ed058e4caeb5faab",
+        "TEST-855f9c1f8f81db6f",
+        "TEST-fdbe83f00e78b1f7",
+        "TEST-80613b890f619539",
+        "TEST-6972cc9cb4e567f0",
+        "TEST-0e08e2825ba6b71a"
       ],
       "service_ids": [
         "SVC-operations"
@@ -8127,7 +8483,7 @@
     "partial": 172,
     "pending": 38,
     "subjects": 210,
-    "test_definitions_referenced": 77,
+    "test_definitions_referenced": 100,
     "test_execution_claims": 0
   }
 }

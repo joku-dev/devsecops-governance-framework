@@ -83,6 +83,7 @@ class RuntimeApplication:
             'capture_scm_source': ({'commit', 'path'}, {'commit', 'path'}),
             'collect_ci_originals': ({'run_id', 'attempt', 'revision', 'job_id', 'artifact_id'}, {'run_id', 'attempt', 'revision', 'job_id', 'artifact_id'}),
             'assess_measured': ({'profile', 'scope', 'run_facts_job_id', 'source_job_id', 'originals', 'baseline_run_facts_job_id'}, {'profile', 'scope', 'run_facts_job_id', 'source_job_id', 'originals'}),
+            'assess_consolidated': ({'profile', 'measured_job_id', 'staging_originals', 'compose_original'}, {'profile', 'measured_job_id', 'staging_originals', 'compose_original'}),
             'import_original': ({'staged_facts'}, {'staged_facts'}),
             'intake_evidence': ({'content_base64', 'metadata', 'signature'}, {'content_base64', 'metadata'}),
             'intake_source': ({'source_id', 'format', 'content_base64', 'version', 'source_path'}, {'source_id', 'format', 'content_base64'}),
@@ -137,6 +138,9 @@ class RuntimeApplication:
             prepared = prepare(self, repository_id, payload)
         if kind == 'assess_measured':
             from .measured_jobs import prepare
+            prepared = prepare(self, repository_id, payload, actor=actor)
+        if kind == 'assess_consolidated':
+            from .consolidated_jobs import prepare
             prepared = prepare(self, repository_id, payload, actor=actor)
         if kind == 'import_original':
             from .original_jobs import prepare
@@ -202,7 +206,7 @@ class RuntimeApplication:
     @property
     def handlers(self):
         return {name: self.execute for name in ('intake_evidence', 'intake_source', 'evaluate',
-                                                'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci', 'assess_evidence', 'compare_sources', 'record_source_review', 'verify_evidence', 'import_original', 'capture_ci_facts', 'capture_scm_source', 'collect_ci_originals', 'assess_measured')}
+                                                'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci', 'assess_evidence', 'compare_sources', 'record_source_review', 'verify_evidence', 'import_original', 'capture_ci_facts', 'capture_scm_source', 'collect_ci_originals', 'assess_measured', 'assess_consolidated')}
 
     def execute(self, job, cancelled):
         self.assert_operating_lease()
@@ -244,6 +248,9 @@ class RuntimeApplication:
             return execute(self, job, cancelled)
         if job['kind'] == 'assess_measured':
             from .measured_jobs import execute
+            return execute(self, job, cancelled)
+        if job['kind'] == 'assess_consolidated':
+            from .consolidated_jobs import execute
             return execute(self, job, cancelled)
         if job['kind'] == 'import_original':
             from .original_jobs import execute

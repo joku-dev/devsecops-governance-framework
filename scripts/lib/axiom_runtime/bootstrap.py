@@ -81,6 +81,8 @@ def create_runtime(config):
     store = evidence = originals = None
     try:
         database = config['database']
+        from .recovery import bootstrap_admission
+        bootstrap_admission(config, lease)
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.kdf.hkdf import HKDF
         key = base64.b64decode(config['evidence_key_base64'], validate=True)
@@ -108,7 +110,13 @@ def create_runtime(config):
         if 'originals' in config:
             from .originals import OriginalStore
             from .streaming_snapshots import _original_options
-            originals = OriginalStore(root / 'originals', key, signer=signer, **_original_options(config))
+            def original_admission():
+                from .recovery import assert_not_retired
+                lease.assert_current()
+                with jobs.store.transaction(write=False) as session:
+                    assert_not_retired(jobs, session)
+            originals = OriginalStore(root / 'originals', key, signer=signer,
+                admission_check=original_admission, **_original_options(config))
         def current_config():
             return load_config(config['_config_path']) if config.get('_config_path') else config
 

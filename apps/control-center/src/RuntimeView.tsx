@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
 import type { SessionScope } from './session.ts';
 import { fileBase64, RuntimeApiError, runtimeApi } from './runtime-api.ts';
-import { jobStateLabel, repositoryIdentity, runtimeJobLabels } from './runtime-types.ts';
+import { canReviewRecoveredJob, jobStateLabel, recoveryStateLabel, repositoryIdentity, runtimeJobLabels } from './runtime-types.ts';
 import type { ProposalReview, RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession } from './runtime-types.ts';
 import './runtime.scss';
 
@@ -31,7 +31,7 @@ function ProposalPlanReview({ job, session, canReview, busy, onApprove }: {
       if (!controller.signal.aborted) setState({ data });
     }).catch(error => { if (!controller.signal.aborted) setState({ error: message(error) }); });
     return () => controller.abort();
-  }, [opened, job.id, job.repository_id, job.plan_digest, job.state, session.subject, session.service_identity]);
+  }, [opened, job.id, job.repository_id, job.plan_digest, job.state, job.recovery?.state, job.recovery?.reason, job.recovery?.checkpoint_id, session.subject, session.service_identity]);
   const review = state.data;
   const ready = opened && !state.loading && !state.error && review?.job_id === job.id
     && review.repository_id === job.repository_id && review.approval_plan_digest === job.plan_digest;
@@ -184,7 +184,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
           }
         }
         payload = { staged_facts: facts };
-      } else if (kind === 'assess_measured') {
+      } else if (kind === 'assess_measured' || kind === 'assess_consolidated') {
         if (!file || file.size > 1024 * 1024) throw new Error('Bitte einen Bewertungsauftrag bis 1 MiB auswählen.');
         const value: unknown = JSON.parse(await file.text());
         if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Der Bewertungsauftrag muss ein JSON-Objekt mit Originalbezügen sein.');
@@ -247,10 +247,11 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
             </> : <label className="runtime-field">Originaldatei<input type="file" required onChange={event => { setFile(event.target.files?.[0] || null); setUploadKey(crypto.randomUUID()); stagedUpload.current = null; }} /></label>}
             <p>Die Uploadkennung ermöglicht die Fortsetzung nach einem Verbindungsabbruch. Die Aufnahme bewahrt das Original; sie erteilt keine fachliche Freigabe.</p>
           </>}
-          {(kind === 'intake_source' || kind === 'intake_evidence' || kind === 'assess_measured') ? <label className="runtime-field">{kind === 'intake_evidence' ? 'Evidenzpaket (JSON)' : kind === 'assess_measured' ? 'Bewertungsauftrag mit Originalbezügen (JSON)' : 'Quelldatei'}<input type="file" required accept={kind === 'intake_source' ? '.md,.markdown,.txt,.docx,.pdf' : '.json,application/json'} onChange={event => setFile(event.target.files?.[0] || null)} /></label>
+          {(kind === 'intake_source' || kind === 'intake_evidence' || kind === 'assess_measured' || kind === 'assess_consolidated') ? <label className="runtime-field">{kind === 'intake_evidence' ? 'Evidenzpaket (JSON)' : (kind === 'assess_measured' || kind === 'assess_consolidated') ? 'Bewertungsauftrag mit Originalbezügen (JSON)' : 'Quelldatei'}<input type="file" required accept={kind === 'intake_source' ? '.md,.markdown,.txt,.docx,.pdf' : '.json,application/json'} onChange={event => setFile(event.target.files?.[0] || null)} /></label>
             : !['import_original', 'capture_scm_source'].includes(kind) && <label className="runtime-field">{['inspect_ci', 'catalog_ci', 'collect_ci', 'capture_ci_facts', 'collect_ci_originals'].includes(kind) ? 'CI-Laufkennung' : ['evaluate', 'assess_evidence'].includes(kind) ? 'Evidenzkennung' : kind === 'verify_evidence' ? 'Scanner-Evidenzkennung' : kind === 'compare_sources' ? 'Auftragskennung der bisherigen Quelle' : kind === 'prepare_proposal' ? 'Kennung des Bewertungsauftrags' : 'Kennung des Maßnahmenvorschlags'}<input required value={reference} onChange={event => setReference(event.target.value)} /></label>}
           {kind === 'capture_scm_source' && <><label className="runtime-field">Exakte Commit-Revision<input required pattern="[a-f0-9]{40}|[a-f0-9]{64}" value={ciRevision} onChange={event => setCiRevision(event.target.value)} /></label><label className="runtime-field">Pfad im Repository<input required value={scmPath} onChange={event => setScmPath(event.target.value)} /></label></>}
           {kind === 'assess_measured' && <p>Der Auftrag verbindet die bewahrten Originale mit CI-Lauffakten und der exakten Repository-Quelle. Fehlende Herkunfts-, Laufzeit- und Freigabenachweise bleiben sichtbar.</p>}
+          {kind === 'assess_consolidated' && <p>Der Auftrag ergänzt eine vorhandene Messbewertung mit den bewahrten Staging-Belegen. Die ursprüngliche Bewertung bleibt erhalten; technische Ergebnisse und fehlende Herkunfts-, Laufzeit- oder Freigabenachweise werden getrennt ausgewiesen.</p>}
           {['inspect_ci', 'catalog_ci', 'collect_ci', 'capture_ci_facts', 'collect_ci_originals'].includes(kind) && <><label className="runtime-field">Laufversuch<input type="number" min="1" step="1" required value={ciAttempt} onChange={event => setCiAttempt(event.target.value)} /></label>
             <label className="runtime-field">Erwartete Commit-Revision<input required pattern="[a-f0-9]{40}|[a-f0-9]{64}" value={ciRevision} onChange={event => setCiRevision(event.target.value)} /></label>
             <p>Der Anbieterstatus wird für genau diesen Lauf, Versuch und Commit gelesen. Er ist keine Governance-Bewertung. GitLab-Pipelines verwenden Versuch 1; ein Job-Retry ist kein neuer Pipeline-Versuch.</p></>}
@@ -265,14 +266,14 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
           <Button type="submit" disabled={busy}>Auftrag anlegen</Button>
         </form>}
         <section><h3>Letzte Aufträge</h3>{!jobs.length && <p role="status">Keine Aufträge erfasst.</p>}
-          <div className="runtime-job-list">{jobs.map(job => <article key={job.id} className="runtime-job"><div><strong>{runtimeJobLabels[job.kind as RuntimeJobKind] || job.kind}</strong><p role="status">{jobStateLabel(job.state)}</p><code>{job.id}</code></div>
+          <div className="runtime-job-list">{jobs.map(job => <article key={job.id} className="runtime-job"><div><strong>{runtimeJobLabels[job.kind as RuntimeJobKind] || job.kind}</strong><p role="status">{jobStateLabel(job.state)}</p>{job.recovery && <p role="status">{recoveryStateLabel(job.recovery)}</p>}<code>{job.id}</code></div>
             {job.error && <p>Fehlercode: <code>{job.error}</code></p>}
             <div className="runtime-actions">
               <Button kind="ghost" size="sm" disabled={busy} onClick={() => action(async () => setEvents((await runtimeApi.events(job.id)).events))}>Verlauf öffnen</Button>
               {canOperate && ['queued', 'running', 'awaiting_approval'].includes(job.state) && <Button kind="danger--ghost" size="sm" disabled={busy} onClick={() => action(() => runtimeApi.cancel(job.id, session.csrf))}>Abbruch anfordern</Button>}
               {canReview && job.kind === 'apply_proposal' && ['queued', 'running'].includes(job.state) && <Button kind="danger--ghost" size="sm" disabled={busy} onClick={() => action(() => runtimeApi.revoke(job.id, session.csrf))}>Freigabe widerrufen</Button>}
             </div>
-            {job.kind === 'apply_proposal' && <ProposalPlanReview job={job} session={session} canReview={canReview} busy={busy} onApprove={digest => { void action(() => runtimeApi.approve(job.id, digest, session.csrf)); }} />}
+            {job.kind === 'apply_proposal' && <ProposalPlanReview job={job} session={session} canReview={canReview && canReviewRecoveredJob(job)} busy={busy} onApprove={digest => { void action(() => runtimeApi.approve(job.id, digest, session.csrf)); }} />}
             {job.kind === 'compare_sources' && job.state === 'succeeded' && <SourceComparisonReview job={job} canReview={canReview} busy={busy} onSubmit={(payload, key) => action(async () => { await runtimeApi.submit('record_source_review', selected, payload, session.csrf, key); })} />}
             {job.result && <details><summary>Ergebnis und Nachweisbezüge</summary><pre>{JSON.stringify(job.result, null, 2)}</pre></details>}
           </article>)}</div>

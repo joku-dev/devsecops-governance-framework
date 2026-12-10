@@ -6,6 +6,18 @@ fallback:
   path_prefixes: [.agents/, .codex/, .github/, scripts/, model/, tests/, apps/]
   agents: [governance-analyst]
 rules:
+  - path_prefix: scripts/lib/axiom_runtime/recovery
+    agents: [governance-analyst, architecture-runtime-governance, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_runtime/bootstrap.py
+    agents: [governance-analyst, architecture-runtime-governance, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_runtime/operator_backups.py
+    agents: [governance-analyst, architecture-runtime-governance, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_runtime/consolidated
+    agents: [governance-analyst, devsecops-baseline, policy-as-code, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/staging_deployment.py
+    agents: [governance-analyst, devsecops-baseline, policy-as-code, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/consolidated_l1.py
+    agents: [governance-analyst, devsecops-baseline, policy-as-code, evidence-and-intake, release-manager]
   - path_prefix: scripts/lib/axiom_runtime/measured
     agents: [governance-analyst, devsecops-baseline, policy-as-code, evidence-and-intake, release-manager]
   - path_prefix: scripts/lib/control_evidence_assurance.py

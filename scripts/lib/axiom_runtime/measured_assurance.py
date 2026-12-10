@@ -58,6 +58,7 @@ CODE_FILES = (
     'scripts/lib/axiom_runtime/evidence_assurance.py', 'scripts/lib/axiom_runtime/evidence_assurance_jobs.py',
     'scripts/lib/axiom_runtime/originals.py', 'scripts/lib/axiom_runtime/evidence.py',
     'scripts/lib/axiom_runtime/crypto.py', 'scripts/lib/axiom_runtime/contracts.py',
+    'scripts/lib/axiom_runtime/recovery.py',
     'scripts/lib/axiom_runtime/jobs.py', 'scripts/lib/axiom_runtime/store.py',
     'scripts/lib/axiom_runtime/application.py', 'scripts/lib/axiom_runtime/assessments.py', 'scripts/lib/axiom_runtime/ci.py',
     'scripts/lib/axiom_runtime/ci_providers.py', 'scripts/lib/axiom_runtime/ci_artifacts.py',

@@ -75,7 +75,7 @@ class RuntimeRequestBoundary:
 
 class JobSubmission(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    kind: Literal["intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review", "verify_evidence", "import_original", "capture_ci_facts", "capture_scm_source", "collect_ci_originals", "assess_measured"]
+    kind: Literal["intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review", "verify_evidence", "import_original", "capture_ci_facts", "capture_scm_source", "collect_ci_originals", "assess_measured", "assess_consolidated"]
     repository_id: str = Field(min_length=1, max_length=256)
     payload: dict[str, Any]
 
@@ -88,6 +88,13 @@ class OriginalRecoverySubmission(BaseModel):
 class ApprovalSubmission(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     plan_digest: str = Field(pattern=r"^[0-9a-f]{128}$")
+
+
+class RecoveryInfoModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    state: Literal["blocked", "held"]
+    reason: Literal["recovery_resume_required", "recovery_source_retired", "recovery_fresh_review_required", "recovery_human_decision_required", "recovery_uncertain_outcome"]
+    checkpoint_id: str
 
 
 class RuntimeJobModel(BaseModel):
@@ -106,6 +113,7 @@ class RuntimeJobModel(BaseModel):
     error: str | None
     cancellation_requested: bool
     approval: dict[str, Any] | None
+    recovery: RecoveryInfoModel | None = None
 
 
 class JobResponse(BaseModel):
@@ -371,7 +379,10 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
                     "target_branch": plan["target_branch"], "target_revision": plan["base_revision"],
                     "revision_observation": "prepared_snapshot", "provider_refreshed": False,
                     "approval_allowed": user.permits(row["repository_id"], "reviewer")
-                        and row["actor"] != user.actor and row["state"] == "awaiting_approval",
+                        and row["actor"] != user.actor and row["state"] == "awaiting_approval"
+                        and (row.get("recovery") is None or
+                             row["recovery"].get("state") == "held"
+                             and row["recovery"].get("reason") == "recovery_fresh_review_required"),
                     "files": files}
         except RuntimeFault as exc:
             failure(exc)

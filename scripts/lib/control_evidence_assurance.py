@@ -187,6 +187,29 @@ def build_assurance_core(measured: dict, typed_snapshots: list[dict], *, verifie
         raise ValueError("Measured assessment is outside the assurance profile")
     if not verified_at:
         raise ValueError("A stable central verification timestamp is required")
+    return _aggregate_assurance_controls(measured, profile, typed_snapshots, verified_at=verified_at,
+        present_item_factory=present_item_factory)
+
+
+
+def build_consolidated_assurance_core(assessment: dict, typed_snapshots: list[dict], *, verified_at: str,
+                                      present_item_factory) -> dict:
+    """Consolidated caller admission; preserve the measured-only public contract."""
+    profile = load_profile()
+    if (assessment.get("result_type") != "consolidated-l1-assessment"
+            or assessment.get("repository_id") != profile["repository_id"]
+            or assessment.get("reference_baseline") != profile["baseline_ref"] or not verified_at
+            or not callable(present_item_factory)):
+        raise ValueError("Consolidated assessment is outside the assurance profile")
+    return _aggregate_assurance_controls(assessment, profile, typed_snapshots, verified_at=verified_at,
+        present_item_factory=present_item_factory)
+
+
+def _aggregate_assurance_controls(measured: dict, profile: dict, typed_snapshots: list[dict], *,
+                                 verified_at: str, present_item_factory) -> dict:
+    """One neutral16-control coverage/missing/Trust aggregation calculation."""
+    if len(measured["controls"]) != 16 or len({row["control_id"] for row in measured["controls"]}) != 16:
+        raise ValueError("Assurance requires sixteen unique control rows")
     controls_by_id = {row["control_id"]: row for row in measured["controls"]}
     profile_by_id = {row["control_id"]: row for row in profile["controls"]}
     if set(controls_by_id) != set(profile_by_id):
@@ -242,6 +265,8 @@ def build_assurance_core(measured: dict, typed_snapshots: list[dict], *, verifie
         "freshness": {key: Counter(row["freshness"]["result"] for row in controls)[key] for key in RESULTS},
     }
     return {"controls": controls, "summary": summary}
+
+
 
 
 def build_assurance(measured: dict, typed_snapshots: list[dict], *, measured_source_file: str,

@@ -10,7 +10,7 @@ import json
 import re
 from urllib.parse import urlsplit, urlunsplit
 
-JOB_KINDS = frozenset({"intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review", "verify_evidence", "import_original", "capture_ci_facts", "capture_scm_source", "collect_ci_originals", "assess_measured"})
+JOB_KINDS = frozenset({"intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review", "verify_evidence", "import_original", "capture_ci_facts", "capture_scm_source", "collect_ci_originals", "assess_measured", "assess_consolidated"})
 MUTATING_KINDS = frozenset({"apply_proposal"})
 TERMINAL_STATES = frozenset({"succeeded", "failed", "cancelled", "outcome_unknown"})
 # JSON includes base64 transport encoding of the bounded 16 MiB binary input.

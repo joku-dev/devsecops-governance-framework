@@ -27,9 +27,10 @@ export type RuntimeJob = {
   result: Record<string, unknown> | null;
   error: string | null;
   cancellation_requested: boolean;
+  recovery?: { state: 'blocked' | 'held'; reason: string; checkpoint_id: string };
 };
 
-export type RuntimeJobKind = 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci' | 'assess_evidence' | 'compare_sources' | 'record_source_review' | 'verify_evidence' | 'import_original' | 'capture_ci_facts' | 'capture_scm_source' | 'collect_ci_originals' | 'assess_measured';
+export type RuntimeJobKind = 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci' | 'assess_evidence' | 'compare_sources' | 'record_source_review' | 'verify_evidence' | 'import_original' | 'capture_ci_facts' | 'capture_scm_source' | 'collect_ci_originals' | 'assess_measured' | 'assess_consolidated';
 
 export type ProposalReview = {
   version: 1;
@@ -79,12 +80,32 @@ export function validateProposalReview(input: unknown, job: RuntimeJob): Proposa
   return value as unknown as ProposalReview;
 }
 
+export function recoveryStateLabel(value: unknown): string | null {
+  if (!value) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) return 'Wiederaufnahmestatus ungeklärt';
+  const reason = (value as Record<string, unknown>).reason;
+  const labels: Record<string, string> = {
+    recovery_resume_required: 'Ausführung bis zur kontrollierten Wiederaufnahme gesperrt',
+    recovery_source_retired: 'Diese Installation wurde stillgelegt',
+    recovery_fresh_review_required: 'Erneute unabhängige Freigabe erforderlich',
+    recovery_human_decision_required: 'Neue getrennte Entscheidung erforderlich',
+    recovery_uncertain_outcome: 'Ungeklärte Wirkung; keine automatische Wiederholung',
+  };
+  return typeof reason === 'string' && Object.hasOwn(labels, reason) ? labels[reason] : 'Wiederaufnahmestatus ungeklärt';
+}
+
+export function canReviewRecoveredJob(job: RuntimeJob): boolean {
+  if (!job.recovery) return true;
+  return job.recovery.state === 'held' && job.recovery.reason === 'recovery_fresh_review_required';
+}
+
 export const runtimeJobLabels: Record<RuntimeJobKind, string> = {
   import_original: 'Originaldatei aufnehmen',
   capture_ci_facts: 'CI-Lauffakten bewahren',
   capture_scm_source: 'Repository-Original aufnehmen',
   collect_ci_originals: 'Großes CI-Artefakt aufnehmen',
   assess_measured: 'Vollständige L1-Messbewertung',
+  assess_consolidated: 'L1-Bewertung mit Staging-Belegen',
   verify_evidence: 'Scanner-Nachweis prüfen',
   compare_sources: 'Quellversionen vergleichen',
   record_source_review: 'Quellenreview dokumentieren',

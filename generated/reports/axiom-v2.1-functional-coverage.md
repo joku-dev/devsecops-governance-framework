@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 15 | 1 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **172**. Intentional changes with qualification pending: **0**.
-Referenced test definitions: **77**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **100**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -32,14 +32,14 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - **SVC-architecture** — Shared source-bound architecture gate assessment: `scripts/lib/axiom_runtime/assessments.py:assess`, `scripts/generate_architecture_governance_report.py`
 - **SVC-opa-validation** — Pinned OPA and governed repository validation: `scripts/install_validation_opa.py`, `scripts/bootstrap_validation_env.sh`, `scripts/validate_all.sh`, `scripts/lib/axiom_runtime/assessments.py:_opa_identity`
 - **SVC-ci-evidence** — Independent CI adapters, bounded acquisition and common encrypted evidence: `scripts/lib/axiom_runtime/ci.py:CIRegistry`, `scripts/lib/axiom_runtime/ci_artifacts.py:verified_members`, `scripts/lib/axiom_runtime/evidence.py:EvidenceStore`, `scripts/lib/axiom_runtime/evidence_context.py`, `scripts/lib/axiom_runtime/archive_streaming.py:verify_archive`, `scripts/lib/axiom_runtime/ci_original_jobs.py:execute`, `scripts/lib/axiom_runtime/provider_fact_jobs.py:execute`
-- **SVC-measured-typed** — Typed/measured evidence normalization into common acquisition/assessment: `scripts/lib/measured_l1.py`, `scripts/intake_measured_l1.py`, `scripts/intake_ha_container_trust.py`, `scripts/lib/axiom_runtime/evidence.py`, `scripts/lib/axiom_runtime/evidence_assurance.py:prepare_verification`, `scripts/lib/axiom_runtime/evidence_assurance.py:verify`, `scripts/lib/axiom_runtime/evidence_assurance_jobs.py:execute`, `scripts/lib/axiom_runtime/measured_assurance.py:prepare_measured`, `scripts/lib/axiom_runtime/measured_assurance.py:assess_measured`, `scripts/lib/axiom_runtime/measured_jobs.py:execute`
+- **SVC-measured-typed** — Typed/measured evidence normalization into common acquisition/assessment: `scripts/lib/measured_l1.py`, `scripts/intake_measured_l1.py`, `scripts/intake_ha_container_trust.py`, `scripts/lib/axiom_runtime/evidence.py`, `scripts/lib/axiom_runtime/evidence_assurance.py:prepare_verification`, `scripts/lib/axiom_runtime/evidence_assurance.py:verify`, `scripts/lib/axiom_runtime/evidence_assurance_jobs.py:execute`, `scripts/lib/axiom_runtime/measured_assurance.py:prepare_measured`, `scripts/lib/axiom_runtime/measured_assurance.py:assess_measured`, `scripts/lib/axiom_runtime/measured_jobs.py:execute`, `scripts/lib/axiom_runtime/consolidated_assurance.py:prepare_consolidation`, `scripts/lib/axiom_runtime/consolidated_assurance.py:assess_consolidation`, `scripts/lib/axiom_runtime/consolidated_jobs.py:execute`
 - **SVC-history** — Encrypted durable runtime jobs/evidence, separate immutable receipts: `scripts/lib/axiom_runtime/jobs.py:RuntimeJobs`, `scripts/lib/axiom_runtime/evidence.py:EvidenceStore`, `scripts/lib/axiom_runtime/originals.py:OriginalStore`, `scripts/lib/axiom_runtime/original_jobs.py:execute`, `scripts/lib/axiom_runtime/original_custody.py:retain_stream`
 - **SVC-trust-replay** — Cryptographic evidence identity plus retained Trust/replay programs: `scripts/lib/axiom_runtime/crypto.py:CryptographySigner`, `scripts/lib/axiom_runtime/evidence.py:EvidenceStore`, `scripts/verify_evidence_attestation.py`, `scripts/generate_replay_triage_report.py`
 - **SVC-results** — Native assessment results plus retained scoped result intake/projection: `scripts/lib/axiom_runtime/application.py`, `scripts/intake_governance_result.py`, `scripts/generate_repository_results_index.py`, `scripts/generate_architecture_results_index.py`, `scripts/generate_typed_evidence_results_index.py`
 - **SVC-collector** — Durable job failures plus retained collector/retry/health state: `scripts/lib/axiom_runtime/jobs.py`, `scripts/lib/portable_intake/controller.py`, `scripts/portable_consumer_intake.py`, `scripts/record_collection_attempt.py`
 - **SVC-scm-publication** — SCM proposal/approval adapter and controlled candidate publication: `scripts/lib/axiom_runtime/providers.py:ProviderRegistry`, `scripts/lib/axiom_runtime/application.py:RuntimeApplication.prepare_submission`, `scripts/lib/axiom_runtime/scm_sources.py:read_source`
 - **SVC-packaging** — Immutable signed native package and baseline consumption: `scripts/lib/axiom_runtime/packaging.py:build_package`, `scripts/package_axiom_runtime.py`, `infra/ansible/runtime.yml`
-- **SVC-operations** — Application lifetime lease and quiesced signed snapshot/restore: `scripts/lib/axiom_runtime/snapshots.py`, `scripts/lib/axiom_runtime/operator_backups.py`, `scripts/axiom_runtime.py`, `infra/ansible/runtime.yml`, `scripts/lib/axiom_runtime/streaming_snapshots.py:backup_runtime`, `scripts/lib/axiom_runtime/streaming_snapshots.py:restore_runtime`, `scripts/lib/axiom_runtime/original_operator.py:discard_stage`, `scripts/lib/axiom_runtime/snapshot_closure.py:validate_closure`
+- **SVC-operations** — Application lifetime lease, signed snapshots and gated same-package source-available queue recovery: `scripts/lib/axiom_runtime/snapshots.py`, `scripts/lib/axiom_runtime/operator_backups.py`, `scripts/axiom_runtime.py`, `infra/ansible/runtime.yml`, `scripts/lib/axiom_runtime/streaming_snapshots.py:backup_runtime`, `scripts/lib/axiom_runtime/streaming_snapshots.py:restore_runtime`, `scripts/lib/axiom_runtime/original_operator.py:discard_stage`, `scripts/lib/axiom_runtime/snapshot_closure.py:validate_closure`, `scripts/lib/axiom_runtime/streaming_snapshots.py:backup_checkpoint`, `scripts/lib/axiom_runtime/streaming_snapshots.py:restore_checkpoint`, `scripts/lib/axiom_runtime/recovery.py:inventory`, `scripts/lib/axiom_runtime/recovery.py:resume`, `scripts/lib/axiom_runtime/recovery.py:discard_attempt`
 - **SVC-models-reports** — Retained model/report generation and source-bound model consumption: `model/controls/dscb-l1.yaml`, `architecture/arch-l1.yaml`, `scripts/generate_control_coverage_report.py`, `scripts/generate_document_control_matrix.py`, `scripts/generate_governance_graph.py`
 - **SVC-security** — Retained self-security/SBOM/operations analysis and native access controls: `scripts/assess_governance_repository_security.py`, `scripts/export_repository_sbom.py`, `scripts/generate_operations_report.py`, `scripts/lib/axiom_runtime/permissions.py`
 - **SVC-review** — Model-neutral revision-bound review/routing/receipt services: `scripts/lib/agent_review.py`, `scripts/lib/agent_routing.py`, `scripts/lib/agent_receipts.py`, `scripts/run_agent_reviews.py`, `.agents/review-protocol.yaml`
@@ -58,13 +58,13 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-02` | `Änderungen an Vorgaben vorbereiten` | SVC-requirements-dcr, SVC-source-reports | partial | 4/4 | GAP-requirements-dcr, GAP-source-reports |
 | `FP-03` | `Herkunft und Zusammenhänge nachweisen` | SVC-source-reports, SVC-models-reports | partial | 2/2 | GAP-source-reports, GAP-models-reports |
 | `FP-04` | `DevSecOps-Kontrollen modellieren` | SVC-models-reports, SVC-controls | partial | 2/3 | GAP-models-reports, GAP-controls |
-| `FP-05` | `DevSecOps-Kontrollen auswerten` | SVC-controls, SVC-measured-typed | partial | 9/8 | GAP-controls, GAP-measured-typed |
+| `FP-05` | `DevSecOps-Kontrollen auswerten` | SVC-controls, SVC-measured-typed | partial | 14/13 | GAP-controls, GAP-measured-typed |
 | `FP-06` | `OPA-Prüfregeln ausführen` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `FP-07` | `Architektur-Governance modellieren` | SVC-models-reports, SVC-architecture | partial | 2/2 | GAP-models-reports, GAP-architecture |
 | `FP-08` | `Architektur-Bereitschaft bewerten` | SVC-architecture | partial | 1/1 | GAP-architecture |
-| `FP-09` | `Nachweise sammeln und vereinheitlichen` | SVC-ci-evidence, SVC-measured-typed | partial | 11/10 | GAP-ci-evidence, GAP-measured-typed |
+| `FP-09` | `Nachweise sammeln und vereinheitlichen` | SVC-ci-evidence, SVC-measured-typed | partial | 16/15 | GAP-ci-evidence, GAP-measured-typed |
 | `FP-10` | `Baselines veröffentlichen und konsumieren` | SVC-packaging | partial | 1/1 | GAP-packaging |
-| `FP-11` | `Ergebnisse zentral aufnehmen` | SVC-results, SVC-measured-typed | partial | 8/7 | GAP-results, GAP-measured-typed |
+| `FP-11` | `Ergebnisse zentral aufnehmen` | SVC-results, SVC-measured-typed | partial | 13/12 | GAP-results, GAP-measured-typed |
 | `FP-12` | `Ergebnisgeschichte schützen` | SVC-history, SVC-trust-replay | partial | 6/6 | GAP-history, GAP-trust-replay |
 | `FP-13` | `Vertrauen in Nachweise bewerten` | SVC-trust-replay, SVC-ci-evidence | partial | 5/6 | GAP-trust-replay, GAP-ci-evidence |
 | `FP-14` | `Replay und Attestierungen untersuchen` | SVC-trust-replay | partial | 1/2 | GAP-trust-replay |
@@ -72,7 +72,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-16` | `Operative Änderungen über PRs veröffentlichen` | SVC-scm-publication | partial | 3/3 | GAP-scm-publication |
 | `FP-17` | `Status anzeigen und untersuchen` | SVC-viewer, SVC-results | partial | 1/1 | GAP-viewer, GAP-results |
 | `FP-18` | `Einführung und Betriebsreife bewerten` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
-| `FP-19` | `Betrieb und eigene Sicherheit überwachen` | SVC-operations, SVC-security | partial | 5/5 | GAP-operations, GAP-security |
+| `FP-19` | `Betrieb und eigene Sicherheit überwachen` | SVC-operations, SVC-security | partial | 13/10 | GAP-operations, GAP-security |
 | `FP-20` | `Reviews, Validierung und Kommunikation unterstützen` | SVC-review, SVC-opa-validation, SVC-authoring-communication | partial | 2/2 | GAP-review, GAP-opa-validation, GAP-authoring-communication |
 | `FP-21` | `Findings, Entscheidungen und Maßnahmen im Lifecycle verfolgen` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `FP-22` | `Dokumentation nach Implementierungs-Merges abgleichen` | SVC-documentation | pending | 1/0 | GAP-documentation |
@@ -156,18 +156,18 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-073` | `scripts/install_validation_opa.py` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `EP-074` | `scripts/intake_architecture_github_actions_run.py` | SVC-results | partial | 1/1 | GAP-results |
 | `EP-075` | `scripts/intake_ci_artifact_bundle.py` | SVC-results | partial | 1/1 | GAP-results |
-| `EP-076` | `scripts/intake_evidence_trust_github_actions_run.py` | SVC-measured-typed | partial | 7/6 | GAP-measured-typed |
+| `EP-076` | `scripts/intake_evidence_trust_github_actions_run.py` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
 | `EP-077` | `scripts/intake_github_actions_run.py` | SVC-results | partial | 1/1 | GAP-results |
 | `EP-078` | `scripts/intake_governance_lifecycle_action.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-079` | `scripts/intake_governance_lifecycle_observation.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-080` | `scripts/intake_governance_result.py` | SVC-results | partial | 1/1 | GAP-results |
-| `EP-081` | `scripts/intake_ha_container_trust.py` | SVC-measured-typed | partial | 7/6 | GAP-measured-typed |
+| `EP-081` | `scripts/intake_ha_container_trust.py` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
 | `EP-082` | `scripts/intake_lifecycle_pilot_action.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-083` | `scripts/intake_lifecycle_pilot_run.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
-| `EP-084` | `scripts/intake_measured_l1.py` | SVC-measured-typed | partial | 7/6 | GAP-measured-typed |
-| `EP-085` | `scripts/intake_measured_security.py` | SVC-measured-typed | partial | 7/6 | GAP-measured-typed |
+| `EP-084` | `scripts/intake_measured_l1.py` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
+| `EP-085` | `scripts/intake_measured_security.py` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
 | `EP-086` | `scripts/intake_portable_evidence.py` | SVC-ci-evidence | partial | 4/4 | GAP-ci-evidence |
-| `EP-087` | `scripts/intake_staging_deployment_evidence.py` | SVC-measured-typed | partial | 7/6 | GAP-measured-typed |
+| `EP-087` | `scripts/intake_staging_deployment_evidence.py` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
 | `EP-088` | `scripts/manage_requirement_lifecycle.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
 | `EP-089` | `scripts/observe_provider_assurance.py` | SVC-trust-replay | partial | 1/2 | GAP-trust-replay |
 | `EP-090` | `scripts/package_governance_runtime.py` | SVC-packaging | partial | 1/1 | GAP-packaging |
@@ -243,7 +243,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `CI-020` | `.github/workflows/governance-operations.yml` | SVC-security | partial | 1/1 | GAP-security |
 | `CI-021` | `.github/workflows/governance-repository-security.yml` | SVC-security | partial | 1/1 | GAP-security |
 | `CI-022` | `.github/workflows/intake-architecture-result.yml` | SVC-results | partial | 1/1 | GAP-results |
-| `CI-023` | `.github/workflows/intake-evidence-trust.yml` | SVC-measured-typed | partial | 7/6 | GAP-measured-typed |
+| `CI-023` | `.github/workflows/intake-evidence-trust.yml` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
 | `CI-024` | `.github/workflows/intake-governance-result.yml` | SVC-results | partial | 1/1 | GAP-results |
 | `CI-025` | `.github/workflows/lifecycle-pilot-update.yml` | SVC-lifecycle | partial | 1/1 | GAP-lifecycle |
 | `CI-026` | `.github/workflows/portable-capacity.yml` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
@@ -265,14 +265,14 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | --- | --- | --- | --- | --- | --- |
 | `OP-install` | `install` | SVC-packaging | partial | 1/1 | GAP-packaging |
 | `OP-repeat-install` | `repeat-install` | SVC-packaging | partial | 1/1 | GAP-packaging |
-| `OP-start-stop-restart` | `start-stop-restart` | SVC-operations | partial | 4/4 | GAP-operations |
+| `OP-start-stop-restart` | `start-stop-restart` | SVC-operations | partial | 12/9 | GAP-operations |
 | `OP-paused-shadow-collect` | `paused-shadow-collect` | SVC-collector | partial | 1/1 | GAP-collector |
 | `OP-publication-reconcile` | `publication-reconcile` | SVC-scm-publication | partial | 3/3 | GAP-scm-publication |
 | `OP-update` | `update` | SVC-operations | partial | 4/4 | GAP-operations |
 | `OP-failed-activation-recover` | `failed-activation-recover` | SVC-operations | partial | 4/4 | GAP-operations |
-| `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 4/4 | GAP-operations |
-| `OP-restore-inactive` | `restore-inactive` | SVC-operations | partial | 4/4 | GAP-operations |
-| `OP-compatible-state-cutover` | `compatible-state-cutover` | SVC-operations | partial | 4/4 | GAP-operations |
+| `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 12/9 | GAP-operations |
+| `OP-restore-inactive` | `restore-inactive` | SVC-operations | partial | 12/9 | GAP-operations |
+| `OP-compatible-state-cutover` | `compatible-state-cutover` | SVC-operations | partial | 12/9 | GAP-operations |
 | `OP-credential-isolation-rotation` | `credential-isolation-rotation` | SVC-operations | partial | 4/4 | GAP-operations |
 | `OP-rollback` | `rollback` | SVC-operations | partial | 4/4 | GAP-operations |
 | `OP-source-authoring-review` | `source-authoring-review` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
@@ -359,6 +359,29 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-839dafde3b528cd1`: `tests/axiom_runtime/test_axiom_runtime_scm_sources.py:SCMSourcesTests.test_wrong_bytes_commit_mode_and_repository_are_rejected` — execution not claimed.
 - `TEST-b715270081e08880`: `tests/axiom_runtime/test_axiom_runtime_archive_streaming.py:ArchiveStreamingTests.test_standard_zip64_eocd_uses_physical_locator_not_private_cpython_location` — execution not claimed.
 - `TEST-116ab8f8d03197dc`: `services/control-center-api/tests/test_original_streaming_api.py:OriginalStreamingAPITests.test_process_exit_before_finish_is_discoverable_and_explicitly_audited_via_cli` — execution not claimed.
+- `TEST-eba8b98a771d7931`: `tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py:ConsolidatedJobsTests.test_native_full105_parent_actual14_original_capture_and16_plus16_preserve_parent` — execution not claimed.
+- `TEST-301130d81b40b791`: `tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py:ConsolidatedJobsTests.test_native_ci_archive_producer_is_distinct_from_the_measured_subject_run` — execution not claimed.
+- `TEST-f22e08e4b4b6a26f`: `tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py:ConsolidatedJobsTests.test_signed_snapshot_fresh_restore_retains_the_complete27_job_join` — execution not claimed.
+- `TEST-fb966b9683aeac87`: `services/control-center-api/tests/test_consolidated_pipeline_api.py:ConsolidatedPipelineAPITests.test_signed_http_full105_parent_actual14_scm_originals_consolidated_and_fresh_signed_restore` — execution not claimed.
+- `TEST-6aa90f3ac5effee3`: `tests/axiom_runtime/test_axiom_runtime_consolidated_assurance.py:ConsolidatedAssuranceTests.test_hash_bound_compose_types_and_known_elevation_cannot_claim_static_pass` — execution not claimed.
+- `TEST-0dd06a86ba973a94`: `tests/axiom_runtime/test_axiom_runtime_consolidated_assurance.py:ConsolidatedAssuranceTests.test_checksum_consistent_wrong_attempt_target_same_kind_id_counts_or_boundary_fails` — execution not claimed.
+- `TEST-aa7c73139269aa24`: `tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py:ConsolidatedJobsTests.test_ci_stage_archive_physical_closure_and_chunk_abort_precede_child_publication` — execution not claimed.
+- `TEST-9a6f7682c1f372c0`: `tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py:ConsolidatedJobsTests.test_prepare_metadata_only_and_worker_parent_chunk_cancellation_or_lease_loss` — execution not claimed.
+- `TEST-09520b61e0ed6143`: `services/control-center-api/tests/test_consolidated_pipeline_api.py:ConsolidatedPipelineAPITests.test_signed_http_rejects_caller_authority_and_reader_then_worker_rejects_budget_drift` — execution not claimed.
+- `TEST-589f1c1ec3d3c179`: `tests/axiom_runtime/test_axiom_runtime_recovery.py:QueueRecoveryTests.test_actual_queue_roundtrip_boot_gate_resume_and_real_handler` — execution not claimed.
+- `TEST-a52d0b7578776c1d`: `tests/axiom_runtime/test_axiom_runtime_recovery.py:QueueRecoveryTests.test_large_finished_input_checkpoint_resume_actual_worker_capacity` — execution not claimed.
+- `TEST-ed058e4caeb5faab`: `services/control-center-api/tests/test_recovery_pipeline_api.py:RecoveryPipelineAPITests.test_actual_cli_inventory_resume_and_worker_with_private_source_configuration` — execution not claimed.
+- `TEST-3fd5fa88063aa779`: `tests/axiom_runtime/test_axiom_runtime_recovery.py:QueueRecoveryTests.test_terminal_marker_and_untrusted_sql_classifiers_never_allow_legacy_fallback` — execution not claimed.
+- `TEST-79786ffcf03c61bd`: `tests/axiom_runtime/test_axiom_runtime_recovery.py:QueueRecoveryTests.test_source_change_after_checkpoint_blocks_resume_without_retirement` — execution not claimed.
+- `TEST-7a47d0aa79e271fb`: `tests/axiom_runtime/test_axiom_runtime_recovery.py:QueueRecoveryTests.test_old_approval_is_really_revoked_then_new_independent_review_claims_once` — execution not claimed.
+- `TEST-62d7a17961370a06`: `services/control-center-api/tests/test_recovery_pipeline_api.py:RecoveryPipelineAPITests.test_signed_restore_http_preserves_gate_and_requires_fresh_independent_exact_plan` — execution not claimed.
+- `TEST-b0c8bf591396e563`: `services/control-center-api/tests/test_recovery_pipeline_api.py:RecoveryPipelineAPITests.test_actual_cli_discard_is_bound_to_current_inventory_and_exact_input_actor` — execution not claimed.
+- `TEST-855f9c1f8f81db6f`: `services/control-center-api/tests/test_recovery_pipeline_api.py:RecoveryPipelineAPITests.test_actual_queue_backup_restore_cli_requires_source_context_then_resumes_real_worker` — execution not claimed.
+- `TEST-1e6656066b1a43a4`: `tests/axiom_runtime/test_axiom_runtime_consolidated_postgresql.py:ConsolidatedPostgreSQLTests.test_full105_staging16_assurance_signed_fresh_postgresql_restore` — execution not claimed.
+- `TEST-fdbe83f00e78b1f7`: `tests/axiom_runtime/test_axiom_runtime_jobs.py:PostgreSQLRuntimeJobsTests.test_transactional_backend_and_fenced_parallel_claims` — execution not claimed.
+- `TEST-80613b890f619539`: `tests/axiom_runtime/test_axiom_runtime_recovery.py:PostgreSQLQueueRecoveryTests.test_global_closure_keeps_one_statement_snapshot_across_legitimate_cancel` — execution not claimed.
+- `TEST-6972cc9cb4e567f0`: `tests/axiom_runtime/test_axiom_runtime_recovery.py:PostgreSQLQueueRecoveryTests.test_read_ports_keep_job_events_and_approval_in_one_snapshot` — execution not claimed.
+- `TEST-0e08e2825ba6b71a`: `tests/axiom_runtime/test_axiom_runtime_recovery.py:PostgreSQLQueueRecoveryTests.test_gated_heartbeat_takes_anchor_before_own_job_and_real_cancel_does_not_deadlock` — execution not claimed.
 
 ## Open mapping questions
 
@@ -368,14 +391,14 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - **GAP-architecture**: All4 existing gates/remediations/advice run; individual architecture requirements remain not_individually_assessed. Do not equate aggregate gate coverage with full architecture compliance.
 - **GAP-opa-validation**: Pinned validation and native assessment use trusted source. Separate historical validation/publication packages are donor evidence only; current installed validation and all required target profiles still need scope-bound proof.
 - **GAP-ci-evidence**: Native bounded byte/streaming archive acquisition and separate actual CI run facts feed receipt-bound scanner and full measured/container services. Checkout/producer attestation, GitHub artifact job/attempt identity and real target qualification remain separate unmet proof dimensions.
-- **GAP-measured-typed**: Native selected94/full105-role measured processing, actual five-image verification and both16-row technical/assurance results are connected through original/capture/source receipts. Source/model/role/budget binding and conservative mixed-evidence confidence are implemented. Additional typed profiles, producer/scanner attestation, replay, accepted publication and complete real-context acceptance remain open.
+- **GAP-measured-typed**: Native selected94/full105-role measured processing and a separate13-staging/one-compose original join preserve16 technical plus16 assurance rows. Parent, capture, physical archive, source/model/role/budget binding and conservative confidence are connected. Additional typed profiles, producer/scanner attestation, replay, accepted publication and actual current-target context acceptance remain open.
 - **GAP-history**: Native encrypted jobs, original objects and separate immutable receipts are connected, including bounded acquisition-slot replay and explicit upload reconciliation. Historical accepted ledgers, prefix/replay authority and candidate-to-official state transitions remain separately governed systems.
 - **GAP-trust-replay**: Local content/signature checks do not replace full existing Trust/assurance, freshness, attestation, physical-job alias/replay and accepted result history. Join those contracts explicitly.
 - **GAP-results**: Private job results are available; complete official/candidate result index, mainline/branch/PR/manual latest-state eligibility and viewer integration require governed intake, not manual JSON mutation.
 - **GAP-collector**: Generic job durability/cancellation is connected. Discovery cadence, typed collection attempts, quarantine/retry/cache/health and immutable publication-batch semantics need the existing collector contract connected to native state.
 - **GAP-scm-publication**: Draft candidate changes and independent approval/reconciliation are connected for built-in providers; official accepted-result publication, exact scoped grants, lost-effect recovery and real enterprise targets remain separate.
 - **GAP-packaging**: Native package integrity/current baseline consumption exist. Existing baseline release/version approvals, full installed feature set and each selected OS/provider/IdP operating profile need their own evidence.
-- **GAP-operations**: Fresh-target byte/streaming backup/restore, raw schema admission, lifetime/claim fencing and scoped audited unfinished-input reconciliation are implemented and tested. Terminal-only snapshots do not recover queued work; incomplete unowned legacy reservations, all update/migration/cutover/multihost effects and real deployed operating acceptance remain separate Goal work.
+- **GAP-operations**: Fresh-target byte/streaming terminal snapshots and explicit gated queue checkpoints preserve pending work/inputs with exact inventory reconciliation, source retirement and fresh independent approval. Queue recovery currently requires the same package and available exclusively fenced source. Complete source-host-loss, cross-version update/migration/cutover, multihost effects, unowned legacy reservations and deployed operating acceptance remain separate Goal work.
 - **GAP-models-reports**: Versioned models are consumed; editing/derivation approval, complete traceability/render/report/export orchestration and exact required consumer data contracts remain separate. Existing generators should be reused.
 - **GAP-security**: Security/SBOM/operations sources and CI are retained; complete native operating assessment, scoped publication and actual post-install security results require current-source integration/evidence.
 - **GAP-review**: The coordinator uses current neutral review/receipt services; actual agent execution and human acceptance are separate. Existing source/operator CLI routes may satisfy effects without another runtime copy.

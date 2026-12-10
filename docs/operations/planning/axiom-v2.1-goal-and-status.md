@@ -3,9 +3,86 @@
 Stand: 10. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv, in Entwicklung; Gesamtziel und Betriebsabnahme offen**.
 
-## Aktueller Integrationsschritt am 10. Dezember
+## Integrationsstand: Consolidated L1, Staging und Queue-Recovery
 
-Die bisher letzte signierte, gepushte Lieferung ist `2275c633`. Dafür sind im
+Alle aktuellen Produkt- und Featurearbeiten werden auf `feat/axiom-v2.1` als
+AXIOM V2.1 zusammengeführt. Der Vorgänger dieses Integrationsschritts ist der
+signierte und gepushte Commit `2b0954ed`. Branch-, Review- und Liefernachweise
+werden im gemeinsamen [Draft-PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+versionsgebunden geführt. Das vollständige Goal bleibt offen.
+
+Der neue native Auftrag `assess_consolidated` verbindet einen abgeschlossenen
+Messjob mit 13 Staging-Originalen und einem Compose-Original. Er erhält den
+Messparent unverändert und erzeugt getrennte 16 technische Bewertungen und
+16 Assurancezeilen. [GCR-2026-202](../../governance/change-requests/GCR-2026-202-v2.1-consolidated-staging-assurance.md)
+beschreibt Herkunft, Bindungen und Autoritätsgrenzen. Die tatsächliche historische
+Rohdatenkalibrierung, synthetische Providerprüfungen und eine aktuelle reale
+Consumerabnahme bleiben unterschiedliche Nachweise. Eine Genehmigungsdatei oder
+Transportquittung belegt für sich keine menschliche Entscheidung.
+
+`queue-v1` erhält wartende Jobs, Ereignisse und unveröffentlichte Originale in
+einem signierten verschlüsselten Checkpoint. Ein frischer Restore bleibt bis zur
+inventargebundenen Wiederaufnahme gesperrt. Die verfügbare, exklusiv gesperrte
+Quelle wird vor der Zielzulassung stillgelegt; alte Änderungsfreigaben werden
+widerrufen. Neue unabhängige Prüfungen, gehaltene Quellenentscheidungen und
+unbekannte Ergebnisse behalten ihre eigenen Regeln.
+[GCR-2026-203](../../governance/change-requests/GCR-2026-203-v2.1-controlled-queued-work-recovery.md)
+führt diesen ersten Pfad mit demselben Paket und verfügbarer Quelle ab.
+Quellhostverlust, versionsübergreifende Migration und die vollständige
+Betriebsabnahme werden daraus nicht abgeleitet. Bestehende terminal-only Profile
+bleiben getrennt.
+
+Die abschließenden Quellprüfungen dieses Schritts bestehen:
+
+| Prüfung | Tatsächlicher Umfang |
+| --- | --- |
+| Gepinnte Repositoryvalidierung | 1.182 Tests, sechs bestehende Skips |
+| Native Runtime | 495 Tests einschließlich der konfigurierten PostgreSQL-Fälle; ein Linux-ACL-Skip auf Mac |
+| Control-Center-API | 128 Tests, keine Skips |
+| Frontend | 27 Tests, Build und beide DOM-Integrationen |
+| PostgreSQL-Consolidated-Kette | 105 Mess- und 14 Staging-/Compose-Originale, 16+16 Ergebnisse, signierter Fresh-Restore mit unveränderten 27 Jobs und Ereignissen |
+| Neuer 2-GiB-Queue-Rundlauf | SQLite, signierter Checkpoint, Fresh-Restore, Resume, tatsächlicher Worker und vollständiger Größen-/SHA512-Abgleich; rund 64 MiB maximale Prozess-RSS |
+| Berichtsgeneratoren | Acht tatsächlich ausgeführt; reine Metadatenänderungen semantisch geprüft und getrennt erhalten |
+
+Die vollständigen API- und Runtime-Läufe hielten jeweils 2.055 erfasste Paket- und
+Testdateien unverändert. Der Statusnachtrag wurde anschließend ergänzt;
+ausführbare Quellen, Modelle, Schemas und Tests blieben dabei unverändert.
+Frühere fehlgeschlagene Läufe und ihre konkreten Korrekturen bleiben erhalten.
+Der unabhängige Anschlussreview hat die Befunde 015–022 nachgeprüft und behoben;
+der endgültige revisionsgebundene Review und die neue installierte
+Paketqualifikation gehören noch zur Lieferung.
+
+Der Funktionsnachweis enthält 100 konkrete Testdefinitionen für alle 210
+Inventargegenstände. Er beschreibt Zuordnungen und offene Grenzen und behauptet
+keine der ausstehenden Produktabnahmen. Die nächsten fachlichen Anschlüsse
+betreffen vollständige native Berichtszustellung und kontrollierte
+Candidate-Publikation, unabhängige Attestation-/Producer-/Replaybelege sowie den
+versionierten Anschluss an den fachlichen Finding-Lifecycle. Vorhandene geeignete
+Operator- und CI-Wege benötigen keine bloße Runtimekopie.
+
+Die Nutzer-VM ist wieder erreichbar. Eine eigene private Python-3.12.3-Umgebung
+mit hashgebundenen Runtime-Abhängigkeiten ist vorbereitet; das neue signierte
+Paket wird anschließend auf Mac und dieser Linux-VM geprüft. Vorhandene
+persönliche Dienste und Daten bleiben erhalten. Diese Vorbereitung ist noch
+kein bestandener aktueller VM-Paketlauf.
+
+Beim letzten tatsächlichen Git-/API-Abgleich stand der Remote-Branch auf
+`2b0954ed`, der PR-Ref und die PR-Metadaten dagegen noch auf `c1a59dec`.
+Neuere gehostete CI-Erfolge werden daraus nicht behauptet. Die ungeklärte
+Synchronisationsabweichung bleibt bis zur erneuten Lieferung sichtbar. Der ältere
+Lifecycle-Guard meldete HTTP401; die Frage zur Wiederherstellung des vorhandenen
+CI-Zugangs ist offen. Es erfolgt kein Bypass.
+
+Der vorherige VM-Lauf `48555147987` für `c1a59dec` bestand beide Jobs mit
+Installation, Update, Fehleraktivierung und Rollback. Die acht nativen Jobs
+desselben Stands enthalten sieben Erfolge und die bekannte Artefakt-Fixture-Race;
+beide Governance-CIs waren erfolgreich. Diese Belege werden keinem neueren
+Quellstand oder Queueprofil zugerechnet. Historische Quellen, Nutzerarbeit,
+geschützte Pilotdateien und veröffentlichte Baselines bleiben erhalten.
+
+## Vorangegangener Streaming-Integrationsschritt am 10. Dezember
+
+Die damalige signierte, gepushte Lieferung war `2275c633`. Dafür sind im
 nativen Lauf `48527029345` alle acht Jobs und im separaten VM-Lauf `48527029354`
 beide Jobs bestanden. Diese VM-Belege gehören zu dieser Revision; die neue
 nachfolgende Änderung benötigt ihre eigenen Paket-/CI-Belege. PR #450 bleibt

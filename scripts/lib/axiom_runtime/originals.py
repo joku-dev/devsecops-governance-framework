@@ -119,7 +119,7 @@ class VerifiedOriginal:
 
 class OriginalStore:
     def __init__(self, root, key, *, quota_bytes, deployment_id, key_id, max_original_bytes=MAX_ORIGINAL_BYTES,
-                 signer=None, create=True, writable=None):
+                 signer=None, create=True, writable=None, admission_check=None):
         if type(key) is not bytes or len(key)!=32: _fail('aes256_key_required', 400)
         if (type(max_original_bytes) is not int or not 1<=max_original_bytes<=MAX_ORIGINAL_BYTES
                 or type(quota_bytes) is not int or quota_bytes<1):
@@ -129,6 +129,8 @@ class OriginalStore:
         self.root=Path(root); self.key=key; self.quota_bytes=quota_bytes
         if type(create) is not bool or writable is not None and type(writable) is not bool:_fail('mode_invalid',400)
         self.max_original_bytes=max_original_bytes; self.signer=signer; self.writable=create if writable is None else writable
+        if admission_check is not None and not callable(admission_check):_fail('admission_callback_invalid',400)
+        self.admission_check=admission_check
         self.root_fd=None
         if not self.root.is_absolute() or self.root.is_symlink(): _fail('private_root_required')
         if create: self.root.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -294,6 +296,7 @@ class OriginalStore:
                 or expected_size is not None and (type(expected_size) is not int or not 0<=expected_size<=maximum_bytes)):
             _fail('import_contract_invalid',400)
         check();self.assert_current()
+        if self.admission_check is not None:self.admission_check()
         return OriginalImport(self,repository_id,maximum_bytes,attempt_id,actor,idempotency_key,check,publish_guard,expected_size)
 
     def get_receipt(self,repository_id,evidence_id):
@@ -645,6 +648,89 @@ class OriginalStore:
                     os.fsync(objects)
                 finally:os.close(objects)
             self._cleanup_stage(repository_id,staged_id,expectedfacts)
+
+    def checkpoint_inventory(self, repository_ids, *, verify_bodies=True, check=lambda:None):
+        """Preserve authenticated pending ownership; partial bytes are not originals."""
+        self.assert_current();check();directory=self._directory(self.root_fd,'staging')
+        objects=self._directory(self.root_fd,'objects')
+        entries=[];owned=set();pending_objects=set()
+        try:
+            names=set(_names(directory))
+            for name in sorted(names):
+                if not name.endswith('.reserve'):continue
+                check();value=self._reservation(directory,name);identifier=name[:-8]
+                if value.get('profile')!=RESERVATION_PROFILE:_fail('checkpoint_legacy_reservation_requires_reconciliation')
+                if value['repository_id'] not in repository_ids:_fail('checkpoint_repository_mismatch')
+                staged_id=value['staged_id'];prefixes={identifier}
+                if staged_id is not None:prefixes.add(staged_id)
+                files={entry for entry in names if any(entry==prefix+suffix for prefix in prefixes for suffix in ('.reserve','.data','.stage','.publication'))
+                    or any(entry.startswith('.'+prefix+'.') and entry.endswith('.tmp') for prefix in prefixes)}
+                if owned&files:_fail('checkpoint_attempt_ambiguous')
+                owned.update(files);facts=None;finished=False;needs_reconciliation=False;published=False
+                staged=None
+                if staged_id is not None and staged_id+'.stage' in names:
+                    try:staged=self._load_stage(value['repository_id'],staged_id,'.stage')
+                    except RuntimeFault as error:
+                        if error.code not in ('original_stage_invalid','original_stage_integrity_invalid'):raise
+                        needs_reconciliation=True
+                    if staged is not None:
+                        if (staged['id']!=staged_id or staged['object_id']!=identifier or staged['repository_id']!=value['repository_id']
+                                or any(staged[key]!=value[key] for key in ('actor','idempotency_key','attempt_id'))):_fail('checkpoint_stage_binding_mismatch')
+                        facts=self._stage_facts(staged);finished=True
+                object_name=identifier+'.blob'
+                try:object_info=os.stat(object_name,dir_fd=objects,follow_symlinks=False);_private(object_info)
+                except FileNotFoundError:object_info=None
+                try:data_info=os.stat(identifier+'.data',dir_fd=directory,follow_symlinks=False);_private(data_info)
+                except FileNotFoundError:data_info=None
+                if data_info is not None and data_info.st_size>value['bytes']:_fail('checkpoint_partial_size_invalid')
+                if data_info is not None and object_info is not None:_fail('checkpoint_object_ambiguous')
+                publication=None
+                if staged_id is not None and staged_id+'.publication' in names:
+                    try:publication=self._load_stage(value['repository_id'],staged_id,'.publication')
+                    except RuntimeFault as error:
+                        if error.code not in ('original_stage_invalid','original_stage_integrity_invalid'):raise
+                        needs_reconciliation=True
+                    if publication is not None:
+                        if (staged is None or publication['stage_facts']!=facts or publication['object_id']!=identifier
+                                or publication['id']!=staged_id or publication['repository_id']!=value['repository_id']
+                                or any(publication[k]!=staged[k] for k in ('size_bytes','content_digest','sha256','nonce','tag'))):_fail('checkpoint_publication_binding_mismatch')
+                if object_info is not None:
+                    if publication is None or not finished:_fail('checkpoint_unbound_object')
+                    pending_objects.add(object_name)
+                if finished:
+                    if data_info is None and object_info is None:_fail('object_missing')
+                    if verify_bodies:self._decrypt({**staged,'verification':{}},None,check,location='objects' if object_info else 'staging',
+                        name=object_name if object_info else identifier+'.data')
+                    try:
+                        receipt=self.get_receipt(value['repository_id'],staged_id)
+                        if receipt['stage_facts']!=facts:_fail('checkpoint_receipt_binding_mismatch')
+                        published=True
+                    except RuntimeFault as error:
+                        if error.code!='original_not_found':raise
+                else:needs_reconciliation=True
+                file_facts=[]
+                for entry in sorted(files):
+                    info=os.stat(entry,dir_fd=directory,follow_symlinks=False);_private(info)
+                    if not entry.endswith('.data'):
+                        if info.st_size>MAX_RECEIPT_BYTES+MAX_RESERVATION_BYTES:_fail('checkpoint_record_limit')
+                        raw=self._read(directory,entry,MAX_RECEIPT_BYTES+MAX_RESERVATION_BYTES)
+                        checksum=hashlib.sha512(raw).hexdigest()
+                    else:checksum=None
+                    if entry.endswith('.tmp'):needs_reconciliation=True
+                    file_facts.append({'name':entry,'size_bytes':info.st_size,'record_sha512':checksum})
+                entries.append({'repository_id':value['repository_id'],'actor':value['actor'],'idempotency_key':value['idempotency_key'],
+                    'attempt_id':value['attempt_id'],'object_id':identifier,'staged_id':staged_id,
+                    'reservation_digest':hashlib.sha512(canonical_bytes(value)).hexdigest(),'reserved_bytes':value['bytes'],
+                    'finished':finished,'published':published,'needs_reconciliation':needs_reconciliation,'staged_facts':facts,'files':file_facts})
+                if len(entries)>MAX_RECOVERY_RESULTS:_fail('checkpoint_attempt_limit',413)
+            if names!=owned:_fail('checkpoint_unowned_staging_entry')
+            check()
+            return {'profile':'axiom-original-pending-state-v1','entries':entries,'files':sorted(owned),
+                'pending_objects':sorted(pending_objects),'charged_bytes':self._usage(),'quota_bytes':self.quota_bytes}
+        except RuntimeFault:raise
+        except (KeyError,TypeError,ValueError):_fail('checkpoint_pending_integrity_invalid')
+        finally:os.close(objects);os.close(directory)
+
 
     def assert_quiescent(self):
         self.assert_current();fd=self._directory(self.root_fd,'staging')

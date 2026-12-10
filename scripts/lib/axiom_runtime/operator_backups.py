@@ -86,6 +86,35 @@ def operate(config, args):
     key = _read_private(args.backup_key_file, 32, exact=32)
     verifier = CryptographySigner(load_trust_registry(args.backup_trust_registry))
     selected_profile = getattr(args, 'snapshot_profile', 'legacy-v2')
+    if selected_profile == 'queue-v1':
+        from . import streaming_snapshots as streaming
+        from .snapshot_closure import validate_closure
+        if args.action == 'backup-runtime':
+            result = streaming.backup_checkpoint(config, args.snapshot_file,
+                deployment_id=args.deployment_id, runtime_revision=args.runtime_revision,
+                snapshot_id=args.snapshot_id, encryption_key=key, signer=verifier,
+                key_id=args.backup_signing_key_id, private_key_path=args.backup_signing_key,
+                validate_closure=validate_closure)
+            return {'operation': 'backup', 'status': 'completed', 'snapshot_id': args.snapshot_id,
+                'snapshot': result, 'scope': 'same_package_single_host_source_available_queue_checkpoint',
+                'keys_included': False, 'configuration_included': False}
+        from .bootstrap import load_config
+        source_path = getattr(args, 'source_config', None)
+        if not source_path or not Path(source_path).is_absolute():
+            raise BackupError('backup_operator_private_source_config_required')
+        source = load_config(source_path)
+        expected = streaming.checkpoint_context(source, deployment_id=args.deployment_id,
+            runtime_revision=args.runtime_revision, snapshot_id=args.snapshot_id,
+            signing_key_id=args.backup_signing_key_id)
+        result = streaming.restore_checkpoint(config, args.snapshot_file, expected_context=expected,
+            encryption_key=key, verifier=verifier, validate_closure=validate_closure)
+        return {'operation': 'restore_to_fresh_gated_destination', 'status': 'completed',
+            'snapshot_id': args.snapshot_id, 'restored': result,
+            'scope': 'same_package_single_host_source_available_queue_checkpoint',
+            'keys_included': False, 'configuration_included': False}
+    if args.action == 'backup-runtime':
+        from .recovery import require_terminal_snapshot
+        require_terminal_snapshot(config)
     if selected_profile == 'stream-v1':
         from . import streaming_snapshots as streaming
         from .snapshot_closure import validate_closure

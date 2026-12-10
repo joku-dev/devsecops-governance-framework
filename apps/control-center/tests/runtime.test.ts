@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { jobStateLabel, repositoryIdentity, runtimeJobLabels, validateProposalReview } from '../src/runtime-types.ts';
+import { canReviewRecoveredJob, recoveryStateLabel, jobStateLabel, repositoryIdentity, runtimeJobLabels, validateProposalReview } from '../src/runtime-types.ts';
 import type { RuntimeJob } from '../src/runtime-types.ts';
 import { RuntimeApiError, runtimeApi } from '../src/runtime-api.ts';
 
@@ -14,7 +14,7 @@ test('uncertain outcomes and cancellation requests never imply success', () => {
   assert.match(jobStateLabel('outcome_unknown'), /ungewiss/);
   assert.match(jobStateLabel('cancellation_requested'), /angefordert/);
   assert.match(jobStateLabel('cancelled'), /bestätigt/);
-  assert.equal(Object.keys(runtimeJobLabels).length, 17);
+  assert.equal(Object.keys(runtimeJobLabels).length, 18);
   assert.equal(runtimeJobLabels.inspect_ci, 'CI-Lauf prüfen');
 });
 
@@ -195,4 +195,20 @@ test('original upload sends the browser File directly with scoped recovery and C
     assert.deepEqual(JSON.parse(String(calls[1].init.body)), { idempotency_key: 'original-key' });
     assert.equal(new Headers(calls[1].init.headers).get('X-AXIOM-CSRF'), 'csrf-original');
   } finally { globalThis.fetch = oldFetch; }
+});
+
+
+test('recovery holds preserve fresh-review availability without exposing unknown metadata', () => {
+  const job = { kind: 'apply_proposal', state: 'awaiting_approval' } as RuntimeJob;
+  assert.equal(canReviewRecoveredJob(job), true);
+  for (const reason of ['recovery_resume_required', 'recovery_source_retired', 'recovery_human_decision_required', 'recovery_uncertain_outcome', 'private-untrusted-detail']) {
+    const held = { ...job, recovery: { state: 'blocked' as const, reason, checkpoint_id: 'test-checkpoint' } };
+    assert.equal(canReviewRecoveredJob(held), false);
+    assert.ok(recoveryStateLabel(held.recovery));
+    assert.equal(recoveryStateLabel(held.recovery)?.includes('private-untrusted-detail'), false);
+  }
+  const fresh = { ...job, recovery: { state: 'held' as const, reason: 'recovery_fresh_review_required', checkpoint_id: 'test-checkpoint' } };
+  assert.equal(canReviewRecoveredJob(fresh), true);
+  assert.equal(recoveryStateLabel(fresh.recovery), 'Erneute unabhängige Freigabe erforderlich');
+  assert.equal(recoveryStateLabel(undefined), null);
 });

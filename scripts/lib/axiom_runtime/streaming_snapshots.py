@@ -27,6 +27,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+from . import recovery
 from .backups import BackupError
 from .crypto import canonical_bytes
 from .contracts import repository_identity
@@ -39,6 +40,9 @@ from .evidence import EvidenceStore
 PROFILE='axiom-runtime-snapshot-stream-v1'
 MAGIC=b'AXSS1\x00\r\n'
 SIGNING_CONTEXT={'purpose':'axiom-streaming-snapshot-manifest','profile':PROFILE}
+QUEUE_MAGIC=b'AXQC1\x00\r\n'
+QUEUE_SIGNING_CONTEXT={'purpose':'axiom-queue-checkpoint-manifest','profile':recovery.PROFILE}
+_PENDING=re.compile(r'originals/staging/(?:[a-f0-9]{32}\.(?:data|reserve|stage|publication)|\.[a-f0-9]{32}\.(?:stage|publication|reserve)\.[a-f0-9]{32}\.tmp)')
 MAX_HEADER_BYTES=256*1024
 MAX_PAYLOAD_BYTES=64*1024**3-32
 _EVIDENCE=re.compile(r'evidence/(?:blobs/[a-f0-9]{128}\.blob|receipts/[a-f0-9]{128}/[a-f0-9]{32}\.receipt)')
@@ -94,17 +98,50 @@ def snapshot_context(config,*,deployment_id,runtime_revision,snapshot_id,signing
             'original_deployment_id':original['deployment_id'],'original_key_id':original['key_id']}
 
 
+def _checkpoint_target_context(config, *, deployment_id, runtime_revision, snapshot_id, signing_key_id, source_identity, state_digest):
+    value=snapshot_context(config,deployment_id=deployment_id,runtime_revision=runtime_revision,
+        snapshot_id=snapshot_id,signing_key_id=signing_key_id)
+    value.update(profile=recovery.PROFILE,job_policy='preserve_pending_gated',
+        package_binding=recovery.package_binding(),source_binding=source_identity,source_state_digest=state_digest,original_options=_original_options(config))
+    return value
+
+
+def checkpoint_context(config, *, deployment_id, runtime_revision, snapshot_id, signing_key_id):
+    root=Path(config['state_root'])
+    if not root.is_dir() or root.is_symlink():_error('source_root_required')
+    with legacy.RuntimeLease(root,exclusive=True,database=config['database']) as lease:
+        identity=recovery.source_binding(config,lease)
+        state_digest=source_state_digest(config,lease)
+        return _checkpoint_target_context(config,deployment_id=deployment_id,runtime_revision=runtime_revision,
+            snapshot_id=snapshot_id,signing_key_id=signing_key_id,source_identity=identity,state_digest=state_digest)
+
+
+def source_state_digest(config, lease):
+    class DigestWriter:
+        def __init__(self):self.hash=hashlib.sha512();self.size=0
+        def write(self,raw):
+            self.size+=len(raw)
+            if self.size>_limits(config)['max_bytes']:_error('byte_limit')
+            self.hash.update(raw)
+        def frame(self,header):
+            raw=_encoded(header);self.write(struct.pack('>I',len(raw)));self.write(raw)
+    writer=DigestWriter()
+    _capture_payload(config,lease,writer,_limits(config),None,lease.assert_current,True)
+    return writer.hash.hexdigest()
+
+
+
 def _cipher_key(key,header):
     if type(key) is not bytes or len(key)!=32:_error('aes256_key_required')
     return HKDF(algorithm=hashes.SHA512(),length=32,salt=bytes.fromhex(header['stream_id']),
-        info=canonical_bytes([PROFILE,'snapshot.payload',header['context']])).derive(key)
+        info=canonical_bytes([header['profile'],'snapshot.payload',header['context']])).derive(key)
 
 
 def _aad(header):
     return canonical_bytes({key:header[key] for key in ('profile','context','stream_id','encryption','nonce')})
 
 
-def _rows(connection,table,limits,driver):
+def _rows(connection,table,limits,driver,queue=False):
     columns=legacy.TABLES[table]
     query='SELECT '+','.join(columns)+' FROM '+table+' ORDER BY '+','.join(columns[:2] if table=='axiom_runtime_events' else columns[:1])
     cursor=connection.cursor(name='snapshot_'+uuid.uuid4().hex) if driver=='postgresql' else connection.cursor()
@@ -115,14 +152,14 @@ def _rows(connection,table,limits,driver):
             if row is None:break
             count+=1
             if count>limits['max_rows_per_table']:_error('row_limit')
-            if table=='axiom_runtime_jobs' and row[columns.index('state')] not in legacy.TERMINAL:_error('active_jobs_present')
+            if not queue and table=='axiom_runtime_jobs' and row[columns.index('state')] not in legacy.TERMINAL:_error('active_jobs_present')
             raw=_encoded(list(row))
             if len(raw)>limits['max_row_bytes']:_error('row_byte_limit')
             yield raw
     finally:cursor.close()
 
 
-def _files(root_fd,limits):
+def _files(root_fd,limits,queue=False):
     count=0
     def walk(fd,prefix):
         nonlocal count
@@ -140,12 +177,12 @@ def _files(root_fd,limits):
                 if not allowed:_error('directory_invalid')
                 child=os.open(name,OriginalStore._dirflags(),dir_fd=fd)
                 try:
-                    if relative=='originals/staging' and os.listdir(child):_error('unfinished_imports_present')
+                    if not queue and relative=='originals/staging' and os.listdir(child):_error('unfinished_imports_present')
                     yield from walk(child,relative)
                 finally:os.close(child)
             else:
                 legacy._private(info)
-                if not (_EVIDENCE.fullmatch(relative) or _ORIGINAL.fullmatch(relative)):_error('file_path_invalid')
+                if not (_EVIDENCE.fullmatch(relative) or _ORIGINAL.fullmatch(relative) or queue and _PENDING.fullmatch(relative)):_error('file_path_invalid')
                 count+=1
                 if count>limits['max_files']:_error('file_count_limit')
                 rawfd=os.open(name,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0),dir_fd=fd)
@@ -214,7 +251,7 @@ class _ReadOnlyValidationStore(BaseStore):
     def close(self):pass
 
 
-def _validate_graph(config,folder,validate_closure=None,check=lambda:None):
+def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=False,context=None):
     key=base64.b64decode(config['evidence_key_base64'],validate=True)
     dbkey=HKDF(algorithm=hashes.SHA512(),length=32,salt=None,info=b'axiom-runtime/database/v1').derive(key)
     # Admission is read-only and precedes any runtime codec composition. Never
@@ -242,12 +279,16 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None):
                 identity=store.decode_document(row[1],table='repositories',column='identity',record_id=row[0])
                 document=store.decode_document(row[2],table='repositories',column='document',record_id=row[0])
                 if repository_identity(document)[1]!=identity:_error('repository_mismatch')
+                if not queue and recovery.anchor(document) is not None:_error('queue_checkpoint_profile_required')
             objects=set()
             for repo in expected:
                 check()
                 for receipt in records.list(repo):records.get(repo,receipt['id'])
                 for identifier in originals.receipt_ids(repo):
                     check();receipt=originals.verify_closure(repo,identifier,check=check);objects.add(receipt['object_id']+'.blob')
+            if queue:
+                pending=originals.checkpoint_inventory(expected,check=check)
+                objects.update(pending['pending_objects'])
             actual=set(os.listdir(folder/'originals'/'objects'))
             if actual!=objects:_error('orphan_original_object')
             # Even a v1 content blob without a current receipt must retain its
@@ -266,8 +307,12 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None):
                 if set(os.listdir(folder/storage/'receipts'))-allowed:_error('repository_mismatch')
             for row in raw.execute('SELECT id FROM axiom_runtime_jobs ORDER BY id'):
                 check();job=application.jobs.get(row[0]);application.jobs.events(row[0])
-                if job['state'] not in legacy.TERMINAL:_error('active_jobs_present')
+                if not queue and job['state'] not in legacy.TERMINAL:_error('active_jobs_present')
                 repo=job['repository_id'];kind=job['kind'];request=job['payload'];result=job['result']
+                if queue and kind=='import_original' and job['state'] not in legacy.TERMINAL:
+                    from .original_jobs import prepare
+                    stored=raw.execute('SELECT idempotency_key FROM axiom_runtime_jobs WHERE id=?',(job['id'],)).fetchone()
+                    prepare(application,repo,request,actor=job['actor'],idempotency_key=stored[0])
                 if kind in ('intake_source','compare_sources','record_source_review'):
                     from .source_jobs import validate_snapshot
                     validate_snapshot(application,job)
@@ -291,7 +336,7 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None):
     finally:originals.close();records.close();store.close()
 
 
-def _parse_payload(source,config,folder,limits,validate_closure,check):
+def _parse_payload(source,config,folder,limits,validate_closure,check,queue=False,context=None):
     db=folder/'runtime.sqlite3';connection=sqlite3.connect(db)
     total=0;seen=set();rows={table:0 for table in legacy.TABLES};files=0
     for folder_name in ('evidence','evidence/blobs','evidence/receipts','originals','originals/objects','originals/receipts','originals/staging'):(folder/folder_name).mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -315,7 +360,7 @@ def _parse_payload(source,config,folder,limits,validate_closure,check):
                 if type(row) is not list or len(row)!=len(columns) or any(type(v) not in (str,int,float,type(None)) for v in row):_error('row_invalid')
                 connection.execute('INSERT INTO '+table+'('+','.join(columns)+') VALUES ('+','.join('?' for _ in columns)+')',row)
             elif kind=='file':
-                if set(header)!={'kind','path','size'} or type(header['path']) is not str or not (_EVIDENCE.fullmatch(header['path']) or _ORIGINAL.fullmatch(header['path'])) or header['path'] in seen:_error('file_manifest_invalid')
+                if set(header)!={'kind','path','size'} or type(header['path']) is not str or not (_EVIDENCE.fullmatch(header['path']) or _ORIGINAL.fullmatch(header['path']) or queue and _PENDING.fullmatch(header['path'])) or header['path'] in seen:_error('file_manifest_invalid')
                 name=header['path'];seen.add(name);size=header['size'];files+=1
                 if type(size) is not int or size<0 or files>limits['max_files'] or total+size>limits['max_bytes']:_error('file_byte_limit')
                 total+=size;parts=name.split('/');rootfd=os.open(folder,OriginalStore._dirflags())
@@ -333,18 +378,19 @@ def _parse_payload(source,config,folder,limits,validate_closure,check):
         connection.commit()
         if connection.execute('PRAGMA quick_check').fetchall()!=[('ok',)] or connection.execute('PRAGMA foreign_key_check').fetchone():_error('database_integrity_failed')
     finally:connection.close()
-    db.chmod(0o600);_validate_graph(config,folder,validate_closure,check)
+    db.chmod(0o600);_validate_graph(config,folder,validate_closure,check,queue,context)
     return {'files':files,'jobs':rows['axiom_runtime_jobs']}
 
 
-def _capture_payload(config,lease,output,limits,validate_closure,check):
+def _capture_payload(config,lease,output,limits,validate_closure,check,queue=False):
     counts={table:0 for table in legacy.TABLES};count=0
     with legacy._source_database(config,lease) as (connection,_):
+        if queue and connection.execute('SELECT COUNT(*) FROM axiom_runtime_jobs').fetchone()[0]>recovery.MAX_JOBS:_error('queue_job_inventory_limit')
         for table in legacy.TABLES:
             if table=='axiom_runtime_sessions':continue
-            for raw in _rows(connection,table,limits,config['database']['driver']):
+            for raw in _rows(connection,table,limits,config['database']['driver'],queue):
                 check();output.frame({'kind':'row','table':table,'size':len(raw)});output.write(raw);counts[table]+=1
-        for name,stream,info in _files(lease.root_fd,limits):
+        for name,stream,info in _files(lease.root_fd,limits,queue):
             check();output.frame({'kind':'file','path':name,'size':info.st_size});remaining=info.st_size;digest=hashlib.sha512()
             while remaining:
                 check();chunk=stream.read(min(CHUNK_BYTES,remaining))
@@ -363,21 +409,23 @@ def _open_bundle(bundle):
     stream=os.fdopen(fd,'rb');legacy._private(os.fstat(fd));return stream
 
 
-def _header(source,expected,verifier,limit):
-    if _read_exact(source,len(MAGIC))!=MAGIC:_error('format_invalid')
+def _header(source,expected,verifier,limit,queue=False):
+    magic=QUEUE_MAGIC if queue else MAGIC
+    if _read_exact(source,len(magic))!=magic:_error('format_invalid')
     length=struct.unpack('>I',_read_exact(source,4))[0]
     if not 1<=length<=MAX_HEADER_BYTES:_error('header_limit')
     header=_json(_read_exact(source,length))
     fields={'profile','context','stream_id','encryption','nonce','tag','size','content_sha512','cipher_sha512','signature'}
-    if type(header) is not dict or set(header)!=fields or header['profile']!=PROFILE or header['encryption']!='AES-256-GCM':_error('manifest_invalid')
+    if type(header) is not dict or set(header)!=fields or header['profile']!=(recovery.PROFILE if queue else PROFILE) or header['encryption']!='AES-256-GCM':_error('manifest_invalid')
     if (type(header['size']) is not int or not 0<=header['size']<=limit
             or any(type(header[k]) is not str or not re.fullmatch('[a-f0-9]{'+str(n)+'}',header[k]) for k,n in [('stream_id',32),('nonce',24),('tag',32),('content_sha512',128),('cipher_sha512',128)])):_error('manifest_invalid')
     unsigned={key:value for key,value in header.items() if key!='signature'}
-    verified=verifier.verify(canonical_bytes(unsigned),SIGNING_CONTEXT,header['signature'])
+    verified=verifier.verify(canonical_bytes(unsigned),QUEUE_SIGNING_CONTEXT if queue else SIGNING_CONTEXT,header['signature'])
     signer=expected['signing_key_id']
     if (canonical_bytes(header['context'])!=canonical_bytes(expected) or type(header['signature']) is not dict or header['signature'].get('key_id')!=signer
             or type(verified) is not dict or verified.get('signature')!='verified' or verified.get('key_id')!=signer):_error('signer_or_context_mismatch')
     if os.fstat(source.fileno()).st_size-source.tell()!=header['size']:_error('cipher_size_mismatch')
+    if queue and header['content_sha512']!=expected['source_state_digest']:_error('source_state_binding_mismatch')
     return header
 
 
@@ -394,8 +442,9 @@ def _decrypt_bundle(source,header,key,output,check):
     output.flush();output.seek(0)
 
 
-def backup_runtime(config,destination,*,deployment_id,runtime_revision,snapshot_id,encryption_key,signer,key_id,private_key_path,validate_closure=None):
-    limits=_limits(config);context=snapshot_context(config,deployment_id=deployment_id,runtime_revision=runtime_revision,snapshot_id=snapshot_id,signing_key_id=key_id)
+def backup_runtime(config,destination,*,deployment_id,runtime_revision,snapshot_id,encryption_key,signer,key_id,private_key_path,validate_closure=None,_queue=False):
+    queue=_queue
+    limits=_limits(config);context=(checkpoint_context if queue else snapshot_context)(config,deployment_id=deployment_id,runtime_revision=runtime_revision,snapshot_id=snapshot_id,signing_key_id=key_id)
     if encryption_key==base64.b64decode(config['evidence_key_base64'],validate=True):_error('separate_backup_key_required')
     destination=Path(destination)
     if not destination.is_absolute() or destination.parent.is_symlink():_error('private_destination_required')
@@ -405,29 +454,33 @@ def backup_runtime(config,destination,*,deployment_id,runtime_revision,snapshot_
         with legacy.RuntimeLease(config['state_root'],exclusive=True,database=config['database']) as lease:
             allowed={legacy.LEASE_NAME,'evidence','originals'}|({'runtime.sqlite3','runtime.sqlite3-wal','runtime.sqlite3-shm'} if config['database']['driver']=='sqlite' else set())
             if set(os.listdir(lease.root_fd))-allowed:_error('unexpected_state_entry')
-            header={'profile':PROFILE,'context':context,'stream_id':uuid.uuid4().hex,'encryption':'AES-256-GCM','nonce':os.urandom(12).hex()}
+            header={'profile':recovery.PROFILE if queue else PROFILE,'context':context,'stream_id':uuid.uuid4().hex,'encryption':'AES-256-GCM','nonce':os.urandom(12).hex()}
             encryptor=Cipher(algorithms.AES(_cipher_key(encryption_key,header)),modes.GCM(bytes.fromhex(header['nonce']))).encryptor();encryptor.authenticate_additional_data(_aad(header))
             with tempfile.TemporaryFile() as sealed:
                 writer=_Writer(sealed,encryptor,limits['max_bytes'],lease.assert_current)
-                rows,files=_capture_payload(config,lease,writer,limits,validate_closure,lease.assert_current)
+                rows,files=_capture_payload(config,lease,writer,limits,validate_closure,lease.assert_current,queue)
                 tail=encryptor.finalize();sealed.write(tail);writer.cipherhash.update(tail)
                 header.update(tag=encryptor.tag.hex(),size=writer.size,content_sha512=writer.plainhash.hexdigest(),cipher_sha512=writer.cipherhash.hexdigest())
                 # Independently validate the exact serialized capture before signing.
                 sealed.seek(0)
                 with tempfile.TemporaryDirectory(prefix='axiom-stream-capture-') as scratch, tempfile.TemporaryFile() as plain:
                     _decrypt_bundle(sealed,header,encryption_key,plain,lease.assert_current)
-                    _parse_payload(plain,config,Path(scratch),limits,validate_closure,lease.assert_current)
-                header['signature']=signer.sign(canonical_bytes(header),SIGNING_CONTEXT,key_id=key_id,private_key_path=private_key_path)
+                    _parse_payload(plain,config,Path(scratch),limits,validate_closure,lease.assert_current,queue,context)
+                if queue:
+                    recovery.assert_package(context['package_binding'])
+                    if recovery.source_binding(config,lease)!=context['source_binding']:_error('source_identity_changed')
+                    if header['content_sha512']!=context['source_state_digest']:_error('source_changed_since_checkpoint')
+                header['signature']=signer.sign(canonical_bytes(header),QUEUE_SIGNING_CONTEXT if queue else SIGNING_CONTEXT,key_id=key_id,private_key_path=private_key_path)
                 if header['signature'].get('key_id')!=key_id:_error('signer_mismatch')
-                verified=signer.verify(canonical_bytes({k:v for k,v in header.items() if k!='signature'}),SIGNING_CONTEXT,header['signature'])
+                verified=signer.verify(canonical_bytes({k:v for k,v in header.items() if k!='signature'}),QUEUE_SIGNING_CONTEXT if queue else SIGNING_CONTEXT,header['signature'])
                 if verified.get('signature')!='verified' or verified.get('key_id')!=key_id:_error('signature_invalid')
                 encoded=canonical_bytes(header)
                 if len(encoded)>MAX_HEADER_BYTES:_error('header_limit')
                 fd=os.open(temporary,os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600,dir_fd=parent)
                 with os.fdopen(fd,'wb') as output:
-                    output.write(MAGIC+struct.pack('>I',len(encoded))+encoded);sealed.seek(0);_copy(sealed,output,lease.assert_current,maximum=limits['max_bytes']);output.flush();os.fsync(output.fileno())
+                    output.write((QUEUE_MAGIC if queue else MAGIC)+struct.pack('>I',len(encoded))+encoded);sealed.seek(0);_copy(sealed,output,lease.assert_current,maximum=limits['max_bytes']);output.flush();os.fsync(output.fileno())
                 lease.assert_current();os.link(temporary,destination.name,src_dir_fd=parent,dst_dir_fd=parent,follow_symlinks=False);published=True;os.unlink(temporary,dir_fd=parent);os.fsync(parent)
-        return {'created':True,'profile':PROFILE,'payload_bytes':header['size'],'files':files,'jobs':rows['axiom_runtime_jobs'],'context':context}
+        return {'created':True,'profile':recovery.PROFILE if queue else PROFILE,'payload_bytes':header['size'],'files':files,'jobs':rows['axiom_runtime_jobs'],'context':context}
     except (BackupError,KeyboardInterrupt,SystemExit):raise
     except Exception:_error('capture_failed')
     finally:
@@ -436,7 +489,7 @@ def backup_runtime(config,destination,*,deployment_id,runtime_revision,snapshot_
         os.close(parent)
 
 
-def _publish_staged(config,folder,stats,context):
+def _publish_staged(config,folder,stats,context,queue=False):
     with legacy.RuntimeLease(config['state_root'],exclusive=True,database=config['database']) as lease:
         if set(os.listdir(lease.root_fd))!={legacy.LEASE_NAME}:_error('fresh_destination_required')
         connection=None;published=[]
@@ -464,7 +517,7 @@ def _publish_staged(config,folder,stats,context):
                 os.mkdir(storage,0o700,dir_fd=lease.root_fd);published.append(storage)
             stagefd=os.open(folder,OriginalStore._dirflags())
             try:
-                for path,stream,info in _files(stagefd,{'max_files':1000000}):
+                for path,stream,info in _files(stagefd,{'max_files':1000000},queue):
                     parts=path.split('/')
                     with legacy._child_directory(lease.root_fd,parts[:-1]) as directory:
                         fd=os.open(parts[-1],os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600,dir_fd=directory)
@@ -472,6 +525,9 @@ def _publish_staged(config,folder,stats,context):
             finally:os.close(stagefd)
             for path in ('evidence/blobs','evidence/receipts','originals/objects','originals/receipts','originals/staging'):
                 with legacy._child_directory(lease.root_fd,path.split('/')):pass
+            with legacy._child_directory(lease.root_fd,['originals']) as directory:
+                fd=os.open('.quota.lock',os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600,dir_fd=directory)
+                os.fsync(fd);os.close(fd);os.fsync(directory)
             lease.assert_current();os.fsync(lease.root_fd)
             if connection is not None:connection.commit()
             os.unlink(legacy.RESTORE_MARKER,dir_fd=lease.root_fd);os.fsync(lease.root_fd)
@@ -486,17 +542,31 @@ def _publish_staged(config,folder,stats,context):
     return {'restored':True,'destination':'fresh','profile':PROFILE,**stats,'sessions_restored':False,'reauthentication_required':True,'runtime_revision':context['runtime_revision']}
 
 
-def restore_runtime(config,bundle_path,*,expected_context,encryption_key,verifier,validate_closure=None):
+def restore_runtime(config,bundle_path,*,expected_context,encryption_key,verifier,validate_closure=None,_queue=False):
+    queue=_queue
     try:
         limits=_limits(config)
-        actual=snapshot_context(config,**{key:expected_context[key] for key in ('deployment_id','runtime_revision','snapshot_id','signing_key_id')})
+        context_builder=_checkpoint_target_context if queue else snapshot_context
+        extra={'source_identity':expected_context['source_binding'],'state_digest':expected_context['source_state_digest']} if queue else {}
+        actual=context_builder(config,**extra,**{key:expected_context[key] for key in ('deployment_id','runtime_revision','snapshot_id','signing_key_id')})
         if canonical_bytes(actual)!=canonical_bytes(expected_context):_error('restore_context_mismatch')
         if encryption_key==base64.b64decode(config['evidence_key_base64'],validate=True):_error('separate_backup_key_required')
         with _open_bundle(bundle_path) as source:
-            header=_header(source,expected_context,verifier,limits['max_bytes'])
+            header=_header(source,expected_context,verifier,limits['max_bytes'],queue)
             with tempfile.TemporaryDirectory(prefix='axiom-stream-restore-') as scratch, tempfile.TemporaryFile() as plain:
                 _decrypt_bundle(source,header,encryption_key,plain,lambda:None)
-                stats=_parse_payload(plain,config,Path(scratch),limits,validate_closure,lambda:None)
-                return _publish_staged(config,Path(scratch),stats,expected_context)
+                stats=_parse_payload(plain,config,Path(scratch),limits,validate_closure,lambda:None,queue,expected_context)
+                if queue:recovery.stage_gate(config,Path(scratch),expected_context)
+                result=_publish_staged(config,Path(scratch),stats,expected_context,queue)
+                if queue:result.update(profile=recovery.PROFILE,recovery_required=True,checkpoint_id=expected_context['snapshot_id'])
+                return result
     except (BackupError,KeyboardInterrupt,SystemExit):raise
     except Exception:_error('restore_failed')
+
+
+def backup_checkpoint(config, destination, **kwargs):
+    return backup_runtime(config, destination, _queue=True, **kwargs)
+
+
+def restore_checkpoint(config, bundle_path, **kwargs):
+    return restore_runtime(config, bundle_path, _queue=True, **kwargs)

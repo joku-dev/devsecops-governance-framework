@@ -151,7 +151,9 @@ def _role_custody(application, repo, receipt, reference, role, parents, cancelle
     if reference['profile'] == STREAM_PROFILE:
         return _stream_custody(application, repo, receipt, reference, role, parents)
     from .evidence_assurance_jobs import _ci_acquisition
+    if cancelled(): raise JobCancelled(cleanup_confirmed=True)
     raw, current = application.evidence.get(repo, reference['id'])
+    if cancelled(): raise JobCancelled(cleanup_confirmed=True)
     if not _same({key: value for key, value in current.items() if key != 'verification'},
                  {key: value for key, value in receipt.items() if key != 'verification'}): _fail('legacy_receipt_changed')
     custody = _ci_acquisition(application, repo, raw, receipt, cancelled)
@@ -179,7 +181,7 @@ def _budget(application):
     return getattr(application, 'measured_small_byte_budget', DEFAULT_SMALL_BUDGET)
 
 
-def _load(application, repo, payload, cancelled, *, read=True):
+def _load(application, repo, payload, cancelled, *, read=True, verify_originals=True):
     from .measured_assurance import SELECTED_ROLES, CONTAINER_ROLES, LARGE_ROLES
     required = CONTAINER_ROLES if payload['scope'] == 'container_verified' else SELECTED_ROLES
     if set(payload['originals']) != required: _fail('role_set_invalid', 400)
@@ -199,17 +201,21 @@ def _load(application, repo, payload, cancelled, *, read=True):
         if read: _cancel(application, cancelled)
         elif cancelled(): raise JobCancelled(cleanup_confirmed=True)
         receipt = _receipt(application, repo, reference)
+        if cancelled(): raise JobCancelled(cleanup_confirmed=True)
         if role not in LARGE_ROLES:
             small_total += receipt['size_bytes']
             if read and small_total > _budget(application): _fail('small_aggregate_budget_exceeded', 413)
         facts = _projection(receipt, reference)
         if reference['profile'] == LEGACY_PROFILE:
+            if cancelled(): raise JobCancelled(cleanup_confirmed=True)
             raw, _ = application.evidence.get(repo, reference['id']); facts['sha256'] = hashlib.sha256(raw).hexdigest()
+            if cancelled(): raise JobCancelled(cleanup_confirmed=True)
         if role == 'repository/quality/traceability.json':
             if _receipt_digest(receipt) != _receipt_digest(source_receipt): _fail('source_receipt_changed')
             facts['custody'] = {'origin': 'scm_source_acquisition', **source_binding, 'source_facts': deepcopy(source)}
         else:
             facts['custody'] = _role_custody(application, repo, receipt, reference, role, parents, cancelled)
+        if cancelled(): raise JobCancelled(cleanup_confirmed=True)
         receipts[role] = facts
         if read: inputs[role] = _input(application, repo, reference, facts, cancelled)
     baseline = None; baseline_binding = None
@@ -222,16 +228,17 @@ def _load(application, repo, payload, cancelled, *, read=True):
     stable = {'repository_id': repo, 'profile': payload['profile'], 'scope': payload['scope'],
         'parents': parents, 'run': run_binding, 'source': source_binding, 'baseline': baseline_binding, 'roles': stable_receipts}
     if not read:
-        closure = [run_binding['reference'], source_binding['reference']]
-        if baseline_binding is not None: closure.append(baseline_binding['reference'])
-        closure.extend(payload['originals'].values())
-        closure.extend(row['custody']['archive_reference'] for row in receipts.values()
-                       if row['custody'].get('archive_reference') is not None)
-        seen = set()
-        for reference in closure:
-            if reference['profile'] == STREAM_PROFILE and reference['id'] not in seen:
-                application.originals.verify_closure(repo, reference['id'])
-                seen.add(reference['id'])
+        if verify_originals:
+            closure = [run_binding['reference'], source_binding['reference']]
+            if baseline_binding is not None: closure.append(baseline_binding['reference'])
+            closure.extend(payload['originals'].values())
+            closure.extend(row['custody']['archive_reference'] for row in receipts.values()
+                           if row['custody'].get('archive_reference') is not None)
+            seen = set()
+            for reference in closure:
+                if reference['profile'] == STREAM_PROFILE and reference['id'] not in seen:
+                    application.originals.verify_closure(repo, reference['id'], check=cancelled)
+                    seen.add(reference['id'])
         return None, None, digest(stable)
     if (observed.get('profile') != run_parent['result'].get('observed_profile')
             or observed.get('ci') != run_parent['result'].get('ci')): _fail('run_original_mismatch')
@@ -305,12 +312,26 @@ def execute(application, job, cancelled):
             'derivation_authorized': False, 'blocking_authorized': False}
 
 
-def validate_snapshot(application, job):
-    """Historical closure without re-running newer models, grants or source code."""
+def validate_snapshot(application, job, *, verify_originals=True, check=None):
+    """Historical full closure by default, without newer models/grants/time rules.
+
+    Trusted child preparation may check authenticated metadata only. A worker
+    must request the full closure and pass its raising lease/cancellation check
+    into every physical original verification. No HTTP field selects this mode.
+    """
+    if type(verify_originals) is not bool or check is not None and not callable(check):
+        _fail('closure_options_invalid', 503)
+    def checkpoint():
+        if check is not None and check(): raise JobCancelled(cleanup_confirmed=True)
+        return False
+    checkpoint()
     _request(job['payload'], prepared=True)
-    _, _, binding = _load(application, job['repository_id'], job['payload'], lambda: False, read=False)
+    _, _, binding = _load(application, job['repository_id'], job['payload'], checkpoint,
+                         read=False, verify_originals=verify_originals)
     if binding != job['payload']['input_binding']: _fail('historical_input_binding_mismatch')
     if job['state'] == 'succeeded':
+        checkpoint()
         result = job['result']; raw, receipt = application.evidence.get(job['repository_id'], result['assessment_evidence_id'])
+        checkpoint()
         if (raw != canonical_bytes(result['assessment']) or receipt['metadata'] != _metadata(job)
                 or receipt['content_digest'] != result['assessment_content_digest']): _fail('historical_result_binding_mismatch')

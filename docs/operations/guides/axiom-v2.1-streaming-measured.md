@@ -1,7 +1,8 @@
-# AXIOM V2.1 streaming originals and measured assurance
+# AXIOM V2.1 originals, assurance and controlled recovery
 
 This development candidate connects original custody, read-only acquisition,
-measured assessment and quiesced recovery through the shared runtime. It follows
+measured/consolidated assessment and controlled recovery through the shared runtime.
+The streaming-original and measured path follows
 [GCR-2026-200](../../governance/change-requests/GCR-2026-200-v2.1-streaming-originals-and-measured-assurance.md).
 The [central Goal](../planning/axiom-v2.1-goal-and-status.md) remains active.
 
@@ -199,6 +200,105 @@ Generic receipt signatures, raw API results and execution logs do not become
 independent scanner/producer attestation or replay proof. L1-013/014/016 runtime,
 approval and operational gaps remain separate from this report-only result.
 
+## Join staging originals to a native measured assessment
+
+`assess_consolidated` uses the fixed profile
+`ha-cpswms-l1-staging-consolidated-v1`. Select a **succeeded native
+`assess_measured` job in the same registered repository**. Its original 16
+technical results and 16 assurance rows are retained unchanged. A stored report,
+a locally imported lookalike or a report's evidence ID cannot replace that job.
+
+Acquire the thirteen staging originals through a consistent captured SCM bundle
+or CI archive context. An SCM bundle uses one immutable evidence commit and the
+prefix `deployment/staging/evidence/<bundle>/`. A CI bundle uses actual completed
+`collect_ci_originals` or bounded legacy `collect_ci` capture parents, with the
+same archive identity and member prefix. The producing CI run can differ from
+the measured subject run: the approval and deployment receipt must identify the
+measured subject. The service derives custody from those parents itself.
+An `import_original` receipt alone does not establish this acquisition chain.
+
+Capture the exact `deployment/staging/compose.yml` through `capture_scm_source`.
+Selecting its deployed commit provides the explicit same-captured-commit fact;
+capturing identical bytes at a later evidence commit leaves deployed-commit
+membership `not_evaluated`. In either case its actual SHA-256 must match the
+staging receipt. An image build-config digest and a runtime transport image ID
+are different producer fields; literal equality is not a new admission rule.
+Their equivalence needs separate evidence.
+
+The request file has **exactly these four top-level fields**. Set `profile` in
+this file. Replace every placeholder below with the reference returned by the
+actual capture job; placeholder IDs are intentionally not submittable.
+
+```json
+{
+  "profile": "ha-cpswms-l1-staging-consolidated-v1",
+  "measured_job_id": "job_<actual 32-hex job ID>",
+  "staging_originals": {
+    "SHA256SUMS": {"profile": "axiom-original-stream-v1", "id": "<checksum original ID>"},
+    "deployment-receipt.json": {"profile": "axiom-original-stream-v1", "id": "<deployment receipt original ID>"},
+    "deployment-approval.json": {"profile": "axiom-original-stream-v1", "id": "<approval original ID>"},
+    "checks.txt": {"profile": "axiom-original-stream-v1", "id": "<checks original ID>"},
+    "capabilities.json": {"profile": "axiom-original-stream-v1", "id": "<application capabilities original ID>"},
+    "query-api.log": {"profile": "axiom-original-stream-v1", "id": "<query log original ID>"},
+    "neo4j.log": {"profile": "axiom-original-stream-v1", "id": "<database log original ID>"},
+    "health.json": {"profile": "axiom-original-stream-v1", "id": "<health original ID>"},
+    "health-after-api-restart.json": {"profile": "axiom-original-stream-v1", "id": "<restart health original ID>"},
+    "health-after-recovery.json": {"profile": "axiom-original-stream-v1", "id": "<recovery health original ID>"},
+    "health-during-db-outage.json": {"profile": "axiom-original-stream-v1", "id": "<outage original ID>"},
+    "simulation-readiness.json": {"profile": "axiom-original-stream-v1", "id": "<simulation original ID>"},
+    "what-if-zigbee.json": {"profile": "axiom-original-stream-v1", "id": "<scenario original ID>"}
+  },
+  "compose_original": {"profile": "axiom-original-stream-v1", "id": "<compose original ID>"}
+}
+```
+
+Each reference contains only `profile` and its actual 32-lowercase-hex receipt
+`id`. The thirteen staging roles may also use `axiom-evidence-v1` references
+from the existing bounded CI collector. The compose reference is the streaming
+SCM original. Distinct roles require distinct receipt references. Upload stage
+IDs, local paths, archive URLs and client-supplied custody/Trust are not references.
+Small streaming roles retain the 32 MiB cap; legacy evidence retains 16 MiB;
+compose metadata is capped at 1 MiB. The trusted aggregate setting remains
+`measured_small_byte_budget`.
+
+```bash
+python scripts/axiom_runtime.py assess-consolidated --config /absolute/operator/runtime.json \
+  --repository-id '<registered opaque repository ID>' --subject '<local operator>' \
+  --idempotency-key consolidated-001 --request-file /absolute/operator/consolidated-request.json
+python scripts/axiom_runtime.py worker --config /absolute/operator/runtime.json --once
+```
+
+The Control Center operation **L1-Bewertung mit Staging-Belegen** accepts the same
+original-reference JSON file. HTTP uses the ordinary authenticated
+`POST /api/runtime/v1/jobs` with `kind: "assess_consolidated"`, the registered
+`repository_id`, this object as `payload`, and an `Idempotency-Key` header. The
+worker rechecks current operator grants, lease, immutable parent/result/receipt
+bindings, source/model/helper binding and actual original bytes. It authenticates
+the complete measured-parent closure and each referenced staging archive before
+publication. Preparation binds metadata without scanning the large parent bodies.
+
+The result's `measured_result` preserves the parent;
+`technical_consolidation.controls` and `control_assurance.controls` each contain
+exactly 16 rows. Only L1-013/014/016 receive the staging supplement, and L1-016
+remains partial. Technical consistency is separate from evidence assurance:
+approver-name/basis text, health/check/log claims, compose declarations and receipt
+signatures do not prove approver authority, actual target execution, scanner or
+producer provenance, replay uniqueness, independent attestation or production use.
+`evidence_source` distinguishes captured Git evidence from a CI producer context.
+The assessment remains a report-only technical candidate, without official
+compliance, risk acceptance, human governance acceptance or production approval.
+
+The worker uses execution-time server time and rejects a staging bundle whose
+claimed deployment finish is older than seven days. Upload/capture time does not
+refresh it; no public `verified_at` or historical-mode field exists. The retained
+19 September run `35428987714`, attempt 1, and its actual raw originals provide a
+historical technical comparison. They are not current staging admission, a live
+host check or authenticated human approval. A historical report cannot manufacture
+an authenticated native 94-/105-role parent when its original capture chain is
+unavailable. The [historical staging result](https://github.com/joku-dev/devsecops-governance-framework/blob/2b0954edda1e56f848c0e467d56141cc8f521cd0/status/staging-deployment-results/joku-dev__ha-CPsWMS/2026-09-19T08-06-52Z-run-35428987714.json)
+and [measured result](https://github.com/joku-dev/devsecops-governance-framework/blob/2b0954edda1e56f848c0e467d56141cc8f521cd0/status/measured-l1-results/joku-dev__ha-CPsWMS/run-35428987714-attempt-1.json)
+retain their original scope; no import rewrites their meaning or age.
+
 ## Capture and restore a complete quiesced state
 
 Stop API/worker services and reconcile outstanding work first. Select
@@ -215,7 +315,125 @@ checks precede publication into a fresh SQLite/PostgreSQL destination. Schema
 admission is read-only and cannot repair missing serialized rows. Historical
 assessments, events and original references remain unchanged; restore does not
 rerun current business models or restore login sessions. Operators reauthenticate.
-Queued-work recovery and final production operating acceptance remain Goal work.
+Use the separate queue-checkpoint profile below when pending work must be
+preserved. Final production operating acceptance remains separate.
+
+## Preserve queued work with an explicit queue checkpoint
+
+Select `--snapshot-profile queue-v1` for the separate
+`axiom-runtime-queue-checkpoint-v1` contract. Its scope is **the same package,
+one host, an available unchanged source and a fresh destination**, using the
+configured SQLite or PostgreSQL backend. It retains pending jobs and unfinished
+inputs under a persisted recovery gate. The terminal-only `stream-v1` and
+`legacy-v2` profiles keep their existing contracts.
+
+Stop source API and workers before capture and keep that source unchanged until
+cutover completes. Provision the fresh target configuration, matching independent
+runtime keys and original settings, separate raw 32-byte backup key, signing-key
+trust and explicit capacity before restore. Use the same verified installed
+package for capture, restore and resume; a matching `--runtime-revision` label
+alone does not establish package identity. Keep snapshot/key/trust/configuration
+paths private and absolute as in the
+[operator snapshot contract](axiom-v2-runtime-platforms.md#capture-and-restore-a-controlled-native-snapshot).
+
+```bash
+python scripts/axiom_runtime.py backup-runtime --config /absolute/operator/source-runtime.json \
+  --snapshot-profile queue-v1 --snapshot-file /absolute/operator/backups/queue-001.axq \
+  --backup-key-file /absolute/operator/keys/backup.aes256 \
+  --backup-trust-registry /absolute/operator/trust/backup-publishers.json \
+  --backup-signing-key /absolute/operator/keys/backup-publisher.private.pem \
+  --backup-signing-key-id backup-publisher-1 --deployment-id deployment-1 \
+  --snapshot-id queue-001 --runtime-revision '<actual captured full 40-hex revision>'
+python scripts/axiom_runtime.py restore-runtime --config /absolute/operator/fresh-runtime.json \
+  --source-config /absolute/operator/source-runtime.json \
+  --snapshot-profile queue-v1 --snapshot-file /absolute/operator/backups/queue-001.axq \
+  --backup-key-file /absolute/operator/keys/backup.aes256 \
+  --backup-trust-registry /absolute/operator/trust/backup-publishers.json \
+  --backup-signing-key-id backup-publisher-1 --deployment-id deployment-1 \
+  --snapshot-id queue-001 --runtime-revision '<same expected full 40-hex revision>'
+```
+
+On restore, `--config` selects the fresh destination; required `--source-config`
+selects the still-available source. The controller derives the expected context
+from that source configuration/state and the independently supplied identity
+arguments, then checks the signed snapshot against it. Copying an envelope's
+context into a request or substituting the target configuration for the source
+cannot provide that check. A missing/changed source, different package, mismatched
+context, untrusted signer or nonfresh destination is refused. No configuration,
+credentials, keys or login sessions are recovered from the snapshot.
+
+A successful restore is **blocked pending recovery**, not an instruction to start
+workers. Run the following as a currently configured local operator with grants
+for all configured repositories. These local recovery commands take exclusive
+state/database leases, so stop target services while executing them. Keep source
+services stopped too.
+
+```bash
+python scripts/axiom_runtime.py recovery-inventory --config /absolute/operator/fresh-runtime.json \
+  --subject '<local operator>'
+```
+
+Read `checkpoint_id`, `inventory_digest`, job `recovery`/state, `pending_inputs`,
+`held_job_ids` and `unknown_job_ids`. Browser job views expose blocked/held reasons;
+cutover and pending-input disposal use the local operator commands. Sessions are
+excluded and users reauthenticate against current identity/grants.
+
+An interrupted unpublished input whose inventory entry requires reconciliation
+can be explicitly discarded using its exact recorded scope:
+
+```bash
+python scripts/axiom_runtime.py recovery-discard-attempt --config /absolute/operator/fresh-runtime.json \
+  --subject '<local operator>' --checkpoint-id '<inventory checkpoint_id>' \
+  --inventory-digest '<current inventory_digest>' \
+  --repository-id '<inventory repository_id>' --input-actor '<inventory actor>' \
+  --idempotency-key '<inventory input idempotency_key>' --attempt-id '<inventory attempt_id>'
+```
+
+The recorded input actor is separate from the local operator subject. Selection
+is exact; this command neither deletes published originals nor chooses a local
+path. A nonterminal import still referring to the input must first be explicitly
+cancelled through the existing authenticated job operation; then stop services
+and reread inventory. Intent/completion audit evidence is retained. Every discard
+changes the inventory, so obtain a fresh digest before the next decision.
+
+After reconciling required inputs, inspect a fresh inventory and explicitly
+resume the chosen checkpoint:
+
+```bash
+python scripts/axiom_runtime.py recovery-resume --config /absolute/operator/fresh-runtime.json \
+  --source-config /absolute/operator/source-runtime.json --subject '<local operator>' \
+  --checkpoint-id '<inventory checkpoint_id>' --inventory-digest '<current inventory_digest>'
+```
+
+If `unknown_job_ids` is nonempty, first investigate the actual possible external
+effects; append `--reconcile-unknown-job-id '<exact job ID>'` once for **each**
+unknown job when explicitly acknowledging that uncertainty. Expired claims can
+be classified during resume, requiring another inventory read and decision. An
+acknowledgement records uncertainty; it does not mark the operation successful,
+prove that no external effect occurred or requeue it. Resume refuses unexpired claims; wait for
+their recorded lease expiry and inspect the resulting status. Do not turn an
+error into a generic retry/replay of remote mutations.
+
+Resume rechecks the exact inventory, current grants, package, unchanged source
+identity/state and complete original bodies under exclusive source/target fences.
+It persistently retires the source for this particular target before admitting
+the destination. Keep the retired source stopped. It cannot be reused as a
+second writable runtime, and this is not an in-place migration or package upgrade.
+If interrupted after source retirement, retry only this same target/context and
+fresh inventory through the controlled resume path.
+
+After admission, eligible retained read-only work can be claimed normally.
+`outcome_unknown` remains held; retained mutating work requires a fresh independent
+review and old approvals cannot authorize its execution. A restored
+`record_source_review` stays held as an old human decision: a new decision uses
+the ordinary separately authorized review workflow. Unclassified kinds remain
+held. Check `resumable_job_ids`, `held_job_ids`, `unknown_job_ids` and review
+requirements before restarting target services.
+
+This single-host, source-available checkpoint provides no HA/NFS, host-loss
+failover, independent rollback-age/whole-state replay protection or production
+operating acceptance. An acknowledgement, restored session history, framework VM
+or successful synthetic test does not supply those missing proofs.
 
 ## Qualification boundary
 

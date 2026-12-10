@@ -350,6 +350,58 @@ try {
   assert.deepEqual(typedRequests[4].body.payload, { commit: 'b'.repeat(40), path: 'quality/traceability.json' });
   checks.push('SCM source form selects exact revision/path without a local file or caller authority');
 
+  await act(async () => { operation.value = 'assess_consolidated'; operation.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
+  const stagingRoles = ['SHA256SUMS', 'deployment-receipt.json', 'deployment-approval.json', 'checks.txt',
+    'capabilities.json', 'query-api.log', 'neo4j.log', 'health.json', 'health-after-api-restart.json',
+    'health-after-recovery.json', 'health-during-db-outage.json', 'simulation-readiness.json', 'what-if-zigbee.json'];
+  const consolidation = { profile: 'ha-cpswms-l1-staging-consolidated-v1', measured_job_id: `job_${'1'.repeat(32)}`,
+    staging_originals: Object.fromEntries(stagingRoles.map((name, index) => [name, { profile: 'axiom-original-stream-v1', id: index.toString(16).padStart(32, '0') }])),
+    compose_original: { profile: 'axiom-original-stream-v1', id: 'f'.repeat(32) } };
+  const consolidationFile = new File([JSON.stringify(consolidation)], 'synthetic-consolidation.json');
+  const consolidationInput = document.querySelector('.runtime-form input[type="file"]');
+  Object.defineProperty(consolidationInput, 'files', { value: [consolidationFile], configurable: true });
+  await act(async () => consolidationInput.dispatchEvent(new dom.window.Event('change', { bubbles: true })));
+  await act(async () => document.querySelector('.runtime-form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
+  await waitFor(() => typedRequests.length === 6, 'Consolidated request should retain the selected native parent and original references');
+  assert.equal(typedRequests[5].body.kind, 'assess_consolidated');
+  assert.deepEqual(typedRequests[5].body.payload, consolidation);
+  assert.equal(typedRequests[5].csrf, 'typed-test-csrf');
+  assert.equal(stages.length, 1, 'Assessment request must not upload another original or encode it as base64');
+  assert.match(document.body.textContent, /ursprüngliche Bewertung bleibt erhalten/);
+  const oversizeConsolidation = new File(['x'.repeat(1024 * 1024 + 1)], 'too-large.json');
+  Object.defineProperty(consolidationInput, 'files', { value: [oversizeConsolidation], configurable: true });
+  await act(async () => consolidationInput.dispatchEvent(new dom.window.Event('change', { bubbles: true })));
+  await act(async () => document.querySelector('.runtime-form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
+  await waitFor(() => document.body.textContent.includes('Bewertungsauftrag bis 1 MiB'), 'Oversize assessment request must remain local');
+  assert.equal(typedRequests.length, 6);
+  checks.push('consolidated request preserves native parent/13originals/compose, carries CSRF, and rejects oversize request files without submission');
+
+  await act(async () => root.unmount());
+  root = createRoot(document.getElementById('root'));
+  let recoveredJob = { id: 'recovered-apply', repository_id: 'typed-test-repository', kind: 'apply_proposal',
+    state: 'awaiting_approval', actor: 'prior-requester', plan_digest: 'a'.repeat(128), error: null,
+    result: null, cancellation_requested: false,
+    recovery: { state: 'blocked', reason: 'recovery_resume_required', checkpoint_id: 'synthetic-checkpoint' } };
+  let recoveryApprovals = 0;
+  handler = (path, init) => {
+    if (path === '/api/runtime/v1/session') return json({ subject: 'recovery-reviewer', service_identity: false,
+      csrf: 'recovery-test-csrf', repository_roles: { 'typed-test-repository': ['reviewer', 'operator'] } });
+    if (path === '/api/runtime/v1/repositories') return json({ repositories: [{ id: 'typed-test-repository', provider: 'github', path: 'test/repository' }] });
+    if (path.endsWith('/jobs')) return json({ jobs: [recoveredJob] });
+    if (path.endsWith('/evidence')) return json({ evidence: [] });
+    if (path.endsWith('/approve')) { recoveryApprovals++; return json({}, 409); }
+    throw new Error(`Unexpected recovery view request: ${path}`);
+  };
+  await act(async () => root.render(React.createElement(RuntimeView)));
+  await waitFor(() => document.body.textContent.includes('Ausführung bis zur kontrollierten Wiederaufnahme gesperrt'), 'Restored job must expose its actual recovery hold');
+  assert.equal(button('Geprüften Plan freigeben'), undefined, 'Closed recovery must not offer approval as a shortcut');
+  recoveredJob = { ...recoveredJob, recovery: { ...recoveredJob.recovery, state: 'held', reason: 'recovery_fresh_review_required' } };
+  await act(async () => delay(4100)); // Observe the existing4-second job poll, without inventing a refresh action.
+  await waitFor(() => document.body.textContent.includes('Erneute unabhängige Freigabe erforderlich'), 'Admitted work must still require the existing fresh review');
+  assert.equal(button('Geprüften Plan freigeben').disabled, true, 'Fresh review still needs the actual stored plan to be opened');
+  assert.equal(recoveryApprovals, 0, 'State refresh must never submit consent automatically');
+  checks.push('recovery metadata stays visible, closed-gate approval is unavailable, and admission requires a new concrete review without automatic consent');
+
   console.log(JSON.stringify({ check: 'React DOM session boundaries (synthetic test responses)', checks, result: 'passed' }, null, 2));
 } finally {
   if (root && act) await act(async () => root.unmount());

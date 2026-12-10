@@ -40,9 +40,10 @@ def public_failure_reason(error):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    submissions = ('inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence', 'import-original', 'recover-original', 'capture-ci-facts', 'capture-scm-source', 'collect-ci-originals', 'assess-measured')
+    submissions = ('inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence', 'import-original', 'recover-original', 'capture-ci-facts', 'capture-scm-source', 'collect-ci-originals', 'assess-measured', 'assess-consolidated')
     snapshots = ('backup-runtime', 'restore-runtime')
-    parser.add_argument('action', choices=('check-config', 'serve', 'worker', *submissions, *snapshots, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
+    recoveries = ('recovery-inventory', 'recovery-resume', 'recovery-discard-attempt')
+    parser.add_argument('action', choices=('check-config', 'serve', 'worker', *submissions, *snapshots, *recoveries, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
@@ -51,9 +52,10 @@ def main(argv=None):
                  'snapshot-file', 'backup-key-file', 'backup-trust-registry', 'backup-signing-key',
                  'backup-signing-key-id', 'deployment-id', 'snapshot-id', 'runtime-revision', 'idempotency-key', 'old-source-job-id', 'new-source-job-id',
                  'comparison-job-id', 'comparison-digest', 'decision', 'rationale', 'decision-ref',
-                 'scan-evidence-id', 'subject-evidence-id', 'original-file', 'staged-id', 'source-path', 'request-file', 'attempt-id'):
+                 'scan-evidence-id', 'subject-evidence-id', 'original-file', 'staged-id', 'source-path', 'request-file', 'attempt-id', 'source-config', 'checkpoint-id', 'inventory-digest', 'input-actor'):
         parser.add_argument('--' + flag)
-    parser.add_argument('--snapshot-profile', choices=('legacy-v2', 'stream-v1'), default='legacy-v2')
+    parser.add_argument('--snapshot-profile', choices=('legacy-v2', 'stream-v1', 'queue-v1'), default='legacy-v2')
+    parser.add_argument('--reconcile-unknown-job-id', action='append', default=[])
     parser.add_argument('--attempt', type=int)
     parser.add_argument('--profile', choices=('vulnerability-scan-v1',), default='vulnerability-scan-v1')
     parser.add_argument('--subject', help='Operator subject in the trusted local OIDC grant configuration')
@@ -67,6 +69,30 @@ def main(argv=None):
     if args.action == 'check-config':
         print('AXIOM runtime configuration valid; database and service health not tested.')
         return 0
+    if args.action in recoveries:
+        if not args.subject:
+            parser.error('recovery actions require subject from the trusted local grant configuration')
+        from lib.axiom_runtime import recovery
+        if args.action == 'recovery-inventory':
+            result = recovery.inventory(config, subject=args.subject)
+        else:
+            if not all((args.checkpoint_id, args.inventory_digest)):
+                parser.error('recovery decision requires checkpoint-id and inventory-digest from the current authenticated inventory')
+            if args.action == 'recovery-resume':
+                if not args.source_config:
+                    parser.error('recovery-resume requires source-config for the exclusively fenced source')
+                result = recovery.resume(config, source_config=load_config(args.source_config),
+                    subject=args.subject, checkpoint_id=args.checkpoint_id,
+                    inventory_digest=args.inventory_digest,
+                    reconcile_unknown_job_ids=args.reconcile_unknown_job_id)
+            else:
+                if not all((args.repository_id, args.input_actor, args.idempotency_key, args.attempt_id)):
+                    parser.error('recovery-discard-attempt requires repository-id, input-actor, idempotency-key and attempt-id from the exact inventory')
+                result = recovery.discard_attempt(config, subject=args.subject,
+                    checkpoint_id=args.checkpoint_id, inventory_digest=args.inventory_digest,
+                    repository_id=args.repository_id, actor=args.input_actor,
+                    idempotency_key=args.idempotency_key, attempt_id=args.attempt_id)
+        print(json.dumps(result)); return 0
     if args.action in ('recover-original-attempts', 'discard-original-attempt'):
         if not all((args.repository_id, args.subject, args.idempotency_key)):
             parser.error('original attempt reconciliation requires repository-id, subject and idempotency-key')
@@ -88,6 +114,8 @@ def main(argv=None):
             idempotency_key=args.idempotency_key, staged_id=args.staged_id)))
         return 0
     if args.action in snapshots:
+        if args.action == 'restore-runtime' and args.snapshot_profile == 'queue-v1' and not args.source_config:
+            parser.error('restore-runtime with queue-v1 requires the private source-config')
         required = ('snapshot_file', 'backup_key_file', 'backup_trust_registry', 'backup_signing_key_id',
                     'deployment_id', 'snapshot_id', 'runtime_revision')
         if not all(getattr(args, field) for field in required) or args.action == 'backup-runtime' and not args.backup_signing_key:
@@ -106,9 +134,9 @@ def main(argv=None):
         elif args.action == 'capture-scm-source':
             if not all((args.revision, args.source_path)):
                 parser.error('capture-scm-source requires revision and source-path')
-        elif args.action == 'assess-measured':
+        elif args.action in ('assess-measured', 'assess-consolidated'):
             if not args.request_file:
-                parser.error('assess-measured requires request-file with the public original-reference request')
+                parser.error(args.action + ' requires request-file with the public original-reference request')
         elif args.action == 'assess-evidence':
             if not args.evidence_id:
                 parser.error('assess-evidence requires evidence-id')
@@ -157,7 +185,7 @@ def main(argv=None):
                         actor=principal.actor, idempotency_key=args.idempotency_key)}
             if kind == 'capture_scm_source':
                 payload = {'commit': args.revision, 'path': args.source_path}
-            elif kind == 'assess_measured':
+            elif kind in ('assess_measured', 'assess_consolidated'):
                 from lib.axiom_runtime.original_operator import read_request_file
                 payload = read_request_file(args.request_file)
             if kind == 'verify_evidence':
