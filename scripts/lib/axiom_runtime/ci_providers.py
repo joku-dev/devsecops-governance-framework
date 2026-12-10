@@ -142,6 +142,21 @@ class GitHubActionsAdapter:
             raise RuntimeFault('ci_provider_response_invalid', 502) from None
         return CICatalog(observation, tuple(jobs), tuple(artifacts))
 
+    def profile_facts(self, profile, selector, *, cancelled):
+        from .ci_profile_facts import github_facts
+        return github_facts(self, profile, selector, cancelled=cancelled)
+
+    def download_to(self, profile, artifact, sink, *, maximum_bytes, cancelled):
+        transport = (HTTPSArtifactTransport(total_timeout=300)
+                     if type(self.artifact_transport) is HTTPSArtifactTransport else self.artifact_transport)
+        method = getattr(transport, 'download_to', None)
+        if not callable(method): raise RuntimeFault('ci_streaming_download_unsupported', 503)
+        client = ReadClient(profile, self.transport, cancelled, github=True)
+        route = '/repos/' + '/'.join(quote(part, safe='') for part in profile['path'].split('/'))
+        return method(client.base + route + '/actions/artifacts/' + quote(artifact.id, safe='') + '/zip',
+            sink, maximum_bytes=maximum_bytes, headers=client.headers,
+            redirect_origins=profile.get('artifact_origins', []), cancelled=cancelled)
+
     def download(self, profile, artifact, *, cancelled):
         client = ReadClient(profile, self.transport, cancelled, github=True)
         route = '/repos/' + '/'.join(quote(part, safe='') for part in profile['path'].split('/'))
@@ -207,6 +222,21 @@ class GitLabCIAdapter:
         except (KeyError, TypeError):
             raise RuntimeFault('ci_provider_response_invalid', 502) from None
         return CICatalog(observation, tuple(jobs), tuple(artifacts))
+
+    def profile_facts(self, profile, selector, *, cancelled):
+        from .ci_profile_facts import gitlab_facts
+        return gitlab_facts(self, profile, selector, cancelled=cancelled)
+
+    def download_to(self, profile, artifact, sink, *, maximum_bytes, cancelled):
+        transport = (HTTPSArtifactTransport(total_timeout=300)
+                     if type(self.artifact_transport) is HTTPSArtifactTransport else self.artifact_transport)
+        method = getattr(transport, 'download_to', None)
+        if not callable(method): raise RuntimeFault('ci_streaming_download_unsupported', 503)
+        client = ReadClient(profile, self.transport, cancelled)
+        return method(client.base + '/projects/' + quote(profile['native_id'], safe='')
+            + '/jobs/' + quote(artifact.job_id, safe='') + '/artifacts', sink,
+            maximum_bytes=maximum_bytes, headers=client.headers,
+            redirect_origins=profile.get('artifact_origins', []), cancelled=cancelled)
 
     def download(self, profile, artifact, *, cancelled):
         client = ReadClient(profile, self.transport, cancelled)

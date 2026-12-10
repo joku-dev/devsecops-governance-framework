@@ -1,5 +1,12 @@
 # AXIOM Control Center · lesender Einstieg
 
+Die nachfolgende Snapshotansicht und der geschützte V2.1-Runtimebereich haben
+unterschiedliche Daten- und Auftragsverträge. Originalupload, Wiederaufnahme,
+SCM-/CI-Aufnahme und Messbewertung sind im
+[Streaming-/Measured-Leitfaden](../../docs/operations/guides/axiom-v2.1-streaming-measured.md)
+beschrieben. Maßgeblich für den gesamten Entwicklungsstand bleibt das
+[V2.1-Goal](../../docs/operations/planning/axiom-v2.1-goal-and-status.md).
+
 Eigenständiges React-/TypeScript-Frontend mit Vite und echten Carbon-Komponenten.
 Es zeigt angenommene öffentliche Ergebnisstände und gespeicherte gemessene
 L1-Controls. Der bisherige Governance-Viewer wird dadurch nicht verändert.

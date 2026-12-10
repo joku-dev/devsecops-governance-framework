@@ -16,27 +16,106 @@ SBOM_NAMES = ('subject.json', 'sbom.cyclonedx.json', 'sbom.execution.json',
               'archive.execution.json', 'trivy-version.log', 'trivy-version.execution.json', 'image.tar')
 NAMES = tuple(dict.fromkeys((*VULNERABILITY_NAMES, *SBOM_NAMES)))
 MAX_IMAGE = 2 * 1024**3
+MAX_TAR_METADATA_BYTES = 8 * 1024**2
+MAX_TAR_HEADERS = 20000
 
 
-def digest_file(path):
+class ContainerVerificationCancelled(Exception):
+    """The trusted caller cancelled verification; opened readers are closed."""
+
+
+def _check(cancelled):
+    if cancelled():
+        raise ContainerVerificationCancelled('container_verification_cancelled')
+
+
+def _stream_digest(stream, *, cancelled=lambda: False):
+    result = hashlib.sha256()
+    while True:
+        _check(cancelled)
+        chunk = stream.read(1024 * 1024)
+        if not chunk:
+            return result.hexdigest()
+        result.update(chunk)
+
+
+def digest_file(path, *, cancelled=lambda: False):
     with path.open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
+        return _stream_digest(stream, cancelled=cancelled)
 
 
-def verify_docker_archive(path, image_id, commit=None):
-    """Match config digest and every uncompressed layer to Docker's immutable image ID."""
-    with tarfile.open(path, 'r:') as archive:
-        members = archive.getmembers()
-        if len(members) > 20000:
-            raise ValueError('Too many image archive members')
+class _TarReader:
+    """Trusted seekable plaintext port; bound tarfile's metadata allocations."""
+    def __init__(self, stream, cancelled):
+        self.stream, self.cancelled = stream, cancelled
+        if not stream.seekable() or not stream.readable():
+            raise ValueError('Image archive requires a readable seekable verified original')
+        stream.seek(0, 2)
+        self.size = stream.tell()
+        if not 0 < self.size <= MAX_IMAGE:
+            raise ValueError('Image archive exceeds size limit')
+        stream.seek(0)
+
+    def read(self, size=-1):
+        _check(self.cancelled)
+        if type(size) is not int or not 0 <= size <= 8 * 1024**2:
+            raise ValueError('Tar metadata read exceeds size limit')
+        return self.stream.read(size)
+
+    def seek(self, offset, whence=0):
+        _check(self.cancelled)
+        current = self.tell() if whence == 1 else self.size if whence == 2 else 0
+        if whence not in (0, 1, 2) or not 0 <= current + offset <= self.size:
+            raise ValueError('Image archive seek exceeds original boundary')
+        return self.stream.seek(offset, whence)
+
+    def tell(self):
+        return self.stream.tell()
+
+
+class _BoundedTarInfo(tarfile.TarInfo):
+    """Reject extension allocations before tarfile._safe_read joins chunks."""
+    def _proc_member(self, archive):
+        archive._axiom_header_count = getattr(archive, '_axiom_header_count', 0) + 1
+        if archive._axiom_header_count > MAX_TAR_HEADERS or self.size < 0:
+            raise ValueError('Too many or invalid image archive headers')
+        if self.type == tarfile.GNUTYPE_SPARSE:
+            raise ValueError('Unsupported sparse image member')
+        if self.type in (tarfile.XHDTYPE, tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE,
+                         tarfile.GNUTYPE_LONGNAME, tarfile.GNUTYPE_LONGLINK):
+            total = getattr(archive, '_axiom_extension_bytes', 0) + self.size
+            if total > MAX_TAR_METADATA_BYTES:
+                raise ValueError('Tar extension metadata exceeds size limit')
+            archive._axiom_extension_bytes = total
+        return super()._proc_member(archive)
+
+
+def verify_docker_archive(path, image_id, commit=None, *, reader=None, cancelled=lambda: False):
+    """Verify config and every layer from a bounded trusted seekable original.
+
+    Path callers retain their existing contract. Native callers may provide an
+    authenticated reader directly, or a trusted object implementing open('rb').
+    No archive member is extracted and no image command is executed.
+    """
+    if reader is None:
+        with (Path(path) if isinstance(path, str) else path).open('rb') as stream:
+            return verify_docker_archive(None, image_id, commit, reader=stream, cancelled=cancelled)
+    bounded = _TarReader(reader, cancelled)
+    with tarfile.open(fileobj=bounded, mode='r:', tarinfo=_BoundedTarInfo) as archive:
         files = {}
-        for member in members:
+        count = 0
+        for member in archive:
+            _check(cancelled)
+            count += 1
+            if count > 20000:
+                raise ValueError('Too many image archive members')
             name = PurePosixPath(member.name)
             if name.is_absolute() or '..' in name.parts or member.issym() or member.islnk():
                 raise ValueError('Unsafe image archive member')
             if member.isdir():
                 continue
-            if not member.isfile() or member.name in files or member.size > MAX_IMAGE:
+            if (not member.isfile() or member.name in files or member.size > MAX_IMAGE
+                    or member.sparse is not None):
                 raise ValueError('Duplicate, oversized or unsupported image member')
             files[member.name] = member
         def read(name, limit=8 * 1024**2):
@@ -61,7 +140,7 @@ def verify_docker_archive(path, image_id, commit=None):
             if name not in files:
                 raise ValueError('Missing image layer')
             with archive.extractfile(files[name]) as stream:
-                actual = 'sha256:' + hashlib.file_digest(stream, 'sha256').hexdigest()
+                actual = 'sha256:' + _stream_digest(stream, cancelled=cancelled)
             if actual != expected:
                 raise ValueError('Archive layer does not match image config')
         return len(layers)
@@ -159,8 +238,8 @@ def build_custody_record(run, coverage_artifact, bundles, subjects, observations
     }
 
 
-def verify_bundle(run, report, declaration, bundles, paths, verified_at, coverage_artifact=None,
-                  baseline_run=None):
+def _verify_bundle(run, report, declaration, bundles, paths, verified_at, coverage_artifact=None,
+                   baseline_run=None, *, domain_only=False, cancelled=lambda: False):
     """Return separately verified vulnerability and SBOM Trust records."""
     measured = normalize(run, report, bundles)
     expected_context = {'repository': REPOSITORY, 'commit': run['head_sha'],
@@ -175,13 +254,14 @@ def verify_bundle(run, report, declaration, bundles, paths, verified_at, coverag
     paths_by_type = {'vulnerability_scan': {}, 'sbom': {}}
     vulnerability_images, sbom_images, produced_times, versions, spec_versions = [], [], [], set(), set()
     for service in SERVICES:
+        _check(cancelled)
         raw, artifact = bundles[service]
         manifest = json.loads(raw['manifest.json'])
         subject = json.loads(raw['subject.json'])
         for name in names:
             path = paths[service] / name
             record = manifest['files'][name]
-            if path.stat().st_size != record['bytes'] or digest_file(path) != record['sha256']:
+            if path.stat().st_size != record['bytes'] or digest_file(path, cancelled=cancelled) != record['sha256']:
                 raise ValueError('Image evidence digest mismatch: ' + service + '/' + name)
             sid = service.replace('-', '_') + '_' + name.replace('.', '_').replace('-', '_')
             entry = {'id': sid, 'evidence_ref': f'artifact:{artifact["id"]}/{name}',
@@ -207,11 +287,11 @@ def verify_bundle(run, report, declaration, bundles, paths, verified_at, coverag
         if not version:
             raise ValueError('Missing Trivy version')
         versions.add(version)
-        layers = verify_docker_archive(paths[service] / 'image.tar', subject['image_id'], run['head_sha'])
+        layers = verify_docker_archive(paths[service] / 'image.tar', subject['image_id'], run['head_sha'], cancelled=cancelled)
         produced_times.append(manifest['context']['observed_at'])
         common_image = {'service': service, 'image_id': subject['image_id'],
                         'artifact_id': str(artifact['id']), 'artifact_name': artifact['name'],
-                        'artifact_archive_sha256': artifact['verified_zip_sha256'],
+                        'artifact_archive_sha256': artifact.get('verified_zip_sha256'),
                         'archive_sha256': subject['archive_sha256'], 'archive_digest_verified': True,
                         'image_layers_verified': layers}
         vulnerability_images.append({**common_image, 'counts': measured['images'][service]['counts']})
@@ -251,6 +331,19 @@ def verify_bundle(run, report, declaration, bundles, paths, verified_at, coverag
                     'subject_binding': {'mode': 'co_collected', 'scanner_attested': False},
                     'container_images': vulnerability_images, 'independent_attestation': False}
     produced_at = min(produced_times, key=lambda value: datetime.fromisoformat(value.replace('Z', '+00:00')))
+    if domain_only:
+        sbom_observations = None
+        if profile == PROFILE:
+            if len(spec_versions) != 1:
+                raise ValueError('Mixed CycloneDX versions')
+            sbom_observations = {'profile': PROFILE, 'generator': {'name': 'trivy', 'version': next(iter(versions))},
+                'format': {'name': 'CycloneDX', 'version': next(iter(spec_versions))},
+                'component_count': sum(image['component_count'] for image in sbom_images),
+                'subject_binding': {'mode': 'co_collected', 'producer_attested': False},
+                'container_images': sbom_images, 'independent_attestation': False}
+        return {'observations': {'vulnerability_scan': observations, 'sbom': sbom_observations},
+            'subjects': subjects_by_type, 'produced_at': produced_at,
+            'baseline_resolution': resolve_baseline(run, report, baseline_run=baseline_run)}
     trust = build_typed_trust_capture(evidence_type='vulnerability_scan', governance_domain='devsecops',
         collector_id='central-ha-container-collector', collector_version='0.2.0', source_provider='ci_artifact',
         repository_id=REPOSITORY, commit_id=run['head_sha'], workflow_name=run['name'], run_id=str(run['id']),
@@ -299,3 +392,16 @@ def verify_bundle(run, report, declaration, bundles, paths, verified_at, coverag
             baseline_ref=baseline_resolution.get('baseline_ref'),
             custody_record=sbom_custody, verifier_id='central-ha-container-sbom-intake/v2')
     return trusts
+
+
+def verify_domain_bundle(run, report, declaration, bundles, paths, verified_at, coverage_artifact=None,
+                         baseline_run=None, *, cancelled=lambda: False):
+    """Actual shared image/SBOM/scan proofs, without legacy Trust/custody claims."""
+    return _verify_bundle(run, report, declaration, bundles, paths, verified_at, coverage_artifact,
+                          baseline_run, domain_only=True, cancelled=cancelled)
+
+
+def verify_bundle(run, report, declaration, bundles, paths, verified_at, coverage_artifact=None,
+                  baseline_run=None):
+    """Legacy collector projection; retain its existing report-only contract."""
+    return _verify_bundle(run, report, declaration, bundles, paths, verified_at, coverage_artifact, baseline_run)

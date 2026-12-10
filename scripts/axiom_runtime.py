@@ -40,9 +40,9 @@ def public_failure_reason(error):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    submissions = ('inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence')
+    submissions = ('inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence', 'import-original', 'recover-original', 'capture-ci-facts', 'capture-scm-source', 'collect-ci-originals', 'assess-measured')
     snapshots = ('backup-runtime', 'restore-runtime')
-    parser.add_argument('action', choices=('check-config', 'serve', 'worker', *submissions, *snapshots))
+    parser.add_argument('action', choices=('check-config', 'serve', 'worker', *submissions, *snapshots, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
@@ -51,8 +51,9 @@ def main(argv=None):
                  'snapshot-file', 'backup-key-file', 'backup-trust-registry', 'backup-signing-key',
                  'backup-signing-key-id', 'deployment-id', 'snapshot-id', 'runtime-revision', 'idempotency-key', 'old-source-job-id', 'new-source-job-id',
                  'comparison-job-id', 'comparison-digest', 'decision', 'rationale', 'decision-ref',
-                 'scan-evidence-id', 'subject-evidence-id'):
+                 'scan-evidence-id', 'subject-evidence-id', 'original-file', 'staged-id', 'source-path', 'request-file', 'attempt-id'):
         parser.add_argument('--' + flag)
+    parser.add_argument('--snapshot-profile', choices=('legacy-v2', 'stream-v1'), default='legacy-v2')
     parser.add_argument('--attempt', type=int)
     parser.add_argument('--profile', choices=('vulnerability-scan-v1',), default='vulnerability-scan-v1')
     parser.add_argument('--subject', help='Operator subject in the trusted local OIDC grant configuration')
@@ -66,6 +67,26 @@ def main(argv=None):
     if args.action == 'check-config':
         print('AXIOM runtime configuration valid; database and service health not tested.')
         return 0
+    if args.action in ('recover-original-attempts', 'discard-original-attempt'):
+        if not all((args.repository_id, args.subject, args.idempotency_key)):
+            parser.error('original attempt reconciliation requires repository-id, subject and idempotency-key')
+        from lib.axiom_runtime.original_operator import recover_attempts, discard_incomplete_attempt
+        if args.action == 'recover-original-attempts':
+            result = recover_attempts(config, args.repository_id, subject=args.subject,
+                                      idempotency_key=args.idempotency_key)
+        else:
+            if not args.attempt_id:
+                parser.error('discard-original-attempt requires attempt-id from authenticated recovery')
+            result = discard_incomplete_attempt(config, args.repository_id, subject=args.subject,
+                idempotency_key=args.idempotency_key, attempt_id=args.attempt_id)
+        print(json.dumps(result)); return 0
+    if args.action == 'discard-original-stage':
+        if not all((args.repository_id, args.subject, args.idempotency_key, args.staged_id)):
+            parser.error('discard-original-stage requires repository-id, subject, idempotency-key and staged-id')
+        from lib.axiom_runtime.original_operator import discard_stage
+        print(json.dumps(discard_stage(config, args.repository_id, subject=args.subject,
+            idempotency_key=args.idempotency_key, staged_id=args.staged_id)))
+        return 0
     if args.action in snapshots:
         required = ('snapshot_file', 'backup_key_file', 'backup_trust_registry', 'backup_signing_key_id',
                     'deployment_id', 'snapshot_id', 'runtime_revision')
@@ -77,7 +98,18 @@ def main(argv=None):
     if args.action in submissions:
         if not all((args.repository_id, args.subject, args.idempotency_key)):
             parser.error('submission requires repository-id, subject and idempotency-key')
-        if args.action == 'assess-evidence':
+        if args.action == 'import-original':
+            if bool(args.original_file) == bool(args.staged_id):
+                parser.error('import-original requires exactly one of original-file or staged-id')
+        elif args.action == 'recover-original':
+            pass
+        elif args.action == 'capture-scm-source':
+            if not all((args.revision, args.source_path)):
+                parser.error('capture-scm-source requires revision and source-path')
+        elif args.action == 'assess-measured':
+            if not args.request_file:
+                parser.error('assess-measured requires request-file with the public original-reference request')
+        elif args.action == 'assess-evidence':
             if not args.evidence_id:
                 parser.error('assess-evidence requires evidence-id')
         elif args.action == 'verify-evidence':
@@ -91,7 +123,7 @@ def main(argv=None):
                 parser.error('record-source-review requires comparison-job-id, comparison-digest, decision and rationale')
         elif not all((args.run_id, args.attempt, args.revision)):
             parser.error('CI actions require run-id, attempt and revision')
-        if args.action == 'collect-ci' and not all((args.job_id, args.artifact_id)):
+        if args.action in ('collect-ci', 'collect-ci-originals') and not all((args.job_id, args.artifact_id)):
             parser.error('collect-ci requires job-id and artifact-id from catalog-ci')
         from lib.axiom_runtime.bootstrap import configured_policy
         from lib.axiom_runtime.contracts import RuntimeFault
@@ -102,9 +134,32 @@ def main(argv=None):
     application = create_runtime(config)
     try:
         if args.action in submissions:
+            if args.action == 'recover-original':
+                from lib.axiom_runtime.original_intake import recover_inputs
+                print(json.dumps({'staged_inputs': recover_inputs(application, args.repository_id,
+                    actor=principal.actor, idempotency_key=args.idempotency_key), 'authority': 'unpublished_input'}))
+                return 0
             kind = args.action.replace('-', '_')
             payload = ({'evidence_id': args.evidence_id} if kind == 'assess_evidence'
                        else {'run_id': args.run_id, 'attempt': args.attempt, 'revision': args.revision})
+            if kind == 'import_original':
+                if args.staged_id:
+                    from lib.axiom_runtime.original_intake import recover_inputs
+                    found = [facts for facts in recover_inputs(application, args.repository_id,
+                        actor=principal.actor, idempotency_key=args.idempotency_key)
+                        if facts['staged_id'] == args.staged_id]
+                    if len(found) != 1:
+                        raise RuntimeFault('original_stage_not_found', 404)
+                    payload = {'staged_facts': found[0]}
+                else:
+                    from lib.axiom_runtime.original_operator import stage_file
+                    payload = {'staged_facts': stage_file(application, args.repository_id, args.original_file,
+                        actor=principal.actor, idempotency_key=args.idempotency_key)}
+            if kind == 'capture_scm_source':
+                payload = {'commit': args.revision, 'path': args.source_path}
+            elif kind == 'assess_measured':
+                from lib.axiom_runtime.original_operator import read_request_file
+                payload = read_request_file(args.request_file)
             if kind == 'verify_evidence':
                 payload = {'profile': args.profile, 'scan_evidence_id': args.scan_evidence_id,
                            'subject_evidence_id': args.subject_evidence_id, 'revision': args.revision}
@@ -115,9 +170,9 @@ def main(argv=None):
                            'decision': args.decision, 'rationale': args.rationale}
                 if args.decision_ref:
                     payload['decision_ref'] = args.decision_ref
-            if kind == 'collect_ci':
+            if kind in ('collect_ci', 'collect_ci_originals'):
                 payload.update(job_id=args.job_id, artifact_id=args.artifact_id)
-            prepared = application.prepare_submission(kind, args.repository_id, payload, actor=principal.actor)
+            prepared = application.prepare_submission(kind, args.repository_id, payload, actor=principal.actor, idempotency_key=args.idempotency_key)
             job = application.jobs.submit(kind, args.repository_id, prepared,
                 idempotency_key=args.idempotency_key, actor=principal.actor)
             print(json.dumps({'job_id': job['id'], 'state': job['state']}))

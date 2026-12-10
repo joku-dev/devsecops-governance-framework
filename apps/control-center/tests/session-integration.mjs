@@ -286,6 +286,70 @@ try {
   assert.ok(typedRequests[0].key.length > 10);
   checks.push('scanner verification form binds both original receipt IDs, declared revision, profile, CSRF and idempotency');
 
+  const stages = [];
+  let rejectOriginalJob = true;
+  const stageFacts = { staged_id: 'd'.repeat(32), reference: { profile: 'axiom-original-stream-v1', id: 'd'.repeat(32) },
+    size_bytes: 17, content_digest: { algorithm: 'sha512', value: 'e'.repeat(128) }, sha256: 'f'.repeat(64),
+    actor: 'typed-operator', idempotency_key: 'returned-by-server', stage_digest: 'a'.repeat(128) };
+  const previousHandler = handler;
+  handler = (path, init) => {
+    if (path.endsWith('/originals/stages/recover')) {
+      assert.equal(new Headers(init.headers).get('X-AXIOM-CSRF'), 'typed-test-csrf');
+      assert.deepEqual(JSON.parse(init.body), { idempotency_key: 'recover-known' });
+      return json({ staged_inputs: [{ ...stageFacts, idempotency_key: 'recover-known' }] });
+    }
+    if (path.endsWith('/originals/stages')) {
+      stages.push(init);
+      assert.equal(new Headers(init.headers).get('Content-Type'), 'application/octet-stream');
+      assert.equal(new Headers(init.headers).get('X-AXIOM-CSRF'), 'typed-test-csrf');
+      return json({ staged_facts: { ...stageFacts, idempotency_key: new Headers(init.headers).get('Idempotency-Key') } }, 201);
+    }
+    if (path.endsWith('/jobs') && init?.method === 'POST') {
+      const body = JSON.parse(init.body);
+      typedRequests.push({ body, csrf: new Headers(init.headers).get('X-AXIOM-CSRF'), key: new Headers(init.headers).get('Idempotency-Key') });
+      if (body.kind === 'import_original' && rejectOriginalJob) {
+        rejectOriginalJob = false; return json({ detail: { code: 'temporary_submission_failure' } }, 503);
+      }
+      return json({ job: { id: 'new-typed-job', repository_id: body.repository_id, kind: body.kind, state: 'queued', error: null, result: null } }, 202);
+    }
+    return previousHandler(path, init);
+  };
+  await act(async () => { operation.value = 'import_original'; operation.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
+  const uploaded = new File(['original contents'], 'original.tar');
+  const fileInput = document.querySelector('.runtime-form input[type="file"]');
+  Object.defineProperty(fileInput, 'files', { value: [uploaded], configurable: true });
+  await act(async () => fileInput.dispatchEvent(new dom.window.Event('change', { bubbles: true })));
+  await act(async () => document.querySelector('.runtime-form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
+  await waitFor(() => typedRequests.length === 2, 'Original upload should prepare its exact stage');
+  assert.equal(stages.length, 1); assert.equal(stages[0].body, uploaded);
+  await act(async () => document.querySelector('.runtime-form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
+  await waitFor(() => typedRequests.length === 3, 'Original submission retry should reuse its stage');
+  assert.equal(stages.length, 1);
+  assert.deepEqual(typedRequests[1], typedRequests[2]);
+  assert.equal(typedRequests[2].body.kind, 'import_original');
+  assert.equal(typedRequests[2].key, typedRequests[2].body.payload.staged_facts.idempotency_key);
+  checks.push('original upload sends File bytes and retries the same prepared stage/key without reupload');
+
+  await act(async () => document.querySelector('.runtime-form input[type="checkbox"]').click());
+  await fillRuntime('Uploadkennung', 'recover-known');
+  await click(button('Upload suchen'));
+  const originalSelect = [...document.querySelectorAll('label')].find(item => item.textContent.startsWith('Gespeichertes Original')).querySelector('select');
+  await act(async () => { originalSelect.value = stageFacts.staged_id; originalSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
+  await act(async () => document.querySelector('.runtime-form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
+  await waitFor(() => typedRequests.length === 4, 'Recovered stage should be submitted');
+  assert.equal(stages.length, 1);
+  assert.equal(typedRequests[3].key, 'recover-known');
+  assert.equal(typedRequests[3].body.payload.staged_facts.staged_id, stageFacts.staged_id);
+  checks.push('lost-response recovery requires explicit scoped lookup/selection and uses the original upload key');
+
+  await act(async () => { operation.value = 'capture_scm_source'; operation.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
+  await fillRuntime('Exakte Commit-Revision', 'b'.repeat(40));
+  await fillRuntime('Pfad im Repository', 'quality/traceability.json');
+  await act(async () => document.querySelector('.runtime-form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
+  await waitFor(() => typedRequests.length === 5, 'Exact SCM source should be submitted');
+  assert.deepEqual(typedRequests[4].body.payload, { commit: 'b'.repeat(40), path: 'quality/traceability.json' });
+  checks.push('SCM source form selects exact revision/path without a local file or caller authority');
+
   console.log(JSON.stringify({ check: 'React DOM session boundaries (synthetic test responses)', checks, result: 'passed' }, null, 2));
 } finally {
   if (root && act) await act(async () => root.unmount());

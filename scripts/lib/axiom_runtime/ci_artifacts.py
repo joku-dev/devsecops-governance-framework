@@ -53,6 +53,17 @@ class HTTPSArtifactTransport:
         self.total_timeout = total_timeout
 
     def download(self, url, *, headers, redirect_origins=(), cancelled=lambda: False):
+        output = io.BytesIO()
+        self.download_to(url, output, maximum_bytes=MAX_ARCHIVE_BYTES, headers=headers,
+                         redirect_origins=redirect_origins, cancelled=cancelled)
+        return output.getvalue()
+
+    def download_to(self, url, sink, *, maximum_bytes, headers, redirect_origins=(), cancelled=lambda: False):
+        # Trusted composition selects this bounded streaming port. No request
+        # can enlarge the existing byte-returning download contract.
+        if (type(maximum_bytes) is not int or not 1 <= maximum_bytes <= 2 * 1024**3 + 128 * 1024**2
+                or not callable(getattr(sink, 'write', None))):
+            raise RuntimeFault('ci_download_budget_invalid', 503)
         https_origin(url)
         if type(redirect_origins) not in (list, tuple) or len(redirect_origins) > 16:
             raise RuntimeFault('ci_download_origins_invalid', 503)
@@ -71,16 +82,17 @@ class HTTPSArtifactTransport:
                 with opener.open(Request(url, headers=selected_headers, method='GET'), timeout=min(10, max(.001, deadline - time.monotonic()))) as response:
                     if response.status != 200:
                         raise RuntimeFault('ci_download_status_invalid', 502)
-                    parts, total = [], 0
+                    total = 0
                     while True:
                         check()
-                        chunk = response.read(min(65536, MAX_ARCHIVE_BYTES + 1 - total))
+                        chunk = response.read(min(65536, maximum_bytes + 1 - total))
                         if not chunk:
-                            return b''.join(parts)
+                            return total
                         total += len(chunk)
-                        if total > MAX_ARCHIVE_BYTES:
+                        if total > maximum_bytes:
                             raise RuntimeFault('ci_archive_byte_limit', 413)
-                        parts.append(chunk)
+                        if sink.write(chunk) != len(chunk):
+                            raise RuntimeFault('ci_download_sink_incomplete', 503)
             except HTTPError as error:
                 try:
                     if error.code not in (301, 302, 303, 307, 308):

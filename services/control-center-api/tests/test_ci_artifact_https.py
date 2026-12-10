@@ -50,7 +50,10 @@ class CIArtifactHTTPSTests(unittest.TestCase):
                         pass
                     return
                 if self.path == '/storage':
-                    self.send_response(200); self.end_headers(); self.wfile.write(outer.raw); return
+                    self.send_response(200); self.end_headers()
+                    try: self.wfile.write(outer.raw)
+                    except (OSError, ssl.SSLError): pass  # Expected bounded-client abort.
+                    return
                 if self.headers.get('Authorization') != 'Bearer EPHEMERAL-TEST':
                     self.send_response(403); self.end_headers(); return
                 if self.path == base + '/actions/artifacts/9/zip':
@@ -94,6 +97,30 @@ class CIArtifactHTTPSTests(unittest.TestCase):
         self.assertEqual(metadata['binding']['artifact_attempt'], 'unavailable')
         self.assertIn(('/storage', None), self.visits)
         self.assertTrue(all(auth == 'Bearer EPHEMERAL-TEST' for path, auth in self.visits if path != '/storage'))
+
+    def test_actual_large_streaming_https_sink_keeps_redirect_credentials_separate(self):
+        self.raw = b'large actual TLS body' * (24 * 1024**2 // 21 + 1)
+        with patch.dict(os.environ, {'SSL_CERT_FILE': str(self.ca)}), tempfile.TemporaryFile() as sink:
+            count = HTTPSArtifactTransport().download_to(
+                self.origin + '/api/v3/repos/team/builds/actions/artifacts/9/zip', sink,
+                maximum_bytes=32 * 1024**2, headers={'Authorization': 'Bearer EPHEMERAL-TEST'},
+                redirect_origins=[self.origin])
+            self.assertEqual(count, len(self.raw)); self.assertEqual(sink.tell(), len(self.raw))
+            sink.seek(0); actual = hashlib.sha256()
+            while chunk := sink.read(65536): actual.update(chunk)
+            self.assertEqual(actual.digest(), hashlib.sha256(self.raw).digest())
+            self.assertIn(('/storage', None), self.visits)
+            with self.assertRaisesRegex(RuntimeFault, 'ci_archive_byte_limit'):
+                HTTPSArtifactTransport().download(self.origin + '/storage', headers={})
+
+    def test_streaming_sink_uses_same_actual_tls_deadline_and_cancellation(self):
+        with patch.dict(os.environ, {'SSL_CERT_FILE': str(self.ca)}), tempfile.TemporaryFile() as sink:
+            with self.assertRaisesRegex(RuntimeFault, 'ci_download_deadline_exceeded'):
+                HTTPSArtifactTransport(total_timeout=.3).download_to(self.origin + '/slow-header', sink,
+                    maximum_bytes=1024**2, headers={})
+            with self.assertRaises(JobCancelled):
+                HTTPSArtifactTransport().download_to(self.origin + '/slow-body', sink,
+                    maximum_bytes=1024**2, headers={}, cancelled=self.cancelled.is_set)
 
     def test_untrusted_ca_and_unapproved_redirect_fail_without_storage_request(self):
         with patch.dict(os.environ, {'SSL_CERT_FILE': '/nonexistent/axiom-test-ca'}):

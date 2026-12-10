@@ -135,6 +135,22 @@ class AgentRoutingTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(route_agents([path]), roles)
 
+    def test_v21_measured_original_and_acquisition_implementation_keeps_accountable_reviews(self):
+        base = {'governance-analyst', 'evidence-and-intake', 'release-manager', REPO_STEWARD}
+        cases = {
+            'scripts/lib/axiom_runtime/measured_jobs.py': base | {'devsecops-baseline', 'policy-as-code'},
+            'scripts/lib/control_evidence_assurance.py': base | {'devsecops-baseline', 'policy-as-code'},
+            'scripts/lib/container_typed_evidence.py': base | {'devsecops-baseline', 'policy-as-code'},
+            'scripts/lib/axiom_runtime/originals.py': base | {'architecture-runtime-governance'},
+            'scripts/lib/axiom_runtime/jobs.py': base | {'architecture-runtime-governance'},
+            'scripts/lib/axiom_runtime/streaming_snapshots.py': base | {'architecture-runtime-governance'},
+            'scripts/lib/axiom_runtime/scm_sources.py': base | {'devsecops-baseline'},
+            'scripts/lib/axiom_runtime/ci_original_jobs.py': base | {'devsecops-baseline'},
+        }
+        for path, roles in cases.items():
+            with self.subTest(path=path):
+                self.assertEqual(route_agents([path]), roles)
+
     def test_domain_rules_do_not_overroute_unrelated_docs_scripts_or_policies(self):
         for path, expected in {
             "docs/publishing/article.md": {REPO_STEWARD},

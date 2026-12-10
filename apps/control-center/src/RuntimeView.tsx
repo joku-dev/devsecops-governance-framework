@@ -125,6 +125,11 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
   const [format, setFormat] = useState('markdown');
   const [description, setDescription] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [uploadKey, setUploadKey] = useState('');
+  const [resumeOriginal, setResumeOriginal] = useState(false);
+  const [recoveredOriginals, setRecoveredOriginals] = useState<Record<string, unknown>[]>([]);
+  const [scmPath, setScmPath] = useState('quality/traceability.json');
+  const stagedUpload = useRef<{ file: File; repository: string; subject: string; key: string; facts: Record<string, unknown> } | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -162,7 +167,30 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
     setBusy(true); setError('');
     try {
       let payload: Record<string, unknown>;
-      if (kind === 'intake_evidence' || kind === 'intake_source') {
+      if (kind === 'import_original') {
+        if (!uploadKey.trim()) throw new Error('Bitte eine Uploadkennung eingeben.');
+        let facts: Record<string, unknown>;
+        if (resumeOriginal) {
+          const found = recoveredOriginals.find(value => value.staged_id === reference);
+          if (!found) throw new Error('Bitte den gespeicherten Upload suchen und auswählen.');
+          facts = found;
+        } else {
+          if (!file) throw new Error('Bitte eine Originaldatei auswählen.');
+          const cached = stagedUpload.current;
+          if (cached?.file === file && cached.repository === selected && cached.subject === session.subject && cached.key === uploadKey) facts = cached.facts;
+          else {
+            facts = (await runtimeApi.stageOriginal(selected, file, session.csrf, uploadKey)).staged_facts;
+            stagedUpload.current = { file, repository: selected, subject: session.subject, key: uploadKey, facts };
+          }
+        }
+        payload = { staged_facts: facts };
+      } else if (kind === 'assess_measured') {
+        if (!file || file.size > 1024 * 1024) throw new Error('Bitte einen Bewertungsauftrag bis 1 MiB auswählen.');
+        const value: unknown = JSON.parse(await file.text());
+        if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Der Bewertungsauftrag muss ein JSON-Objekt mit Originalbezügen sein.');
+        payload = value as Record<string, unknown>;
+      } else if (kind === 'capture_scm_source') payload = { commit: ciRevision, path: scmPath };
+      else if (kind === 'intake_evidence' || kind === 'intake_source') {
         if (!file) throw new Error('Bitte eine Datei auswählen.');
         payload = kind === 'intake_evidence' ? { content_base64: await fileBase64(file), metadata: {} }
           : { content_base64: await fileBase64(file), source_id: sourceId, format, source_path: file.name, ...(sourceVersion ? { version: sourceVersion } : {}) };
@@ -170,13 +198,14 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
       else if (kind === 'compare_sources') payload = { old_source_job_id: reference, new_source_job_id: newSourceJob };
       else if (kind === 'evaluate' || kind === 'assess_evidence') payload = { evidence_id: reference };
       else if (kind === 'prepare_proposal') payload = { evaluation_job_id: reference, description };
-      else if (kind === 'inspect_ci' || kind === 'catalog_ci' || kind === 'collect_ci') {
+      else if (kind === 'inspect_ci' || kind === 'catalog_ci' || kind === 'collect_ci' || kind === 'capture_ci_facts' || kind === 'collect_ci_originals') {
         payload = { run_id: reference, attempt: Number(ciAttempt), revision: ciRevision };
-        if (kind === 'collect_ci') Object.assign(payload, { job_id: ciJobId, artifact_id: ciArtifactId });
+        if (kind === 'collect_ci' || kind === 'collect_ci_originals') Object.assign(payload, { job_id: ciJobId, artifact_id: ciArtifactId });
       }
       else payload = { proposal_job_id: reference };
       const signature = JSON.stringify({ kind, repository: selected, payload });
-      if (requestKey.current.signature !== signature) requestKey.current = { signature, key: crypto.randomUUID() };
+      if (kind === 'import_original') requestKey.current = { signature, key: uploadKey };
+      else if (requestKey.current.signature !== signature) requestKey.current = { signature, key: crypto.randomUUID() };
       const response = await runtimeApi.submit(kind, selected, payload, session.csrf, requestKey.current.key);
       if (scope && !scope.isCurrent()) return;
       setJobs(previous => [response.job, ...previous.filter(job => job.id !== response.job.id)]);
@@ -199,19 +228,33 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
     {error && <InlineNotification kind="warning" title="Vorgang nicht bestätigt" subtitle={error} hideCloseButton />}
     {!loading && !session && <div className="runtime-actions"><a className="runtime-login" href="/api/runtime/v1/auth/login">Mit Unternehmensidentität anmelden</a><Button kind="tertiary" onClick={() => setRefresh(value => value + 1)}>Erneut prüfen</Button></div>}
     {session && <>
-      <label className="runtime-field">Repository<select value={selected} onChange={event => setSelected(event.target.value)}><option value="">Repository auswählen</option>{repositories.map(repo => <option key={repositoryIdentity(repo)} value={repositoryIdentity(repo)}>{repo.display_name || repo.path || repositoryIdentity(repo)} · {repo.provider}</option>)}</select></label>
+      <label className="runtime-field">Repository<select value={selected} disabled={busy} onChange={event => setSelected(event.target.value)}><option value="">Repository auswählen</option>{repositories.map(repo => <option key={repositoryIdentity(repo)} value={repositoryIdentity(repo)}>{repo.display_name || repo.path || repositoryIdentity(repo)} · {repo.provider}</option>)}</select></label>
       {!repositories.length && <p role="status">Für diese Identität sind keine Repositories freigegeben.</p>}
       {selected && <>
         {canOperate && <form className="runtime-form" onSubmit={submit}>
           <h3>Auftrag vorbereiten</h3>
           <label className="runtime-field">Vorgang<select value={kind} onChange={event => { setKind(event.target.value as RuntimeJobKind); setReference(''); }}>{Object.entries(runtimeJobLabels).filter(([id]) => id !== 'record_source_review').map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
           {kind === 'intake_source' && <><label className="runtime-field">Quellenkennung<input required value={sourceId} onChange={event => setSourceId(event.target.value)} /></label><label className="runtime-field">Version<input value={sourceVersion} onChange={event => setSourceVersion(event.target.value)} /></label><label className="runtime-field">Quellenformat<select value={format} onChange={event => setFormat(event.target.value)}><option value="markdown">Markdown</option><option value="text">Text</option><option value="docx">Word</option><option value="pdf">PDF</option></select></label></>}
-          {(kind === 'intake_source' || kind === 'intake_evidence') ? <label className="runtime-field">{kind === 'intake_evidence' ? 'Evidenzpaket (JSON)' : 'Quelldatei'}<input type="file" required accept={kind === 'intake_evidence' ? '.json,application/json' : '.md,.markdown,.txt,.docx,.pdf'} onChange={event => setFile(event.target.files?.[0] || null)} /></label>
-            : <label className="runtime-field">{['inspect_ci', 'catalog_ci', 'collect_ci'].includes(kind) ? 'CI-Laufkennung' : ['evaluate', 'assess_evidence'].includes(kind) ? 'Evidenzkennung' : kind === 'verify_evidence' ? 'Scanner-Evidenzkennung' : kind === 'compare_sources' ? 'Auftragskennung der bisherigen Quelle' : kind === 'prepare_proposal' ? 'Kennung des Bewertungsauftrags' : 'Kennung des Maßnahmenvorschlags'}<input required value={reference} onChange={event => setReference(event.target.value)} /></label>}
-          {['inspect_ci', 'catalog_ci', 'collect_ci'].includes(kind) && <><label className="runtime-field">Laufversuch<input type="number" min="1" step="1" required value={ciAttempt} onChange={event => setCiAttempt(event.target.value)} /></label>
+          {kind === 'import_original' && <>
+            <label className="runtime-field">Uploadkennung<input required value={uploadKey} maxLength={128} onChange={event => { setUploadKey(event.target.value); setRecoveredOriginals([]); setReference(''); }} /></label>
+            <label className="runtime-field"><input type="checkbox" checked={resumeOriginal} onChange={event => { setResumeOriginal(event.target.checked); setReference(''); }} />Gespeicherten Upload fortsetzen</label>
+            {resumeOriginal ? <>
+              <Button type="button" kind="tertiary" disabled={busy || !uploadKey.trim()} onClick={() => action(async () => {
+                setRecoveredOriginals((await runtimeApi.recoverOriginals(selected, session.csrf, uploadKey)).staged_inputs);
+                setReference('');
+              })}>Upload suchen</Button>
+              <label className="runtime-field">Gespeichertes Original<select required value={reference} onChange={event => setReference(event.target.value)}><option value="">Original auswählen</option>{recoveredOriginals.map(value => <option key={String(value.staged_id)} value={String(value.staged_id)}>{String(value.staged_id)} · {String(value.size_bytes)} Bytes</option>)}</select></label>
+            </> : <label className="runtime-field">Originaldatei<input type="file" required onChange={event => { setFile(event.target.files?.[0] || null); setUploadKey(crypto.randomUUID()); stagedUpload.current = null; }} /></label>}
+            <p>Die Uploadkennung ermöglicht die Fortsetzung nach einem Verbindungsabbruch. Die Aufnahme bewahrt das Original; sie erteilt keine fachliche Freigabe.</p>
+          </>}
+          {(kind === 'intake_source' || kind === 'intake_evidence' || kind === 'assess_measured') ? <label className="runtime-field">{kind === 'intake_evidence' ? 'Evidenzpaket (JSON)' : kind === 'assess_measured' ? 'Bewertungsauftrag mit Originalbezügen (JSON)' : 'Quelldatei'}<input type="file" required accept={kind === 'intake_source' ? '.md,.markdown,.txt,.docx,.pdf' : '.json,application/json'} onChange={event => setFile(event.target.files?.[0] || null)} /></label>
+            : !['import_original', 'capture_scm_source'].includes(kind) && <label className="runtime-field">{['inspect_ci', 'catalog_ci', 'collect_ci', 'capture_ci_facts', 'collect_ci_originals'].includes(kind) ? 'CI-Laufkennung' : ['evaluate', 'assess_evidence'].includes(kind) ? 'Evidenzkennung' : kind === 'verify_evidence' ? 'Scanner-Evidenzkennung' : kind === 'compare_sources' ? 'Auftragskennung der bisherigen Quelle' : kind === 'prepare_proposal' ? 'Kennung des Bewertungsauftrags' : 'Kennung des Maßnahmenvorschlags'}<input required value={reference} onChange={event => setReference(event.target.value)} /></label>}
+          {kind === 'capture_scm_source' && <><label className="runtime-field">Exakte Commit-Revision<input required pattern="[a-f0-9]{40}|[a-f0-9]{64}" value={ciRevision} onChange={event => setCiRevision(event.target.value)} /></label><label className="runtime-field">Pfad im Repository<input required value={scmPath} onChange={event => setScmPath(event.target.value)} /></label></>}
+          {kind === 'assess_measured' && <p>Der Auftrag verbindet die bewahrten Originale mit CI-Lauffakten und der exakten Repository-Quelle. Fehlende Herkunfts-, Laufzeit- und Freigabenachweise bleiben sichtbar.</p>}
+          {['inspect_ci', 'catalog_ci', 'collect_ci', 'capture_ci_facts', 'collect_ci_originals'].includes(kind) && <><label className="runtime-field">Laufversuch<input type="number" min="1" step="1" required value={ciAttempt} onChange={event => setCiAttempt(event.target.value)} /></label>
             <label className="runtime-field">Erwartete Commit-Revision<input required pattern="[a-f0-9]{40}|[a-f0-9]{64}" value={ciRevision} onChange={event => setCiRevision(event.target.value)} /></label>
             <p>Der Anbieterstatus wird für genau diesen Lauf, Versuch und Commit gelesen. Er ist keine Governance-Bewertung. GitLab-Pipelines verwenden Versuch 1; ein Job-Retry ist kein neuer Pipeline-Versuch.</p></>}
-          {kind === 'collect_ci' && <><label className="runtime-field">Jobkennung aus dem CI-Katalog<input required value={ciJobId} onChange={event => setCiJobId(event.target.value)} /></label>
+          {(kind === 'collect_ci' || kind === 'collect_ci_originals') && <><label className="runtime-field">Jobkennung aus dem CI-Katalog<input required value={ciJobId} onChange={event => setCiJobId(event.target.value)} /></label>
             <label className="runtime-field">Artefaktkennung aus dem CI-Katalog<input required value={ciArtifactId} onChange={event => setCiArtifactId(event.target.value)} /></label>
             <p>Zuerst Jobs und Artefakte anzeigen. Das Archiv und seine geprüften Dateien erhalten Evidenzkennungen. Bei GitHub bleibt die Zuordnung des Artefakts zu Job und Versuch unbestätigt; die Aufnahme erteilt keine Herkunfts- oder Governance-Freigabe.</p></>}
           {kind === 'compare_sources' && <><label className="runtime-field">Auftragskennung der neuen Quelle<input required value={newSourceJob} onChange={event => setNewSourceJob(event.target.value)} /></label><p>Beide aufgenommenen Originaldateien bleiben erhalten. Explizite Anforderungen werden verglichen; eine Empfehlung erteilt keine Quellenfreigabe.</p></>}

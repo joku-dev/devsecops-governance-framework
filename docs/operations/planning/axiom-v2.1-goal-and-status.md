@@ -3,6 +3,56 @@
 Stand: 10. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv, in Entwicklung; Gesamtziel und Betriebsabnahme offen**.
 
+## Aktueller Integrationsschritt am 10. Dezember
+
+Die bisher letzte signierte, gepushte Lieferung ist `2275c633`. Dafür sind im
+nativen Lauf `48527029345` alle acht Jobs und im separaten VM-Lauf `48527029354`
+beide Jobs bestanden. Diese VM-Belege gehören zu dieser Revision; die neue
+nachfolgende Änderung benötigt ihre eigenen Paket-/CI-Belege. PR #450 bleibt
+auf dem gemeinsamen Branch ein Draft.
+
+Der aktuelle Kandidat verbindet versionierte Streaming-Originale, exakte
+SCM-Commit-/Blobaufnahme, getrennte tatsächliche CI-Lauffakten, große geprüfte
+CI-Archive und die gemeinsame 94-/105-Rollen-Messbewertung. Signierter
+HTTP-Zugriff über echte lokale TLS-Provider, getrennte Workerprozesse, alle
+105 Rollen mit einem tatsächlichen 24-MiB-Dockerlayer, 16 technische Ergebnisse,
+16 Assurancezeilen sowie signierter vollständiger Freshrestore sind geprüft.
+Die Providerinhalte sind dabei explizite Fixtures, keine Live-ha-/Enterpriseabnahme.
+
+Eine separate Kapazitätskette mit tatsächlich geschriebenem synthetischem
+2-GiB-Docker-Save-TAR und V1-Config-/Layerhashprüfung bestand über den eingebauten
+GitLab-Adapter, einen realen PostgreSQL-Worker und
+Post-Publication-Crash/Retry bis zum signierten 4-GiB-Snapshot und frischen
+PostgreSQL-Restore. Drei Receipts blieben beim Retry identisch; maximale
+Speichernutzung im isolierten Lauf rund 67 MiB. Ein Docker-Import oder echter
+Producer-/Scannerlauf wird daraus nicht abgeleitet. Diese Einzelimage-Probe und der
+vollständige 105er-Test sind unterschiedliche Nachweise. Der zunächst im großen
+Lauf entdeckte ZIP64-Parserfehler bleibt als fehlgeschlagener historischer Lauf
+erhalten; der korrigierte große Frischlauf ist bestanden.
+
+Die Gesamt-API-Suite besteht mit 122 Fällen und die native Suite mit 438 Fällen
+(auf Mac ein Linux-ACL-Skip). Beide enthalten aktuelle Sourcebindungen; alle
+benötigten isolierten PostgreSQL-Tests wurden ausgeführt. Frontend: 26 Tests,
+Build und beide DOM-Integrationen bestanden. Die gepinnte Repositoryvalidierung besteht mit 1.174 Fällen (sechs bestehende
+Skips); das abschließend ergänzte Routing wurde zusätzlich mit acht Fällen geprüft.
+Revisiongebundener Review und Prüfung eines frisch aus dem signierten Commit
+gebauten Pakets gehören zur Lieferung; ihre Nachweise dürfen jeweils erst nach
+der tatsächlichen Ausführung übernommen werden.
+
+Uploadwiederaufnahme und auditiertes Verwerfen fertiger oder vor `finish`
+abgestürzter neuer Inputs sind über tatsächliche HTTP-/CLI-/EX-Lease-Abläufe
+geprüft. Historische Ergebnisse und publizierte Originale bleiben erhalten.
+Unvollständige AXQ1-Altreservierungen ohne authentifizierbaren Owner werden
+nicht automatisch einem Actor zugerechnet und bleiben eine explizite Altformatgrenze.
+Quiescent Snapshots sind weiterhin terminal-only; Recovery wartender Jobs und
+vollständige Update-/Migrations-/Betriebsabnahme bleiben Goal-Arbeit.
+
+Zwei Implementierungsagenten bearbeiten disjunkte Dateien; ein separater
+Reviewagent prüft die Grenzen. Der Koordinator verbindet API, CLI und Adapter.
+Die Gesamtverantwortung und der vollständige Auftrag vom 4. Dezember bleiben
+beim Koordinator. Die 210 Inventargegenstände sind jetzt 77 konkreten
+Nachweisdefinitionen zugeordnet; alle Produktabnahmen bleiben offen.
+
 ## Verbindlicher Auftrag
 
 AXIOM V2.1 bis zur nachgewiesenen Fertigstellung auf dem gemeinsamen Branch

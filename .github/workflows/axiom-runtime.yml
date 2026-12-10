@@ -66,19 +66,31 @@ jobs:
       - name: Prepare disposable snapshot source and target databases
         run: |
           python - <<'PYDB'
-          import os
+          import json, os
+          from pathlib import Path
           import psycopg
-          with psycopg.connect(os.environ['AXIOM_RUNTIME_TEST_POSTGRES_DSN'], autocommit=True) as db:
+          from psycopg.conninfo import make_conninfo
+          base = os.environ['AXIOM_RUNTIME_TEST_POSTGRES_DSN']
+          with psycopg.connect(base, autocommit=True) as db:
               db.execute('CREATE DATABASE snapshot_source')
               db.execute('CREATE DATABASE snapshot_target')
+              db.execute('CREATE DATABASE runtime_test')
+          settings = {key: make_conninfo(base, dbname=name) for key, name in (
+              ('source_dsn', 'snapshot_source'), ('target_dsn', 'snapshot_target'), ('runtime_dsn', 'runtime_test'))}
+          path = Path(os.environ['RUNNER_TEMP']) / 'axiom-streaming-test.json'
+          path.write_text(json.dumps(settings)); path.chmod(0o600)
           PYDB
       - name: Qualify real PostgreSQL capture, restore and transaction fencing
         run: |
           python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_snapshots.py
           python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_operating_lease.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_streaming_snapshots.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_original_operator.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_ci_original_capacity.py
         env:
           AXIOM_SNAPSHOT_TEST_POSTGRES_SOURCE_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_source
           AXIOM_SNAPSHOT_TEST_POSTGRES_TARGET_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_target
+          AXIOM_STREAM_SNAPSHOT_TEST_CONFIG: ${{ runner.temp }}/axiom-streaming-test.json
 
   native-installation:
     strategy:

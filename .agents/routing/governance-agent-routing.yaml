@@ -6,6 +6,32 @@ fallback:
   path_prefixes: [.agents/, .codex/, .github/, scripts/, model/, tests/, apps/]
   agents: [governance-analyst]
 rules:
+  - path_prefix: scripts/lib/axiom_runtime/measured
+    agents: [governance-analyst, devsecops-baseline, policy-as-code, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/control_evidence_assurance.py
+    agents: [governance-analyst, devsecops-baseline, policy-as-code, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/container_typed_evidence.py
+    agents: [governance-analyst, devsecops-baseline, policy-as-code, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/evidence_trust.py
+    agents: [governance-analyst, devsecops-baseline, policy-as-code, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_runtime/original
+    agents: [governance-analyst, architecture-runtime-governance, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_runtime/streaming_snapshots.py
+    agents: [governance-analyst, architecture-runtime-governance, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_runtime/snapshot_closure.py
+    agents: [governance-analyst, architecture-runtime-governance, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_runtime/jobs.py
+    agents: [governance-analyst, architecture-runtime-governance, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_runtime/archive_streaming.py
+    agents: [governance-analyst, devsecops-baseline, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_runtime/ci_original_jobs.py
+    agents: [governance-analyst, devsecops-baseline, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_runtime/ci_profile_facts.py
+    agents: [governance-analyst, devsecops-baseline, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_runtime/provider_fact_jobs.py
+    agents: [governance-analyst, devsecops-baseline, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_runtime/scm_sources.py
+    agents: [governance-analyst, devsecops-baseline, evidence-and-intake, release-manager]
   - path_prefix: scripts/lib/axiom_runtime/evidence_assurance
     agents: [governance-analyst, devsecops-baseline, policy-as-code, evidence-and-intake, release-manager]
   - path_prefix: scripts/lib/axiom_runtime/source

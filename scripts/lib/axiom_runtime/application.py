@@ -21,10 +21,13 @@ def strict_json(raw):
 
 
 class RuntimeApplication:
-    def __init__(self, jobs, evidence, *, opa=None, providers=None, ci=None, authorize=None, runtime_lease=None):
+    def __init__(self, jobs, evidence, *, opa=None, providers=None, ci=None, authorize=None, runtime_lease=None, originals=None, ci_streaming=None, measured_small_byte_budget=64 * 1024**2):
         self.jobs, self.evidence, self.opa = jobs, evidence, opa
         self.providers, self.authorize = providers, authorize
         self.ci = ci
+        self.originals = originals
+        self.ci_streaming = ci_streaming
+        self.measured_small_byte_budget = measured_small_byte_budget
         self.runtime_lease = runtime_lease
         self._closed = False
 
@@ -37,7 +40,11 @@ class RuntimeApplication:
                 if self.evidence is not None:
                     self.evidence.close()
             finally:
-                self.jobs.store.close()
+                try:
+                    if self.originals is not None:
+                        self.originals.close()
+                finally:
+                    self.jobs.store.close()
         finally:
             if self.runtime_lease is not None:
                 self.runtime_lease.close()
@@ -68,10 +75,15 @@ class RuntimeApplication:
             raise RuntimeFault('proposal_execution_adapter_unavailable', 503)
         return self.providers() if callable(self.providers) else self.providers
 
-    def prepare_submission(self, kind, repository_id, payload, *, actor=None):
+    def prepare_submission(self, kind, repository_id, payload, *, actor=None, idempotency_key=None):
         self.assert_operating_lease()
         repository = self.jobs.repository(repository_id)
         allowed = {
+            'capture_ci_facts': ({'run_id', 'attempt', 'revision'}, {'run_id', 'attempt', 'revision'}),
+            'capture_scm_source': ({'commit', 'path'}, {'commit', 'path'}),
+            'collect_ci_originals': ({'run_id', 'attempt', 'revision', 'job_id', 'artifact_id'}, {'run_id', 'attempt', 'revision', 'job_id', 'artifact_id'}),
+            'assess_measured': ({'profile', 'scope', 'run_facts_job_id', 'source_job_id', 'originals', 'baseline_run_facts_job_id'}, {'profile', 'scope', 'run_facts_job_id', 'source_job_id', 'originals'}),
+            'import_original': ({'staged_facts'}, {'staged_facts'}),
             'intake_evidence': ({'content_base64', 'metadata', 'signature'}, {'content_base64', 'metadata'}),
             'intake_source': ({'source_id', 'format', 'content_base64', 'version', 'source_path'}, {'source_id', 'format', 'content_base64'}),
             'compare_sources': ({'old_source_job_id', 'new_source_job_id'}, {'old_source_job_id', 'new_source_job_id'}),
@@ -117,6 +129,18 @@ class RuntimeApplication:
                 prepared = prepare(self, kind, repository_id, payload, actor=actor)
             except SourceError:
                 raise RuntimeFault('source_request_invalid', 400) from None
+        if kind in ('capture_ci_facts', 'capture_scm_source'):
+            from .provider_fact_jobs import prepare
+            prepared = prepare(self, kind, repository_id, payload)
+        if kind == 'collect_ci_originals':
+            from .ci_original_jobs import prepare
+            prepared = prepare(self, repository_id, payload)
+        if kind == 'assess_measured':
+            from .measured_jobs import prepare
+            prepared = prepare(self, repository_id, payload, actor=actor)
+        if kind == 'import_original':
+            from .original_jobs import prepare
+            prepared = prepare(self, repository_id, payload, actor=actor, idempotency_key=idempotency_key)
         if kind == 'verify_evidence':
             from .evidence_assurance_jobs import prepare
             prepared = prepare(self, repository_id, payload)
@@ -178,7 +202,7 @@ class RuntimeApplication:
     @property
     def handlers(self):
         return {name: self.execute for name in ('intake_evidence', 'intake_source', 'evaluate',
-                                                'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci', 'assess_evidence', 'compare_sources', 'record_source_review', 'verify_evidence')}
+                                                'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci', 'assess_evidence', 'compare_sources', 'record_source_review', 'verify_evidence', 'import_original', 'capture_ci_facts', 'capture_scm_source', 'collect_ci_originals', 'assess_measured')}
 
     def execute(self, job, cancelled):
         self.assert_operating_lease()
@@ -212,6 +236,18 @@ class RuntimeApplication:
             return {'schema_version': 1, 'repository_id': repository_id, 'archive_evidence_id': archive['id'],
                     'members': retained, 'acquisition': metadata, 'governance_assessment': False,
                     'blocking_authorized': False}
+        if job['kind'] in ('capture_ci_facts', 'capture_scm_source'):
+            from .provider_fact_jobs import execute
+            return execute(self, job, cancelled)
+        if job['kind'] == 'collect_ci_originals':
+            from .ci_original_jobs import execute
+            return execute(self, job, cancelled)
+        if job['kind'] == 'assess_measured':
+            from .measured_jobs import execute
+            return execute(self, job, cancelled)
+        if job['kind'] == 'import_original':
+            from .original_jobs import execute
+            return execute(self, job, cancelled)
         if job['kind'] == 'intake_evidence':
             return self.evidence.put(repository_id, base64.b64decode(payload['content_base64'], validate=True),
                                       payload['metadata'], signature=payload.get('signature'))

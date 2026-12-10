@@ -1,5 +1,11 @@
 # AXIOM Control Center: lesender API- und Identity-Pilot
 
+Die lesenden Snapshotrouten und die geschützten V2.1-Runtimejobs sind getrennte
+Verträge. Die aktuellen `/api/runtime/v1`-Aufnahme-/Bewertungsabläufe stehen im
+[Streaming-/Measured-Leitfaden](../../docs/operations/guides/axiom-v2.1-streaming-measured.md);
+die Gesamt- und Betriebsabnahme bleibt im
+[V2.1-Goal](../../docs/operations/planning/axiom-v2.1-goal-and-status.md) offen.
+
 Dieser Adapter liefert bereits veröffentlichte, versionierte AXIOM-Ergebnisse
 für das Control Center. Er lädt beim Start einen konsistenten Snapshot. Er führt
 keine Sammlung, OPA-Auswertung, neue Trust- oder Freshness-Bewertung aus und

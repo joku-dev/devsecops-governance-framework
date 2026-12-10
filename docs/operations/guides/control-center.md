@@ -1,5 +1,10 @@
 # AXIOM Control Center: read-only pilot
 
+This guide describes the public-snapshot projection. The protected V2.1 runtime
+has a separate durable job boundary for actual original intake, provider capture
+and assessment; use the [streaming/measured guide](axiom-v2.1-streaming-measured.md)
+and [central Goal](../planning/axiom-v2.1-goal-and-status.md) for that development scope.
+
 ## What this increment provides
 
 The Control Center is a separate React/TypeScript/Carbon application backed by a

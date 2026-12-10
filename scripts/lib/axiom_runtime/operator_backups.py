@@ -85,6 +85,30 @@ def operate(config, args):
             raise BackupError('backup_operator_external_absolute_path_required')
     key = _read_private(args.backup_key_file, 32, exact=32)
     verifier = CryptographySigner(load_trust_registry(args.backup_trust_registry))
+    selected_profile = getattr(args, 'snapshot_profile', 'legacy-v2')
+    if selected_profile == 'stream-v1':
+        from . import streaming_snapshots as streaming
+        from .snapshot_closure import validate_closure
+        if args.action == 'backup-runtime':
+            result = streaming.backup_runtime(config, args.snapshot_file,
+                deployment_id=args.deployment_id, runtime_revision=args.runtime_revision,
+                snapshot_id=args.snapshot_id, encryption_key=key, signer=verifier,
+                key_id=args.backup_signing_key_id, private_key_path=args.backup_signing_key,
+                validate_closure=validate_closure)
+            return {'operation': 'backup', 'status': 'completed', 'snapshot_id': args.snapshot_id,
+                    'snapshot': result, 'scope': 'single_host_quiesced_native_runtime',
+                    'keys_included': False, 'configuration_included': False}
+        expected = streaming.snapshot_context(config, deployment_id=args.deployment_id,
+            runtime_revision=args.runtime_revision, snapshot_id=args.snapshot_id,
+            signing_key_id=args.backup_signing_key_id)
+        result = streaming.restore_runtime(config, args.snapshot_file, expected_context=expected,
+            encryption_key=key, verifier=verifier, validate_closure=validate_closure)
+        return {'operation': 'restore_to_fresh_destination', 'status': 'completed',
+                'snapshot_id': args.snapshot_id, 'restored': result,
+                'scope': 'single_host_quiesced_native_runtime',
+                'sessions': 'reauthentication_required', 'production_acceptance': False}
+    if selected_profile != 'legacy-v2':
+        raise BackupError('snapshot_operator_profile_invalid')
     if args.action == 'backup-runtime':
         raw = backup_runtime(config, deployment_id=args.deployment_id, runtime_revision=args.runtime_revision,
             snapshot_id=args.snapshot_id, encryption_key=key, signer=verifier,

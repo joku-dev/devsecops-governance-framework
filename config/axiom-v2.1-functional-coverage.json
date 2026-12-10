@@ -141,6 +141,21 @@
         {
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/evidence_context.py"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/archive_streaming.py",
+          "symbol": "verify_archive"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/ci_original_jobs.py",
+          "symbol": "execute"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/provider_fact_jobs.py",
+          "symbol": "execute"
         }
       ]
     },
@@ -178,6 +193,21 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/evidence_assurance_jobs.py",
           "symbol": "execute"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/measured_assurance.py",
+          "symbol": "prepare_measured"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/measured_assurance.py",
+          "symbol": "assess_measured"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/measured_jobs.py",
+          "symbol": "execute"
         }
       ]
     },
@@ -194,6 +224,21 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/evidence.py",
           "symbol": "EvidenceStore"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/originals.py",
+          "symbol": "OriginalStore"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/original_jobs.py",
+          "symbol": "execute"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/original_custody.py",
+          "symbol": "retain_stream"
         }
       ]
     },
@@ -282,6 +327,11 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/application.py",
           "symbol": "RuntimeApplication.prepare_submission"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/scm_sources.py",
+          "symbol": "read_source"
         }
       ]
     },
@@ -323,6 +373,26 @@
         {
           "kind": "shared_service",
           "path": "infra/ansible/runtime.yml"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/streaming_snapshots.py",
+          "symbol": "backup_runtime"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/streaming_snapshots.py",
+          "symbol": "restore_runtime"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/original_operator.py",
+          "symbol": "discard_stage"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/snapshot_closure.py",
+          "symbol": "validate_closure"
         }
       ]
     },
@@ -915,6 +985,153 @@
       "path": "services/control-center-api/tests/test_evidence_assurance_api.py",
       "symbol": "EvidenceAssuranceAPITests.test_worker_rechecks_revoked_operator_before_any_derived_receipt",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-3d3a338938feb852",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_ci_original_jobs.py",
+      "symbol": "CIOriginalJobsTests.test_both_builtin_ports_keep_exact_archive_and_member_custody",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-beabf8dd57c4f7b1",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_ci_original_jobs.py",
+      "symbol": "CIOriginalJobsTests.test_postpublication_crash_reuses_job_slot_receipts",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-f7ffc1f3dacba456",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_ci_original_jobs.py",
+      "symbol": "CIOriginalJobsTests.test_bad_crc_and_changed_catalog_publish_no_originals",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-06b1542dc8114996",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_archive_streaming.py",
+      "symbol": "ArchiveStreamingTests.test_forged_smaller_eocd_count_cannot_bypass_object_precount",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-51ee26b4e110479c",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_assurance.py",
+      "symbol": "MeasuredAssuranceTests.test_full105_verifies_all_five_config_and_layers_and_joins_real_typed_rows",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-d2b38ae9fc9d0d52",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_jobs.py",
+      "symbol": "MeasuredJobsTests.test_actual_capture_jobs_originals_and_durable_worker_reach94_and105",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-67695aa53d47da93",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_measured_pipeline_api.py",
+      "symbol": "MeasuredPipelineAPITests.test_signed_http_real_tls_capture105_separate_workers_and_fresh_signed_restore",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-1099373b1a5627c7",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_assurance.py",
+      "symbol": "MeasuredAssuranceTests.test_unresolved_checks_cannot_mint_provenance_replay_or_attestation",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-611bc5538c19ab97",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_jobs.py",
+      "symbol": "MeasuredJobsTests.test_declared_same_bytes_and_cross_repository_do_not_inherit_capture_authority",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-4356ddf9dbe91526",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_original_jobs.py",
+      "symbol": "OriginalJobsTests.test_completed_stage_process_reopen_reaches_real_job_and_immutable_original",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-fcfbee1be312c7e5",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_original_streaming_api.py",
+      "symbol": "OriginalStreamingAPITests.test_lost_upload_response_can_be_recovered_and_resumed_without_second_upload",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c0e2669a36966fc2",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_original_jobs.py",
+      "symbol": "OriginalJobsTests.test_grant_is_rechecked_inside_the_locked_publication_guard",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-55a73fc4c81ba8da",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_original_streaming_api.py",
+      "symbol": "OriginalStreamingAPITests.test_wrong_actor_key_and_revoked_worker_do_not_publish_receipt",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-6bded1febd0f1707",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_streaming_snapshots.py",
+      "symbol": "StreamingSnapshotTests.test_complete_real_jobs_events_small_evidence_and_original_restore",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c558f82651a8f144",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_original_streaming_api.py",
+      "symbol": "OriginalStreamingAPITests.test_quiescent_cli_discard_is_audited_and_refuses_live_services",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-ce96fdd427316052",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_streaming_snapshots.py",
+      "symbol": "StreamingSnapshotTests.test_foreign_signer_even_trusted_is_rejected_before_target_creation",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b0d921ccb6c6bd8b",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_original_streaming_api.py",
+      "symbol": "OriginalStreamingAPITests.test_discard_refuses_queued_jobs_until_controlled_cancellation",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-fde8302677014e10",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_scm_sources.py",
+      "symbol": "SCMSourcesTests.test_exact_commit_tree_blob_original_on_both_ports",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-839dafde3b528cd1",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_scm_sources.py",
+      "symbol": "SCMSourcesTests.test_wrong_bytes_commit_mode_and_repository_are_rejected",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b715270081e08880",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_archive_streaming.py",
+      "symbol": "ArchiveStreamingTests.test_standard_zip64_eocd_uses_physical_locator_not_private_cpython_location",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-116ab8f8d03197dc",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_original_streaming_api.py",
+      "symbol": "OriginalStreamingAPITests.test_process_exit_before_finish_is_discoverable_and_explicitly_audited_via_cli",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -945,17 +1162,17 @@
     },
     {
       "gap_id": "GAP-ci-evidence",
-      "description": "Byte acquisition and known context checks now feed the bounded normalized vulnerability-scan verifier through original archive/member receipts. Complete typed/container/measured normalization, checkout/producer-signature and real target contracts remain open; no GitHub artifact job/attempt identity is invented.",
+      "description": "Native bounded byte/streaming archive acquisition and separate actual CI run facts feed receipt-bound scanner and full measured/container services. Checkout/producer attestation, GitHub artifact job/attempt identity and real target qualification remain separate unmet proof dimensions.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
       "gap_id": "GAP-measured-typed",
-      "description": "A bounded native repository-normalized vulnerability-scan/subject verification profile is connected through exact receipts, source/model bindings and separate typed output. Full measured-L1/per-control assurance, additional typed profiles and real large-image storage remain open; retained specialized V1 routes still apply.",
+      "description": "Native selected94/full105-role measured processing, actual five-image verification and both16-row technical/assurance results are connected through original/capture/source receipts. Source/model/role/budget binding and conservative mixed-evidence confidence are implemented. Additional typed profiles, producer/scanner attestation, replay, accepted publication and complete real-context acceptance remain open.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
       "gap_id": "GAP-history",
-      "description": "New native persistence is connected. Historical accepted result ledgers, prefix/replay authority and candidate-to-official state transitions remain separate, preserved systems.",
+      "description": "Native encrypted jobs, original objects and separate immutable receipts are connected, including bounded acquisition-slot replay and explicit upload reconciliation. Historical accepted ledgers, prefix/replay authority and candidate-to-official state transitions remain separately governed systems.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
@@ -985,7 +1202,7 @@
     },
     {
       "gap_id": "GAP-operations",
-      "description": "Fresh-target backup/restore and real lifetime fencing are implemented. They do not prove all update, failed activation, rollback, migration/cutover, multi-host and real deployed operating workflows.",
+      "description": "Fresh-target byte/streaming backup/restore, raw schema admission, lifetime/claim fencing and scoped audited unfinished-input reconciliation are implemented and tested. Terminal-only snapshots do not recover queued work; incomplete unowned legacy reservations, all update/migration/cutover/multihost effects and real deployed operating acceptance remain separate Goal work.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
@@ -1138,19 +1355,24 @@
       ],
       "positive_evidence_ids": [
         "TEST-1058905faedac9db",
+        "TEST-51ee26b4e110479c",
+        "TEST-67695aa53d47da93",
+        "TEST-977654f39ff3c49e",
         "TEST-b88f066e2856e2da",
-        "TEST-d73fab4999b40af6",
-        "TEST-cc008d51d21d244b",
         "TEST-b9273e4364f11bb9",
-        "TEST-977654f39ff3c49e"
+        "TEST-cc008d51d21d244b",
+        "TEST-d2b38ae9fc9d0d52",
+        "TEST-d73fab4999b40af6"
       ],
       "negative_evidence_ids": [
+        "TEST-1099373b1a5627c7",
+        "TEST-611bc5538c19ab97",
+        "TEST-6fac507d940fa81e",
+        "TEST-a064054a854a84f6",
         "TEST-a466c7491be2bf8b",
         "TEST-aaa54e49f5b318bf",
-        "TEST-ef07d49a86992e45",
-        "TEST-a064054a854a84f6",
         "TEST-c2f95ccbf5f74370",
-        "TEST-6fac507d940fa81e"
+        "TEST-ef07d49a86992e45"
       ],
       "gap_ids": [
         "GAP-controls",
@@ -1222,18 +1444,28 @@
       ],
       "positive_evidence_ids": [
         "TEST-1058905faedac9db",
+        "TEST-3d3a338938feb852",
+        "TEST-51ee26b4e110479c",
+        "TEST-67695aa53d47da93",
         "TEST-9680d570a33390ca",
-        "TEST-cc008d51d21d244b",
+        "TEST-977654f39ff3c49e",
+        "TEST-b715270081e08880",
         "TEST-b9273e4364f11bb9",
-        "TEST-977654f39ff3c49e"
+        "TEST-beabf8dd57c4f7b1",
+        "TEST-cc008d51d21d244b",
+        "TEST-d2b38ae9fc9d0d52"
       ],
       "negative_evidence_ids": [
+        "TEST-06b1542dc8114996",
+        "TEST-1099373b1a5627c7",
         "TEST-33395ef85bf67ea2",
+        "TEST-611bc5538c19ab97",
+        "TEST-6fac507d940fa81e",
         "TEST-7de133a65ba3faef",
-        "TEST-aaa54e49f5b318bf",
         "TEST-a064054a854a84f6",
+        "TEST-aaa54e49f5b318bf",
         "TEST-c2f95ccbf5f74370",
-        "TEST-6fac507d940fa81e"
+        "TEST-f7ffc1f3dacba456"
       ],
       "gap_ids": [
         "GAP-ci-evidence",
@@ -1267,17 +1499,22 @@
       ],
       "positive_evidence_ids": [
         "TEST-1058905faedac9db",
-        "TEST-d73fab4999b40af6",
-        "TEST-cc008d51d21d244b",
+        "TEST-51ee26b4e110479c",
+        "TEST-67695aa53d47da93",
+        "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
-        "TEST-977654f39ff3c49e"
+        "TEST-cc008d51d21d244b",
+        "TEST-d2b38ae9fc9d0d52",
+        "TEST-d73fab4999b40af6"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf",
-        "TEST-ef7e1762b1e3855a",
+        "TEST-1099373b1a5627c7",
+        "TEST-611bc5538c19ab97",
+        "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
+        "TEST-aaa54e49f5b318bf",
         "TEST-c2f95ccbf5f74370",
-        "TEST-6fac507d940fa81e"
+        "TEST-ef7e1762b1e3855a"
       ],
       "gap_ids": [
         "GAP-results",
@@ -1293,15 +1530,20 @@
         "SVC-trust-replay"
       ],
       "positive_evidence_ids": [
+        "TEST-116ab8f8d03197dc",
+        "TEST-4356ddf9dbe91526",
         "TEST-4c21e5d686e13249",
         "TEST-78226162d90d4067",
-        "TEST-8bad727a57267d4e"
+        "TEST-8bad727a57267d4e",
+        "TEST-fcfbee1be312c7e5"
       ],
       "negative_evidence_ids": [
         "TEST-0f5ad826f422c330",
+        "TEST-55a73fc4c81ba8da",
         "TEST-93d83e23206532ce",
         "TEST-9c7ff9052f31d6c8",
-        "TEST-b88dac6288307793"
+        "TEST-b88dac6288307793",
+        "TEST-c0e2669a36966fc2"
       ],
       "gap_ids": [
         "GAP-history",
@@ -1317,14 +1559,19 @@
         "SVC-ci-evidence"
       ],
       "positive_evidence_ids": [
+        "TEST-3d3a338938feb852",
         "TEST-8bad727a57267d4e",
-        "TEST-9680d570a33390ca"
+        "TEST-9680d570a33390ca",
+        "TEST-b715270081e08880",
+        "TEST-beabf8dd57c4f7b1"
       ],
       "negative_evidence_ids": [
+        "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
         "TEST-7de133a65ba3faef",
         "TEST-93d83e23206532ce",
-        "TEST-9c7ff9052f31d6c8"
+        "TEST-9c7ff9052f31d6c8",
+        "TEST-f7ffc1f3dacba456"
       ],
       "gap_ids": [
         "GAP-trust-replay",
@@ -1375,9 +1622,11 @@
       ],
       "positive_evidence_ids": [
         "TEST-0715b6934e35fa95",
-        "TEST-3f34b188b54683a1"
+        "TEST-3f34b188b54683a1",
+        "TEST-fde8302677014e10"
       ],
       "negative_evidence_ids": [
+        "TEST-839dafde3b528cd1",
         "TEST-ecc7820cc4ded09b",
         "TEST-f9c68524eeb8f78c"
       ],
@@ -1430,13 +1679,18 @@
         "SVC-security"
       ],
       "positive_evidence_ids": [
+        "TEST-116ab8f8d03197dc",
         "TEST-450ec7898de56e15",
-        "TEST-abbcc5ab0d3072de"
+        "TEST-6bded1febd0f1707",
+        "TEST-abbcc5ab0d3072de",
+        "TEST-c558f82651a8f144"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
         "TEST-a9c619bd3e487479",
-        "TEST-b6264f6e04439af5"
+        "TEST-b0d921ccb6c6bd8b",
+        "TEST-b6264f6e04439af5",
+        "TEST-ce96fdd427316052"
       ],
       "gap_ids": [
         "GAP-operations",
@@ -1710,11 +1964,16 @@
         "SVC-ci-evidence"
       ],
       "positive_evidence_ids": [
-        "TEST-9680d570a33390ca"
+        "TEST-3d3a338938feb852",
+        "TEST-9680d570a33390ca",
+        "TEST-b715270081e08880",
+        "TEST-beabf8dd57c4f7b1"
       ],
       "negative_evidence_ids": [
+        "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
-        "TEST-7de133a65ba3faef"
+        "TEST-7de133a65ba3faef",
+        "TEST-f7ffc1f3dacba456"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -1736,11 +1995,16 @@
         "SVC-ci-evidence"
       ],
       "positive_evidence_ids": [
-        "TEST-9680d570a33390ca"
+        "TEST-3d3a338938feb852",
+        "TEST-9680d570a33390ca",
+        "TEST-b715270081e08880",
+        "TEST-beabf8dd57c4f7b1"
       ],
       "negative_evidence_ids": [
+        "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
-        "TEST-7de133a65ba3faef"
+        "TEST-7de133a65ba3faef",
+        "TEST-f7ffc1f3dacba456"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -1762,11 +2026,16 @@
         "SVC-ci-evidence"
       ],
       "positive_evidence_ids": [
-        "TEST-9680d570a33390ca"
+        "TEST-3d3a338938feb852",
+        "TEST-9680d570a33390ca",
+        "TEST-b715270081e08880",
+        "TEST-beabf8dd57c4f7b1"
       ],
       "negative_evidence_ids": [
+        "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
-        "TEST-7de133a65ba3faef"
+        "TEST-7de133a65ba3faef",
+        "TEST-f7ffc1f3dacba456"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -1840,11 +2109,16 @@
         "SVC-operations"
       ],
       "positive_evidence_ids": [
-        "TEST-450ec7898de56e15"
+        "TEST-116ab8f8d03197dc",
+        "TEST-450ec7898de56e15",
+        "TEST-6bded1febd0f1707",
+        "TEST-c558f82651a8f144"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
-        "TEST-b6264f6e04439af5"
+        "TEST-b0d921ccb6c6bd8b",
+        "TEST-b6264f6e04439af5",
+        "TEST-ce96fdd427316052"
       ],
       "gap_ids": [
         "GAP-operations"
@@ -1866,11 +2140,16 @@
         "SVC-operations"
       ],
       "positive_evidence_ids": [
-        "TEST-450ec7898de56e15"
+        "TEST-116ab8f8d03197dc",
+        "TEST-450ec7898de56e15",
+        "TEST-6bded1febd0f1707",
+        "TEST-c558f82651a8f144"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
-        "TEST-b6264f6e04439af5"
+        "TEST-b0d921ccb6c6bd8b",
+        "TEST-b6264f6e04439af5",
+        "TEST-ce96fdd427316052"
       ],
       "gap_ids": [
         "GAP-operations"
@@ -2916,11 +3195,16 @@
         "SVC-ci-evidence"
       ],
       "positive_evidence_ids": [
-        "TEST-9680d570a33390ca"
+        "TEST-3d3a338938feb852",
+        "TEST-9680d570a33390ca",
+        "TEST-b715270081e08880",
+        "TEST-beabf8dd57c4f7b1"
       ],
       "negative_evidence_ids": [
+        "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
-        "TEST-7de133a65ba3faef"
+        "TEST-7de133a65ba3faef",
+        "TEST-f7ffc1f3dacba456"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -2942,11 +3226,16 @@
         "SVC-ci-evidence"
       ],
       "positive_evidence_ids": [
-        "TEST-9680d570a33390ca"
+        "TEST-3d3a338938feb852",
+        "TEST-9680d570a33390ca",
+        "TEST-b715270081e08880",
+        "TEST-beabf8dd57c4f7b1"
       ],
       "negative_evidence_ids": [
+        "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
-        "TEST-7de133a65ba3faef"
+        "TEST-7de133a65ba3faef",
+        "TEST-f7ffc1f3dacba456"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -3298,11 +3587,16 @@
         "SVC-ci-evidence"
       ],
       "positive_evidence_ids": [
-        "TEST-9680d570a33390ca"
+        "TEST-3d3a338938feb852",
+        "TEST-9680d570a33390ca",
+        "TEST-b715270081e08880",
+        "TEST-beabf8dd57c4f7b1"
       ],
       "negative_evidence_ids": [
+        "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
-        "TEST-7de133a65ba3faef"
+        "TEST-7de133a65ba3faef",
+        "TEST-f7ffc1f3dacba456"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -3429,15 +3723,20 @@
       ],
       "positive_evidence_ids": [
         "TEST-1058905faedac9db",
-        "TEST-cc008d51d21d244b",
+        "TEST-51ee26b4e110479c",
+        "TEST-67695aa53d47da93",
+        "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
-        "TEST-977654f39ff3c49e"
+        "TEST-cc008d51d21d244b",
+        "TEST-d2b38ae9fc9d0d52"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf",
+        "TEST-1099373b1a5627c7",
+        "TEST-611bc5538c19ab97",
+        "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
-        "TEST-c2f95ccbf5f74370",
-        "TEST-6fac507d940fa81e"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-c2f95ccbf5f74370"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -3560,15 +3859,20 @@
       ],
       "positive_evidence_ids": [
         "TEST-1058905faedac9db",
-        "TEST-cc008d51d21d244b",
+        "TEST-51ee26b4e110479c",
+        "TEST-67695aa53d47da93",
+        "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
-        "TEST-977654f39ff3c49e"
+        "TEST-cc008d51d21d244b",
+        "TEST-d2b38ae9fc9d0d52"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf",
+        "TEST-1099373b1a5627c7",
+        "TEST-611bc5538c19ab97",
+        "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
-        "TEST-c2f95ccbf5f74370",
-        "TEST-6fac507d940fa81e"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-c2f95ccbf5f74370"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -3641,15 +3945,20 @@
       ],
       "positive_evidence_ids": [
         "TEST-1058905faedac9db",
-        "TEST-cc008d51d21d244b",
+        "TEST-51ee26b4e110479c",
+        "TEST-67695aa53d47da93",
+        "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
-        "TEST-977654f39ff3c49e"
+        "TEST-cc008d51d21d244b",
+        "TEST-d2b38ae9fc9d0d52"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf",
+        "TEST-1099373b1a5627c7",
+        "TEST-611bc5538c19ab97",
+        "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
-        "TEST-c2f95ccbf5f74370",
-        "TEST-6fac507d940fa81e"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-c2f95ccbf5f74370"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -3672,15 +3981,20 @@
       ],
       "positive_evidence_ids": [
         "TEST-1058905faedac9db",
-        "TEST-cc008d51d21d244b",
+        "TEST-51ee26b4e110479c",
+        "TEST-67695aa53d47da93",
+        "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
-        "TEST-977654f39ff3c49e"
+        "TEST-cc008d51d21d244b",
+        "TEST-d2b38ae9fc9d0d52"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf",
+        "TEST-1099373b1a5627c7",
+        "TEST-611bc5538c19ab97",
+        "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
-        "TEST-c2f95ccbf5f74370",
-        "TEST-6fac507d940fa81e"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-c2f95ccbf5f74370"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -3702,11 +4016,16 @@
         "SVC-ci-evidence"
       ],
       "positive_evidence_ids": [
-        "TEST-9680d570a33390ca"
+        "TEST-3d3a338938feb852",
+        "TEST-9680d570a33390ca",
+        "TEST-b715270081e08880",
+        "TEST-beabf8dd57c4f7b1"
       ],
       "negative_evidence_ids": [
+        "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
-        "TEST-7de133a65ba3faef"
+        "TEST-7de133a65ba3faef",
+        "TEST-f7ffc1f3dacba456"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -3729,15 +4048,20 @@
       ],
       "positive_evidence_ids": [
         "TEST-1058905faedac9db",
-        "TEST-cc008d51d21d244b",
+        "TEST-51ee26b4e110479c",
+        "TEST-67695aa53d47da93",
+        "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
-        "TEST-977654f39ff3c49e"
+        "TEST-cc008d51d21d244b",
+        "TEST-d2b38ae9fc9d0d52"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf",
+        "TEST-1099373b1a5627c7",
+        "TEST-611bc5538c19ab97",
+        "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
-        "TEST-c2f95ccbf5f74370",
-        "TEST-6fac507d940fa81e"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-c2f95ccbf5f74370"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -4019,9 +4343,11 @@
       ],
       "positive_evidence_ids": [
         "TEST-0715b6934e35fa95",
-        "TEST-3f34b188b54683a1"
+        "TEST-3f34b188b54683a1",
+        "TEST-fde8302677014e10"
       ],
       "negative_evidence_ids": [
+        "TEST-839dafde3b528cd1",
         "TEST-ecc7820cc4ded09b",
         "TEST-f9c68524eeb8f78c"
       ],
@@ -4046,9 +4372,11 @@
       ],
       "positive_evidence_ids": [
         "TEST-0715b6934e35fa95",
-        "TEST-3f34b188b54683a1"
+        "TEST-3f34b188b54683a1",
+        "TEST-fde8302677014e10"
       ],
       "negative_evidence_ids": [
+        "TEST-839dafde3b528cd1",
         "TEST-ecc7820cc4ded09b",
         "TEST-f9c68524eeb8f78c"
       ],
@@ -4073,9 +4401,11 @@
       ],
       "positive_evidence_ids": [
         "TEST-0715b6934e35fa95",
-        "TEST-3f34b188b54683a1"
+        "TEST-3f34b188b54683a1",
+        "TEST-fde8302677014e10"
       ],
       "negative_evidence_ids": [
+        "TEST-839dafde3b528cd1",
         "TEST-ecc7820cc4ded09b",
         "TEST-f9c68524eeb8f78c"
       ],
@@ -4100,9 +4430,11 @@
       ],
       "positive_evidence_ids": [
         "TEST-0715b6934e35fa95",
-        "TEST-3f34b188b54683a1"
+        "TEST-3f34b188b54683a1",
+        "TEST-fde8302677014e10"
       ],
       "negative_evidence_ids": [
+        "TEST-839dafde3b528cd1",
         "TEST-ecc7820cc4ded09b",
         "TEST-f9c68524eeb8f78c"
       ],
@@ -4127,9 +4459,11 @@
       ],
       "positive_evidence_ids": [
         "TEST-0715b6934e35fa95",
-        "TEST-3f34b188b54683a1"
+        "TEST-3f34b188b54683a1",
+        "TEST-fde8302677014e10"
       ],
       "negative_evidence_ids": [
+        "TEST-839dafde3b528cd1",
         "TEST-ecc7820cc4ded09b",
         "TEST-f9c68524eeb8f78c"
       ],
@@ -5546,15 +5880,20 @@
       ],
       "positive_evidence_ids": [
         "TEST-1058905faedac9db",
-        "TEST-cc008d51d21d244b",
+        "TEST-51ee26b4e110479c",
+        "TEST-67695aa53d47da93",
+        "TEST-977654f39ff3c49e",
         "TEST-b9273e4364f11bb9",
-        "TEST-977654f39ff3c49e"
+        "TEST-cc008d51d21d244b",
+        "TEST-d2b38ae9fc9d0d52"
       ],
       "negative_evidence_ids": [
-        "TEST-aaa54e49f5b318bf",
+        "TEST-1099373b1a5627c7",
+        "TEST-611bc5538c19ab97",
+        "TEST-6fac507d940fa81e",
         "TEST-a064054a854a84f6",
-        "TEST-c2f95ccbf5f74370",
-        "TEST-6fac507d940fa81e"
+        "TEST-aaa54e49f5b318bf",
+        "TEST-c2f95ccbf5f74370"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -5966,11 +6305,16 @@
         "SVC-operations"
       ],
       "positive_evidence_ids": [
-        "TEST-450ec7898de56e15"
+        "TEST-116ab8f8d03197dc",
+        "TEST-450ec7898de56e15",
+        "TEST-6bded1febd0f1707",
+        "TEST-c558f82651a8f144"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
-        "TEST-b6264f6e04439af5"
+        "TEST-b0d921ccb6c6bd8b",
+        "TEST-b6264f6e04439af5",
+        "TEST-ce96fdd427316052"
       ],
       "gap_ids": [
         "GAP-operations"
@@ -6002,9 +6346,11 @@
       ],
       "positive_evidence_ids": [
         "TEST-0715b6934e35fa95",
-        "TEST-3f34b188b54683a1"
+        "TEST-3f34b188b54683a1",
+        "TEST-fde8302677014e10"
       ],
       "negative_evidence_ids": [
+        "TEST-839dafde3b528cd1",
         "TEST-ecc7820cc4ded09b",
         "TEST-f9c68524eeb8f78c"
       ],
@@ -6020,11 +6366,16 @@
         "SVC-operations"
       ],
       "positive_evidence_ids": [
-        "TEST-450ec7898de56e15"
+        "TEST-116ab8f8d03197dc",
+        "TEST-450ec7898de56e15",
+        "TEST-6bded1febd0f1707",
+        "TEST-c558f82651a8f144"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
-        "TEST-b6264f6e04439af5"
+        "TEST-b0d921ccb6c6bd8b",
+        "TEST-b6264f6e04439af5",
+        "TEST-ce96fdd427316052"
       ],
       "gap_ids": [
         "GAP-operations"
@@ -6038,11 +6389,16 @@
         "SVC-operations"
       ],
       "positive_evidence_ids": [
-        "TEST-450ec7898de56e15"
+        "TEST-116ab8f8d03197dc",
+        "TEST-450ec7898de56e15",
+        "TEST-6bded1febd0f1707",
+        "TEST-c558f82651a8f144"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
-        "TEST-b6264f6e04439af5"
+        "TEST-b0d921ccb6c6bd8b",
+        "TEST-b6264f6e04439af5",
+        "TEST-ce96fdd427316052"
       ],
       "gap_ids": [
         "GAP-operations"
@@ -6056,11 +6412,16 @@
         "SVC-operations"
       ],
       "positive_evidence_ids": [
-        "TEST-450ec7898de56e15"
+        "TEST-116ab8f8d03197dc",
+        "TEST-450ec7898de56e15",
+        "TEST-6bded1febd0f1707",
+        "TEST-c558f82651a8f144"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
-        "TEST-b6264f6e04439af5"
+        "TEST-b0d921ccb6c6bd8b",
+        "TEST-b6264f6e04439af5",
+        "TEST-ce96fdd427316052"
       ],
       "gap_ids": [
         "GAP-operations"
@@ -6074,11 +6435,16 @@
         "SVC-operations"
       ],
       "positive_evidence_ids": [
-        "TEST-450ec7898de56e15"
+        "TEST-116ab8f8d03197dc",
+        "TEST-450ec7898de56e15",
+        "TEST-6bded1febd0f1707",
+        "TEST-c558f82651a8f144"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
-        "TEST-b6264f6e04439af5"
+        "TEST-b0d921ccb6c6bd8b",
+        "TEST-b6264f6e04439af5",
+        "TEST-ce96fdd427316052"
       ],
       "gap_ids": [
         "GAP-operations"
@@ -6092,11 +6458,16 @@
         "SVC-operations"
       ],
       "positive_evidence_ids": [
-        "TEST-450ec7898de56e15"
+        "TEST-116ab8f8d03197dc",
+        "TEST-450ec7898de56e15",
+        "TEST-6bded1febd0f1707",
+        "TEST-c558f82651a8f144"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
-        "TEST-b6264f6e04439af5"
+        "TEST-b0d921ccb6c6bd8b",
+        "TEST-b6264f6e04439af5",
+        "TEST-ce96fdd427316052"
       ],
       "gap_ids": [
         "GAP-operations"
@@ -6110,11 +6481,16 @@
         "SVC-operations"
       ],
       "positive_evidence_ids": [
-        "TEST-450ec7898de56e15"
+        "TEST-116ab8f8d03197dc",
+        "TEST-450ec7898de56e15",
+        "TEST-6bded1febd0f1707",
+        "TEST-c558f82651a8f144"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
-        "TEST-b6264f6e04439af5"
+        "TEST-b0d921ccb6c6bd8b",
+        "TEST-b6264f6e04439af5",
+        "TEST-ce96fdd427316052"
       ],
       "gap_ids": [
         "GAP-operations"
@@ -6128,11 +6504,16 @@
         "SVC-operations"
       ],
       "positive_evidence_ids": [
-        "TEST-450ec7898de56e15"
+        "TEST-116ab8f8d03197dc",
+        "TEST-450ec7898de56e15",
+        "TEST-6bded1febd0f1707",
+        "TEST-c558f82651a8f144"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
-        "TEST-b6264f6e04439af5"
+        "TEST-b0d921ccb6c6bd8b",
+        "TEST-b6264f6e04439af5",
+        "TEST-ce96fdd427316052"
       ],
       "gap_ids": [
         "GAP-operations"

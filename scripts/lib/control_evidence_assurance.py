@@ -172,16 +172,19 @@ def _coverage(assessment: str, principles: dict) -> str:
     raise ValueError(f"Unknown L1 assessment: {assessment}")
 
 
-def build_assurance(measured: dict, typed_snapshots: list[dict], *, measured_source_file: str,
-                    verified_at: str | None = None) -> dict:
+def build_assurance_core(measured: dict, typed_snapshots: list[dict], *, verified_at: str,
+                         present_item_factory=None) -> dict:
+    """Shared 16-control calculation, without a filesystem source reference.
+
+    The optional factory is trusted adapter composition, never request-selected
+    code. It supplies independently verified confidence for present evidence;
+    control coverage, missing scope and conservative aggregation remain shared.
+    """
     profile = load_profile()
     if (measured.get("result_type") != "measured-l1-assessment"
             or measured.get("repository_id") != profile["repository_id"]
             or measured.get("reference_baseline") != profile["baseline_ref"]):
         raise ValueError("Measured assessment is outside the assurance profile")
-    typed_times = [row.get("trust", {}).get("verified_at") for row in typed_snapshots
-                   if _matching_typed([row], measured, row.get("evidence_type", ""))]
-    verified_at = verified_at or max((value for value in typed_times if value), default=None)
     if not verified_at:
         raise ValueError("A stable central verification timestamp is required")
     controls_by_id = {row["control_id"]: row for row in measured["controls"]}
@@ -200,7 +203,7 @@ def build_assurance(measured: dict, typed_snapshots: list[dict], *, measured_sou
         )
         evidence = []
         if control["evidence_refs"]:
-            evidence.append(_present_item(mapping, control, measured, typed, verified_at))
+            evidence.append((present_item_factory or _present_item)(mapping, control, measured, typed, verified_at))
         missing_scope = []
         if coverage != "complete":
             missing_scope = [control["remaining"]]
@@ -238,6 +241,23 @@ def build_assurance(measured: dict, typed_snapshots: list[dict], *, measured_sou
         "trust_levels": {key: Counter(row["effective_level"] for row in controls)[key] for key in TRUST_LEVELS},
         "freshness": {key: Counter(row["freshness"]["result"] for row in controls)[key] for key in RESULTS},
     }
+    return {"controls": controls, "summary": summary}
+
+
+def build_assurance(measured: dict, typed_snapshots: list[dict], *, measured_source_file: str,
+                    verified_at: str | None = None) -> dict:
+    profile = load_profile()
+    if (measured.get("result_type") != "measured-l1-assessment"
+            or measured.get("repository_id") != profile["repository_id"]
+            or measured.get("reference_baseline") != profile["baseline_ref"]):
+        raise ValueError("Measured assessment is outside the assurance profile")
+    typed_times = [row.get("trust", {}).get("verified_at") for row in typed_snapshots
+                   if _matching_typed([row], measured, row.get("evidence_type", ""))]
+    verified_at = verified_at or max((value for value in typed_times if value), default=None)
+    if not verified_at:
+        raise ValueError("A stable central verification timestamp is required")
+    core = build_assurance_core(measured, typed_snapshots, verified_at=verified_at)
+    controls, summary = core["controls"], core["summary"]
     result = {
         "schema_version": "1.0.0",
         "result_type": "control-evidence-assurance",

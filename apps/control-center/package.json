@@ -3,7 +3,7 @@
   "version": "2.1.0-dev.0",
   "private": true,
   "type": "module",
-  "description": "Read-only AXIOM Control Center for accepted public repository evidence",
+  "description": "AXIOM Control Center for accepted evidence snapshots and protected runtime work",
   "engines": {
     "node": ">=24.22.2 <25"
   },

@@ -5,7 +5,9 @@ jobs, evidence or results; the application freezes and validates every submissio
 """
 from __future__ import annotations
 
+import asyncio
 import base64
+import time
 import difflib
 import hashlib
 import re
@@ -42,6 +44,11 @@ class RuntimeRequestBoundary:
             await send(message)
         if scope.get("method") not in {"POST", "PUT", "PATCH"}:
             return await self.app(scope, receive, private_send)
+        # Only this authenticated route consumes its body incrementally. Its
+        # handler enforces the deployment's encrypted-store quota and byte cap.
+        if (scope.get('method') == 'POST'
+                and re.fullmatch(re.escape(PREFIX) + r'/repositories/[^/]+/originals/stages', scope.get('path', ''))):
+            return await self.app(scope, receive, private_send)
         chunks, size = [], 0
         while True:
             message = await receive()
@@ -68,9 +75,14 @@ class RuntimeRequestBoundary:
 
 class JobSubmission(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    kind: Literal["intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review", "verify_evidence"]
+    kind: Literal["intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review", "verify_evidence", "import_original", "capture_ci_facts", "capture_scm_source", "collect_ci_originals", "assess_measured"]
     repository_id: str = Field(min_length=1, max_length=256)
     payload: dict[str, Any]
+
+
+class OriginalRecoverySubmission(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    idempotency_key: str = Field(min_length=1, max_length=128)
 
 
 class ApprovalSubmission(BaseModel):
@@ -261,7 +273,7 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
         if application is None:
             raise HTTPException(503, detail={"code": "runtime_application_unavailable"})
         try:
-            payload = application.prepare_submission(body.kind, body.repository_id, body.payload, actor=user.actor)
+            payload = application.prepare_submission(body.kind, body.repository_id, body.payload, actor=user.actor, idempotency_key=key)
             job = jobs.submit(body.kind, body.repository_id, payload, idempotency_key=key, actor=user.actor)
         except Exception as exc:
             failure(exc)
@@ -390,6 +402,63 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
         get_job(job_id, user, "reviewer")
         try:
             return {"job": jobs.revoke(job_id, actor=user.actor)}
+        except Exception as exc:
+            failure(exc)
+
+    @router.post('/repositories/{repository_id}/originals/stages/recover')
+    def recover_originals(repository_id: str, body: OriginalRecoverySubmission, request: Request):
+        user = principal(request, write=True)
+        allowed(user, repository_id, 'operator')
+        if application is None:
+            raise HTTPException(503, detail={'code': 'runtime_application_unavailable'})
+        try:
+            from lib.axiom_runtime.original_intake import recover_inputs
+            return {'staged_inputs': recover_inputs(application, repository_id,
+                    actor=user.actor, idempotency_key=body.idempotency_key),
+                    'authority': 'unpublished_input', 'requires_job': 'import_original'}
+        except Exception as exc:
+            failure(exc)
+
+    @router.post('/repositories/{repository_id}/originals/stages', status_code=201)
+    async def stage_original(repository_id: str, request: Request):
+        user = principal(request, write=True)
+        allowed(user, repository_id, 'operator')
+        if application is None:
+            raise HTTPException(503, detail={'code': 'runtime_application_unavailable'})
+        if request.headers.get('content-type', '').lower() != 'application/octet-stream':
+            raise HTTPException(415, detail={'code': 'original_octet_stream_required'})
+        if request.headers.get('content-encoding', 'identity').lower() != 'identity':
+            raise HTTPException(415, detail={'code': 'original_content_encoding_unsupported'})
+        length = request.headers.get('content-length')
+        if length is not None and (not length.isascii() or not length.isdecimal() or len(length) > 12):
+            raise HTTPException(400, detail={'code': 'original_content_length_invalid'})
+        try:
+            from lib.axiom_runtime.original_intake import begin_intake
+            from lib.axiom_runtime.originals import CHUNK_BYTES
+            with begin_intake(application, repository_id, actor=user.actor,
+                    idempotency_key=request.headers.get('Idempotency-Key', ''),
+                    expected_size=int(length) if length is not None else None) as writer:
+                # Total deadline also bounds clients which never finish a chunk.
+                deadline = time.monotonic() + 900
+                iterator = request.stream().__aiter__()
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise HTTPException(408, detail={'code': 'original_upload_deadline_exceeded'})
+                    try:
+                        chunk = await asyncio.wait_for(iterator.__anext__(), remaining)
+                    except StopAsyncIteration:
+                        break
+                    except TimeoutError:
+                        raise HTTPException(408, detail={'code': 'original_upload_deadline_exceeded'}) from None
+                    # Bounded synchronous writes leave no orphan background
+                    # writer if the request task is disconnected or cancelled.
+                    for offset in range(0, len(chunk), CHUNK_BYTES):
+                        writer.write(chunk[offset:offset + CHUNK_BYTES])
+                facts = writer.finish()
+            return {'staged_facts': facts, 'authority': 'unpublished_input', 'requires_job': 'import_original'}
+        except HTTPException:
+            raise
         except Exception as exc:
             failure(exc)
 

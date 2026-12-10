@@ -88,7 +88,7 @@ class RuntimeCITests(unittest.TestCase):
                 self.assertEqual(result['ci']['provider'], provider)
                 self.assertEqual((result['ci']['state'], result['ci']['conclusion']), ('completed', 'success'))
                 self.assertEqual({key: result['ci'][key] for key in SELECTOR}, SELECTOR)
-                self.assertEqual(result['capabilities'], {'inspect_run': True, 'artifacts': True, 'dispatch': False})
+                self.assertEqual(result['capabilities'], {'inspect_run': True, 'artifacts': True, 'profile_facts': True, 'dispatch': False})
                 self.assertFalse(result['governance_assessment'])
                 self.assertFalse(result['blocking_authorized'])
                 self.assertEqual(result['provenance'], 'provider_observed')

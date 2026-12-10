@@ -29,7 +29,7 @@ export type RuntimeJob = {
   cancellation_requested: boolean;
 };
 
-export type RuntimeJobKind = 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci' | 'assess_evidence' | 'compare_sources' | 'record_source_review' | 'verify_evidence';
+export type RuntimeJobKind = 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci' | 'assess_evidence' | 'compare_sources' | 'record_source_review' | 'verify_evidence' | 'import_original' | 'capture_ci_facts' | 'capture_scm_source' | 'collect_ci_originals' | 'assess_measured';
 
 export type ProposalReview = {
   version: 1;
@@ -80,6 +80,11 @@ export function validateProposalReview(input: unknown, job: RuntimeJob): Proposa
 }
 
 export const runtimeJobLabels: Record<RuntimeJobKind, string> = {
+  import_original: 'Originaldatei aufnehmen',
+  capture_ci_facts: 'CI-Lauffakten bewahren',
+  capture_scm_source: 'Repository-Original aufnehmen',
+  collect_ci_originals: 'Großes CI-Artefakt aufnehmen',
+  assess_measured: 'Vollständige L1-Messbewertung',
   verify_evidence: 'Scanner-Nachweis prüfen',
   compare_sources: 'Quellversionen vergleichen',
   record_source_review: 'Quellenreview dokumentieren',

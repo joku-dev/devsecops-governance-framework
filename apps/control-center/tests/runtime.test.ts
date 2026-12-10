@@ -14,7 +14,7 @@ test('uncertain outcomes and cancellation requests never imply success', () => {
   assert.match(jobStateLabel('outcome_unknown'), /ungewiss/);
   assert.match(jobStateLabel('cancellation_requested'), /angefordert/);
   assert.match(jobStateLabel('cancelled'), /bestätigt/);
-  assert.equal(Object.keys(runtimeJobLabels).length, 12);
+  assert.equal(Object.keys(runtimeJobLabels).length, 17);
   assert.equal(runtimeJobLabels.inspect_ci, 'CI-Lauf prüfen');
 });
 
@@ -170,4 +170,29 @@ test('React runtime approval stays disabled until the bound plan and readable di
       if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key];
     }
   }
+});
+
+
+test('original upload sends the browser File directly with scoped recovery and CSRF', async () => {
+  const oldFetch = globalThis.fetch;
+  const calls: { url: string; init: RequestInit }[] = [];
+  const file = new File(['actual original'], 'original.tar');
+  Object.defineProperty(file, 'arrayBuffer', { value: () => { throw new Error('must not buffer large original'); } });
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), init: init || {} });
+    return Response.json({ staged_facts: { staged_id: 'a'.repeat(32) }, staged_inputs: [] });
+  };
+  try {
+    await runtimeApi.stageOriginal('repo/opaque', file, 'csrf-original', 'original-key');
+    assert.equal(calls[0].url, '/api/runtime/v1/repositories/repo%2Fopaque/originals/stages');
+    assert.equal(calls[0].init.body, file);
+    assert.equal(new Headers(calls[0].init.headers).get('Content-Type'), 'application/octet-stream');
+    assert.equal(new Headers(calls[0].init.headers).get('X-AXIOM-CSRF'), 'csrf-original');
+    assert.equal(new Headers(calls[0].init.headers).get('Idempotency-Key'), 'original-key');
+    assert.equal(calls[0].init.credentials, 'same-origin');
+    assert.equal(new Headers(calls[0].init.headers).get('Authorization'), null);
+    await runtimeApi.recoverOriginals('repo/opaque', 'csrf-original', 'original-key');
+    assert.deepEqual(JSON.parse(String(calls[1].init.body)), { idempotency_key: 'original-key' });
+    assert.equal(new Headers(calls[1].init.headers).get('X-AXIOM-CSRF'), 'csrf-original');
+  } finally { globalThis.fetch = oldFetch; }
 });

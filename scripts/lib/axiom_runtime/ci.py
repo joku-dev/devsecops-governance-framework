@@ -111,7 +111,7 @@ class CIRegistry:
             raise JobCancelled(cleanup_confirmed=True)
         observation = self._observation(result, profile, selector)
         return {'schema_version': 1, 'repository_id': repository_id, 'ci': observation,
-                'capabilities': {'inspect_run': True, 'artifacts': callable(getattr(adapter, 'download', None)), 'dispatch': False},
+                'capabilities': {'inspect_run': True, 'artifacts': callable(getattr(adapter, 'download', None)), 'profile_facts': callable(getattr(adapter, 'profile_facts', None)), 'dispatch': False},
                 'provenance': 'provider_observed', 'governance_assessment': False,
                 'blocking_authorized': False}
 
@@ -158,6 +158,72 @@ class CIRegistry:
                 'ci': asdict(result.observation), 'jobs': [asdict(job) for job in result.jobs],
                 'artifacts': [asdict(artifact) for artifact in result.artifacts],
                 'provenance': 'provider_observed', 'governance_assessment': False, 'blocking_authorized': False}
+
+    def profile_facts(self, repository, selector, *, cancelled=lambda: False):
+        selector = validate_selector(selector)
+        repository_id, profile, adapter = self._composition(repository)
+        method = getattr(adapter, 'profile_facts', None)
+        if not callable(method):
+            raise RuntimeFault('ci_profile_facts_unsupported', 503)
+        try:
+            result = method(profile, selector, cancelled=cancelled)
+        except (RuntimeFault, JobCancelled):
+            raise
+        except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+            raise RuntimeFault('ci_profile_facts_invalid', 502) from None
+        if (type(result) is not dict or type(result.get('schema_version')) is not int or result.get('schema_version') != 1
+                or result.get('governance_assessment') is not False
+                or result.get('blocking_authorized') is not False):
+            raise RuntimeFault('ci_profile_facts_invalid', 502)
+        label(result.get('profile'), maximum=128, code='ci_profile_facts_invalid')
+        if result.get('repository_id', repository_id) != repository_id:
+            raise RuntimeFault('ci_profile_facts_context_mismatch', 409)
+        from .ci_profile_facts import _bounded
+        result = _bounded(result)
+        observation = self._observation(self._catalog(adapter, profile, selector, cancelled).observation, profile, selector)
+        if result.get('ci') != observation:
+            raise RuntimeFault('ci_profile_facts_context_mismatch', 409)
+        return {**result, 'repository_id': repository_id}
+
+    def collect_streaming(self, repository, selector, sink, *, job_id, artifact_id, limits, cancelled=lambda: False):
+        from .archive_streaming import verify_archive
+        selector = validate_selector(selector)
+        limits.validate()
+        label(job_id, maximum=128, code='ci_job_id_invalid')
+        label(artifact_id, maximum=128, code='ci_artifact_id_invalid')
+        repository_id, profile, adapter = self._composition(repository)
+        before = self._catalog(adapter, profile, selector, cancelled)
+        selected = [value for value in before.artifacts if value.id == artifact_id]
+        selected_jobs = [value for value in before.jobs if value.id == job_id]
+        if len(selected) != 1 or len(selected_jobs) != 1:
+            raise RuntimeFault('ci_selection_not_found', 404)
+        artifact, job = selected[0], selected_jobs[0]
+        if artifact.expired: raise RuntimeFault('ci_artifact_expired', 410)
+        if artifact.job_id is not None and artifact.job_id != job_id:
+            raise RuntimeFault('ci_artifact_job_mismatch', 409)
+        if before.observation.state != 'completed' or job.status not in ('completed', 'success', 'failed', 'canceled', 'skipped'):
+            raise RuntimeFault('ci_capture_requires_completed_run_job', 409)
+        method = getattr(adapter, 'download_to', None)
+        if not callable(method): raise RuntimeFault('ci_streaming_download_unsupported', 503)
+        sink.seek(0, 2)
+        if sink.tell() != 0: raise RuntimeFault('ci_streaming_empty_sink_required', 503)
+        count = method(profile, artifact, sink, maximum_bytes=limits.max_archive_bytes, cancelled=cancelled)
+        sink.flush(); sink.seek(0, 2)
+        if type(count) is not int or count != sink.tell() or count > limits.max_archive_bytes:
+            raise RuntimeFault('ci_archive_byte_limit', 413)
+        verified = verify_archive(sink, limits=limits, cancelled=cancelled)
+        if artifact.digest is not None and artifact.digest != verified['archive_sha256']:
+            raise RuntimeFault('ci_archive_provider_digest_mismatch', 422)
+        after = self._catalog(adapter, profile, selector, cancelled)
+        if before != after: raise RuntimeFault('ci_capture_changed', 409)
+        linked = artifact.job_id == job_id
+        metadata = {'ci': asdict(before.observation), 'requested_job': asdict(job),
+            'artifact': asdict(artifact), 'archive_sha256': verified['archive_sha256'],
+            'binding': {'run_revision': 'provider_observed',
+                'artifact_job': 'provider_observed' if linked else 'unavailable',
+                'artifact_attempt': before.observation.attempt_semantics if linked else 'unavailable'},
+            'producer_provenance': 'unverified', 'governance_assessment': False, 'blocking_authorized': False}
+        return verified, metadata
 
     def collect(self, repository, selector, *, job_id, artifact_id, cancelled=lambda: False):
         selector = validate_selector(selector)

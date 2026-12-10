@@ -78,7 +78,7 @@ def create_runtime(config):
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     from .snapshots import RuntimeLease
     lease = RuntimeLease(root, database=config['database'])
-    store = evidence = None
+    store = evidence = originals = None
     try:
         database = config['database']
         from cryptography.hazmat.primitives import hashes
@@ -105,6 +105,10 @@ def create_runtime(config):
                     return CryptographySigner(load_trust_registry(selected)).verify(content, metadata, signature)
             signer = CurrentEvidenceVerifier()
         evidence = EvidenceStore(root / 'evidence', base64.b64decode(config['evidence_key_base64'], validate=True), signer=signer)
+        if 'originals' in config:
+            from .originals import OriginalStore
+            from .streaming_snapshots import _original_options
+            originals = OriginalStore(root / 'originals', key, signer=signer, **_original_options(config))
         def current_config():
             return load_config(config['_config_path']) if config.get('_config_path') else config
 
@@ -133,9 +137,11 @@ def create_runtime(config):
                 if not approval or approval['revoked'] or not permits(approval['actor'], 'reviewer'):
                     raise MutationNotStarted('reviewer_authority_revoked', 403)
 
-        return RuntimeApplication(jobs, evidence, opa=config.get('opa'), providers=registry, ci=ci_registry, authorize=authorize, runtime_lease=lease)
+        return RuntimeApplication(jobs, evidence, opa=config.get('opa'), providers=registry, ci=ci_registry, authorize=authorize, runtime_lease=lease, originals=originals, ci_streaming=config.get('ci_streaming'), measured_small_byte_budget=config.get('measured_small_byte_budget', 64 * 1024**2))
     except BaseException:
         try:
+            if originals is not None:
+                originals.close()
             if evidence is not None:
                 evidence.close()
             if store is not None:

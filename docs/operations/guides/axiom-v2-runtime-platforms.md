@@ -5,6 +5,10 @@ macOS and Linux. API and worker have separate entrypoints and share durable
 PostgreSQL state. SQLite is the local reference/test backend. Existing Workbench,
 pilot state and public-snapshot deployments retain their own paths.
 
+The [streaming originals and measured-assurance guide](axiom-v2.1-streaming-measured.md)
+adds the explicit large-original/snapshot profiles, exact source/run capture,
+full 94-/105-role assessment and controlled upload reconciliation.
+
 ## Observe a CI run through a configured adapter
 
 CI and SCM are independent configuration axes. Add an explicit `ci_integrations`

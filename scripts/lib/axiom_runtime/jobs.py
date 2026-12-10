@@ -5,6 +5,7 @@ composition, never imported from a repository or a submitted payload.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -378,6 +379,24 @@ class RuntimeJobs:
             self._event(session, job_id, state, row["worker_id"], {"error": error} if error else {})
             return self._job(session, self._row(session, job_id))
 
+    @contextmanager
+    def _publication_guard(self, job_id, token, lease_seconds):
+        """Fence a short local publication; never hold across data/network I/O."""
+        with self.store.transaction() as session:
+            row = self._row(session, job_id, locked=True)
+            if (row['claim_token'] != token or row['state'] not in ('running', 'cancellation_requested')
+                    or row['lease_until'] <= self.clock()):
+                raise RuntimeFault('worker_lease_lost', 409)
+            if row['cancellation_requested']:
+                raise JobCancelled(cleanup_confirmed=True)
+            until = self.clock() + lease_seconds
+            session.execute('UPDATE axiom_runtime_jobs SET lease_until=?,updated_at=? WHERE id=?',
+                            (until, self.clock(), job_id))
+            self._seal_state(session, job_id)
+            yield {'lease_until': until, 'cancellation_requested': False}
+            if self.clock() >= until:
+                raise RuntimeFault('worker_lease_lost', 409)
+
     def run_one(self, handlers, worker_id="worker", lease_seconds=300, *, stop_event=None):
         """Execute one registered callback; never infer cancellation from intent.
 
@@ -400,13 +419,39 @@ class RuntimeJobs:
         if job["kind"] not in handlers:
             return self._finish(job["id"], token, state="failed", error="handler_unavailable")
         stop, lost = threading.Event(), threading.Event()
+        publication_scope = threading.local()
 
         def cancellation_check():
             if lost.is_set():
                 raise RuntimeFault("worker_lease_lost", 409)
+            fence = getattr(publication_scope, 'fence', None)
+            if fence is not None:
+                # Store publication may check cancellation while this same row
+                # is locked. Do not start a nested heartbeat/SQLite transaction.
+                if self.clock() >= fence['lease_until']:
+                    raise RuntimeFault('worker_lease_lost', 409)
+                return bool(fence['cancellation_requested']) or bool(stop_event is not None and stop_event.is_set())
             if stop_event is not None and stop_event.is_set():
                 self.cancel(job["id"], actor=worker_id)
             return self._heartbeat(job["id"], token, lease_seconds)
+
+        @contextmanager
+        def publication_guard():
+            if getattr(publication_scope, 'fence', None) is not None:
+                raise RuntimeFault('publication_guard_nested', 409)
+            if lost.is_set():
+                raise RuntimeFault('worker_lease_lost', 409)
+            with self._publication_guard(job['id'], token, lease_seconds) as fence:
+                publication_scope.fence = fence
+                try:
+                    if cancellation_check():
+                        raise JobCancelled(cleanup_confirmed=True)
+                    yield
+                finally:
+                    del publication_scope.fence
+
+        # Trusted in-process capability, never included in a job or HTTP body.
+        cancellation_check.publication_guard = publication_guard
 
         def heartbeat():
             while not stop.wait(min(lease_seconds / 3, 10)):

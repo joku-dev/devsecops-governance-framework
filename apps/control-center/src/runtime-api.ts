@@ -29,6 +29,10 @@ function mutation(csrf: string, body?: unknown, idempotencyKey?: string): Reques
 }
 
 export const runtimeApi = {
+  stageOriginal: (repository: string, file: File, csrf: string, key: string) => request<{ staged_facts: Record<string, unknown> }>(`/repositories/${encodeURIComponent(repository)}/originals/stages`, {
+    method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-AXIOM-CSRF': csrf, 'Idempotency-Key': key }, body: file,
+  }),
+  recoverOriginals: (repository: string, csrf: string, key: string) => request<{ staged_inputs: Record<string, unknown>[] }>(`/repositories/${encodeURIComponent(repository)}/originals/stages/recover`, mutation(csrf, { idempotency_key: key })),
   session: () => request<RuntimeSession>('/session'),
   repositories: () => request<{ repositories: RuntimeRepository[] }>('/repositories'),
   jobs: (repository: string) => request<{ jobs: RuntimeJob[] }>(`/repositories/${encodeURIComponent(repository)}/jobs`),

@@ -58,10 +58,13 @@ def _strict_json(raw):
 class HTTPSJSONTransport:
     """No redirects, response-body errors or tokens in URLs/logs."""
 
-    def __init__(self, *, total_timeout=60.0):
+    def __init__(self, *, total_timeout=60.0, max_response_bytes=MAX_RESPONSE_BYTES):
         if type(total_timeout) not in (int, float) or not 0 < total_timeout <= 300:
             raise RuntimeFault('provider_deadline_invalid', 503)
         self.total_timeout = total_timeout
+        if type(max_response_bytes) is not int or not 1 <= max_response_bytes <= 48 * 1024 * 1024:
+            raise RuntimeFault("provider_response_budget_invalid", 503)
+        self.max_response_bytes = max_response_bytes
 
     def request(self, method, url, *, headers, payload=None, cancelled=lambda: False):
         request = Request(url, method=method, headers=headers,
@@ -76,8 +79,8 @@ class HTTPSJSONTransport:
             check()
             with build_opener(NoRedirect, ProxyHandler({}), _DeadlineHTTPSHandler(check, deadline)).open(
                     request, timeout=min(10, max(.001, deadline - time.monotonic()))) as response:
-                raw = response.read(MAX_RESPONSE_BYTES + 1)
-                if len(raw) > MAX_RESPONSE_BYTES:
+                raw = response.read(self.max_response_bytes + 1)
+                if len(raw) > self.max_response_bytes:
                     raise RuntimeFault("provider_response_too_large", 502)
                 return _strict_json(raw)
         except HTTPError as error:
@@ -175,7 +178,10 @@ class _Client:
             # Set before transmission: a timed out response can hide a write
             # which the provider already accepted.
             self.wrote = True
-        return self.transport.request(method, self.base + path, headers=self.headers, payload=payload)
+        options = {'headers': self.headers, 'payload': payload}
+        if isinstance(self.transport, HTTPSJSONTransport):
+            options['cancelled'] = self.cancelled
+        return self.transport.request(method, self.base + path, **options)
 
     def get(self, path):
         return self.request("GET", path)
@@ -246,6 +252,11 @@ class ProviderRegistry:
         target = branch(config.get("target_branch", repository.get("default_branch", "main")))
         profile = {**identity, "path": repository["path"]}
         return repository_id, profile, config, target, prefix, prefixes
+
+    def source_content(self, repository, selector, *, cancelled=lambda: False):
+        """Read exact commit/blob bytes; never use branch aliases or producer claims."""
+        from .scm_sources import read_source
+        return read_source(self, repository, selector, cancelled=cancelled)
 
     def prepare(self, repository, evaluation_result, description, changes=None):
         repository_id, profile, config, target, prefix, prefixes = self._selection(repository)
