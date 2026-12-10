@@ -568,27 +568,40 @@ class PostgreSQLQueueRecoveryTests(RecoveryFixture, unittest.TestCase):
             claimed, token = app.jobs._claim('lock-order-worker', 300)
             self.assertEqual(claimed['id'], job['id'])
             store = app.jobs.store; original_connect = store._connect
-            heartbeat_pid = []; connected = threading.Event()
+            heartbeat_pid = []; connected = threading.Event(); first_observation = threading.Event()
             def connect():
                 connection = original_connect()
                 if threading.current_thread().name.startswith('lock-order-heartbeat'):
                     heartbeat_pid.append(connection.info.backend_pid); connected.set()
+                    # Force the first observation before this connection starts
+                    # its heartbeat transaction, rather than relying on timing.
+                    if not first_observation.wait(5):
+                        connection.close()
+                        raise RuntimeError('heartbeat_first_observation_timeout')
                 return connection
             with patch.object(store, '_connect', side_effect=connect), ThreadPoolExecutor(max_workers=1, thread_name_prefix='lock-order-heartbeat') as pool:
-                with store.transaction() as session:
-                    session.execute('SELECT id FROM axiom_runtime_repositories ORDER BY id FOR UPDATE').fetchall()
-                    future = pool.submit(app.jobs._heartbeat, job['id'], token, 300)
-                    self.assertTrue(connected.wait(5))
-                    deadline = time.monotonic() + 5; waiting = False
-                    while time.monotonic() < deadline:
-                        activity = session.execute('SELECT wait_event_type,query FROM pg_stat_activity WHERE pid=?', (heartbeat_pid[0],)).fetchone()
-                        if activity and activity['wait_event_type'] == 'Lock' and 'axiom_runtime_repositories' in activity['query']:
-                            waiting = True; break
-                        time.sleep(0.01)
-                    self.assertTrue(waiting, 'actual heartbeat did not reach blocked anchor acquisition')
-                    # No UPDATE: prove the blocked heartbeat has not prelocked its
-                    # job. Old Job->Repo order fails NOWAIT here; no deadlock wait.
-                    session.execute('SELECT id FROM axiom_runtime_jobs WHERE id=? FOR UPDATE NOWAIT', (job['id'],)).fetchone()
+                try:
+                    with store.transaction() as session:
+                        session.execute('SELECT id FROM axiom_runtime_repositories ORDER BY id FOR UPDATE').fetchall()
+                        future = pool.submit(app.jobs._heartbeat, job['id'], token, 300)
+                        self.assertTrue(connected.wait(5))
+                        deadline = time.monotonic() + 5; waiting = False
+                        while time.monotonic() < deadline:
+                            # PG17 caches query activity within a transaction:
+                            # https://www.postgresql.org/docs/17/monitoring-stats.html
+                            session.execute('SELECT pg_stat_clear_snapshot()')
+                            activity = session.execute('SELECT wait_event_type,query FROM pg_stat_activity WHERE pid=?', (heartbeat_pid[0],)).fetchone()
+                            first_observation.set()
+                            if activity and activity['wait_event_type'] == 'Lock' and 'axiom_runtime_repositories' in activity['query']:
+                                waiting = True; break
+                            time.sleep(0.01)
+                        self.assertTrue(waiting, 'actual heartbeat did not reach blocked anchor acquisition')
+                        # No UPDATE: prove the blocked heartbeat has not prelocked its
+                        # job. Old Job->Repo order fails NOWAIT here; no deadlock wait.
+                        session.execute('SELECT id FROM axiom_runtime_jobs WHERE id=? FOR UPDATE NOWAIT', (job['id'],)).fetchone()
+                finally:
+                    # Release the real connection even if observation/assertions fail.
+                    first_observation.set()
                 self.assertFalse(future.result(timeout=10))
             with ThreadPoolExecutor(max_workers=2) as pool:
                 heartbeat = pool.submit(app.jobs._heartbeat, job['id'], token, 300)

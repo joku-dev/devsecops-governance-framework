@@ -102,6 +102,8 @@ class RuntimeApplication:
         if kind not in allowed or type(payload) is not dict:
             raise RuntimeFault('unsupported_submission')
         permitted, required = allowed[kind]
+        if kind == 'prepare_proposal' and 'export_profile' in payload:
+            permitted = required = {'evaluation_job_id', 'export_profile'}
         if set(payload) - permitted or not required <= payload.keys():
             raise RuntimeFault('submission_fields_invalid')
         prepared = dict(payload)
@@ -187,11 +189,18 @@ class RuntimeApplication:
             except (KeyError, TypeError, json.JSONDecodeError):
                 raise RuntimeFault('evaluation_bundle_invalid') from None
         if kind in ('prepare_proposal', 'apply_proposal'):
+            if kind == 'prepare_proposal' and 'export_profile' in payload:
+                from .native_report_jobs import prepare
+                return prepare(self, repository_id, payload)
             parent_id = payload['evaluation_job_id'] if kind == 'prepare_proposal' else payload['proposal_job_id']
             parent = self.jobs.get(parent_id)
             expected = ('evaluate', 'assess_evidence') if kind == 'prepare_proposal' else ('prepare_proposal',)
             if parent['repository_id'] != repository_id or parent['kind'] not in expected or parent['state'] != 'succeeded':
                 raise RuntimeFault('proposal_parent_invalid', 409)
+            if kind == 'apply_proposal':
+                from .native_report_jobs import is_native_job, validate_apply
+                if is_native_job(self, parent):
+                    validate_apply(self, parent)
             prepared['parent_result_digest'] = digest(parent['result'])
         return prepared
 
@@ -293,6 +302,9 @@ class RuntimeApplication:
                 raise JobCancelled(cleanup_confirmed=True)
             return {'evaluation': result, 'provenance': 'declared_input', 'blocking_authorized': False}
         if job['kind'] == 'prepare_proposal':
+            from .native_report_jobs import execute, is_native_job
+            if is_native_job(self, job):
+                return execute(self, job, cancelled)
             parent = self.jobs.get(payload['evaluation_job_id'])
             if digest(parent['result']) != payload['parent_result_digest']:
                 raise RuntimeFault('proposal_parent_changed', 409)
@@ -317,5 +329,12 @@ class RuntimeApplication:
                         # an effect-free failure after an authority change.
                         raise RuntimeFault(error.code, error.status) from None
                 return cancelled()
+            from .native_report_jobs import is_native_job, validate_apply
+            try:
+                if is_native_job(self, parent):
+                    validate_apply(self, parent, check=authorised_cancel_check)
+            except RuntimeFault as error:
+                # No provider write has begun; preserve that known outcome.
+                raise MutationNotStarted(error.code, error.status) from None
             return self.provider_registry().apply(self.jobs.repository(repository_id), parent['result']['plan'], authorised_cancel_check)
         raise RuntimeFault('unsupported_submission')

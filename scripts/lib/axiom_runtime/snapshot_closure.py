@@ -7,7 +7,26 @@ BUILTIN_KINDS = frozenset(('intake_source', 'compare_sources', 'record_source_re
     'intake_evidence', 'collect_ci', 'inspect_ci', 'catalog_ci'))
 
 
+def validate_native_report(application, job, *, originals_allowed=True):
+    """Mandatory historical closure for explicit native report proposals.
+
+    Recognition includes authenticated result markers and apply parents; corrupt
+    native markers must not fall through to the legacy proposal contract.
+    """
+    if job['kind'] not in ('prepare_proposal', 'apply_proposal'):
+        return False
+    from .native_report_jobs import is_native_job, validate_snapshot
+    if not is_native_job(application, job):
+        return False
+    if not originals_allowed:
+        raise BackupError('snapshot_native_report_stream_profile_required')
+    validate_snapshot(application, job)
+    return True
+
+
 def validate_closure(application, job):
+    if validate_native_report(application, job):
+        return
     if job['kind'] == 'import_original':
         from .original_jobs import validate_snapshot
         return validate_snapshot(application, job)

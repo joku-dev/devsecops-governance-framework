@@ -351,4 +351,80 @@ os._exit(23)
         print(json.dumps({'capacity_bytes':size,'rss_delta_mib':delta,'cipher_bytes':(self.root/'objects'/(receipt['object_id']+'.blob')).stat().st_size,'profile':PROFILE}),flush=True)
 
 
+    def test_readonly_bounded_bytes_exact32mib_without_reservation_or_store_mutation(self):
+        raw=b'R'*(32*1024**2);receipt=self.publish(self.stage(raw))
+        def contents():
+            return {str(p.relative_to(self.root)):(p.stat().st_ino,p.stat().st_mode,p.stat().st_size,
+                p.stat().st_mtime_ns,p.stat().st_ctime_ns,hashlib.sha256(p.read_bytes()).hexdigest())
+                for p in self.root.rglob('*') if p.is_file()}
+        before=contents()
+        with self.open(create=False) as reader, patch.object(OriginalStore,'_reserve',side_effect=AssertionError('readonly read reserved storage')):
+            actual,verified=reader.read_verified('repo',receipt['id'],maximum_bytes=len(raw))
+            self.assertFalse(reader.writable);self.assertEqual(raw,actual)
+            self.assertEqual('sha512_verified',verified['verification']['content'])
+            self.assertEqual(receipt['content_digest'],verified['content_digest'])
+            self.assertEqual('not_established',verified['verification']['provenance'])
+            with self.assertRaisesRegex(RuntimeFault,'readonly_handle_requires_writable_scratch'):
+                with reader.open_verified('repo',receipt['id']):self.fail('large scratch handle unexpectedly allowed')
+        self.assertEqual(before,contents());self.store.assert_quiescent()
+
+    def test_readonly_bounded_limit_and_repository_reject_before_decryption(self):
+        receipt=self.publish(self.stage(b'x'*(CHUNK_BYTES+1)))
+        with self.open(create=False) as reader, patch.object(reader,'_decrypt',side_effect=AssertionError('disallowed body was read')):
+            for limit in (False,-1,32*1024**2+1,1.0,'12'):
+                with self.subTest(limit=limit),self.assertRaisesRegex(RuntimeFault,'read_limit_invalid'):
+                    reader.read_verified('repo',receipt['id'],maximum_bytes=limit)
+            with self.assertRaisesRegex(RuntimeFault,'read_byte_limit'):
+                reader.read_verified('repo',receipt['id'],maximum_bytes=CHUNK_BYTES)
+            with self.assertRaises(RuntimeFault) as caught:reader.read_verified('foreign',receipt['id'],maximum_bytes=32*1024**2)
+            self.assertEqual(404,caught.exception.status)
+            with self.assertRaisesRegex(RuntimeFault,'read_check_invalid'):
+                reader.read_verified('repo',receipt['id'],maximum_bytes=32*1024**2,check=None)
+        empty=self.publish(self.stage(b''))
+        with self.open(create=False) as reader:self.assertEqual(b'',reader.read_verified('repo',empty['id'],maximum_bytes=0)[0])
+
+    def test_readonly_bounded_cipher_truncation_and_wrong_key_never_return_plaintext(self):
+        for mode in ('cipher','truncated','key'):
+            with self.subTest(mode=mode):
+                receipt=self.publish(self.stage(b'private'*200000));blob=self.root/'objects'/(receipt['object_id']+'.blob');raw=blob.read_bytes()
+                if mode=='cipher':blob.write_bytes(raw[:-1]+bytes([raw[-1]^1]))
+                elif mode=='truncated':blob.write_bytes(raw[:-1])
+                with OriginalStore(self.root,b'x'*32 if mode=='key' else self.key,create=False,**self.options) as reader:
+                    returned=[]
+                    with self.assertRaises(RuntimeFault):returned.append(reader.read_verified('repo',receipt['id'],maximum_bytes=2*CHUNK_BYTES))
+                    self.assertEqual([],returned)
+
+    def test_readonly_bounded_resealed_tag_and_digest_never_return_plaintext(self):
+        from lib.axiom_runtime.originals import _key,_receipt_aad
+        from lib.axiom_runtime.crypto import canonical_bytes
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        for field in ('tag','sha256','content_digest'):
+            with self.subTest(field=field):
+                receipt=self.publish(self.stage(b'private report'));record={k:v for k,v in receipt.items() if k!='verification'}
+                record[field]=({'algorithm':'sha512','value':'0'*128} if field=='content_digest' else '0'*len(record[field]))
+                nonce=os.urandom(12)
+                sealed=b'AXR2'+nonce+AESGCM(_key(self.key,receipt['id'],purpose=b'receipt',deployment_id=self.options['deployment_id'],key_id=self.options['key_id'])).encrypt(nonce,canonical_bytes(record),_receipt_aad('repo',receipt['id'],self.options['deployment_id'],self.options['key_id']))
+                next((self.root/'receipts').rglob(receipt['id']+'.receipt')).write_bytes(sealed)
+                with self.open(create=False) as reader:
+                    returned=[]
+                    with self.assertRaises(RuntimeFault):returned.append(reader.read_verified('repo',receipt['id'],maximum_bytes=CHUNK_BYTES))
+                    self.assertEqual([],returned)
+
+    def test_readonly_bounded_cancel_and_midread_inode_replacement_never_return_plaintext(self):
+        for mode in ('cancel','replacement'):
+            with self.subTest(mode=mode):
+                receipt=self.publish(self.stage(b'Z'*(CHUNK_BYTES+5)));blob=self.root/'objects'/(receipt['object_id']+'.blob')
+                calls=[]
+                def check():
+                    calls.append(True)
+                    if len(calls)==2:
+                        if mode=='cancel':raise RuntimeFault('test_read_cancelled')
+                        saved=Path(self.temp.name)/('saved-'+receipt['id']);blob.rename(saved);blob.write_bytes(saved.read_bytes());blob.chmod(0o600)
+                with self.open(create=False) as reader:
+                    returned=[]
+                    with self.assertRaisesRegex(RuntimeFault,'test_read_cancelled' if mode=='cancel' else r'original_object_(?:changed|replaced)'):
+                        returned.append(reader.read_verified('repo',receipt['id'],maximum_bytes=2*CHUNK_BYTES,check=check))
+                    self.assertEqual([],returned)
+
+
 if __name__=='__main__':unittest.main()

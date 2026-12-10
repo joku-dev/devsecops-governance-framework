@@ -444,3 +444,48 @@ are not live enterprise or hosted ha-CPsWMS evidence. Current required validatio
 revision-bound reviews and signed package qualification precede a coherent
 candidate delivery. No component result closes the full V2.1 Goal or provides
 human source, release, risk or production approval. Production OSCAL remains separate.
+
+
+## Complete native reports and reviewed candidate files
+
+Implementation qualification is pending for this successor to the f8e package.
+The existing `prepare_proposal` job accepts an explicit native report request:
+
+```json
+{
+  "evaluation_job_id": "<succeeded native measured or consolidated job ID>",
+  "export_profile": "ha-cpswms-l1-native-report-v1"
+}
+```
+
+Submit through the authenticated runtime jobs API or choose **Vollständiger nativer
+L1-Bericht** under **Berichtsart** in the Control Center proposal form. Use the
+registered source repository; it is also the destination repository. Do not send
+a description, paths, report bytes, trust flags or a destination override. Existing
+legacy proposals retain their `evaluation_job_id`/`description` contract.
+
+A successful preparation retains the complete private `assessment.json` and
+`report.md`. Download them from the job card or the authenticated
+`GET /api/runtime/v1/jobs/{job_id}/artifacts/assessment.json` and
+`.../artifacts/report.md` routes. These resolve only fixed stored artifacts in the
+job's authorized repository. They are attachments with JSON/plain-text media
+and no-store/nosniff headers. The derived report is not a new raw observation.
+The JSON preserves the entire parent result; the readable report retains its
+technical and assurance detail. Limits are17MiB JSON and32MiB text, subject to
+quota; oversized reports fail without truncating the existing parent.
+
+The stored provider plan contains exactly two separate public candidate files,
+JSON and Markdown, under the configured candidate prefix. They expose a strict
+redacted projection with all16 technical and16 assurance rows and commitments to
+the private result. The public pair together must not exceed128KiB. Full internal
+observations, logs, paths and private identity/custody details are excluded.
+Native descriptions are fixed server text. No official/latest index is updated.
+
+To publish, submit the existing `apply_proposal` for this preparation, open the
+exact stored file/diff plan and obtain the existing independent reviewer approval.
+The ordinary provider adapter creates/reconciles the draft with these exact bytes.
+Preparation alone publishes nothing; a draft or merge does not create governance,
+production, risk or blocking approval. Export time does not refresh evidence.
+Historical stream/queue snapshots bind the stored report bytes and full native
+parent graph; restoring them does not render a new report against current policy.
+See [GCR-2026-204](../../governance/change-requests/GCR-2026-204-v2.1-native-assessment-report-candidates.md).

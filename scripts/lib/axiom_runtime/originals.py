@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import fcntl
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -382,6 +383,28 @@ class OriginalStore:
 
     def verify_closure(self,repository_id,evidence_id,*,check=lambda:None):
         return self._decrypt(self.get_receipt(repository_id,evidence_id),None,check)
+
+    def read_verified(self,repository_id,evidence_id,*,maximum_bytes,check=lambda:None):
+        """Return at most32MiB only after full authentication, with no store writes.
+
+        This trusted small-result port works on a read-only snapshot store.
+        Provisional plaintext stays private until tag, hashes and object identity
+        have passed. Large originals retain the existing streaming/scratch port.
+        The checkpoint callback raises to abort, as in verify_closure/open_verified.
+        """
+        if type(maximum_bytes) is not int or not 0<=maximum_bytes<=32*1024**2:
+            _fail('read_limit_invalid',400)
+        if not callable(check):_fail('read_check_invalid',400)
+        check();record=self.get_receipt(repository_id,evidence_id)
+        if record['size_bytes']>maximum_bytes:_fail('read_byte_limit',413)
+        with io.BytesIO() as pending:
+            class BoundedSink:
+                def write(self,raw):
+                    if pending.tell()+len(raw)>maximum_bytes:_fail('read_byte_limit',413)
+                    return pending.write(raw)
+            verified=self._decrypt(record,BoundedSink(),check)
+            check()
+            return pending.getvalue(),verified
 
     @contextmanager
     def open_verified(self,repository_id,evidence_id,*,check=lambda:None):

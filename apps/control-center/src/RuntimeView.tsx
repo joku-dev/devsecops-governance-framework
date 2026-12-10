@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
 import type { SessionScope } from './session.ts';
 import { fileBase64, RuntimeApiError, runtimeApi } from './runtime-api.ts';
-import { canReviewRecoveredJob, jobStateLabel, recoveryStateLabel, repositoryIdentity, runtimeJobLabels } from './runtime-types.ts';
-import type { ProposalReview, RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession } from './runtime-types.ts';
+import { canReviewRecoveredJob, hasNativeReport, nativeReportProfile, jobStateLabel, recoveryStateLabel, repositoryIdentity, runtimeJobLabels } from './runtime-types.ts';
+import type { ProposalReview, RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession, RuntimeReportArtifact } from './runtime-types.ts';
 import './runtime.scss';
 
 function message(error: unknown): string {
@@ -124,6 +124,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
   const [newSourceJob, setNewSourceJob] = useState('');
   const [format, setFormat] = useState('markdown');
   const [description, setDescription] = useState('');
+  const [nativeReport, setNativeReport] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [uploadKey, setUploadKey] = useState('');
   const [resumeOriginal, setResumeOriginal] = useState(false);
@@ -197,7 +198,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
       } else if (kind === 'verify_evidence') payload = { profile: 'vulnerability-scan-v1', scan_evidence_id: reference, subject_evidence_id: subjectEvidenceId, revision: ciRevision };
       else if (kind === 'compare_sources') payload = { old_source_job_id: reference, new_source_job_id: newSourceJob };
       else if (kind === 'evaluate' || kind === 'assess_evidence') payload = { evidence_id: reference };
-      else if (kind === 'prepare_proposal') payload = { evaluation_job_id: reference, description };
+      else if (kind === 'prepare_proposal') payload = nativeReport ? { evaluation_job_id: reference, export_profile: nativeReportProfile } : { evaluation_job_id: reference, description };
       else if (kind === 'inspect_ci' || kind === 'catalog_ci' || kind === 'collect_ci' || kind === 'capture_ci_facts' || kind === 'collect_ci_originals') {
         payload = { run_id: reference, attempt: Number(ciAttempt), revision: ciRevision };
         if (kind === 'collect_ci' || kind === 'collect_ci_originals') Object.assign(payload, { job_id: ciJobId, artifact_id: ciArtifactId });
@@ -218,6 +219,16 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
     setBusy(true); setError('');
     try { await run(); setRefresh(value => value + 1); } catch (reason) { setError(message(reason)); }
     finally { setBusy(false); }
+  }
+
+  async function downloadReport(job: RuntimeJob, name: RuntimeReportArtifact) {
+    await action(async () => {
+      const content = await runtimeApi.reportArtifact(job.id, name);
+      if (scope && !scope.isCurrent()) return;
+      const url = URL.createObjectURL(content); const link = document.createElement('a');
+      link.href = url; link.download = `${job.id}-${name}`; document.body.appendChild(link);
+      try { link.click(); } finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 0); }
+    });
   }
 
   return <section className="runtime-workspace" aria-labelledby="runtime-title">
@@ -247,8 +258,8 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
             </> : <label className="runtime-field">Originaldatei<input type="file" required onChange={event => { setFile(event.target.files?.[0] || null); setUploadKey(crypto.randomUUID()); stagedUpload.current = null; }} /></label>}
             <p>Die Uploadkennung ermöglicht die Fortsetzung nach einem Verbindungsabbruch. Die Aufnahme bewahrt das Original; sie erteilt keine fachliche Freigabe.</p>
           </>}
-          {(kind === 'intake_source' || kind === 'intake_evidence' || kind === 'assess_measured' || kind === 'assess_consolidated') ? <label className="runtime-field">{kind === 'intake_evidence' ? 'Evidenzpaket (JSON)' : (kind === 'assess_measured' || kind === 'assess_consolidated') ? 'Bewertungsauftrag mit Originalbezügen (JSON)' : 'Quelldatei'}<input type="file" required accept={kind === 'intake_source' ? '.md,.markdown,.txt,.docx,.pdf' : '.json,application/json'} onChange={event => setFile(event.target.files?.[0] || null)} /></label>
-            : !['import_original', 'capture_scm_source'].includes(kind) && <label className="runtime-field">{['inspect_ci', 'catalog_ci', 'collect_ci', 'capture_ci_facts', 'collect_ci_originals'].includes(kind) ? 'CI-Laufkennung' : ['evaluate', 'assess_evidence'].includes(kind) ? 'Evidenzkennung' : kind === 'verify_evidence' ? 'Scanner-Evidenzkennung' : kind === 'compare_sources' ? 'Auftragskennung der bisherigen Quelle' : kind === 'prepare_proposal' ? 'Kennung des Bewertungsauftrags' : 'Kennung des Maßnahmenvorschlags'}<input required value={reference} onChange={event => setReference(event.target.value)} /></label>}
+          {(kind === 'intake_source' || kind === 'intake_evidence' || kind === 'assess_measured' || kind === 'assess_consolidated') ? <label className="runtime-field">{kind === 'intake_evidence' ? 'Evidenzpaket (JSON)' : (kind === 'assess_measured' || kind === 'assess_consolidated') ? 'Bewertungsauftrag mit Originalbezügen (JSON)' : 'Quelldatei'}<input key={kind + '-file'} type="file" required accept={kind === 'intake_source' ? '.md,.markdown,.txt,.docx,.pdf' : '.json,application/json'} onChange={event => setFile(event.target.files?.[0] || null)} /></label>
+            : !['import_original', 'capture_scm_source'].includes(kind) && <label className="runtime-field">{['inspect_ci', 'catalog_ci', 'collect_ci', 'capture_ci_facts', 'collect_ci_originals'].includes(kind) ? 'CI-Laufkennung' : ['evaluate', 'assess_evidence'].includes(kind) ? 'Evidenzkennung' : kind === 'verify_evidence' ? 'Scanner-Evidenzkennung' : kind === 'compare_sources' ? 'Auftragskennung der bisherigen Quelle' : kind === 'prepare_proposal' ? 'Kennung des Bewertungsauftrags' : 'Kennung des Maßnahmenvorschlags'}<input key={kind + '-reference'} required value={reference} onChange={event => setReference(event.target.value)} /></label>}
           {kind === 'capture_scm_source' && <><label className="runtime-field">Exakte Commit-Revision<input required pattern="[a-f0-9]{40}|[a-f0-9]{64}" value={ciRevision} onChange={event => setCiRevision(event.target.value)} /></label><label className="runtime-field">Pfad im Repository<input required value={scmPath} onChange={event => setScmPath(event.target.value)} /></label></>}
           {kind === 'assess_measured' && <p>Der Auftrag verbindet die bewahrten Originale mit CI-Lauffakten und der exakten Repository-Quelle. Fehlende Herkunfts-, Laufzeit- und Freigabenachweise bleiben sichtbar.</p>}
           {kind === 'assess_consolidated' && <p>Der Auftrag ergänzt eine vorhandene Messbewertung mit den bewahrten Staging-Belegen. Die ursprüngliche Bewertung bleibt erhalten; technische Ergebnisse und fehlende Herkunfts-, Laufzeit- oder Freigabenachweise werden getrennt ausgewiesen.</p>}
@@ -261,7 +272,13 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
           {kind === 'compare_sources' && <><label className="runtime-field">Auftragskennung der neuen Quelle<input required value={newSourceJob} onChange={event => setNewSourceJob(event.target.value)} /></label><p>Beide aufgenommenen Originaldateien bleiben erhalten. Explizite Anforderungen werden verglichen; eine Empfehlung erteilt keine Quellenfreigabe.</p></>}
           {kind === 'verify_evidence' && <><label className="runtime-field">Evidenzkennung des geprüften Artefakts<input required value={subjectEvidenceId} onChange={event => setSubjectEvidenceId(event.target.value)} /></label><label className="runtime-field">Deklarierte getestete Commit-Revision<input required pattern="[a-f0-9]{40}|[a-f0-9]{64}" value={ciRevision} onChange={event => setCiRevision(event.target.value)} /></label><p>Scannerbericht und Artefakt werden aus ihren Originalbelegen geladen. Prüfsummen, Findings und Zeitangaben werden geprüft. Eine lokale Paarung belegt weder Scannerherkunft noch die tatsächliche Prüfung dieses Artefakts. Die fachliche Governance-Bewertung bleibt ein eigener Schritt.</p></>}
           {kind === 'assess_evidence' && <p>Die Evidenzdatei enthält Domain, Profil, Repository, Revision und Bewertungsinput. Freigegebenes L1-Paket und aktuelles Repository-Modell werden getrennt ausgewiesen. Fehlende Nachweise bleiben sichtbar; eine Bewertung ist keine Freigabe.</p>}
-          {kind === 'prepare_proposal' && <label className="runtime-field">Maßnahmenbeschreibung<textarea required value={description} onChange={event => setDescription(event.target.value)} /></label>}
+          {kind === 'prepare_proposal' && <>
+            <label className="runtime-field">Berichtsart<select value={nativeReport ? 'native' : 'legacy'} onChange={event => setNativeReport(event.target.value === 'native')}>
+              <option value="legacy">Bestehender Bewertungsvorschlag</option><option value="native">Vollständiger nativer L1-Bericht</option>
+            </select></label>
+            {nativeReport ? <p>Erstellt einen geschützten vollständigen Bericht und einen begrenzten öffentlichen Berichtsvorschlag aus der gespeicherten Mess- oder Consolidated-Bewertung. Die Veröffentlichung benötigt weiterhin eine eigene Planfreigabe.</p>
+              : <label className="runtime-field">Maßnahmenbeschreibung<textarea required value={description} onChange={event => setDescription(event.target.value)} /></label>}
+          </>}
           {kind === 'apply_proposal' && <p>Die Ausführung benötigt eine gesonderte Freigabe des konkreten Plans. Nicht verfügbare Ausführungsadapter werden ausdrücklich abgewiesen.</p>}
           <Button type="submit" disabled={busy}>Auftrag anlegen</Button>
         </form>}
@@ -275,6 +292,10 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
             </div>
             {job.kind === 'apply_proposal' && <ProposalPlanReview job={job} session={session} canReview={canReview && canReviewRecoveredJob(job)} busy={busy} onApprove={digest => { void action(() => runtimeApi.approve(job.id, digest, session.csrf)); }} />}
             {job.kind === 'compare_sources' && job.state === 'succeeded' && <SourceComparisonReview job={job} canReview={canReview} busy={busy} onSubmit={(payload, key) => action(async () => { await runtimeApi.submit('record_source_review', selected, payload, session.csrf, key); })} />}
+            {hasNativeReport(job) && <section aria-label="Geschützte Bewertungsberichte"><p>Vollständige interne Bewertung. Die öffentlichen Vorschlagsdateien enthalten eine begrenzte Projektion.</p>
+              <div className="runtime-actions"><Button kind="tertiary" size="sm" disabled={busy} onClick={() => void downloadReport(job, 'report.md')}>Vollständigen Bericht herunterladen</Button>
+                <Button kind="tertiary" size="sm" disabled={busy} onClick={() => void downloadReport(job, 'assessment.json')}>Vollständige Bewertung als JSON herunterladen</Button></div>
+            </section>}
             {job.result && <details><summary>Ergebnis und Nachweisbezüge</summary><pre>{JSON.stringify(job.result, null, 2)}</pre></details>}
           </article>)}</div>
         </section>

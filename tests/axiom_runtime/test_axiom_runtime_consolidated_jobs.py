@@ -328,4 +328,25 @@ class ConsolidatedJobsTests(unittest.TestCase):
         validate_closure(app,job)
 
 
+    def test_metadata_snapshot_option_avoids_bodies_and_historical_default_preserves_cancel(self):
+        payload, _ = self.captured(); job = self.run_job('assess_consolidated', payload)
+        with patch.object(self.app.originals, 'verify_closure', side_effect=AssertionError('metadata-only body read')):
+            consolidated_jobs.validate_snapshot(self.app, job, verify_originals=False)
+        from lib.axiom_runtime.contracts import JobCancelled
+        calls = []
+        real = self.app.originals.verify_closure
+        def physical(repo, identifier, *, check=lambda: None):
+            calls.append(identifier)
+            check()
+            return real(repo, identifier, check=check)
+        def stop():
+            if calls: raise JobCancelled(cleanup_confirmed=True)
+            return False
+        with patch.object(self.app.originals, 'verify_closure', side_effect=physical), self.assertRaises(JobCancelled):
+            consolidated_jobs.validate_snapshot(self.app, job, check=stop)
+        self.assertEqual(1, len(calls))
+        with patch.object(self.app, 'assert_operating_lease', side_effect=AssertionError('historical live authority')):
+            consolidated_jobs.validate_snapshot(self.app, job)
+
+
 if __name__=='__main__':unittest.main()

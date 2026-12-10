@@ -385,6 +385,9 @@ def _stage_state(payload, config, folder):
                     parent=jobs.get(request[field])
                     if parent['repository_id']!=repo:
                         raise BackupError('snapshot_parent_job_mismatch')
+                    from types import SimpleNamespace
+                    from .snapshot_closure import validate_native_report
+                    validate_native_report(SimpleNamespace(jobs=jobs,evidence=records),job,originals_allowed=False)
                 if job['state']=='succeeded' and kind=='intake_evidence':
                     records.get(repo,result['id'])
                 if job['state']=='succeeded' and kind=='collect_ci':

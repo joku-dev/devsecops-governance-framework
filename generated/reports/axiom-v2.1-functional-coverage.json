@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "3ac738fe8e5f6b8b49e66687d457b7a98e4cc9bb18955d20f6351c301f9cfb99",
+  "coverage_canonical_sha256": "71bd4cd341571120074c9d86c75af9ecddbc5097950925cb6c8ff821e03a32c5",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -707,6 +707,223 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_recovery.py",
       "symbol": "PostgreSQLQueueRecoveryTests.test_gated_heartbeat_takes_anchor_before_own_job_and_real_cancel_does_not_deadlock"
+    },
+    {
+      "evidence_id": "TEST-3a55e5c6b6caae49",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_reports.py",
+      "symbol": "NativeReportsTests.test_selected_full_and_consolidated_all16_technical_and_assurance_rows_preserve_exact_results"
+    },
+    {
+      "evidence_id": "TEST-bb003ce45f0b63cc",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_reports.py",
+      "symbol": "NativeReportsTests.test_public_noninterference_canaries_and_private_free_text_are_inert"
+    },
+    {
+      "evidence_id": "TEST-e005370885e2cd35",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_reports.py",
+      "symbol": "NativeReportsTests.test_bad_shape_duplicate_controls_ratings_selfdigest_and_authority_are_refused"
+    },
+    {
+      "evidence_id": "TEST-d4cb87a972280967",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_reports.py",
+      "symbol": "NativeReportsTests.test_private_and_public_limits_are_bytes_and_never_truncate"
+    },
+    {
+      "evidence_id": "TEST-bbac5797f5f54d77",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_reports.py",
+      "symbol": "NativeReportsTests.test_unknown_projection_fields_bad_enums_ids_counts_and_context_rejected"
+    },
+    {
+      "evidence_id": "TEST-111c77d0dd6d150b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_jobs.py",
+      "symbol": "NativeReportJobsTests.test_actual94_parent_private_exact_bytes_redacted_plan_and_metadata_prepare"
+    },
+    {
+      "evidence_id": "TEST-cd321b72fb3148a2",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_jobs.py",
+      "symbol": "NativeReportJobsTests.test_actual105_consolidated_parent_export_preserves16_plus16_and_historical_time"
+    },
+    {
+      "evidence_id": "TEST-d7fa19b6e19a4d07",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_jobs.py",
+      "symbol": "NativeReportJobsTests.test_profile_parent_markers_and_current_policy_drift_fail_without_legacy_fallback"
+    },
+    {
+      "evidence_id": "TEST-7da4127cc99aefc8",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_jobs.py",
+      "symbol": "NativeReportJobsTests.test_private_artifact_cipher_missing_and_cancellation_rejected"
+    },
+    {
+      "evidence_id": "TEST-81a3e8305823ea4d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_jobs.py",
+      "symbol": "NativeReportJobsTests.test_historical_reports_ignore_current_renderer_defaults_and_model_but_live_apply_holds"
+    },
+    {
+      "evidence_id": "TEST-47e822e663dcce1d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_jobs.py",
+      "symbol": "NativeReportJobsTests.test_mid_provider_read_policy_change_cannot_publish_stale_export_binding"
+    },
+    {
+      "evidence_id": "TEST-ca23b13243595701",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_jobs.py",
+      "symbol": "NativeReportJobsTests.test_same_operator_cross_repo_and_pre_worker_helper_drift_stop_before_retention_or_provider"
+    },
+    {
+      "evidence_id": "TEST-cf309ce09a1ea100",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_jobs.py",
+      "symbol": "NativeReportJobsTests.test_returned_verified_receipt_is_rebound_after_metadata_lookup"
+    },
+    {
+      "evidence_id": "TEST-7dd34773e6f05643",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_snapshots.py",
+      "symbol": "NativeReportSnapshotTests.test_native_report_proposal_actual_review_apply_and_full_fresh_restore"
+    },
+    {
+      "evidence_id": "TEST-cbbae9a3e9402673",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_snapshots.py",
+      "symbol": "NativeReportSnapshotTests.test_public_plan_tamper_cannot_hide_behind_custom_callback_or_signed_restore"
+    },
+    {
+      "evidence_id": "TEST-fc7376ee0ad484f6",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_snapshots.py",
+      "symbol": "NativeReportSnapshotTests.test_authenticated_apply_result_must_match_the_recorded_native_plan"
+    },
+    {
+      "evidence_id": "TEST-ed14bd69e76d55ec",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_snapshots.py",
+      "symbol": "NativeReportSnapshotTests.test_missing_private_report_blob_blocks_capture"
+    },
+    {
+      "evidence_id": "TEST-d510dcb044cce124",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_snapshots.py",
+      "symbol": "NativeReportSnapshotTests.test_historical_snapshot_never_rechecks_live_grants_renderer_or_source_policy"
+    },
+    {
+      "evidence_id": "TEST-6d40a852888896fc",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_snapshots.py",
+      "symbol": "NativeReportSnapshotTests.test_queue_profile_preserves_native_report_and_pending_apply_without_execution"
+    },
+    {
+      "evidence_id": "TEST-5ad2d08b4426983c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_snapshots.py",
+      "symbol": "NativeReportSnapshotTests.test_signed_legacy_v2_cannot_omit_originals_of_native_report_graph"
+    },
+    {
+      "evidence_id": "TEST-f1273ec6aac94266",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_snapshots.py",
+      "symbol": "LegacyProposalSnapshotRegressionTests.test_existing_small_evidence_legacy_proposal_still_restores"
+    },
+    {
+      "evidence_id": "TEST-3ee50a6a618f5f6e",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_report_postgresql.py",
+      "symbol": "NativeReportPostgreSQLTests.test_actual105_parent_private_reports_reviewed_apply_and_signed_fresh_pg_restore"
+    },
+    {
+      "evidence_id": "TEST-1e3a5d7618073930",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_native_report_api.py",
+      "symbol": "NativeReportAPITests.test_signed_full105_consolidated_reports_review_and_independent_draft_delivery"
+    },
+    {
+      "evidence_id": "TEST-3f1fc4f53a6207bb",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_native_report_api.py",
+      "symbol": "NativeReportAPITests.test_metadata_only_submission_and_named_private_artifact_repository_boundaries"
+    },
+    {
+      "evidence_id": "TEST-e4b50c2b91de172b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_native_report_api.py",
+      "symbol": "NativeReportAPITests.test_changed_publication_policy_after_approval_fails_before_any_remote_write"
+    },
+    {
+      "evidence_id": "TEST-27ee59955c13c16c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_originals.py",
+      "symbol": "OriginalStoreTests.test_readonly_bounded_bytes_exact32mib_without_reservation_or_store_mutation"
+    },
+    {
+      "evidence_id": "TEST-b0f45ae6f881c083",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_originals.py",
+      "symbol": "OriginalStoreTests.test_readonly_bounded_limit_and_repository_reject_before_decryption"
+    },
+    {
+      "evidence_id": "TEST-dbdd3c8afaa38ae6",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_originals.py",
+      "symbol": "OriginalStoreTests.test_readonly_bounded_cipher_truncation_and_wrong_key_never_return_plaintext"
+    },
+    {
+      "evidence_id": "TEST-d640d00fbe1f7c17",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_originals.py",
+      "symbol": "OriginalStoreTests.test_readonly_bounded_resealed_tag_and_digest_never_return_plaintext"
+    },
+    {
+      "evidence_id": "TEST-72f4ad2df216c764",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_originals.py",
+      "symbol": "OriginalStoreTests.test_readonly_bounded_cancel_and_midread_inode_replacement_never_return_plaintext"
+    },
+    {
+      "evidence_id": "TEST-e0d7bd842de2d48c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py",
+      "symbol": "ConsolidatedJobsTests.test_metadata_snapshot_option_avoids_bodies_and_historical_default_preserves_cancel"
     }
   ],
   "functional_acceptance": false,
@@ -757,7 +974,7 @@
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
-      "description": "Private job results are available; complete official/candidate result index, mainline/branch/PR/manual latest-state eligibility and viewer integration require governed intake, not manual JSON mutation.",
+      "description": "Complete recorded native measured/consolidated private reports and a same-repo redacted candidate projection are connected. Official/candidate result index and latest-state eligibility still require their scoped governed intake; this profile does not replace architecture or source-lineage index contracts.",
       "gap_id": "GAP-results",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
@@ -807,7 +1024,7 @@
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
-      "description": "Private structured results and snapshot views exist; full domain/lineage/Trust/finding/result-index projections and required report exports are not established by a generic JSON result view.",
+      "description": "Authenticated full native report downloads and exact public proposal review are connected. Further domain/lineage/Trust/finding/result-index projections and their accepted eligibility remain separate; these candidate routes confer no acceptance.",
       "gap_id": "GAP-viewer",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
@@ -832,7 +1049,8 @@
     "A missing new API route alone does not establish a missing business effect; retained operator and CI routes may satisfy it.",
     "Test-definition references do not assert execution, success or acceptance. Partial means an implementation/evidence mapping exists, not a passed acceptance test.",
     "Historical hashes are reference facts, not a blanket prohibition on changing172 scripts/workflows. Intentional current bindings may be versioned with qualification still pending.",
-    "Acceptance requires a separate future versioned authority contract; this candidate cannot promote a subject to accepted."
+    "Acceptance requires a separate future versioned authority contract; this candidate cannot promote a subject to accepted.",
+    "Native report definitions cover complete recorded measured/consolidated reports and an explicitly redacted candidate, not source-lineage/architecture index compatibility or official accepted intake. Existing scoped routes and gaps remain; this mapping does not assert execution or acceptance."
   ],
   "kind": "axiom_v2.1_functional_coverage_candidate",
   "product": "AXIOM V2.1",
@@ -1111,7 +1329,7 @@
       "service_id": "SVC-trust-replay"
     },
     {
-      "name": "Native assessment results plus retained scoped result intake/projection",
+      "name": "Native full private reports and redacted candidates plus retained scoped result intake",
       "routes": [
         {
           "kind": "shared_service",
@@ -1132,6 +1350,21 @@
         {
           "kind": "shared_service",
           "path": "scripts/generate_typed_evidence_results_index.py"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/native_reports.py",
+          "symbol": "render"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/native_report_jobs.py",
+          "symbol": "prepare"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/native_report_jobs.py",
+          "symbol": "artifact"
         }
       ],
       "service_id": "SVC-results"
@@ -1175,6 +1408,16 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/scm_sources.py",
           "symbol": "read_source"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/native_report_jobs.py",
+          "symbol": "execute"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/native_report_jobs.py",
+          "symbol": "validate_apply"
         }
       ],
       "service_id": "SVC-scm-publication"
@@ -1261,6 +1504,16 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/recovery.py",
           "symbol": "discard_attempt"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/originals.py",
+          "symbol": "OriginalStore.read_verified"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/native_report_jobs.py",
+          "symbol": "validate_snapshot"
         }
       ],
       "service_id": "SVC-operations"
@@ -1407,6 +1660,11 @@
         {
           "kind": "shared_service",
           "path": "scripts/generate_status_viewer.py"
+        },
+        {
+          "kind": "shared_service",
+          "path": "services/control-center-api/axiom_control_center/runtime_api.py",
+          "symbol": "create_runtime_api.report_artifact"
         }
       ],
       "service_id": "SVC-viewer"
@@ -1770,7 +2028,15 @@
         "TEST-0dd06a86ba973a94",
         "TEST-aa7c73139269aa24",
         "TEST-9a6f7682c1f372c0",
-        "TEST-09520b61e0ed6143"
+        "TEST-09520b61e0ed6143",
+        "TEST-bb003ce45f0b63cc",
+        "TEST-e005370885e2cd35",
+        "TEST-d4cb87a972280967",
+        "TEST-bbac5797f5f54d77",
+        "TEST-d7fa19b6e19a4d07",
+        "TEST-ca23b13243595701",
+        "TEST-cf309ce09a1ea100",
+        "TEST-3f1fc4f53a6207bb"
       ],
       "original_json_pointer": "/areas/10",
       "positive_evidence_ids": [
@@ -1786,7 +2052,11 @@
         "TEST-301130d81b40b791",
         "TEST-f22e08e4b4b6a26f",
         "TEST-fb966b9683aeac87",
-        "TEST-1e6656066b1a43a4"
+        "TEST-1e6656066b1a43a4",
+        "TEST-3a55e5c6b6caae49",
+        "TEST-111c77d0dd6d150b",
+        "TEST-cd321b72fb3148a2",
+        "TEST-1e3a5d7618073930"
       ],
       "service_ids": [
         "SVC-results",
@@ -1909,13 +2179,16 @@
       "negative_evidence_ids": [
         "TEST-839dafde3b528cd1",
         "TEST-ecc7820cc4ded09b",
-        "TEST-f9c68524eeb8f78c"
+        "TEST-f9c68524eeb8f78c",
+        "TEST-47e822e663dcce1d",
+        "TEST-e4b50c2b91de172b"
       ],
       "original_json_pointer": "/areas/15",
       "positive_evidence_ids": [
         "TEST-0715b6934e35fa95",
         "TEST-3f34b188b54683a1",
-        "TEST-fde8302677014e10"
+        "TEST-fde8302677014e10",
+        "TEST-1e3a5d7618073930"
       ],
       "service_ids": [
         "SVC-scm-publication"
@@ -1932,11 +2205,23 @@
       ],
       "kind": "areas",
       "negative_evidence_ids": [
-        "TEST-ef7e1762b1e3855a"
+        "TEST-ef7e1762b1e3855a",
+        "TEST-bb003ce45f0b63cc",
+        "TEST-e005370885e2cd35",
+        "TEST-d4cb87a972280967",
+        "TEST-bbac5797f5f54d77",
+        "TEST-d7fa19b6e19a4d07",
+        "TEST-ca23b13243595701",
+        "TEST-cf309ce09a1ea100",
+        "TEST-3f1fc4f53a6207bb"
       ],
       "original_json_pointer": "/areas/16",
       "positive_evidence_ids": [
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-3a55e5c6b6caae49",
+        "TEST-111c77d0dd6d150b",
+        "TEST-cd321b72fb3148a2",
+        "TEST-1e3a5d7618073930"
       ],
       "service_ids": [
         "SVC-viewer",
@@ -8128,13 +8413,16 @@
       "negative_evidence_ids": [
         "TEST-839dafde3b528cd1",
         "TEST-ecc7820cc4ded09b",
-        "TEST-f9c68524eeb8f78c"
+        "TEST-f9c68524eeb8f78c",
+        "TEST-47e822e663dcce1d",
+        "TEST-e4b50c2b91de172b"
       ],
       "original_json_pointer": "/operating_workflows/4",
       "positive_evidence_ids": [
         "TEST-0715b6934e35fa95",
         "TEST-3f34b188b54683a1",
-        "TEST-fde8302677014e10"
+        "TEST-fde8302677014e10",
+        "TEST-1e3a5d7618073930"
       ],
       "service_ids": [
         "SVC-scm-publication"
@@ -8210,7 +8498,17 @@
         "TEST-79786ffcf03c61bd",
         "TEST-7a47d0aa79e271fb",
         "TEST-62d7a17961370a06",
-        "TEST-b0c8bf591396e563"
+        "TEST-b0c8bf591396e563",
+        "TEST-cbbae9a3e9402673",
+        "TEST-fc7376ee0ad484f6",
+        "TEST-ed14bd69e76d55ec",
+        "TEST-5ad2d08b4426983c",
+        "TEST-7da4127cc99aefc8",
+        "TEST-e0d7bd842de2d48c",
+        "TEST-b0f45ae6f881c083",
+        "TEST-dbdd3c8afaa38ae6",
+        "TEST-d640d00fbe1f7c17",
+        "TEST-72f4ad2df216c764"
       ],
       "original_json_pointer": "/operating_workflows/7",
       "positive_evidence_ids": [
@@ -8225,7 +8523,14 @@
         "TEST-fdbe83f00e78b1f7",
         "TEST-80613b890f619539",
         "TEST-6972cc9cb4e567f0",
-        "TEST-0e08e2825ba6b71a"
+        "TEST-0e08e2825ba6b71a",
+        "TEST-7dd34773e6f05643",
+        "TEST-d510dcb044cce124",
+        "TEST-6d40a852888896fc",
+        "TEST-3ee50a6a618f5f6e",
+        "TEST-f1273ec6aac94266",
+        "TEST-27ee59955c13c16c",
+        "TEST-81a3e8305823ea4d"
       ],
       "service_ids": [
         "SVC-operations"
@@ -8249,7 +8554,17 @@
         "TEST-79786ffcf03c61bd",
         "TEST-7a47d0aa79e271fb",
         "TEST-62d7a17961370a06",
-        "TEST-b0c8bf591396e563"
+        "TEST-b0c8bf591396e563",
+        "TEST-cbbae9a3e9402673",
+        "TEST-fc7376ee0ad484f6",
+        "TEST-ed14bd69e76d55ec",
+        "TEST-5ad2d08b4426983c",
+        "TEST-7da4127cc99aefc8",
+        "TEST-e0d7bd842de2d48c",
+        "TEST-b0f45ae6f881c083",
+        "TEST-dbdd3c8afaa38ae6",
+        "TEST-d640d00fbe1f7c17",
+        "TEST-72f4ad2df216c764"
       ],
       "original_json_pointer": "/operating_workflows/8",
       "positive_evidence_ids": [
@@ -8264,7 +8579,14 @@
         "TEST-fdbe83f00e78b1f7",
         "TEST-80613b890f619539",
         "TEST-6972cc9cb4e567f0",
-        "TEST-0e08e2825ba6b71a"
+        "TEST-0e08e2825ba6b71a",
+        "TEST-7dd34773e6f05643",
+        "TEST-d510dcb044cce124",
+        "TEST-6d40a852888896fc",
+        "TEST-3ee50a6a618f5f6e",
+        "TEST-f1273ec6aac94266",
+        "TEST-27ee59955c13c16c",
+        "TEST-81a3e8305823ea4d"
       ],
       "service_ids": [
         "SVC-operations"
@@ -8288,7 +8610,17 @@
         "TEST-79786ffcf03c61bd",
         "TEST-7a47d0aa79e271fb",
         "TEST-62d7a17961370a06",
-        "TEST-b0c8bf591396e563"
+        "TEST-b0c8bf591396e563",
+        "TEST-cbbae9a3e9402673",
+        "TEST-fc7376ee0ad484f6",
+        "TEST-ed14bd69e76d55ec",
+        "TEST-5ad2d08b4426983c",
+        "TEST-7da4127cc99aefc8",
+        "TEST-e0d7bd842de2d48c",
+        "TEST-b0f45ae6f881c083",
+        "TEST-dbdd3c8afaa38ae6",
+        "TEST-d640d00fbe1f7c17",
+        "TEST-72f4ad2df216c764"
       ],
       "original_json_pointer": "/operating_workflows/9",
       "positive_evidence_ids": [
@@ -8303,7 +8635,14 @@
         "TEST-fdbe83f00e78b1f7",
         "TEST-80613b890f619539",
         "TEST-6972cc9cb4e567f0",
-        "TEST-0e08e2825ba6b71a"
+        "TEST-0e08e2825ba6b71a",
+        "TEST-7dd34773e6f05643",
+        "TEST-d510dcb044cce124",
+        "TEST-6d40a852888896fc",
+        "TEST-3ee50a6a618f5f6e",
+        "TEST-f1273ec6aac94266",
+        "TEST-27ee59955c13c16c",
+        "TEST-81a3e8305823ea4d"
       ],
       "service_ids": [
         "SVC-operations"
@@ -8483,7 +8822,7 @@
     "partial": 172,
     "pending": 38,
     "subjects": 210,
-    "test_definitions_referenced": 100,
+    "test_definitions_referenced": 131,
     "test_execution_claims": 0
   }
 }

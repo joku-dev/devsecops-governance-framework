@@ -53,9 +53,9 @@ def _receipt(application,repo,reference):return measured_jobs._receipt(applicati
 def _receipt_digest(receipt):return measured_jobs._receipt_digest(receipt)
 
 
-def _measured_parent(application,repo,identifier,*,cancelled=None,verify_originals=True):
+def _measured_parent(application,repo,identifier,*,cancelled=None,verify_originals=True,check=None):
     parent=_parent(application,repo,identifier,'assess_measured')
-    check=None if cancelled is None else lambda:_cancel(application,cancelled)
+    check=check if check is not None else (None if cancelled is None else lambda:_cancel(application,cancelled))
     measured_jobs.validate_snapshot(application,parent,verify_originals=verify_originals,check=check)
     if check is not None:check()
     value=parent['result'];raw,receipt=application.evidence.get(repo,value['assessment_evidence_id'])
@@ -123,11 +123,11 @@ def _input(application,repo,reference,facts,cancelled):
     return OriginalInput(facts,open_reader=reader)
 
 
-def _load(application,repo,payload,cancelled,*,read=True,verify_parent=True):
+def _load(application,repo,payload,cancelled,*,read=True,verify_parent=True,check=None):
     repository=application.jobs.repository(repo)
     if repository_identity(repository)[0]!=repo:_fail('repository_mismatch')
     parent,parent_facts=_measured_parent(application,repo,payload['measured_job_id'],
-        cancelled=cancelled if read else None,verify_originals=verify_parent)
+        cancelled=cancelled if read else None,verify_originals=verify_parent,check=check)
     refs={**payload['staging_originals'],'compose':payload['compose_original']}
     parents={payload['measured_job_id']:parent_facts['result_digest']};roles={};inputs={};source=None;total=0
     for role,reference in sorted(refs.items()):
@@ -153,7 +153,7 @@ def _load(application,repo,payload,cancelled,*,read=True,verify_parent=True):
     context={'repository':repository,'measured_source':parent_facts,'roles':roles,'evidence_source':source}
     stable={'profile':payload['profile'],'repository_id':repo,'measured_source':{k:v for k,v in parent_facts.items() if k!='verification'},
         'parents':parents,'evidence_source':source,'roles':{role:{k:v for k,v in facts.items() if k!='verification'} for role,facts in roles.items()}}
-    if not read or verify_parent:
+    if verify_parent:
         # A retained CI archive is part of the actual custody parent graph,
         # even when its independently stored members are still intact. Prepare
         # binds metadata only; workers authenticate each distinct archive before
@@ -161,7 +161,7 @@ def _load(application,repo,payload,cancelled,*,read=True,verify_parent=True):
         closure=list(refs.values()) if not read else []
         closure.extend(facts['custody']['archive_reference'] for facts in roles.values()
             if facts['custody'].get('archive_reference') is not None)
-        checkpoint=(lambda:_cancel(application,cancelled)) if read else (lambda:None)
+        checkpoint=(lambda:_cancel(application,cancelled)) if read else (check or cancelled)
         seen=set()
         for reference in closure:
             if reference['profile']==STREAM_PROFILE and reference['id'] not in seen:
@@ -205,13 +205,21 @@ def execute(application,job,cancelled):
         'derivation_authorized':False,'blocking_authorized':False}
 
 
-def validate_snapshot(application,job):
+def validate_snapshot(application,job,*,verify_originals=True,check=None):
     """Immutable historical closure without new models, grants or date rules."""
+    if type(verify_originals) is not bool or check is not None and not callable(check):_fail('closure_options_invalid',503)
+    def checkpoint():
+        if check is not None and check():raise JobCancelled(cleanup_confirmed=True)
+        return False
+    checkpoint()
     if job['kind']!=KIND:_fail('snapshot_kind_invalid')
     _request(job['payload'],prepared=True)
-    _,_,_,binding=_load(application,job['repository_id'],job['payload'],lambda:False,read=False)
+    _,_,_,binding=_load(application,job['repository_id'],job['payload'],checkpoint,read=False,
+        verify_parent=verify_originals,check=checkpoint)
     if binding!=job['payload']['input_binding']:_fail('historical_input_binding_mismatch')
     if job['state']=='succeeded':
+        checkpoint()
         result=job['result'];raw,receipt=application.evidence.get(job['repository_id'],result['assessment_evidence_id'])
+        checkpoint()
         if (raw!=canonical_bytes(result['assessment']) or receipt['metadata']!=_metadata(job)
                 or receipt['content_digest']!=result['assessment_content_digest']):_fail('historical_result_binding_mismatch')

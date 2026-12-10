@@ -1,4 +1,4 @@
-import type { RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession } from './runtime-types.ts';
+import type { RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession, RuntimeReportArtifact } from './runtime-types.ts';
 import { validateProposalReview } from './runtime-types.ts';
 
 const root = '/api/runtime/v1';
@@ -11,13 +11,44 @@ export class RuntimeApiError extends Error {
   }
 }
 
+async function failedResponse(response: Response): Promise<never> {
+  let code = 'runtime_request_failed';
+  try { const error = await response.json(); if (typeof error?.detail?.code === 'string') code = error.detail.code; } catch { /* No server body is surfaced. */ }
+  throw new RuntimeApiError(response.status, code);
+}
+
+async function reportArtifact(job: string, name: RuntimeReportArtifact): Promise<Blob> {
+  if (name !== 'assessment.json' && name !== 'report.md') throw new RuntimeApiError(400, 'report_artifact_name_invalid');
+  const response = await fetch(root + `/jobs/${encodeURIComponent(job)}/artifacts/${name}`, { credentials: 'same-origin', cache: 'no-store' });
+  if (!response.ok) await failedResponse(response);
+  const expectedType = name === 'assessment.json' ? 'application/json' : 'text/plain';
+  const maximum = (name === 'assessment.json' ? 17 : 32) * 1024 * 1024;
+  const contentType = response.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase();
+  const declared = response.headers.get('Content-Length');
+  if (contentType !== expectedType || !response.body || (declared !== null && !/^[0-9]+$/.test(declared))) {
+    throw new RuntimeApiError(502, 'report_artifact_response_invalid');
+  }
+  if (declared !== null && Number(declared) > maximum) {
+    await response.body.cancel();
+    throw new RuntimeApiError(413, 'report_artifact_too_large');
+  }
+  const reader = response.body.getReader(); const chunks: BlobPart[] = []; let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maximum) { await reader.cancel(); throw new RuntimeApiError(413, 'report_artifact_too_large'); }
+      chunks.push(value.slice().buffer);
+    }
+  } finally { reader.releaseLock(); }
+  if (!size || (declared !== null && Number(declared) !== size)) throw new RuntimeApiError(502, 'report_artifact_response_invalid');
+  return new Blob(chunks, { type: expectedType });
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(root + path, { ...options, credentials: 'same-origin', cache: 'no-store' });
-  if (!response.ok) {
-    let code = 'runtime_request_failed';
-    try { const error = await response.json(); if (typeof error?.detail?.code === 'string') code = error.detail.code; } catch { /* No server body is surfaced. */ }
-    throw new RuntimeApiError(response.status, code);
-  }
+  if (!response.ok) await failedResponse(response);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
@@ -29,6 +60,7 @@ function mutation(csrf: string, body?: unknown, idempotencyKey?: string): Reques
 }
 
 export const runtimeApi = {
+  reportArtifact,
   stageOriginal: (repository: string, file: File, csrf: string, key: string) => request<{ staged_facts: Record<string, unknown> }>(`/repositories/${encodeURIComponent(repository)}/originals/stages`, {
     method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-AXIOM-CSRF': csrf, 'Idempotency-Key': key }, body: file,
   }),

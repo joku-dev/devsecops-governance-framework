@@ -318,6 +318,24 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
             raise HTTPException(409, detail={"code": "job_result_unavailable"})
         return {"job_id": job_id, "repository_id": row["repository_id"], "state": row["state"], "result": row["result"]}
 
+    @router.get("/jobs/{job_id}/artifacts/{artifact_name}")
+    def report_artifact(job_id: str, artifact_name: str, request: Request):
+        """Resolve only named, stored report outputs after repository access checks."""
+        row = get_job(job_id, principal(request))
+        if application is None:
+            raise HTTPException(503, detail={"code": "runtime_application_unavailable"})
+        if artifact_name not in ("assessment.json", "report.md"):
+            raise HTTPException(404, detail={"code": "report_artifact_not_found"})
+        try:
+            from lib.axiom_runtime.native_report_jobs import artifact
+            raw, media_type = artifact(application, row, artifact_name)
+        except Exception as exc:
+            failure(exc)
+        return Response(content=raw, media_type=media_type, headers={
+            "Content-Disposition": 'attachment; filename="' + artifact_name + '"',
+            "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+        })
+
     @router.get("/jobs/{job_id}/proposal-review", response_model=ProposalReviewResponse)
     def proposal_review(job_id: str, request: Request):
         """Present the exact stored plan; never fetch or regenerate a provider plan."""

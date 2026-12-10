@@ -308,7 +308,7 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
             for row in raw.execute('SELECT id FROM axiom_runtime_jobs ORDER BY id'):
                 check();job=application.jobs.get(row[0]);application.jobs.events(row[0])
                 if not queue and job['state'] not in legacy.TERMINAL:_error('active_jobs_present')
-                repo=job['repository_id'];kind=job['kind'];request=job['payload'];result=job['result']
+                repo=job['repository_id'];kind=job['kind'];request=job['payload'];result=job['result'];native_checked=False
                 if queue and kind=='import_original' and job['state'] not in legacy.TERMINAL:
                     from .original_jobs import prepare
                     stored=raw.execute('SELECT idempotency_key FROM axiom_runtime_jobs WHERE id=?',(job['id'],)).fetchone()
@@ -324,6 +324,8 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                 elif kind in ('prepare_proposal','apply_proposal'):
                     parent=application.jobs.get(request['evaluation_job_id' if kind=='prepare_proposal' else 'proposal_job_id'])
                     if parent['repository_id']!=repo:_error('parent_job_mismatch')
+                    from .snapshot_closure import validate_native_report
+                    native_checked=validate_native_report(application,job)
                 elif kind=='intake_evidence' and job['state']=='succeeded':records.get(repo,result['id'])
                 elif kind=='collect_ci' and job['state']=='succeeded':
                     records.get(repo,result['archive_evidence_id'])
@@ -331,7 +333,13 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                         _,receipt=records.get(repo,member['evidence_id'])
                         if receipt['metadata'].get('archive_evidence_id')!=result['archive_evidence_id'] or receipt['metadata'].get('member')!=member['name']:_error('member_reference_mismatch')
                 elif kind not in ('intake_evidence','collect_ci','inspect_ci','catalog_ci') and validate_closure is None:_error('job_closure_adapter_required')
-                if validate_closure is not None:validate_closure(application,job)
+                if validate_closure is not None:
+                    from .snapshot_closure import validate_closure as default_closure
+                    # The built-in native path is mandatory even without a
+                    # callback. Do not reread large parents twice for the same
+                    # default adapter; custom operator callbacks still run.
+                    if not native_checked or validate_closure is not default_closure:
+                        validate_closure(application,job)
         finally:raw.close()
     finally:originals.close();records.close();store.close()
 
