@@ -19,7 +19,8 @@
     "Test-definition references do not assert execution, success or acceptance. Partial means an implementation/evidence mapping exists, not a passed acceptance test.",
     "Historical hashes are reference facts, not a blanket prohibition on changing172 scripts/workflows. Intentional current bindings may be versioned with qualification still pending.",
     "Acceptance requires a separate future versioned authority contract; this candidate cannot promote a subject to accepted.",
-    "Native report definitions cover complete recorded measured/consolidated reports and an explicitly redacted candidate, not source-lineage/architecture index compatibility or official accepted intake. Existing scoped routes and gaps remain; this mapping does not assert execution or acceptance."
+    "Native report definitions cover complete recorded measured/consolidated reports and an explicitly redacted candidate, not source-lineage/architecture index compatibility or official accepted intake. Existing scoped routes and gaps remain; this mapping does not assert execution or acceptance.",
+    "General-domain report definitions bind real assess_evidence/input/capture graphs, complete16/46 control or4gate private reports, bounded redacted reviewed candidates and signed historical recovery. These are candidate definition mappings, not executed results, official result/latest intake, lifecycle transitions or functional acceptance. Existing scoped gaps and all210subjects remain."
   ],
   "services": [
     {
@@ -79,6 +80,11 @@
           "kind": "shared_service",
           "path": "scripts/control_evaluation.py",
           "symbol": "evaluate_single_control"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/domain_reports.py",
+          "symbol": "render"
         }
       ]
     },
@@ -94,6 +100,11 @@
         {
           "kind": "shared_service",
           "path": "scripts/generate_architecture_governance_report.py"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/domain_reports.py",
+          "symbol": "render"
         }
       ]
     },
@@ -320,6 +331,16 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/native_report_jobs.py",
           "symbol": "artifact"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/domain_report_parents.py",
+          "symbol": "load"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/domain_reports.py",
+          "symbol": "viewmodel"
         }
       ]
     },
@@ -469,6 +490,11 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/native_report_jobs.py",
           "symbol": "validate_snapshot"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/domain_report_parents.py",
+          "symbol": "load"
         }
       ]
     },
@@ -1591,6 +1617,188 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py",
       "symbol": "ConsolidatedJobsTests.test_metadata_snapshot_option_avoids_bodies_and_historical_default_preserves_cancel",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-7eee3f3a5506fd10",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_reports.py",
+      "symbol": "DomainReportsTests.test_all16_46_controls_and4_gates_are_complete_with_full_private_prose",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-49e39ea2f0d4904e",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_reports.py",
+      "symbol": "DomainReportsTests.test_complete_private_messages_are_inert_and_never_leak_into_public_plan",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-53d617207ae0c588",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_reports.py",
+      "symbol": "DomainReportsTests.test_duplicate_missing_unknown_controls_gates_scope_summary_and_authority_refused",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-0bc9712b438b605d",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_reports.py",
+      "symbol": "DomainReportsTests.test_untrusted_remediation_or_advice_cannot_become_public_vocabulary",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e0334d3d5b49f249",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_reports.py",
+      "symbol": "DomainReportsTests.test_byte_caps_fail_explicitly_without_truncating_outputs",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b0640ec56329419d",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_reports.py",
+      "symbol": "DomainReportsTests.test_public_schema_rejects_unknown_fields_context_and_projection_scope",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-46e638c256180b86",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py",
+      "symbol": "DomainReportJobsTests.test_all_domain_profiles_actual_worker_exact_private_complete_public_and_metadata_prepare",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-71865f22ba006489",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py",
+      "symbol": "DomainReportJobsTests.test_actual_ci_capture_archive_corruption_fails_worker_before_retention_or_provider",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-208e93deffdc8cbd",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py",
+      "symbol": "DomainReportJobsTests.test_ci_metadata_prepare_avoids_bodies_and_history_uses_actual_archive",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-9bf6582963b217ef",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py",
+      "symbol": "DomainReportJobsTests.test_legacy_general_remains_legacy_and_damaged_native_markers_use_genuine_receipts",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-38567b407e5591ca",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py",
+      "symbol": "DomainReportJobsTests.test_model_source_drift_and_cross_repo_are_rejected_before_outputs",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-6f37af29f60ce6fb",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py",
+      "symbol": "DomainReportJobsTests.test_parent_body_cancellation_prevents_derived_publication",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-976c58360f00ec18",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py",
+      "symbol": "DomainReportSnapshotTests.test_all_four_general_domain_profiles_reviewed_apply_and_signed_fresh_sqlite_restore",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-4c99d568e1c2d4a4",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py",
+      "symbol": "DomainReportSnapshotTests.test_historical_general_restore_never_reassesses_or_rerenders_with_current_policy",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-9a239ba77836cd84",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py",
+      "symbol": "DomainReportSnapshotTests.test_missing_retained_assessment_input_blocks_general_report_capture",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-911bb8c96389beb9",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py",
+      "symbol": "DomainReportSnapshotTests.test_missing_private_general_artifact_blocks_capture",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-394692f94d3d0ae6",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py",
+      "symbol": "DomainReportSnapshotTests.test_ci_archive_missing_with_original_member_present_blocks_general_capture",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-350aa49b998128fa",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py",
+      "symbol": "DomainReportSnapshotTests.test_authentic_public_plan_tamper_fails_capture_and_correctly_signed_restore",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-0d55c4d93aac8ed1",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py",
+      "symbol": "DomainReportSnapshotTests.test_queue_profile_preserves_general_report_pending_apply_without_replay",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-d757f2f0aa53de46",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py",
+      "symbol": "DomainReportSnapshotTests.test_legacy_v2_cannot_drop_general_report_originals",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-9ab84da35d81c028",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py",
+      "symbol": "DomainReportSnapshotTests.test_actual_general_parent_legacy_proposal_still_restores_without_native_profile",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-80e6a793b647ad73",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_postgresql.py",
+      "symbol": "DomainReportPostgreSQLTests.test_all_general_profiles_ci_input_private_reports_reviewed_apply_signed_fresh_pg_restore",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-20214d45149a7e5b",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_domain_report_api.py",
+      "symbol": "DomainReportAPITests.test_signed_general_domains_and_both_model_profiles_download_complete_private_reports",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-5ab81aab29740996",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_domain_report_api.py",
+      "symbol": "DomainReportAPITests.test_general_report_independent_review_applies_exact_two_public_candidate_files",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-8444d56ffdd35391",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_domain_report_api.py",
+      "symbol": "DomainReportAPITests.test_private_general_report_acl_and_postreview_policy_changes_preserve_historical_download",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-dfbe466d304504f3",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py",
+      "symbol": "DomainReportJobsTests.test_historical_declared_and_ci_reports_survive_rename_but_live_policy_and_foreign_identity_do_not",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -1606,12 +1814,12 @@
     },
     {
       "gap_id": "GAP-controls",
-      "description": "All selected V1 structured decisions are connected (16 released-L1 or46 current controls); measured-consumer normalization, complete producer/context authority and required report/export artifacts remain separately open.",
+      "description": "All selected V1 structured decisions (16 released-L1 or46 current controls) and an explicit general native full-report/candidate route are implemented. Definition mapping alone claims no execution or acceptance; native eligible result intake and actual required producer/context authority remain separately open.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
       "gap_id": "GAP-architecture",
-      "description": "All4 existing gates/remediations/advice run; individual architecture requirements remain not_individually_assessed. Do not equate aggregate gate coverage with full architecture compliance.",
+      "description": "All4 existing gates/remediations/advice run; the general native report route preserves complete private detail and allowlisted public statuses. Individual architecture requirements remain not_individually_assessed. Result-index eligibility and actual required authority remain separate; aggregate gate coverage is not full architecture compliance.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
@@ -1641,7 +1849,7 @@
     },
     {
       "gap_id": "GAP-results",
-      "description": "Complete recorded native measured/consolidated private reports and a same-repo redacted candidate projection are connected. Official/candidate result index and latest-state eligibility still require their scoped governed intake; this profile does not replace architecture or source-lineage index contracts.",
+      "description": "Complete native measured/consolidated and general DevSecOps/architecture private report routes plus same-repo redacted candidates are implemented. Official/candidate result index and latest-state eligibility still require scoped governed native intake; report generation does not replace source-lineage or accepted status contracts.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
@@ -1691,7 +1899,7 @@
     },
     {
       "gap_id": "GAP-viewer",
-      "description": "Authenticated full native report downloads and exact public proposal review are connected. Further domain/lineage/Trust/finding/result-index projections and their accepted eligibility remain separate; these candidate routes confer no acceptance.",
+      "description": "Authenticated measured/consolidated and general domain full report downloads and exact public proposal review are implemented. Further lineage/Trust/finding/result-index projections and their accepted eligibility remain separate; candidate routes confer no acceptance.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
@@ -1792,12 +2000,25 @@
       ],
       "positive_evidence_ids": [
         "TEST-b88f066e2856e2da",
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-7eee3f3a5506fd10",
+        "TEST-46e638c256180b86",
+        "TEST-208e93deffdc8cbd",
+        "TEST-20214d45149a7e5b"
       ],
       "negative_evidence_ids": [
         "TEST-38a84ec1b80e3db0",
         "TEST-a466c7491be2bf8b",
-        "TEST-ef07d49a86992e45"
+        "TEST-ef07d49a86992e45",
+        "TEST-49e39ea2f0d4904e",
+        "TEST-53d617207ae0c588",
+        "TEST-0bc9712b438b605d",
+        "TEST-e0334d3d5b49f249",
+        "TEST-b0640ec56329419d",
+        "TEST-71865f22ba006489",
+        "TEST-9bf6582963b217ef",
+        "TEST-38567b407e5591ca",
+        "TEST-6f37af29f60ce6fb"
       ],
       "gap_ids": [
         "GAP-models-reports",
@@ -1875,11 +2096,24 @@
       ],
       "positive_evidence_ids": [
         "TEST-13a3f8094ac0bb6c",
-        "TEST-b88f066e2856e2da"
+        "TEST-b88f066e2856e2da",
+        "TEST-7eee3f3a5506fd10",
+        "TEST-46e638c256180b86",
+        "TEST-208e93deffdc8cbd",
+        "TEST-20214d45149a7e5b"
       ],
       "negative_evidence_ids": [
         "TEST-38a84ec1b80e3db0",
-        "TEST-b9785be6516c5844"
+        "TEST-b9785be6516c5844",
+        "TEST-49e39ea2f0d4904e",
+        "TEST-53d617207ae0c588",
+        "TEST-0bc9712b438b605d",
+        "TEST-e0334d3d5b49f249",
+        "TEST-b0640ec56329419d",
+        "TEST-71865f22ba006489",
+        "TEST-9bf6582963b217ef",
+        "TEST-38567b407e5591ca",
+        "TEST-6f37af29f60ce6fb"
       ],
       "gap_ids": [
         "GAP-models-reports",
@@ -1993,7 +2227,12 @@
         "TEST-3a55e5c6b6caae49",
         "TEST-111c77d0dd6d150b",
         "TEST-cd321b72fb3148a2",
-        "TEST-1e3a5d7618073930"
+        "TEST-1e3a5d7618073930",
+        "TEST-7eee3f3a5506fd10",
+        "TEST-46e638c256180b86",
+        "TEST-208e93deffdc8cbd",
+        "TEST-20214d45149a7e5b",
+        "TEST-dfbe466d304504f3"
       ],
       "negative_evidence_ids": [
         "TEST-1099373b1a5627c7",
@@ -2015,7 +2254,17 @@
         "TEST-d7fa19b6e19a4d07",
         "TEST-ca23b13243595701",
         "TEST-cf309ce09a1ea100",
-        "TEST-3f1fc4f53a6207bb"
+        "TEST-3f1fc4f53a6207bb",
+        "TEST-49e39ea2f0d4904e",
+        "TEST-53d617207ae0c588",
+        "TEST-0bc9712b438b605d",
+        "TEST-e0334d3d5b49f249",
+        "TEST-b0640ec56329419d",
+        "TEST-71865f22ba006489",
+        "TEST-9bf6582963b217ef",
+        "TEST-38567b407e5591ca",
+        "TEST-6f37af29f60ce6fb",
+        "TEST-dfbe466d304504f3"
       ],
       "gap_ids": [
         "GAP-results",
@@ -2125,14 +2374,16 @@
         "TEST-0715b6934e35fa95",
         "TEST-3f34b188b54683a1",
         "TEST-fde8302677014e10",
-        "TEST-1e3a5d7618073930"
+        "TEST-1e3a5d7618073930",
+        "TEST-5ab81aab29740996"
       ],
       "negative_evidence_ids": [
         "TEST-839dafde3b528cd1",
         "TEST-ecc7820cc4ded09b",
         "TEST-f9c68524eeb8f78c",
         "TEST-47e822e663dcce1d",
-        "TEST-e4b50c2b91de172b"
+        "TEST-e4b50c2b91de172b",
+        "TEST-8444d56ffdd35391"
       ],
       "gap_ids": [
         "GAP-scm-publication"
@@ -2151,7 +2402,12 @@
         "TEST-3a55e5c6b6caae49",
         "TEST-111c77d0dd6d150b",
         "TEST-cd321b72fb3148a2",
-        "TEST-1e3a5d7618073930"
+        "TEST-1e3a5d7618073930",
+        "TEST-7eee3f3a5506fd10",
+        "TEST-46e638c256180b86",
+        "TEST-208e93deffdc8cbd",
+        "TEST-20214d45149a7e5b",
+        "TEST-dfbe466d304504f3"
       ],
       "negative_evidence_ids": [
         "TEST-ef7e1762b1e3855a",
@@ -2162,7 +2418,17 @@
         "TEST-d7fa19b6e19a4d07",
         "TEST-ca23b13243595701",
         "TEST-cf309ce09a1ea100",
-        "TEST-3f1fc4f53a6207bb"
+        "TEST-3f1fc4f53a6207bb",
+        "TEST-49e39ea2f0d4904e",
+        "TEST-53d617207ae0c588",
+        "TEST-0bc9712b438b605d",
+        "TEST-e0334d3d5b49f249",
+        "TEST-b0640ec56329419d",
+        "TEST-71865f22ba006489",
+        "TEST-9bf6582963b217ef",
+        "TEST-38567b407e5591ca",
+        "TEST-6f37af29f60ce6fb",
+        "TEST-dfbe466d304504f3"
       ],
       "gap_ids": [
         "GAP-viewer",
@@ -2612,11 +2878,24 @@
       ],
       "positive_evidence_ids": [
         "TEST-b88f066e2856e2da",
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-7eee3f3a5506fd10",
+        "TEST-46e638c256180b86",
+        "TEST-208e93deffdc8cbd",
+        "TEST-20214d45149a7e5b"
       ],
       "negative_evidence_ids": [
         "TEST-a466c7491be2bf8b",
-        "TEST-ef07d49a86992e45"
+        "TEST-ef07d49a86992e45",
+        "TEST-49e39ea2f0d4904e",
+        "TEST-53d617207ae0c588",
+        "TEST-0bc9712b438b605d",
+        "TEST-e0334d3d5b49f249",
+        "TEST-b0640ec56329419d",
+        "TEST-71865f22ba006489",
+        "TEST-9bf6582963b217ef",
+        "TEST-38567b407e5591ca",
+        "TEST-6f37af29f60ce6fb"
       ],
       "gap_ids": [
         "GAP-controls"
@@ -2829,10 +3108,23 @@
         "SVC-architecture"
       ],
       "positive_evidence_ids": [
-        "TEST-13a3f8094ac0bb6c"
+        "TEST-13a3f8094ac0bb6c",
+        "TEST-7eee3f3a5506fd10",
+        "TEST-46e638c256180b86",
+        "TEST-208e93deffdc8cbd",
+        "TEST-20214d45149a7e5b"
       ],
       "negative_evidence_ids": [
-        "TEST-b9785be6516c5844"
+        "TEST-b9785be6516c5844",
+        "TEST-49e39ea2f0d4904e",
+        "TEST-53d617207ae0c588",
+        "TEST-0bc9712b438b605d",
+        "TEST-e0334d3d5b49f249",
+        "TEST-b0640ec56329419d",
+        "TEST-71865f22ba006489",
+        "TEST-9bf6582963b217ef",
+        "TEST-38567b407e5591ca",
+        "TEST-6f37af29f60ce6fb"
       ],
       "gap_ids": [
         "GAP-architecture"
@@ -6950,14 +7242,16 @@
         "TEST-0715b6934e35fa95",
         "TEST-3f34b188b54683a1",
         "TEST-fde8302677014e10",
-        "TEST-1e3a5d7618073930"
+        "TEST-1e3a5d7618073930",
+        "TEST-5ab81aab29740996"
       ],
       "negative_evidence_ids": [
         "TEST-839dafde3b528cd1",
         "TEST-ecc7820cc4ded09b",
         "TEST-f9c68524eeb8f78c",
         "TEST-47e822e663dcce1d",
-        "TEST-e4b50c2b91de172b"
+        "TEST-e4b50c2b91de172b",
+        "TEST-8444d56ffdd35391"
       ],
       "gap_ids": [
         "GAP-scm-publication"
@@ -7035,7 +7329,13 @@
         "TEST-3ee50a6a618f5f6e",
         "TEST-f1273ec6aac94266",
         "TEST-27ee59955c13c16c",
-        "TEST-81a3e8305823ea4d"
+        "TEST-81a3e8305823ea4d",
+        "TEST-976c58360f00ec18",
+        "TEST-4c99d568e1c2d4a4",
+        "TEST-0d55c4d93aac8ed1",
+        "TEST-9ab84da35d81c028",
+        "TEST-80e6a793b647ad73",
+        "TEST-dfbe466d304504f3"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
@@ -7056,7 +7356,13 @@
         "TEST-b0f45ae6f881c083",
         "TEST-dbdd3c8afaa38ae6",
         "TEST-d640d00fbe1f7c17",
-        "TEST-72f4ad2df216c764"
+        "TEST-72f4ad2df216c764",
+        "TEST-9a239ba77836cd84",
+        "TEST-911bb8c96389beb9",
+        "TEST-394692f94d3d0ae6",
+        "TEST-350aa49b998128fa",
+        "TEST-d757f2f0aa53de46",
+        "TEST-dfbe466d304504f3"
       ],
       "gap_ids": [
         "GAP-operations"
@@ -7088,7 +7394,13 @@
         "TEST-3ee50a6a618f5f6e",
         "TEST-f1273ec6aac94266",
         "TEST-27ee59955c13c16c",
-        "TEST-81a3e8305823ea4d"
+        "TEST-81a3e8305823ea4d",
+        "TEST-976c58360f00ec18",
+        "TEST-4c99d568e1c2d4a4",
+        "TEST-0d55c4d93aac8ed1",
+        "TEST-9ab84da35d81c028",
+        "TEST-80e6a793b647ad73",
+        "TEST-dfbe466d304504f3"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
@@ -7109,7 +7421,13 @@
         "TEST-b0f45ae6f881c083",
         "TEST-dbdd3c8afaa38ae6",
         "TEST-d640d00fbe1f7c17",
-        "TEST-72f4ad2df216c764"
+        "TEST-72f4ad2df216c764",
+        "TEST-9a239ba77836cd84",
+        "TEST-911bb8c96389beb9",
+        "TEST-394692f94d3d0ae6",
+        "TEST-350aa49b998128fa",
+        "TEST-d757f2f0aa53de46",
+        "TEST-dfbe466d304504f3"
       ],
       "gap_ids": [
         "GAP-operations"

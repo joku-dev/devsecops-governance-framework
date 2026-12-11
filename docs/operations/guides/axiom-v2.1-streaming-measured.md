@@ -489,3 +489,57 @@ production, risk or blocking approval. Export time does not refresh evidence.
 Historical stream/queue snapshots bind the stored report bytes and full native
 parent graph; restoring them does not render a new report against current policy.
 See [GCR-2026-204](../../governance/change-requests/GCR-2026-204-v2.1-native-assessment-report-candidates.md).
+
+## General DevSecOps and architecture reports
+
+The additive general profile uses the same native proposal lifecycle with a
+completed general `assess_evidence` job. Choose **Vollständiger
+DevSecOps-/Architekturbericht** in the Control Center. The native L1 measured
+option continues to use the separate ha-CPsWMS profile above.
+
+```json
+{
+  "evaluation_job_id": "job_<actual 32-hex general assessment job ID>",
+  "export_profile": "governance-domain-native-report-v1"
+}
+```
+
+Submit this as the exact `payload` of `prepare_proposal` through the authenticated
+jobs endpoint with the registered repository and an idempotency key. A measured,
+consolidated, failed or foreign-repository parent is not a general assessment.
+The parent already determines domain and model profile; callers cannot select
+or replace its result, model, input receipt, target branch, file paths or text.
+The original general proposal request with `description` remains a separate
+legacy interface.
+
+The general assessment has an actual input receipt and recorded job result,
+not a generated measured-assessment receipt. The export binds both, the prepared
+input/model/OPA binding and any actual retained CI capture/archive/member graph.
+Provider observation does not authenticate the producer. Declared inputs remain
+`declared_input` with `unverified` evidence trust.
+
+The named protected downloads remain `assessment.json` and `report.md` on the
+completed proposal. JSON preserves the entire canonical parent result. The
+private text retains all16 released or46 repository-model DevSecOps decisions,
+or all four architecture gates with findings, remediation, evidence advice and
+individual requirement inventory. `not_tested`, `not_applicable` and
+`not_individually_assessed` retain their exact scope. A processed row or passing
+gate does not mean full baseline compliance or human approval.
+
+The public candidate files are a new strict projection of selected IDs,
+statuses, counts and bound source/parent/input commitments. Complete private
+messages, logs, owner details and paths remain in the protected report. Neither
+public nor private generation supplies new assurance rows, freshness, producer
+attestation, official latest eligibility or blocking authorization. Independent
+review and the existing exact-byte draft publication path remain required.
+
+Limits are unchanged: complete private JSON17MiB, private text32MiB and both
+public files together128KiB, also subject to configured storage quota. A valid
+large assessment may exceed this export profile's limits; it fails explicitly
+rather than silently omitting rows or truncating detail. Historical download and
+signed recovery preserve the retained parent/input/report/plan graph without
+running today's model, OPA, formatter or source decision again.
+
+[GCR-2026-205](../../governance/change-requests/GCR-2026-205-v2.1-general-domain-report-delivery.md)
+and the [current Goal status](../planning/axiom-v2.1-goal-and-status.md) distinguish
+implementation, actual qualification and outstanding acceptance.

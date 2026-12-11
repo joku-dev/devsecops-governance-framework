@@ -1,52 +1,113 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
-Stand: 10. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
+Stand: 11. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv, in Entwicklung; Gesamtziel und Betriebsabnahme offen**.
 
-## Aktueller Anschluss: native Berichte und Candidate-Publikation
+## Aktueller Anschluss: allgemeine DevSecOps-/Architekturberichte
 
 Alle Produkt- und Featurearbeiten werden auf `feat/axiom-v2.1` als AXIOM V2.1
-zusammengeführt. Letzter signierter, gepushter und paketqualifizierter Lieferstand
-ist `f8e35734392f23401ef2eabb568d46740de02d65`. Der gemeinsame
+zusammengeführt. Signierter, gepushter und vollständig paketqualifizierter
+Vorgänger dieses Berichtsanschlusses ist
+`20434a5990c5c8fa2aa0e25cfd0bf1d05154c735`.
 [Draft-PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
-führt die versionsgebundenen Liefer- und Reviewnachweise. Das vollständige Goal
-bleibt offen; der nachfolgende Berichtsanschluss ist implementiert und lokal
-quellgebunden geprüft. Die signierte Paketlieferung dieses Inkrements steht aus.
+führt die revisionsgebundenen Liefer- und Reviewnachweise. Der neue Anschluss
+allgemeiner Berichte ist implementiert und lokal geprüft. Zur Lieferabnahme
+gehören außerdem Pflichtvalidierung, Signatur und exakte Mac-/Linux-Paketprüfung;
+deren aktuelle revisionsgebundene Ergebnisse führt der PR.
 
-Der neue Anschluss verwendet vorhandene native Mess-/Consolidated-Parents und
-speichert vollständige interne Berichte. Eine getrennte öffentliche Projektion
-mit16 technischen und16 Assurancezeilen erreicht den bestehenden kontrollierten
-Vorschlags-/Freigabeweg. Ein Export erteilt keine neue fachliche Abnahme,
-Vertrauensstufe oder aktuelle Evidenzqualifikation.
-[GCR-2026-204](../../governance/change-requests/GCR-2026-204-v2.1-native-assessment-report-candidates.md)
-beschreibt Profil, Datenschutz-, Byte- und historische Restoregrenzen.
+Die vollständige fachliche Bestandsprüfung erfasst weiterhin alle210
+Inventargegenstände:22 Funktionsbereiche,135 Einstiegspunkte,37 CI-Definitionen
+und16 Betriebsabläufe. Drei getrennte Agentenprüfungen deckten zusammen diese
+210 Gegenstände ab; sechs Funktionsbereiche überlappen zwischen den Perspektiven.
+Retainierte V1-Operatorwege zählen dort, wo sie die erforderliche Wirkung erfüllen.
+Ein zusätzlicher Runtime-Endpunkt oder eine CLI-Kopie ist kein Selbstzweck.
 
-Die vollständigen aktuellen Quellprüfungen dieses Inkrements bestehen:
+Der nächste echte Anschluss ergänzt vollständige interne Berichte und redigierte
+öffentliche Vorschlagsdateien für die bereits laufende allgemeine
+`assess_evidence`-Bewertung. Das ausgewählte freigegebene L1- oder aktuelle
+Repository-Modell behält seine16/46 Controlentscheidungen beziehungsweise vier
+Architekturgates mit Remediation und Hinweisen. Der Bericht erteilt keine neue
+Vertrauensstufe oder fachliche Abnahme.
+[GCR-2026-205](../../governance/change-requests/GCR-2026-205-v2.1-general-domain-report-delivery.md)
+beschreibt Profil, echte Parent-/Eingangsbelegbindung und Grenzen.
+
+Weitere offene Anschlüsse sind die berechtigungsgebundene native Ergebnisaufnahme,
+die versionierte Quellen-/GRQ-/DCR-/Finding-Brücke, der Collector-Lebenszyklus,
+kontrollierte kompatible Paket-/Zustandsübergänge und unabhängig gebundene
+Attestation-/Replaybelege. Reale benötigte Integrationen und menschliche
+Quellen-, Betriebs- und Releaseentscheidungen bleiben getrennte Abnahmebedingungen.
+Produktions-OSCAL bleibt ein Folgeauftrag. Kein Abnahmestatus wird erhöht.
+
+## Lokale Prüfung des allgemeinen Berichtsanschlusses
 
 | Prüfung | Aktueller tatsächlicher Umfang |
 | --- | --- |
-| Native Runtime | 523 Tests, 1 Skip; konfigurierte reale PostgreSQL-Fälle tatsächlich ausgeführt |
-| Control-Center-API | 131 Tests, keine Skips; gepinntes OPA konfiguriert |
+| Vollständige native Runtime |546 Fälle, ein Plattformskip; echte PostgreSQL-Fälle konfiguriert und ausgeführt |
+| Vollständige Control-Center-API |134 Fälle, keine Skips; gepinntes OPA konfiguriert |
+| Frontend |32 Fälle, Build und beide DOM-Integrationen |
+| Allgemeine Fachprofile |Alle vier Domain-/Modellkombinationen; vollständige16/46 Controlzeilen beziehungsweise vier Gates mit privaten Details und redigierten öffentlichen Dateien |
+| Neuer SQLite-/PostgreSQL-Rundlauf |Neun SQLitefälle und ein tatsächlicher PostgreSQL-Matrixfall für alle vier Profile, Original-/Archivbezug, unabhängige Freigabe und signierter Fresh-Restore |
+| Historische Repository-Umbenennung |Identische private Probe mit zwei echten Parentarten: vorher zwei Fehler, nach Korrektur zwei bestandene Fälle; dauerhafte Regression erhält aktuelle Publikationsgrenzen |
+
+Runtime und API hielten jeweils2.272 erfasste Projektdateien und ihre Modi
+unverändert. Dieser Statusnachtrag folgt den Läufen und verändert ausschließlich
+zwei Dokumente. Die erste SQLiteprüfung bleibt fehlgeschlagen: Ein ungefilterter
+Testanbieter lieferte fremde Drafts zurück; ein Altformat-Test verwendete ein
+ungeeignetes Originalspeicherverzeichnis. Beide Fixturekorrekturen behalten die
+Produktgrenzen. Der getrennt nachgewiesene Produktfehler bei historischen
+Repositorypfaden ist behoben; derselbe Vorher-/Nachher-Test belegt die Wirkung.
+
+157 konkrete Nachweisdefinitionen beziehen sich weiterhin auf alle210
+Gegenstände, ohne Abnahmeerhöhung. Die neuen34 installierten Paketfälle sind
+vorbereitet und ihre privaten Prüfhelfer unabhängig geprüft. Ihre Ausführung an
+einem konkreten signierten Commit und die Ergebnisse gehören zum Liefernachweis
+im PR. Commitreife setzt zusätzlich die gepinnten Repositorypflichtprüfungen und
+den endgültigen revisionsgebundenen Review voraus.
+
+## Qualifizierte Lieferung20434: native L1-Berichte und Candidate-Publikation
+
+[GCR-2026-204](../../governance/change-requests/GCR-2026-204-v2.1-native-assessment-report-candidates.md)
+verbindet echte abgeschlossene Mess-/Consolidated-Parents mit vollständigen
+internen JSON-/Textberichten und einer getrennten öffentlichen Projektion
+mit16 technischen und16 Assurancezeilen. Der bestehende Vorschlags-/Freigabeweg
+liefert ausschließlich die begrenzten öffentlichen Dateien als geprüften Draft.
+
+| Prüfung | Tatsächlicher Umfang an20434 |
+| --- | --- |
+| Native Runtime |523 Tests, ein Linux-ACL-Skip auf Mac; konfigurierte reale PostgreSQL-Fälle ausgeführt |
+| Control-Center-API |131 Tests, keine Skips; gepinntes OPA konfiguriert |
 | Frontend |31 Tests, Build und beide DOM-Integrationen |
-| Neue PostgreSQL-Berichtskette |105 Mess-/14 Staging-/Compose-Originale mit24MiB-Streamoriginal, vollständige Berichte, unabhängige Freigabe und Draft; signierter Fresh-Restore erhält29 Jobs/Ereignisse/Receipts und private/öffentliche Artefaktbytes |
-| Readonly-Originalport |27 Storefälle inklusive exaktem32MiB-Read, Tag-/Digest-/Inode-/Limit-/Abbruchnegativen ohne temporären Schreibzugriff |
+| Pflichtvalidierung |1.182 Tests, sechs bestehende Skips; erfolgreicher gepinnter Gesamtlauf |
+| Neue PostgreSQL-Berichtskette |105 Mess-/14 Staging-/Compose-Originale mit24MiB-Streamoriginal, vollständige Berichte, unabhängige Freigabe und Draft; signierter Fresh-Restore erhält29 Jobs/Ereignisse/Receipts und Artefaktbytes |
+| Readonly-Originalport |27 Storefälle inklusive exaktem32MiB-Read und Tag-/Digest-/Inode-/Limit-/Abbruchnegativen |
+| Installiertes Mac-Paket |Frisch aus dem exakten signierten Commit;22 Fälle ohne Fehler oder Skip; Signatur,1.668 Manifestdateien und Quellbindungen unverändert |
+| Dasselbe Paket auf realer Linux-VM |22 Fälle ohne Fehler oder Skip; kein Linux-Neubau; Paket und tatsächliche Import-/Quellbindungen unverändert |
+| Hosted CI |Zehn Workflowbereiche erfolgreich; Runtime acht und VM-Installation zwei erfolgreiche Jobs, ohne Retry |
+| Review |Revisionsgebundene Spezialistenprüfung und Repo-Steward-Synthese; keine menschliche Genehmigung behauptet |
 
-Runtime und API hielten jeweils2.263 erfasste Projektdateien unverändert;
-dieser reine Statusnachtrag folgt darauf. Zwischen API- und neuem Runtime-Lauf
-wurde ausschließlich der PostgreSQL-Testbeobachter präzisiert; Produktcode und
-API-Fixturelogik blieben unverändert. Der ursprüngliche523er-Fehlversuch bleibt
-als solcher erhalten. Die früheren fehlgeschlagenen
-Integrationstests und die konkrete Readonly-/Fixturekorrektur bleiben erhalten.
-Der separate gezielte PostgreSQL-Lauf führte zunächst zwei Fälle aus (ein
-unbeabsichtigt importierter Altfall plus die neue Kette). Die reine Importkorrektur
-ändert deren Testmethoden nicht; im aktuellen Gesamtlauf wird jeder reguläre Fall
-einmal ausgeführt. Definitionen, Ausführungen und Abnahmen bleiben getrennt.
+Die vier Hosted-Runtime-Matrixjobs führten jeweils523 Runtime- und131 API-Fälle
+aus; Umgebungsskips behalten ihren eigenen Scope. Der separate PostgreSQL-Job
+führte die konfigurierten Datenbankfälle tatsächlich aus. Die Framework-VM-
+Installation ist kein Nachweis für einen aktuellen ha-CPsWMS-Produktionsbetrieb.
 
-Der Kandidatennachweis enthält131 Testdefinitionen für dieselben210
-Inventargegenstände; kein Abnahmestatus wurde erhöht. Repository-Pflichtvalidierung,
-finale Review-/Signaturbindung und frische installierte Mac-/Linux-Paketqualifikation
-werden vor Lieferung abgeschlossen. Die folgenden historischen Resultate gehören
-zum vorherigen f8e-Lieferstand.
+Die lokalen Runtime-/API-Läufe hielten jeweils2.263 erfasste Projektdateien
+unverändert; spätere Status- und Testbeobachteränderungen sind separat gebunden.
+Der ursprüngliche523er-Fehlversuch bleibt fehlgeschlagen erhalten. Auch der erste
+Mac-Paketversuch bleibt fehlgeschlagen: Seine22 Tests bestanden, danach wies
+der Testbeobachter unvollständig erfasste Workerthread-Aufrufe zurück. Ein
+gezielt geprüfter Threadbeobachter und ein vollständig frischer22er-Mac-Lauf
+schlossen die Qualifikation. Der Linuxlauf verwendete genau dessen Paket.
+
+Die Pflichtvalidierung erzeugte20 ausschließlich metadatenbezogene Änderungen.
+Der ursprüngliche Klassifikator wies drei davon zurück; unabhängige vollständige
+Dateivergleiche und eine explizit gebundene Wiederherstellung erhalten diesen
+Fehlversuch und belegen den unveränderten Dateisatz einschließlich Modi.
+Die24 geschützten Pilotdateien und201 freigegebenen Dateien blieben erhalten;
+die elf Nutzeränderungen im ursprünglichen Checkout wurden nicht verändert.
+
+Der Funktionsnachweis enthält131 Testdefinitionen für dieselben210 Gegenstände:
+172 teilweise zugeordnet,38 ausstehend und keine Produktabnahme. Diese Zahlen
+sind keine Fertigstellungsquote. Vollständiges Goal und Betriebsabnahme bleiben offen.
 
 ## Qualifizierte Lieferung f8e: Consolidated L1, Staging und Queue-Recovery
 

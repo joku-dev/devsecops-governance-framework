@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 15 | 1 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **172**. Intentional changes with qualification pending: **0**.
-Referenced test definitions: **131**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **157**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -28,18 +28,18 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 
 - **SVC-source** — Format-neutral source import and candidate authority: `scripts/lib/axiom_runtime/sources.py:import_source`, `scripts/lib/axiom_runtime/application.py:RuntimeApplication.execute`, `scripts/lib/axiom_runtime/source_lifecycle.py:import_version`, `scripts/lib/axiom_runtime/source_jobs.py:execute`
 - **SVC-source-reports** — Source lineage/impact/intake and model report service (retained helpers; native orchestration open): `scripts/generate_source_lineage_report.py`, `scripts/generate_governance_change_impact_report.py`, `scripts/generate_source_document_requirement_delta.py`
-- **SVC-controls** — Shared source-bound DevSecOps assessment: `scripts/lib/axiom_runtime/assessments.py:assess`, `scripts/control_evaluation.py:evaluate_single_control`
-- **SVC-architecture** — Shared source-bound architecture gate assessment: `scripts/lib/axiom_runtime/assessments.py:assess`, `scripts/generate_architecture_governance_report.py`
+- **SVC-controls** — Shared source-bound DevSecOps assessment: `scripts/lib/axiom_runtime/assessments.py:assess`, `scripts/control_evaluation.py:evaluate_single_control`, `scripts/lib/axiom_runtime/domain_reports.py:render`
+- **SVC-architecture** — Shared source-bound architecture gate assessment: `scripts/lib/axiom_runtime/assessments.py:assess`, `scripts/generate_architecture_governance_report.py`, `scripts/lib/axiom_runtime/domain_reports.py:render`
 - **SVC-opa-validation** — Pinned OPA and governed repository validation: `scripts/install_validation_opa.py`, `scripts/bootstrap_validation_env.sh`, `scripts/validate_all.sh`, `scripts/lib/axiom_runtime/assessments.py:_opa_identity`
 - **SVC-ci-evidence** — Independent CI adapters, bounded acquisition and common encrypted evidence: `scripts/lib/axiom_runtime/ci.py:CIRegistry`, `scripts/lib/axiom_runtime/ci_artifacts.py:verified_members`, `scripts/lib/axiom_runtime/evidence.py:EvidenceStore`, `scripts/lib/axiom_runtime/evidence_context.py`, `scripts/lib/axiom_runtime/archive_streaming.py:verify_archive`, `scripts/lib/axiom_runtime/ci_original_jobs.py:execute`, `scripts/lib/axiom_runtime/provider_fact_jobs.py:execute`
 - **SVC-measured-typed** — Typed/measured evidence normalization into common acquisition/assessment: `scripts/lib/measured_l1.py`, `scripts/intake_measured_l1.py`, `scripts/intake_ha_container_trust.py`, `scripts/lib/axiom_runtime/evidence.py`, `scripts/lib/axiom_runtime/evidence_assurance.py:prepare_verification`, `scripts/lib/axiom_runtime/evidence_assurance.py:verify`, `scripts/lib/axiom_runtime/evidence_assurance_jobs.py:execute`, `scripts/lib/axiom_runtime/measured_assurance.py:prepare_measured`, `scripts/lib/axiom_runtime/measured_assurance.py:assess_measured`, `scripts/lib/axiom_runtime/measured_jobs.py:execute`, `scripts/lib/axiom_runtime/consolidated_assurance.py:prepare_consolidation`, `scripts/lib/axiom_runtime/consolidated_assurance.py:assess_consolidation`, `scripts/lib/axiom_runtime/consolidated_jobs.py:execute`
 - **SVC-history** — Encrypted durable runtime jobs/evidence, separate immutable receipts: `scripts/lib/axiom_runtime/jobs.py:RuntimeJobs`, `scripts/lib/axiom_runtime/evidence.py:EvidenceStore`, `scripts/lib/axiom_runtime/originals.py:OriginalStore`, `scripts/lib/axiom_runtime/original_jobs.py:execute`, `scripts/lib/axiom_runtime/original_custody.py:retain_stream`
 - **SVC-trust-replay** — Cryptographic evidence identity plus retained Trust/replay programs: `scripts/lib/axiom_runtime/crypto.py:CryptographySigner`, `scripts/lib/axiom_runtime/evidence.py:EvidenceStore`, `scripts/verify_evidence_attestation.py`, `scripts/generate_replay_triage_report.py`
-- **SVC-results** — Native full private reports and redacted candidates plus retained scoped result intake: `scripts/lib/axiom_runtime/application.py`, `scripts/intake_governance_result.py`, `scripts/generate_repository_results_index.py`, `scripts/generate_architecture_results_index.py`, `scripts/generate_typed_evidence_results_index.py`, `scripts/lib/axiom_runtime/native_reports.py:render`, `scripts/lib/axiom_runtime/native_report_jobs.py:prepare`, `scripts/lib/axiom_runtime/native_report_jobs.py:artifact`
+- **SVC-results** — Native full private reports and redacted candidates plus retained scoped result intake: `scripts/lib/axiom_runtime/application.py`, `scripts/intake_governance_result.py`, `scripts/generate_repository_results_index.py`, `scripts/generate_architecture_results_index.py`, `scripts/generate_typed_evidence_results_index.py`, `scripts/lib/axiom_runtime/native_reports.py:render`, `scripts/lib/axiom_runtime/native_report_jobs.py:prepare`, `scripts/lib/axiom_runtime/native_report_jobs.py:artifact`, `scripts/lib/axiom_runtime/domain_report_parents.py:load`, `scripts/lib/axiom_runtime/domain_reports.py:viewmodel`
 - **SVC-collector** — Durable job failures plus retained collector/retry/health state: `scripts/lib/axiom_runtime/jobs.py`, `scripts/lib/portable_intake/controller.py`, `scripts/portable_consumer_intake.py`, `scripts/record_collection_attempt.py`
 - **SVC-scm-publication** — SCM proposal/approval adapter and controlled candidate publication: `scripts/lib/axiom_runtime/providers.py:ProviderRegistry`, `scripts/lib/axiom_runtime/application.py:RuntimeApplication.prepare_submission`, `scripts/lib/axiom_runtime/scm_sources.py:read_source`, `scripts/lib/axiom_runtime/native_report_jobs.py:execute`, `scripts/lib/axiom_runtime/native_report_jobs.py:validate_apply`
 - **SVC-packaging** — Immutable signed native package and baseline consumption: `scripts/lib/axiom_runtime/packaging.py:build_package`, `scripts/package_axiom_runtime.py`, `infra/ansible/runtime.yml`
-- **SVC-operations** — Application lifetime lease, signed snapshots and gated same-package source-available queue recovery: `scripts/lib/axiom_runtime/snapshots.py`, `scripts/lib/axiom_runtime/operator_backups.py`, `scripts/axiom_runtime.py`, `infra/ansible/runtime.yml`, `scripts/lib/axiom_runtime/streaming_snapshots.py:backup_runtime`, `scripts/lib/axiom_runtime/streaming_snapshots.py:restore_runtime`, `scripts/lib/axiom_runtime/original_operator.py:discard_stage`, `scripts/lib/axiom_runtime/snapshot_closure.py:validate_closure`, `scripts/lib/axiom_runtime/streaming_snapshots.py:backup_checkpoint`, `scripts/lib/axiom_runtime/streaming_snapshots.py:restore_checkpoint`, `scripts/lib/axiom_runtime/recovery.py:inventory`, `scripts/lib/axiom_runtime/recovery.py:resume`, `scripts/lib/axiom_runtime/recovery.py:discard_attempt`, `scripts/lib/axiom_runtime/originals.py:OriginalStore.read_verified`, `scripts/lib/axiom_runtime/native_report_jobs.py:validate_snapshot`
+- **SVC-operations** — Application lifetime lease, signed snapshots and gated same-package source-available queue recovery: `scripts/lib/axiom_runtime/snapshots.py`, `scripts/lib/axiom_runtime/operator_backups.py`, `scripts/axiom_runtime.py`, `infra/ansible/runtime.yml`, `scripts/lib/axiom_runtime/streaming_snapshots.py:backup_runtime`, `scripts/lib/axiom_runtime/streaming_snapshots.py:restore_runtime`, `scripts/lib/axiom_runtime/original_operator.py:discard_stage`, `scripts/lib/axiom_runtime/snapshot_closure.py:validate_closure`, `scripts/lib/axiom_runtime/streaming_snapshots.py:backup_checkpoint`, `scripts/lib/axiom_runtime/streaming_snapshots.py:restore_checkpoint`, `scripts/lib/axiom_runtime/recovery.py:inventory`, `scripts/lib/axiom_runtime/recovery.py:resume`, `scripts/lib/axiom_runtime/recovery.py:discard_attempt`, `scripts/lib/axiom_runtime/originals.py:OriginalStore.read_verified`, `scripts/lib/axiom_runtime/native_report_jobs.py:validate_snapshot`, `scripts/lib/axiom_runtime/domain_report_parents.py:load`
 - **SVC-models-reports** — Retained model/report generation and source-bound model consumption: `model/controls/dscb-l1.yaml`, `architecture/arch-l1.yaml`, `scripts/generate_control_coverage_report.py`, `scripts/generate_document_control_matrix.py`, `scripts/generate_governance_graph.py`
 - **SVC-security** — Retained self-security/SBOM/operations analysis and native access controls: `scripts/assess_governance_repository_security.py`, `scripts/export_repository_sbom.py`, `scripts/generate_operations_report.py`, `scripts/lib/axiom_runtime/permissions.py`
 - **SVC-review** — Model-neutral revision-bound review/routing/receipt services: `scripts/lib/agent_review.py`, `scripts/lib/agent_routing.py`, `scripts/lib/agent_receipts.py`, `scripts/run_agent_reviews.py`, `.agents/review-protocol.yaml`
@@ -57,20 +57,20 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-01` | `Governance-Quellen verwalten` | SVC-source, SVC-requirements-dcr | partial | 4/4 | GAP-source, GAP-requirements-dcr |
 | `FP-02` | `Änderungen an Vorgaben vorbereiten` | SVC-requirements-dcr, SVC-source-reports | partial | 4/4 | GAP-requirements-dcr, GAP-source-reports |
 | `FP-03` | `Herkunft und Zusammenhänge nachweisen` | SVC-source-reports, SVC-models-reports | partial | 2/2 | GAP-source-reports, GAP-models-reports |
-| `FP-04` | `DevSecOps-Kontrollen modellieren` | SVC-models-reports, SVC-controls | partial | 2/3 | GAP-models-reports, GAP-controls |
+| `FP-04` | `DevSecOps-Kontrollen modellieren` | SVC-models-reports, SVC-controls | partial | 6/12 | GAP-models-reports, GAP-controls |
 | `FP-05` | `DevSecOps-Kontrollen auswerten` | SVC-controls, SVC-measured-typed | partial | 14/13 | GAP-controls, GAP-measured-typed |
 | `FP-06` | `OPA-Prüfregeln ausführen` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
-| `FP-07` | `Architektur-Governance modellieren` | SVC-models-reports, SVC-architecture | partial | 2/2 | GAP-models-reports, GAP-architecture |
+| `FP-07` | `Architektur-Governance modellieren` | SVC-models-reports, SVC-architecture | partial | 6/11 | GAP-models-reports, GAP-architecture |
 | `FP-08` | `Architektur-Bereitschaft bewerten` | SVC-architecture | partial | 1/1 | GAP-architecture |
 | `FP-09` | `Nachweise sammeln und vereinheitlichen` | SVC-ci-evidence, SVC-measured-typed | partial | 16/15 | GAP-ci-evidence, GAP-measured-typed |
 | `FP-10` | `Baselines veröffentlichen und konsumieren` | SVC-packaging | partial | 1/1 | GAP-packaging |
-| `FP-11` | `Ergebnisse zentral aufnehmen` | SVC-results, SVC-measured-typed | partial | 17/20 | GAP-results, GAP-measured-typed |
+| `FP-11` | `Ergebnisse zentral aufnehmen` | SVC-results, SVC-measured-typed | partial | 22/30 | GAP-results, GAP-measured-typed |
 | `FP-12` | `Ergebnisgeschichte schützen` | SVC-history, SVC-trust-replay | partial | 6/6 | GAP-history, GAP-trust-replay |
 | `FP-13` | `Vertrauen in Nachweise bewerten` | SVC-trust-replay, SVC-ci-evidence | partial | 5/6 | GAP-trust-replay, GAP-ci-evidence |
 | `FP-14` | `Replay und Attestierungen untersuchen` | SVC-trust-replay | partial | 1/2 | GAP-trust-replay |
 | `FP-15` | `Sammlungsfehler behandeln` | SVC-collector | partial | 1/1 | GAP-collector |
-| `FP-16` | `Operative Änderungen über PRs veröffentlichen` | SVC-scm-publication | partial | 4/5 | GAP-scm-publication |
-| `FP-17` | `Status anzeigen und untersuchen` | SVC-viewer, SVC-results | partial | 5/9 | GAP-viewer, GAP-results |
+| `FP-16` | `Operative Änderungen über PRs veröffentlichen` | SVC-scm-publication | partial | 5/6 | GAP-scm-publication |
+| `FP-17` | `Status anzeigen und untersuchen` | SVC-viewer, SVC-results | partial | 10/19 | GAP-viewer, GAP-results |
 | `FP-18` | `Einführung und Betriebsreife bewerten` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
 | `FP-19` | `Betrieb und eigene Sicherheit überwachen` | SVC-operations, SVC-security | partial | 13/10 | GAP-operations, GAP-security |
 | `FP-20` | `Reviews, Validierung und Kommunikation unterstützen` | SVC-review, SVC-opa-validation, SVC-authoring-communication | partial | 2/2 | GAP-review, GAP-opa-validation, GAP-authoring-communication |
@@ -93,7 +93,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-010` | `scripts/collect_devsecops_release_input.py` | SVC-ci-evidence | partial | 4/4 | GAP-ci-evidence |
 | `EP-011` | `scripts/collect_vulnerability_scan_evidence.py` | SVC-ci-evidence | partial | 4/4 | GAP-ci-evidence |
 | `EP-012` | `scripts/consumer_intake.py` | SVC-collector | partial | 1/1 | GAP-collector |
-| `EP-013` | `scripts/control_evaluation.py` | SVC-controls | partial | 2/2 | GAP-controls |
+| `EP-013` | `scripts/control_evaluation.py` | SVC-controls | partial | 6/11 | GAP-controls |
 | `EP-014` | `scripts/deploy_vm.py` | SVC-operations | partial | 4/4 | GAP-operations |
 | `EP-015` | `scripts/deploy_vm.sh` | SVC-operations | partial | 4/4 | GAP-operations |
 | `EP-016` | `scripts/dispatch_governance_agents.py` | SVC-review | partial | 1/1 | GAP-review |
@@ -101,7 +101,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-018` | `scripts/evaluate_document_consistency_semantic_report.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
 | `EP-019` | `scripts/export_repository_sbom.py` | SVC-security | partial | 1/1 | GAP-security |
 | `EP-020` | `scripts/generate_agent_usage_snapshot.py` | SVC-review | partial | 1/1 | GAP-review |
-| `EP-021` | `scripts/generate_architecture_governance_report.py` | SVC-architecture | partial | 1/1 | GAP-architecture |
+| `EP-021` | `scripts/generate_architecture_governance_report.py` | SVC-architecture | partial | 5/10 | GAP-architecture |
 | `EP-022` | `scripts/generate_architecture_results_index.py` | SVC-results | partial | 1/1 | GAP-results |
 | `EP-023` | `scripts/generate_architecture_source_replacement_assessment.py` | SVC-source-reports | partial | 1/1 | GAP-source-reports |
 | `EP-024` | `scripts/generate_architecture_traceability_csv.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
@@ -267,11 +267,11 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `OP-repeat-install` | `repeat-install` | SVC-packaging | partial | 1/1 | GAP-packaging |
 | `OP-start-stop-restart` | `start-stop-restart` | SVC-operations | partial | 12/9 | GAP-operations |
 | `OP-paused-shadow-collect` | `paused-shadow-collect` | SVC-collector | partial | 1/1 | GAP-collector |
-| `OP-publication-reconcile` | `publication-reconcile` | SVC-scm-publication | partial | 4/5 | GAP-scm-publication |
+| `OP-publication-reconcile` | `publication-reconcile` | SVC-scm-publication | partial | 5/6 | GAP-scm-publication |
 | `OP-update` | `update` | SVC-operations | partial | 4/4 | GAP-operations |
 | `OP-failed-activation-recover` | `failed-activation-recover` | SVC-operations | partial | 4/4 | GAP-operations |
-| `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 19/19 | GAP-operations |
-| `OP-restore-inactive` | `restore-inactive` | SVC-operations | partial | 19/19 | GAP-operations |
+| `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 25/25 | GAP-operations |
+| `OP-restore-inactive` | `restore-inactive` | SVC-operations | partial | 25/25 | GAP-operations |
 | `OP-compatible-state-cutover` | `compatible-state-cutover` | SVC-operations | partial | 19/19 | GAP-operations |
 | `OP-credential-isolation-rotation` | `credential-isolation-rotation` | SVC-operations | partial | 4/4 | GAP-operations |
 | `OP-rollback` | `rollback` | SVC-operations | partial | 4/4 | GAP-operations |
@@ -413,19 +413,45 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-d640d00fbe1f7c17`: `tests/axiom_runtime/test_axiom_runtime_originals.py:OriginalStoreTests.test_readonly_bounded_resealed_tag_and_digest_never_return_plaintext` — execution not claimed.
 - `TEST-72f4ad2df216c764`: `tests/axiom_runtime/test_axiom_runtime_originals.py:OriginalStoreTests.test_readonly_bounded_cancel_and_midread_inode_replacement_never_return_plaintext` — execution not claimed.
 - `TEST-e0d7bd842de2d48c`: `tests/axiom_runtime/test_axiom_runtime_consolidated_jobs.py:ConsolidatedJobsTests.test_metadata_snapshot_option_avoids_bodies_and_historical_default_preserves_cancel` — execution not claimed.
+- `TEST-7eee3f3a5506fd10`: `tests/axiom_runtime/test_axiom_runtime_domain_reports.py:DomainReportsTests.test_all16_46_controls_and4_gates_are_complete_with_full_private_prose` — execution not claimed.
+- `TEST-49e39ea2f0d4904e`: `tests/axiom_runtime/test_axiom_runtime_domain_reports.py:DomainReportsTests.test_complete_private_messages_are_inert_and_never_leak_into_public_plan` — execution not claimed.
+- `TEST-53d617207ae0c588`: `tests/axiom_runtime/test_axiom_runtime_domain_reports.py:DomainReportsTests.test_duplicate_missing_unknown_controls_gates_scope_summary_and_authority_refused` — execution not claimed.
+- `TEST-0bc9712b438b605d`: `tests/axiom_runtime/test_axiom_runtime_domain_reports.py:DomainReportsTests.test_untrusted_remediation_or_advice_cannot_become_public_vocabulary` — execution not claimed.
+- `TEST-e0334d3d5b49f249`: `tests/axiom_runtime/test_axiom_runtime_domain_reports.py:DomainReportsTests.test_byte_caps_fail_explicitly_without_truncating_outputs` — execution not claimed.
+- `TEST-b0640ec56329419d`: `tests/axiom_runtime/test_axiom_runtime_domain_reports.py:DomainReportsTests.test_public_schema_rejects_unknown_fields_context_and_projection_scope` — execution not claimed.
+- `TEST-46e638c256180b86`: `tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py:DomainReportJobsTests.test_all_domain_profiles_actual_worker_exact_private_complete_public_and_metadata_prepare` — execution not claimed.
+- `TEST-71865f22ba006489`: `tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py:DomainReportJobsTests.test_actual_ci_capture_archive_corruption_fails_worker_before_retention_or_provider` — execution not claimed.
+- `TEST-208e93deffdc8cbd`: `tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py:DomainReportJobsTests.test_ci_metadata_prepare_avoids_bodies_and_history_uses_actual_archive` — execution not claimed.
+- `TEST-9bf6582963b217ef`: `tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py:DomainReportJobsTests.test_legacy_general_remains_legacy_and_damaged_native_markers_use_genuine_receipts` — execution not claimed.
+- `TEST-38567b407e5591ca`: `tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py:DomainReportJobsTests.test_model_source_drift_and_cross_repo_are_rejected_before_outputs` — execution not claimed.
+- `TEST-6f37af29f60ce6fb`: `tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py:DomainReportJobsTests.test_parent_body_cancellation_prevents_derived_publication` — execution not claimed.
+- `TEST-976c58360f00ec18`: `tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py:DomainReportSnapshotTests.test_all_four_general_domain_profiles_reviewed_apply_and_signed_fresh_sqlite_restore` — execution not claimed.
+- `TEST-4c99d568e1c2d4a4`: `tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py:DomainReportSnapshotTests.test_historical_general_restore_never_reassesses_or_rerenders_with_current_policy` — execution not claimed.
+- `TEST-9a239ba77836cd84`: `tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py:DomainReportSnapshotTests.test_missing_retained_assessment_input_blocks_general_report_capture` — execution not claimed.
+- `TEST-911bb8c96389beb9`: `tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py:DomainReportSnapshotTests.test_missing_private_general_artifact_blocks_capture` — execution not claimed.
+- `TEST-394692f94d3d0ae6`: `tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py:DomainReportSnapshotTests.test_ci_archive_missing_with_original_member_present_blocks_general_capture` — execution not claimed.
+- `TEST-350aa49b998128fa`: `tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py:DomainReportSnapshotTests.test_authentic_public_plan_tamper_fails_capture_and_correctly_signed_restore` — execution not claimed.
+- `TEST-0d55c4d93aac8ed1`: `tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py:DomainReportSnapshotTests.test_queue_profile_preserves_general_report_pending_apply_without_replay` — execution not claimed.
+- `TEST-d757f2f0aa53de46`: `tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py:DomainReportSnapshotTests.test_legacy_v2_cannot_drop_general_report_originals` — execution not claimed.
+- `TEST-9ab84da35d81c028`: `tests/axiom_runtime/test_axiom_runtime_domain_report_snapshots.py:DomainReportSnapshotTests.test_actual_general_parent_legacy_proposal_still_restores_without_native_profile` — execution not claimed.
+- `TEST-80e6a793b647ad73`: `tests/axiom_runtime/test_axiom_runtime_domain_report_postgresql.py:DomainReportPostgreSQLTests.test_all_general_profiles_ci_input_private_reports_reviewed_apply_signed_fresh_pg_restore` — execution not claimed.
+- `TEST-20214d45149a7e5b`: `services/control-center-api/tests/test_domain_report_api.py:DomainReportAPITests.test_signed_general_domains_and_both_model_profiles_download_complete_private_reports` — execution not claimed.
+- `TEST-5ab81aab29740996`: `services/control-center-api/tests/test_domain_report_api.py:DomainReportAPITests.test_general_report_independent_review_applies_exact_two_public_candidate_files` — execution not claimed.
+- `TEST-8444d56ffdd35391`: `services/control-center-api/tests/test_domain_report_api.py:DomainReportAPITests.test_private_general_report_acl_and_postreview_policy_changes_preserve_historical_download` — execution not claimed.
+- `TEST-dfbe466d304504f3`: `tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py:DomainReportJobsTests.test_historical_declared_and_ci_reports_survive_rename_but_live_policy_and_foreign_identity_do_not` — execution not claimed.
 
 ## Open mapping questions
 
 - **GAP-source**: Native shared routes retain original document versions, digests and frozen projections and connect explicit deltas and scoped local review recommendations. Human source adoption, GRQ activation, replacement decisions and effective policy derivation remain separately governed transitions.
 - **GAP-source-reports**: Retained report generators and source schemas exist; source authority/version and the native shared report/delta/review workflow require reconciliation. A generic import or source file is not that workflow.
-- **GAP-controls**: All selected V1 structured decisions are connected (16 released-L1 or46 current controls); measured-consumer normalization, complete producer/context authority and required report/export artifacts remain separately open.
-- **GAP-architecture**: All4 existing gates/remediations/advice run; individual architecture requirements remain not_individually_assessed. Do not equate aggregate gate coverage with full architecture compliance.
+- **GAP-controls**: All selected V1 structured decisions (16 released-L1 or46 current controls) and an explicit general native full-report/candidate route are implemented. Definition mapping alone claims no execution or acceptance; native eligible result intake and actual required producer/context authority remain separately open.
+- **GAP-architecture**: All4 existing gates/remediations/advice run; the general native report route preserves complete private detail and allowlisted public statuses. Individual architecture requirements remain not_individually_assessed. Result-index eligibility and actual required authority remain separate; aggregate gate coverage is not full architecture compliance.
 - **GAP-opa-validation**: Pinned validation and native assessment use trusted source. Separate historical validation/publication packages are donor evidence only; current installed validation and all required target profiles still need scope-bound proof.
 - **GAP-ci-evidence**: Native bounded byte/streaming archive acquisition and separate actual CI run facts feed receipt-bound scanner and full measured/container services. Checkout/producer attestation, GitHub artifact job/attempt identity and real target qualification remain separate unmet proof dimensions.
 - **GAP-measured-typed**: Native selected94/full105-role measured processing and a separate13-staging/one-compose original join preserve16 technical plus16 assurance rows. Parent, capture, physical archive, source/model/role/budget binding and conservative confidence are connected. Additional typed profiles, producer/scanner attestation, replay, accepted publication and actual current-target context acceptance remain open.
 - **GAP-history**: Native encrypted jobs, original objects and separate immutable receipts are connected, including bounded acquisition-slot replay and explicit upload reconciliation. Historical accepted ledgers, prefix/replay authority and candidate-to-official state transitions remain separately governed systems.
 - **GAP-trust-replay**: Local content/signature checks do not replace full existing Trust/assurance, freshness, attestation, physical-job alias/replay and accepted result history. Join those contracts explicitly.
-- **GAP-results**: Complete recorded native measured/consolidated private reports and a same-repo redacted candidate projection are connected. Official/candidate result index and latest-state eligibility still require their scoped governed intake; this profile does not replace architecture or source-lineage index contracts.
+- **GAP-results**: Complete native measured/consolidated and general DevSecOps/architecture private report routes plus same-repo redacted candidates are implemented. Official/candidate result index and latest-state eligibility still require scoped governed native intake; report generation does not replace source-lineage or accepted status contracts.
 - **GAP-collector**: Generic job durability/cancellation is connected. Discovery cadence, typed collection attempts, quarantine/retry/cache/health and immutable publication-batch semantics need the existing collector contract connected to native state.
 - **GAP-scm-publication**: Draft candidate changes and independent approval/reconciliation are connected for built-in providers; official accepted-result publication, exact scoped grants, lost-effect recovery and real enterprise targets remain separate.
 - **GAP-packaging**: Native package integrity/current baseline consumption exist. Existing baseline release/version approvals, full installed feature set and each selected OS/provider/IdP operating profile need their own evidence.
@@ -435,7 +461,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - **GAP-review**: The coordinator uses current neutral review/receipt services; actual agent execution and human acceptance are separate. Existing source/operator CLI routes may satisfy effects without another runtime copy.
 - **GAP-requirements-dcr**: Original-version comparison and local review recommendations now connect through native source jobs. Complete existing GRQ/DCR lifecycle, exact human adoption/activation and source-to-effective-policy lineage remain separate; a recommendation grants no source or requirement approval.
 - **GAP-lifecycle**: Generic native jobs/proposals are not the business finding/action lifecycle. Keep accepted pilot files untouched and add a versioned native bridge/projection for finding, authority/consent, action evidence, close/reopen and recovery.
-- **GAP-viewer**: Authenticated full native report downloads and exact public proposal review are connected. Further domain/lineage/Trust/finding/result-index projections and their accepted eligibility remain separate; these candidate routes confer no acceptance.
+- **GAP-viewer**: Authenticated measured/consolidated and general domain full report downloads and exact public proposal review are implemented. Further lineage/Trust/finding/result-index projections and their accepted eligibility remain separate; candidate routes confer no acceptance.
 - **GAP-readiness-capacity**: Retain source decision aids and measured historical profiles; qualify current target versions/editions, capacities and negative/stale/missing required-status behavior where scoped blocking is authorized.
 - **GAP-documentation**: Source reconciliation tools and central status exist; complete semantic reconciliation and required output publication remain explicit human/governed steps.
 - **GAP-authoring-communication**: Retained development authoring capability; verify required exported artifacts and optional build dependencies when used. No need to invent a distinct production runtime copy of each historical CLI.

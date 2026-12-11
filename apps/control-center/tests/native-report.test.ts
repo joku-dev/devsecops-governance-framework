@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runtimeApi, RuntimeApiError } from '../src/runtime-api.ts';
-import { hasNativeReport, nativeReportProfile } from '../src/runtime-types.ts';
+import { hasNativeReport, nativeReportProfile, domainReportProfile } from '../src/runtime-types.ts';
 import type { RuntimeJob, RuntimeReportArtifact } from '../src/runtime-types.ts';
 
 const reportJob = { id: 'job_' + 'a'.repeat(32), repository_id: 'repo-one', kind: 'prepare_proposal', state: 'succeeded',
@@ -42,11 +42,13 @@ test('report client rejects active HTML, truncation and streamed byte overflow w
 
 test('only successful native proposals offer reports; an apply or unknown profile does not', () => {
   assert.equal(hasNativeReport(reportJob), true);
+  assert.equal(hasNativeReport({ ...reportJob, result: { native_export: { profile: domainReportProfile } } }), true);
   for (const change of [{ state: 'running' }, { kind: 'apply_proposal' }, { result: null },
     { result: { native_export: { profile: 'unrecognized' } } }]) assert.equal(hasNativeReport({ ...reportJob, ...change }), false);
 });
 
-test('native report form omits legacy prose and downloads private content as an inert file', { timeout: 60000 }, async () => {
+for (const [choice, profile] of [['native', nativeReportProfile], ['domain', domainReportProfile]] as const) test(`${choice} report form selects its exact profile and downloads private content as an inert file`, { timeout: 60000 }, async () => {
+  const selectedJob = { ...reportJob, result: { native_export: { profile } } };
   const { JSDOM } = await import('jsdom'); const { createServer } = await import('vite'); const { resolve } = await import('node:path');
   const oldFetch = globalThis.fetch; const descriptors = new Map<string, PropertyDescriptor | undefined>();
   const define = (key: string, value: unknown) => { descriptors.set(key, Object.getOwnPropertyDescriptor(globalThis, key)); Object.defineProperty(globalThis, key, { value, configurable: true, writable: true }); };
@@ -65,8 +67,8 @@ test('native report form omits legacy prose and downloads private content as an 
       const url = String(input);
       if (url.endsWith('/session')) return Response.json({ subject: 'operator', service_identity: false, csrf: 'csrf-fixture', repository_roles: { 'repo-one': ['operator', 'viewer'] } });
       if (url.endsWith('/repositories')) return Response.json({ repositories: [{ id: 'repo-one', path: 'group/repo', provider: 'gitlab' }] });
-      if (url.endsWith('/jobs') && init?.method === 'POST') { writes.push(JSON.parse(String(init.body))); return Response.json({ job: reportJob }, { status: 202 }); }
-      if (url.endsWith('/jobs')) return Response.json({ jobs: [reportJob] });
+      if (url.endsWith('/jobs') && init?.method === 'POST') { writes.push(JSON.parse(String(init.body))); return Response.json({ job: selectedJob }, { status: 202 }); }
+      if (url.endsWith('/jobs')) return Response.json({ jobs: [selectedJob] });
       if (url.endsWith('/evidence')) return Response.json({ evidence: [] });
       if (url.endsWith('/artifacts/report.md')) return new Response(privateText, { headers: { 'Content-Type': 'text/plain' } });
       throw new Error('Unexpected request: ' + url);
@@ -79,15 +81,15 @@ test('native report form omits legacy prose and downloads private content as an 
     const button = (text: string) => [...dom.window.document.querySelectorAll('button')].find(e => e.textContent === text) as HTMLButtonElement | undefined;
     await waitFor(() => Boolean(labelled('Vorgang')));
     await act(async () => { const select = labelled('Vorgang')!.querySelector('select')!; select.value = 'prepare_proposal'; select.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
-    await act(async () => { const select = labelled('Berichtsart')!.querySelector('select')!; select.value = 'native'; select.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
+    await act(async () => { const select = labelled('Berichtsart')!.querySelector('select')!; select.value = choice; select.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
     assert.equal(labelled('Maßnahmenbeschreibung'), undefined);
     await act(async () => { const input = labelled('Kennung des Bewertungsauftrags')!.querySelector('input')!; Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(input, 'job_parent'); input.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
     await act(async () => { dom.window.document.querySelector('form')!.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })); });
     await waitFor(() => writes.length === 1);
-    assert.deepEqual(writes[0], { kind: 'prepare_proposal', repository_id: 'repo-one', payload: { evaluation_job_id: 'job_parent', export_profile: nativeReportProfile } });
+    assert.deepEqual(writes[0], { kind: 'prepare_proposal', repository_id: 'repo-one', payload: { evaluation_job_id: 'job_parent', export_profile: profile } });
     await waitFor(() => Boolean(button('Vollständigen Bericht herunterladen')) && !button('Vollständigen Bericht herunterladen')!.disabled);
     await act(async () => { button('Vollständigen Bericht herunterladen')!.click(); }); await waitFor(() => downloads.length === 1);
-    assert.deepEqual(downloads, [reportJob.id + '-report.md']); assert.equal(blobs[0].type, 'text/plain'); assert.equal(await blobs[0].text(), privateText);
+    assert.deepEqual(downloads, [selectedJob.id + '-report.md']); assert.equal(blobs[0].type, 'text/plain'); assert.equal(await blobs[0].text(), privateText);
     assert.equal(dom.window.document.body.textContent?.includes('PRIVATE_REPORT_CANARY'), false); assert.equal(dom.window.document.querySelector('img[src*="private.invalid"]'), null);
   } finally {
     if (root && act) await act(async () => root!.unmount()); await vite?.close(); dom.window.close(); globalThis.fetch = oldFetch; URL.createObjectURL = previousCreate; URL.revokeObjectURL = previousRevoke;

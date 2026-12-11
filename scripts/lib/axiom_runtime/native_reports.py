@@ -20,6 +20,8 @@ from .contracts import JobCancelled, RuntimeFault, canonical_json, digest, repos
 
 ROOT = Path(__file__).resolve().parents[3]
 PROFILE = 'ha-cpswms-l1-native-report-v1'
+DOMAIN_PROFILE = 'governance-domain-native-report-v1'
+REPORT_PROFILES = (PROFILE, DOMAIN_PROFILE)
 SCHEMA = 'schemas/axiom-native-report-projection.schema.json'
 PARENT_PROFILES = {'assess_measured': ('ha-cpswms-l1-measured-v2', 'measured_result',
     'schemas/axiom-measured-l1-assurance.schema.json'),
@@ -61,16 +63,26 @@ def _read(name):
         fail('source_unavailable', 503)
 
 
-_LOADED_CODE = {name: hashlib.sha256(_read(name)).hexdigest() for name in EXTRA_CODE_FILES}
+GENERAL_CODE_FILES = ('scripts/lib/axiom_runtime/domain_reports.py',
+    'scripts/lib/axiom_runtime/domain_report_parents.py', 'scripts/lib/axiom_runtime/assessments.py',
+    'scripts/lib/axiom_runtime/evidence_context.py', 'scripts/lib/axiom_runtime/evidence_assurance_jobs.py',
+    'scripts/control_evaluation.py', 'scripts/generate_architecture_governance_report.py')
+_LOADED_CODE = {name: hashlib.sha256(_read(name)).hexdigest() for name in (*EXTRA_CODE_FILES, *GENERAL_CODE_FILES)}
 
 
-def source_binding(check=None):
+def source_binding(check=None, *, profile=PROFILE):
     """Current exporter/loader semantics, distinct from historical parent binding."""
     from . import consolidated_assurance
     from .evidence_assurance import _loaded_matches_source
     parent = consolidated_assurance._source_binding(lambda: (checkpoint(check), False)[1])
     files = dict(parent['source_files'])
-    for name in (*EXTRA_CODE_FILES, SCHEMA):
+    extra = ()
+    if profile == DOMAIN_PROFILE:
+        from . import domain_reports
+        extra = (*GENERAL_CODE_FILES, domain_reports.SCHEMA, *domain_reports.source_files())
+    elif profile != PROFILE:
+        fail('profile_unsupported', 400)
+    for name in (*EXTRA_CODE_FILES, SCHEMA, *extra):
         checkpoint(check)
         raw = _read(name); files[name] = hashlib.sha256(raw).hexdigest()
         if name in _LOADED_CODE:
@@ -78,7 +90,7 @@ def source_binding(check=None):
             if files[name] != _LOADED_CODE[name] or not _loaded_matches_source(module, raw):
                 fail('helper_reload_required', 503)
     return {'source_files': files, 'source_digest': digest(files),
-            'loaded_helper_digest': digest({**_LOADED_CODE, 'parent': parent['loaded_helper_digest']})}
+            'loaded_helper_digest': digest({**{name: _LOADED_CODE[name] for name in EXTRA_CODE_FILES + (GENERAL_CODE_FILES if profile == DOMAIN_PROFILE else ())}, 'parent': parent['loaded_helper_digest']})}
 
 
 def _schema(name):

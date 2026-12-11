@@ -61,6 +61,8 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
+      - name: Prepare checksum-pinned OPA for actual general-domain PostgreSQL reports
+        run: PYTHON_BIN=python VALIDATION_VENV="$RUNNER_TEMP/axiom-validation" ./scripts/bootstrap_validation_env.sh
       - run: python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_jobs.py
       - run: python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_sessions.py
       - name: Prepare disposable snapshot source and target databases
@@ -90,10 +92,12 @@ jobs:
           python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_recovery.py
           python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_consolidated_postgresql.py
           python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_native_report_postgresql.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_domain_report_postgresql.py
         env:
           AXIOM_SNAPSHOT_TEST_POSTGRES_SOURCE_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_source
           AXIOM_SNAPSHOT_TEST_POSTGRES_TARGET_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_target
           AXIOM_STREAM_SNAPSHOT_TEST_CONFIG: ${{ runner.temp }}/axiom-streaming-test.json
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
 
   native-installation:
     strategy:

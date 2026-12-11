@@ -31,13 +31,15 @@ export type RuntimeJob = {
 };
 
 export const nativeReportProfile = 'ha-cpswms-l1-native-report-v1';
+export const domainReportProfile = 'governance-domain-native-report-v1';
 export type RuntimeReportArtifact = 'assessment.json' | 'report.md';
 
 export function hasNativeReport(job: RuntimeJob): boolean {
   const value = job.result?.native_export;
   return job.kind === 'prepare_proposal' && job.state === 'succeeded'
     && !!value && typeof value === 'object' && !Array.isArray(value)
-    && (value as Record<string, unknown>).profile === nativeReportProfile;
+    && ((value as Record<string, unknown>).profile === nativeReportProfile
+      || (value as Record<string, unknown>).profile === domainReportProfile);
 }
 
 export type RuntimeJobKind = 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci' | 'assess_evidence' | 'compare_sources' | 'record_source_review' | 'verify_evidence' | 'import_original' | 'capture_ci_facts' | 'capture_scm_source' | 'collect_ci_originals' | 'assess_measured' | 'assess_consolidated';

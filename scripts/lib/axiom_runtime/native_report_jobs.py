@@ -47,7 +47,7 @@ def _checkpoint(application, cancelled):
 
 def _request(payload, *, prepared=False):
     if (type(payload) is not dict or set(payload) != PUBLIC_FIELDS | (PREPARED_FIELDS if prepared else frozenset())
-            or payload.get('export_profile') != PROFILE or type(payload.get('evaluation_job_id')) is not str
+            or payload.get('export_profile') not in reports.REPORT_PROFILES or type(payload.get('evaluation_job_id')) is not str
             or not re.fullmatch('job_[a-f0-9]{32}', payload['evaluation_job_id'])):
         reports.fail('request_invalid', 400)
 
@@ -56,7 +56,10 @@ def _receipt_digest(receipt):
     return digest({key: value for key, value in receipt.items() if key != 'verification'})
 
 
-def _parent(application, repo, identifier, *, verify_originals=False, check=None, validate_shape=True):
+def _parent(application, repo, identifier, *, verify_originals=False, check=None, validate_shape=True, profile=PROFILE):
+    if profile == reports.DOMAIN_PROFILE:
+        from .domain_report_parents import load
+        return load(application, repo, identifier, verify_originals=verify_originals, check=check, validate_shape=validate_shape)
     reports.checkpoint(check)
     parent = application.jobs.get(identifier)
     if parent['repository_id'] != repo or parent['kind'] not in reports.PARENT_PROFILES or parent['state'] != 'succeeded':
@@ -78,7 +81,15 @@ def _parent(application, repo, identifier, *, verify_originals=False, check=None
     return parent, bound
 
 
-def _policy(application, repo):
+def _renderer(profile):
+    if profile == reports.DOMAIN_PROFILE:
+        from . import domain_reports
+        return domain_reports
+    if profile != PROFILE: reports.fail('profile_unsupported', 400)
+    return reports
+
+
+def _policy(application, repo, *, profile=PROFILE):
     repository = application.jobs.repository(repo)
     registry = application.provider_registry()
     identifier, identity, config, target, prefix, prefixes = registry._selection(repository)
@@ -90,16 +101,17 @@ def _policy(application, repo):
         'original_max_bytes': originals.max_original_bytes, 'original_quota_bytes': originals.quota_bytes,
         'public_file_bytes': reports.PUBLIC_FILE_BYTES, 'public_total_bytes': reports.PUBLIC_TOTAL_BYTES,
         'private_json_bytes': reports.PRIVATE_JSON_BYTES, 'private_text_bytes': reports.PRIVATE_TEXT_BYTES,
-        'description': reports.DESCRIPTION}
+        'description': _renderer(profile).DESCRIPTION}
 
 
 @_boundary
 def prepare(application, repository_id, payload):
     _request(payload)
     application.assert_operating_lease()
-    _, parent = _parent(application, repository_id, payload['evaluation_job_id'])
-    binding = {'schema_version': 1, 'profile': PROFILE, 'parent': parent,
-        'source': reports.source_binding(), 'publication': _policy(application, repository_id)}
+    profile = payload['export_profile']
+    _, parent = _parent(application, repository_id, payload['evaluation_job_id'], profile=profile)
+    binding = {'schema_version': 1, 'profile': profile, 'parent': parent,
+        'source': reports.source_binding(profile=profile), 'publication': _policy(application, repository_id, profile=profile)}
     return {**deepcopy(payload), 'parent_result_digest': parent['result_digest'], 'export_binding': binding}
 
 
@@ -121,15 +133,28 @@ def is_native_job(application, job):
     parent = application.jobs.get(payload['evaluation_job_id'])
     if parent['repository_id'] != job['repository_id']: reports.fail('proposal_parent_invalid')
     signal = signal or parent['kind'] in reports.PARENT_PROFILES
+    if not signal and parent['kind'] == 'assess_evidence':
+        # An actually retained derived report is an independent server signal;
+        # damaged request/result markers must not reopen the legacy fallback.
+        originals = getattr(application, 'originals', None)
+        if originals is not None:
+            for index, identifier in enumerate(originals.receipt_ids(job['repository_id'])):
+                if index >= 12000: reports.fail('recognition_budget', 413)
+                receipt = originals.get_receipt(job['repository_id'], identifier)
+                metadata = receipt['metadata']
+                if (metadata.get('origin') == 'native_assessment_export_artifact'
+                        and metadata.get('export_job_id') == job['id']):
+                    signal = True; break
     if not signal: return False
     _request(payload, prepared=True)
-    if parent['kind'] not in reports.PARENT_PROFILES: reports.fail('parent_invalid')
+    expected = ('assess_evidence',) if payload['export_profile'] == reports.DOMAIN_PROFILE else reports.PARENT_PROFILES
+    if parent['kind'] not in expected: reports.fail('parent_invalid')
     return True
 
 
 def _metadata(job, export_id, name, binding):
     return {'origin': 'native_assessment_export_artifact', 'artifact_kind': 'derived_report',
-        'export_job_id': job['id'], 'export_profile': PROFILE, 'export_id': export_id, 'artifact_name': name,
+        'export_job_id': job['id'], 'export_profile': binding['profile'], 'export_id': export_id, 'artifact_name': name,
         'source_job_id': binding['parent']['job_id'], 'source_result_digest': binding['parent']['result_digest'],
         'binding_digest': digest(binding), 'producer_authority': False, 'trust_promotion': False,
         'governance_acceptance': False, 'blocking_authorized': False}
@@ -162,6 +187,8 @@ def _artifact_projection(receipt):
 
 
 def _descriptor(export_id, binding, public):
+    if binding['profile'] == reports.DOMAIN_PROFILE:
+        return _renderer(binding['profile']).descriptor(export_id, binding, public)
     return {'schema_version': 1, 'kind': 'axiom-native-report-candidate-descriptor', 'profile': PROFILE,
         'export_id': export_id, 'parent_result_digest': binding['parent']['result_digest'],
         'assessment_content_digest': binding['parent']['assessment_content_digest'],
@@ -184,14 +211,16 @@ def execute(application, job, cancelled):
         return False
     check(); authority(job)
     repository = application.jobs.repository(job['repository_id']); payload = job['payload']; binding = payload['export_binding']
-    parent, actual_parent = _parent(application, job['repository_id'], payload['evaluation_job_id'], check=check)
+    profile = payload['export_profile']
+    parent, actual_parent = _parent(application, job['repository_id'], payload['evaluation_job_id'], check=check,
+        profile=profile, verify_originals=profile == reports.DOMAIN_PROFILE)
     if (not _same(actual_parent, binding['parent']) or payload['parent_result_digest'] != actual_parent['result_digest']
-            or not _same(reports.source_binding(check), binding['source'])
-            or not _same(_policy(application, job['repository_id']), binding['publication'])):
+            or not _same(reports.source_binding(check, profile=profile), binding['source'])
+            or not _same(_policy(application, job['repository_id'], profile=profile), binding['publication'])):
         reports.fail('binding_changed')
     export_id = digest(binding)
-    rendered = reports.render(parent['result'], parent['kind'], repository, export_id, check=check)
-    prefix = binding['publication']['candidate_prefix'] + PROFILE + '/' + export_id + '/'
+    rendered = _renderer(profile).render(parent['result'], parent['kind'], repository, export_id, check=check)
+    prefix = binding['publication']['candidate_prefix'] + profile + '/' + export_id + '/'
     public = [{'name': name, 'path': prefix + name, **reports.bytes_facts(rendered['public'][name])}
               for name in reports.ARTIFACT_NAMES]
     descriptor = _descriptor(export_id, binding, public); artifacts = {}
@@ -199,17 +228,17 @@ def execute(application, job, cancelled):
         check(); authority(job); raw = rendered['private'][name]
         with io.BytesIO(raw) as reader:
             receipt = retain_stream(application, job, reader, **reports.bytes_facts(raw),
-                metadata=_metadata(job, export_id, name, binding), slot='native-report-v1/' + name, cancelled=cancelled)
+                metadata=_metadata(job, export_id, name, binding), slot=('native-report-v1/' if profile == PROFILE else 'domain-report-v1/') + name, cancelled=cancelled)
         artifacts[name] = _artifact_projection(receipt)
     check(); authority(job)
-    plan = application.provider_registry().prepare(repository, descriptor, reports.DESCRIPTION,
+    plan = application.provider_registry().prepare(repository, descriptor, binding['publication']['description'],
         changes={prefix + name: raw for name, raw in rendered['public'].items()})
     check(); authority(job)
-    if not _same(reports.source_binding(check), binding['source']): reports.fail('binding_changed')
-    manifest = {'schema_version': 1, 'profile': PROFILE, 'classification': 'derived_report', 'export_id': export_id,
+    if not _same(reports.source_binding(check, profile=profile), binding['source']): reports.fail('binding_changed')
+    manifest = {'schema_version': 1, 'profile': profile, 'classification': 'derived_report', 'export_id': export_id,
         'parent': deepcopy(actual_parent), 'binding': deepcopy(binding), 'artifacts': artifacts,
         'public_manifest': public, 'descriptor': descriptor, **{key: False for key in reports.AUTHORITY_FLAGS}}
-    result = {'evaluation_job_id': parent['id'], 'description': reports.DESCRIPTION, 'action': 'create_candidate_change',
+    result = {'evaluation_job_id': parent['id'], 'description': binding['publication']['description'], 'action': 'create_candidate_change',
         'plan': plan, 'automatic_execution_supported': True, 'parent_result_digest': payload['parent_result_digest'],
         'native_export': manifest}
     # This read-only provider plan causes no remote mutation. The queue's normal
@@ -267,7 +296,7 @@ def _validate_plan(job, manifest):
             or plan['target_branch'] != policy['target_branch'] or plan['description'] != policy['description']
             or plan['evaluation_digest'] != digest(manifest['descriptor'])): reports.fail('plan_binding_invalid')
     if len(plan['files']) != 2 or len(manifest['public_manifest']) != 2: reports.fail('plan_files_invalid')
-    prefix = policy['candidate_prefix'] + PROFILE + '/' + manifest['export_id'] + '/'
+    prefix = policy['candidate_prefix'] + binding['profile'] + '/' + manifest['export_id'] + '/'
     expected = {item['path']: item for item in manifest['public_manifest']}
     if set(expected) != {prefix + name for name in reports.ARTIFACT_NAMES}: reports.fail('plan_files_invalid')
     found = set(); total = 0
@@ -287,13 +316,13 @@ def _validate_plan(job, manifest):
 
 def _validate_completed(application, job, *, check=None, live=False, verify_originals=False):
     _request(job['payload'], prepared=True); reports.checkpoint(check)
-    result = job['result']
+    result = job['result']; profile = job['payload']['export_profile']
     if type(result) is not dict or set(result) != RESULT_FIELDS: reports.fail('result_invalid')
     manifest = result['native_export']; binding = job['payload']['export_binding']
     if (type(manifest) is not dict or set(manifest) != MANIFEST_FIELDS or manifest['schema_version'] != 1
-            or manifest['profile'] != PROFILE or manifest['classification'] != 'derived_report'
+            or manifest['profile'] != profile or manifest['classification'] != 'derived_report'
             or any(manifest[key] is not False for key in reports.AUTHORITY_FLAGS)
-            or not _same(manifest['binding'], binding) or manifest['export_id'] != digest(binding)
+            or binding['profile'] != profile or not _same(manifest['binding'], binding) or manifest['export_id'] != digest(binding)
             or not _same(manifest['parent'], binding['parent'])
             or set(manifest['artifacts']) != set(reports.ARTIFACT_NAMES)
             or result['evaluation_job_id'] != job['payload']['evaluation_job_id']
@@ -302,7 +331,8 @@ def _validate_completed(application, job, *, check=None, live=False, verify_orig
             or result['parent_result_digest'] != binding['parent']['result_digest']
             or result['parent_result_digest'] != job['payload']['parent_result_digest']): reports.fail('manifest_invalid')
     parent, actual = _parent(application, job['repository_id'], job['payload']['evaluation_job_id'],
-        verify_originals=verify_originals, check=check, validate_shape=False)
+        verify_originals=verify_originals or (live and profile == reports.DOMAIN_PROFILE),
+        check=check, validate_shape=False, profile=profile)
     if not _same(actual, binding['parent']): reports.fail('parent_changed')
     if manifest['descriptor'] != _descriptor(manifest['export_id'], binding, manifest['public_manifest']):
         reports.fail('descriptor_changed')
@@ -312,8 +342,8 @@ def _validate_completed(application, job, *, check=None, live=False, verify_orig
     json_raw = _read_artifact(application, job, 'assessment.json', manifest, check)
     if json_raw != canonical_json(parent['result']).encode('utf-8'): reports.fail('private_parent_bytes_changed')
     _read_artifact(application, job, 'report.md', manifest, check)
-    if live and (not _same(reports.source_binding(check), binding['source'])
-            or not _same(_policy(application, job['repository_id']), binding['publication'])):
+    if live and (not _same(reports.source_binding(check, profile=profile), binding['source'])
+            or not _same(_policy(application, job['repository_id'], profile=profile), binding['publication'])):
         reports.fail('binding_changed')
     reports.checkpoint(check)
     return manifest
@@ -364,7 +394,7 @@ def validate_snapshot(application, job):
         return True
     _request(job['payload'], prepared=True)
     parent, actual = _parent(application, job['repository_id'], job['payload']['evaluation_job_id'],
-        verify_originals=job['state'] != 'succeeded', validate_shape=False)
+        verify_originals=job['state'] != 'succeeded', validate_shape=False, profile=job['payload']['export_profile'])
     if (actual != job['payload']['export_binding']['parent']
             or actual['result_digest'] != job['payload']['parent_result_digest']): reports.fail('parent_changed')
     if job['state'] == 'succeeded': _validate_completed(application, job, verify_originals=True)

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
 import type { SessionScope } from './session.ts';
 import { fileBase64, RuntimeApiError, runtimeApi } from './runtime-api.ts';
-import { canReviewRecoveredJob, hasNativeReport, nativeReportProfile, jobStateLabel, recoveryStateLabel, repositoryIdentity, runtimeJobLabels } from './runtime-types.ts';
+import { canReviewRecoveredJob, hasNativeReport, nativeReportProfile, domainReportProfile, jobStateLabel, recoveryStateLabel, repositoryIdentity, runtimeJobLabels } from './runtime-types.ts';
 import type { ProposalReview, RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession, RuntimeReportArtifact } from './runtime-types.ts';
 import './runtime.scss';
 
@@ -124,7 +124,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
   const [newSourceJob, setNewSourceJob] = useState('');
   const [format, setFormat] = useState('markdown');
   const [description, setDescription] = useState('');
-  const [nativeReport, setNativeReport] = useState(false);
+  const [reportType, setReportType] = useState<'legacy' | 'native' | 'domain'>('legacy');
   const [file, setFile] = useState<File | null>(null);
   const [uploadKey, setUploadKey] = useState('');
   const [resumeOriginal, setResumeOriginal] = useState(false);
@@ -198,7 +198,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
       } else if (kind === 'verify_evidence') payload = { profile: 'vulnerability-scan-v1', scan_evidence_id: reference, subject_evidence_id: subjectEvidenceId, revision: ciRevision };
       else if (kind === 'compare_sources') payload = { old_source_job_id: reference, new_source_job_id: newSourceJob };
       else if (kind === 'evaluate' || kind === 'assess_evidence') payload = { evidence_id: reference };
-      else if (kind === 'prepare_proposal') payload = nativeReport ? { evaluation_job_id: reference, export_profile: nativeReportProfile } : { evaluation_job_id: reference, description };
+      else if (kind === 'prepare_proposal') payload = reportType === 'legacy' ? { evaluation_job_id: reference, description } : { evaluation_job_id: reference, export_profile: reportType === 'domain' ? domainReportProfile : nativeReportProfile };
       else if (kind === 'inspect_ci' || kind === 'catalog_ci' || kind === 'collect_ci' || kind === 'capture_ci_facts' || kind === 'collect_ci_originals') {
         payload = { run_id: reference, attempt: Number(ciAttempt), revision: ciRevision };
         if (kind === 'collect_ci' || kind === 'collect_ci_originals') Object.assign(payload, { job_id: ciJobId, artifact_id: ciArtifactId });
@@ -273,10 +273,10 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
           {kind === 'verify_evidence' && <><label className="runtime-field">Evidenzkennung des geprüften Artefakts<input required value={subjectEvidenceId} onChange={event => setSubjectEvidenceId(event.target.value)} /></label><label className="runtime-field">Deklarierte getestete Commit-Revision<input required pattern="[a-f0-9]{40}|[a-f0-9]{64}" value={ciRevision} onChange={event => setCiRevision(event.target.value)} /></label><p>Scannerbericht und Artefakt werden aus ihren Originalbelegen geladen. Prüfsummen, Findings und Zeitangaben werden geprüft. Eine lokale Paarung belegt weder Scannerherkunft noch die tatsächliche Prüfung dieses Artefakts. Die fachliche Governance-Bewertung bleibt ein eigener Schritt.</p></>}
           {kind === 'assess_evidence' && <p>Die Evidenzdatei enthält Domain, Profil, Repository, Revision und Bewertungsinput. Freigegebenes L1-Paket und aktuelles Repository-Modell werden getrennt ausgewiesen. Fehlende Nachweise bleiben sichtbar; eine Bewertung ist keine Freigabe.</p>}
           {kind === 'prepare_proposal' && <>
-            <label className="runtime-field">Berichtsart<select value={nativeReport ? 'native' : 'legacy'} onChange={event => setNativeReport(event.target.value === 'native')}>
-              <option value="legacy">Bestehender Bewertungsvorschlag</option><option value="native">Vollständiger nativer L1-Bericht</option>
+            <label className="runtime-field">Berichtsart<select value={reportType} onChange={event => setReportType(event.target.value as 'legacy' | 'native' | 'domain')}>
+              <option value="legacy">Bestehender Bewertungsvorschlag</option><option value="native">Vollständiger nativer L1-Messbericht</option><option value="domain">Vollständiger DevSecOps-/Architekturbericht</option>
             </select></label>
-            {nativeReport ? <p>Erstellt einen geschützten vollständigen Bericht und einen begrenzten öffentlichen Berichtsvorschlag aus der gespeicherten Mess- oder Consolidated-Bewertung. Die Veröffentlichung benötigt weiterhin eine eigene Planfreigabe.</p>
+            {reportType !== 'legacy' ? <p>{reportType === 'domain' ? 'Verwendet eine abgeschlossene allgemeine DevSecOps- oder Architekturbewertung mit dem dort ausgewählten L1- oder Repository-Modell.' : 'Verwendet eine abgeschlossene Mess- oder Consolidated-Bewertung.'} Erstellt den vollständigen geschützten Bericht und einen begrenzten öffentlichen Vorschlag. Die Veröffentlichung benötigt eine eigene Planfreigabe. Bewertung und Bericht erteilen keine fachliche Abnahme.</p>
               : <label className="runtime-field">Maßnahmenbeschreibung<textarea required value={description} onChange={event => setDescription(event.target.value)} /></label>}
           </>}
           {kind === 'apply_proposal' && <p>Die Ausführung benötigt eine gesonderte Freigabe des konkreten Plans. Nicht verfügbare Ausführungsadapter werden ausdrücklich abgewiesen.</p>}
