@@ -835,4 +835,110 @@ class ControllerServiceConfigurationSplit(unittest.TestCase):
                     self.assertFalse(destination.exists())
 
 
+
+class CheckpointSignerAndCaptureDiagnostics(unittest.TestCase):
+    def test_fresh_checkpoint_signer_custody_satisfies_unchanged_private_key_reader(self):
+        import stat
+        tree = ast.parse((ROOT/'scripts/lib/axiom_runtime/crypto.py').read_bytes())
+        selected = [ast.ImportFrom(module='__future__',names=[ast.alias(name='annotations')],level=0)]
+        selected += [node for node in tree.body if
+                     (isinstance(node,(ast.ClassDef,ast.FunctionDef)) and node.name in ('CryptoError','_key_bytes')) or
+                     (isinstance(node,ast.Assign) and any(isinstance(v,ast.Name) and v.id == 'MAX_KEY_BYTES' for v in node.targets))]
+        namespace = {'os':os,'stat':stat,'Path':Path}
+        exec(compile(ast.fix_missing_locations(ast.Module(body=selected,type_ignores=[])),
+                     'crypto.py:unchanged-private-reader','exec'),namespace)
+        reader, error = namespace['_key_bytes'], namespace['CryptoError']
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp); source = folder/'checkpoint.controller.private.pem'
+            raw = b'SYNTHETIC-PRIVATE-BYTES-NOT-A-CRYPTOGRAPHIC-KEY'; source.write_bytes(raw); source.chmod(0o640)
+            with self.assertRaisesRegex(error,'^crypto_private_key_permissions$'):reader(source,private=True)
+            source.chmod(0o600)
+            # Wrong-reader ownership is modelled; no privileged/cross-UID action.
+            with patch.object(os,'geteuid',return_value=os.getuid()+1):
+                with self.assertRaisesRegex(error,'^crypto_private_key_permissions$'):reader(source,private=True)
+            identity = lambda value:(value.st_dev,value.st_ino,value.st_size,value.st_mode,value.st_uid,value.st_gid,value.st_mtime_ns,value.st_ctime_ns)
+            before = identity(source.lstat()); target = folder/'checkpoint.private.pem'
+            proof = update.private_service_configuration_copy(source,target,os.getuid(),os.getgid())
+            self.assertTrue(all(proof.values())); self.assertEqual(identity(source.lstat()),before)
+            self.assertEqual(source.read_bytes(),raw); self.assertEqual(reader(target,private=True),raw)
+            self.assertNotEqual(source.stat().st_ino,target.stat().st_ino)
+            self.assertEqual((target.stat().st_uid,target.stat().st_gid,stat.S_IMODE(target.stat().st_mode),target.stat().st_nlink),
+                             (os.getuid(),os.getgid(),0o600,1))
+        main = next(node for node in ast.parse((ROOT/'tests/integration/run_package_update.py').read_bytes()).body
+                    if isinstance(node,ast.FunctionDef) and node.name == 'main')
+        text = ast.unparse(main)
+        self.assertIn("controller_private = work / 'checkpoint.controller.private.pem'",text)
+        self.assertIn("private = work / 'checkpoint.private.pem'",text)
+        self.assertIn('key = MLDSA65PrivateKey.generate()',text)
+        self.assertIn('controller_private.write_bytes(key.private_bytes(',text)
+        custody = [node for node in ast.walk(main) if isinstance(node,ast.Call) and isinstance(node.func,ast.Name)
+                   and node.func.id == 'private_service_configuration_copy' and isinstance(node.args[0],ast.Name)
+                   and node.args[0].id == 'controller_private']
+        self.assertEqual(len(custody),1)
+        self.assertEqual([ast.unparse(arg) for arg in custody[0].args],
+                         ['controller_private','private','service_user.pw_uid','service_user.pw_gid'])
+        self.assertIn("'private_key_path': str(private)",text)
+        self.assertIn("'key_id': 'update-checkpoint-TEST'",text)
+        self.assertIn('key.public_key().public_bytes(',text)
+        self.assertFalse(any(isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id == 'readonly_acl'
+                             and isinstance(node.args[0],ast.Name) and node.args[0].id in ('private','controller_private')
+                             for node in ast.walk(main)))
+
+    def test_capture_failure_projection_uses_existing_public_enum_and_preserves_failed_exit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp); log = folder/'capture.log'; secret = 'PRIVATE_DSN_TOKEN_KEY_PATH_ARGS'
+            line = lambda code: ('AXIOM package update failed. [reason='+code+']\n').encode()
+            known = ['runtime_configuration_incomplete','runtime_configuration_or_operation_failed','runtime_os_error_13']
+            raw = b''.join(line(code) for code in known) + (update.STARTUP_REASON_PREFIX+'runtime_os_error_0]\n').encode()
+            log.write_bytes(raw)
+            result = update.capture_cli_failure_codes(log)
+            self.assertEqual(result,{'inspection':'completed','reason_codes':sorted(known+['runtime_os_error_0']),
+                                     'matched_messages':4,'truncated':False})
+            invalid = [line('package_update_private_secret'),line('runtime_os_error_4096'),line('runtime_os_error_01'),
+                       b'prefix '+line(known[0]),line(known[0]).rstrip()+b' '+secret.encode()+b'\n',
+                       b'\xff'+line(known[0]),b'X'*1025+b'\n',secret.encode()+b'\n']
+            log.write_bytes(b''.join(invalid)); result = update.capture_cli_failure_codes(log)
+            self.assertEqual(result['reason_codes'],[]); self.assertEqual(result['matched_messages'],0)
+            self.assertNotIn(secret,json.dumps(result)); self.assertNotIn('package_update_private_secret',json.dumps(result))
+            log.write_bytes(b''.join(line(code) for code in sorted(update.PUBLIC_STARTUP_REASONS)))
+            result = update.capture_cli_failure_codes(log)
+            self.assertEqual(len(result['reason_codes']),8); self.assertEqual(result['matched_messages'],20)
+            log.write_bytes(line(known[0])+b'private\n'*64)
+            result = update.capture_cli_failure_codes(log)
+            self.assertTrue(result['truncated']); self.assertEqual(result['reason_codes'],[])
+            log.write_bytes(b'X'*70000+b'\n'+line(known[0])); result = update.capture_cli_failure_codes(log)
+            self.assertTrue(result['truncated']); self.assertEqual(result['reason_codes'],[known[0]])
+            link = folder/'link'; link.symlink_to(log)
+            self.assertEqual(update.capture_cli_failure_codes(link)['inspection'],'unavailable')
+            alias = folder/'alias'; os.link(log,alias)
+            self.assertEqual(update.capture_cli_failure_codes(log)['inspection'],'unavailable'); alias.unlink()
+            self.assertEqual(update.capture_cli_failure_codes(folder/'missing')['inspection'],'unavailable')
+            log.write_bytes(line(known[0])+secret.encode()+b'\n')
+            main = next(node for node in ast.parse((ROOT/'tests/integration/run_package_update.py').read_bytes()).body
+                        if isinstance(node,ast.FunctionDef) and node.name == 'main')
+            function = next(node for node in main.body if isinstance(node,ast.FunctionDef) and node.name == 'update')
+            retained = {'exit_code':2,'log':'private-log-reference','sha256':'a'*64}
+            record = {'checks':{'capture':dict(retained)}}; saves=[]; calls=[]
+            def run(argv,label,**kwargs):
+                calls.append((argv,label,kwargs))
+                if label != 'capture':
+                    self.assertIs(kwargs['success'],True); raise ValueError(label+'_failed')
+                self.assertIsNone(kwargs['success']); return SimpleNamespace(returncode=2),log
+            namespace = {'work':folder,'private_json':update.private_json,'readonly_acl':lambda *_:None,
+                         'run':run,'prefix':'synthetic-service','base':folder,'summaries':{'B':{'release_id':'b'*128}},
+                         'service_config':folder/'runtime.service.json','env':{},'record':record,'save':lambda:saves.append(True),
+                         'capture_cli_failure_codes':update.capture_cli_failure_codes,'require':update.require,'json':json}
+            exec(compile(ast.fix_missing_locations(ast.Module(body=[function],type_ignores=[])),
+                         'run_package_update.py:unchanged-nested-update','exec'),namespace)
+            with self.assertRaisesRegex(ValueError,'^capture_failed$'):
+                namespace['update']('capture',{'private_key_path':'SYNTHETIC_PRIVATE_PATH'},'capture')
+            self.assertEqual({key:record['checks']['capture'][key] for key in retained},retained)
+            self.assertEqual(record['checks']['capture']['public_cli_failure']['reason_codes'],[known[0]])
+            self.assertNotIn(secret,json.dumps(record)); self.assertEqual(len(saves),1)
+            with self.assertRaisesRegex(ValueError,'^plan_failed$'):namespace['update']('plan',{},'plan')
+            self.assertEqual(len(saves),1); self.assertEqual(len(calls),2)
+            # This extracts the actual closure but mocks commands/ACLs; no host,
+            # private-key cryptography, signing or native capture is invoked.
+
+
 if __name__=='__main__':unittest.main()

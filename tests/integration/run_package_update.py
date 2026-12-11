@@ -306,6 +306,32 @@ def own_unit_public_reasons(prefix, *, since_usec, env=None):
     return result
 
 
+def capture_cli_failure_codes(path):
+    """Only existing finite public CLI reasons; raw log bytes stay in private memory."""
+    value = {'inspection': 'unavailable', 'reason_codes': [], 'matched_messages': 0, 'truncated': False}
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        with os.fdopen(descriptor, 'rb') as stream:
+            info = os.fstat(stream.fileno())
+            require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, 'private_cli_log_required')
+            start = max(0, info.st_size - 65536); stream.seek(start); raw = stream.read(65536)
+        if start: raw = raw.partition(b'\n')[2]
+        lines = raw.splitlines(); truncated = bool(start or len(lines) > 64)
+        reasons = set(); matched = 0
+        for line in lines[-64:]:
+            if len(line) > 1024: continue
+            try: text = line.decode('utf-8')
+            except UnicodeError: continue
+            prefix = 'AXIOM package update failed. [reason='
+            if text.startswith(prefix): text = STARTUP_REASON_PREFIX + text[len(prefix):]
+            code = _public_startup_reason(text)
+            if code is not None:
+                matched += 1
+                if len(reasons) < 8: reasons.add(code)
+        return {'inspection': 'completed', 'reason_codes': sorted(reasons), 'matched_messages': matched, 'truncated': truncated}
+    except (OSError,ValueError): return value
+
+
 def own_synthetic_token(path, uid, gid):
     """The synthetic disk token uses normal private ownership, not service ACLs."""
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -900,7 +926,12 @@ def main(argv=None):
         return json.loads(out.read_text())
     def update(action,fields,label,success=True):
         req=work/(label+'-request.json');private_json(req,fields);readonly_acl(req)
-        _,log=run(['runuser','-u',prefix,'--','env','PYTHONDONTWRITEBYTECODE=1',base/'environments'/summaries['B']['release_id']/'bin/python',base/'releases'/summaries['B']['release_id']/'scripts/axiom_runtime.py','package-update-'+action,'--config',service_config,'--subject','operator','--request-file',req],label,success=success,env=env)
+        result,log=run(['runuser','-u',prefix,'--','env','PYTHONDONTWRITEBYTECODE=1',base/'environments'/summaries['B']['release_id']/'bin/python',base/'releases'/summaries['B']['release_id']/'scripts/axiom_runtime.py','package-update-'+action,'--config',service_config,'--subject','operator','--request-file',req],label,success=None if label=='capture' else success,env=env)
+        if label=='capture':
+            if result.returncode != 0:
+                record['checks'][label]['public_cli_failure']=capture_cli_failure_codes(log);save()
+            if success is True:require(result.returncode==0,label+'_failed')
+            if success is False:require(result.returncode!=0,label+'_unexpectedly_accepted')
         return json.loads(log.read_text())if success else None
     try:
         play('install-A',package='A');service('stop','stop-A-before-real-seed')
@@ -916,15 +947,15 @@ def main(argv=None):
         # Actual signer for the UPDATE CHECKPOINT only; A/B packages stay unchanged.
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
-        key=MLDSA65PrivateKey.generate();private=work/'checkpoint.private.pem';public=operator_dir/'checkpoint.public.pem'
-        private.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()));private.chmod(0o600)
+        key=MLDSA65PrivateKey.generate();controller_private=work/'checkpoint.controller.private.pem';private=work/'checkpoint.private.pem';public=operator_dir/'checkpoint.public.pem'
+        controller_private.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()));controller_private.chmod(0o600)
         public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo));public.chmod(0o444)
         trust=json.loads(args.trust_registry.read_text())
         for i,item in enumerate(trust['keys']):
             original=Path(item['public_key_path']);copy=operator_dir/('original-PUBLIC-'+str(i)+'.pem');copy.write_bytes(original.read_bytes());copy.chmod(0o444);require(digest(copy,'sha512')==item['public_key_sha512'],'original_PUBLIC_trust_bytes_changed');item['public_key_path']=str(copy)
         trust['keys'].append({'key_id':'update-checkpoint-TEST','public_key_path':str(public),'public_key_sha512':digest(public,'sha512'),'not_before':'2020-01-01T00:00:00Z','not_after':'2100-01-01T00:00:00Z'})
         trustfile=operator_dir/'update-public-trust.json';private_json(trustfile,trust);trustfile.chmod(0o444)
-        readonly_acl(private)
+        record['checkpoint_key_custody']=private_service_configuration_copy(controller_private,private,service_user.pw_uid,service_user.pw_gid);save()
         plan=update('plan',{'source_root':str(base/'releases'/summaries['A']['release_id']),'target_root':str(base/'releases'/summaries['B']['release_id']),'trust_registry':str(trustfile),'operation_key':'actual-native-two-package-update'},'plan');identifier=plan['update_id'];record['update_id']=identifier
         # Source A must genuinely refuse the new gate, never be patched to accept it.
         refusal=child('inspect',base/'releases'/summaries['A']['release_id'],'A-unknown-gate-refusal',success=False)
