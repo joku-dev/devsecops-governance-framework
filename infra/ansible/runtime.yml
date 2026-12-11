@@ -318,6 +318,17 @@
         argv: [createdb, --owner, '{{ axiom_v2_user }}', '{{ axiom_v2_database_name }}']
       become_user: postgres
       when: axiom_v2_local_postgres | bool and axiom_v2_pg_database.stdout == ''
+    - name: Inspect the public installation base without following links
+      ansible.builtin.stat:
+        path: '{{ axiom_v2_base }}'
+        follow: false
+      register: axiom_v2_base_identity
+    - name: Preserve linked private or foreign-owned installation bases
+      ansible.builtin.assert:
+        that:
+          - not axiom_v2_base_identity.stat.exists or (axiom_v2_base_identity.stat.isdir | default(false) and not (axiom_v2_base_identity.stat.islnk | default(false)))
+          - not axiom_v2_base_identity.stat.exists or (axiom_v2_base_identity.stat.uid | default(-1) == 0 and axiom_v2_base_identity.stat.mode | default('') == '0755')
+        fail_msg: Installation base must be absent or a root-owned public directory. Linked, private and foreign-owned bases were preserved.
     - name: Create separate code, environments, configuration and state directories
       ansible.builtin.file:
         path: '{{ item.path }}'
@@ -325,7 +336,9 @@
         owner: '{{ item.owner }}'
         group: '{{ item.owner }}'
         mode: '{{ item.mode }}'
+      when: item.path != axiom_v2_base or not axiom_v2_base_identity.stat.exists
       loop:
+        - {path: '{{ axiom_v2_base }}', owner: root, mode: '0755'}
         - {path: '{{ axiom_v2_base }}/releases', owner: root, mode: '0755'}
         - {path: '{{ axiom_v2_base }}/environments', owner: root, mode: '0755'}
         - {path: '{{ axiom_v2_base }}/archives', owner: root, mode: '0755'}
@@ -416,24 +429,48 @@
               - -I
               - -c
               - |
-                import hashlib,json,pathlib,stat,sys
-                root=pathlib.Path(sys.argv[1]); expected=sys.argv[2]
-                assert root.is_dir() and not root.is_symlink()
+                import hashlib,json,os,pathlib,stat,sys
+                root=pathlib.Path(sys.argv[1]); expected=sys.argv[2]; fresh=sys.argv[3]=='fresh'
+                assert sys.argv[3] in ('fresh','existing')
+                owner=os.geteuid(); info=root.lstat()
+                assert stat.S_ISDIR(info.st_mode) and not root.is_symlink() and info.st_uid==owner
                 manifest=root/'.axiom-package-manifest.json'
                 assert manifest.is_file() and not manifest.is_symlink()
                 raw=manifest.read_bytes()
                 assert hashlib.sha512(raw).hexdigest()==expected
-                data=json.loads(raw); actual=set()
-                for p in root.rglob('*'):
-                    assert not p.is_symlink() and (p.is_dir() or p.is_file())
-                    if p.is_file(): actual.add(p.relative_to(root).as_posix())
-                assert actual=={f['path'] for f in data['files']}|{'.axiom-package-manifest.json','.axiom-package-signature.json'}
+                data=json.loads(raw); directories={root}
                 for f in data['files']:
-                    p=root/f['path']; assert p.stat().st_size==f['size']
-                    assert stat.S_IMODE(p.stat().st_mode)==f['mode']
-                    assert hashlib.sha512(p.read_bytes()).hexdigest()==f['sha512']
+                    name=pathlib.PurePosixPath(f['path'])
+                    assert not name.is_absolute() and '..' not in name.parts
+                    for parent in name.parents: directories.add(root/parent)
+                def facts():
+                    actual=set(); result={}
+                    for p in root.rglob('*'):
+                        assert not p.is_symlink() and (p.is_dir() or p.is_file())
+                        if p.is_file(): actual.add(p.relative_to(root).as_posix())
+                    assert actual=={f['path'] for f in data['files']}|{'.axiom-package-manifest.json','.axiom-package-signature.json'}
+                    for f in data['files']:
+                        p=root/f['path']; info=p.lstat()
+                        assert stat.S_ISREG(info.st_mode) and info.st_nlink==1 and info.st_uid==owner
+                        assert info.st_size==f['size'] and stat.S_IMODE(info.st_mode)==f['mode']
+                        body=hashlib.sha512(p.read_bytes()).hexdigest(); assert body==f['sha512']
+                        result[f['path']]=(body,info.st_size,stat.S_IMODE(info.st_mode),info.st_uid,info.st_nlink)
+                    for name in ('.axiom-package-manifest.json','.axiom-package-signature.json'):
+                        p=root/name; info=p.lstat()
+                        assert stat.S_ISREG(info.st_mode) and info.st_nlink==1 and info.st_uid==owner
+                        assert stat.S_IMODE(info.st_mode)==0o644 and info.st_size<=8*1024**2
+                        result[name]=(hashlib.sha512(p.read_bytes()).hexdigest(),info.st_size,stat.S_IMODE(info.st_mode),info.st_uid,info.st_nlink)
+                    return result
+                before=facts()
+                for p in directories:
+                    info=p.lstat()
+                    assert stat.S_ISDIR(info.st_mode) and not p.is_symlink() and info.st_uid==owner
+                if fresh:
+                    for p in sorted(directories,key=lambda value:len(value.parts)): p.chmod(0o755)
+                assert facts()==before
               - '{{ axiom_v2_verify_root }}'
               - '{{ axiom_v2_package.release_id }}'
+              - '{{ "existing" if axiom_v2_existing_release.stat.exists else "fresh" }}'
           changed_when: false
         - name: Make the verified candidate readable by the service account
           ansible.builtin.file:
@@ -464,6 +501,7 @@
         virtualenv: '{{ axiom_v2_base }}/environments/{{ axiom_v2_package.release_id }}'
         virtualenv_command: /usr/bin/python3 -m venv
         extra_args: --require-hashes --disable-pip-version-check
+        umask: '0022'
     - name: Stage private candidate configuration
       ansible.builtin.copy:
         src: '{{ axiom_v2_runtime_config }}'

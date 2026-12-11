@@ -595,4 +595,149 @@ class ConstructorTransientContext(unittest.TestCase):
                     update._validate_constructor_result(altered, self.release, {})
 
 
+class PublicInstalledCodeTraversal(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.play = yaml.safe_load((ROOT / 'infra/ansible/runtime.yml').read_bytes())[0]
+        cls.tasks = {v['name']:v for v in nodes(cls.play['tasks']) if 'name' in v}
+
+    def fixture(self, folder):
+        import hashlib
+        candidate = folder / 'candidate'; candidate.mkdir(mode=0o700)
+        files = []
+        for name, body, mode in [('scripts/axiom_runtime.py', b'# public entrypoint\n', 0o755),
+                                 ('services/control-center-api/public.py', b'# public dependency\n', 0o644)]:
+            path = candidate / name; path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(body); path.chmod(mode)
+            files.append({'path': name, 'size': len(body), 'mode': mode, 'sha512': hashlib.sha512(body).hexdigest()})
+        manifest = json.dumps({'files': files}, sort_keys=True).encode()
+        (candidate / '.axiom-package-manifest.json').write_bytes(manifest)
+        (candidate / '.axiom-package-signature.json').write_bytes(b'{"synthetic-unit-fixture":true}')
+        for name in ('.axiom-package-manifest.json', '.axiom-package-signature.json'):
+            (candidate / name).chmod(0o644)
+        private = folder / 'private'; private.mkdir(mode=0o700)
+        for name in ('runtime.json', 'state.db', 'test.key', 'provider.token'):
+            path = private / name; path.write_bytes(b'PRIVATE_UNIT_FIXTURE'); path.chmod(0o600)
+        return candidate, hashlib.sha512(manifest).hexdigest(), private
+
+    def file_facts(self, root):
+        import hashlib
+        return {p.relative_to(root).as_posix(): (hashlib.sha512(p.read_bytes()).hexdigest(),
+                p.stat().st_mode & 0o777, p.stat().st_uid, p.stat().st_nlink)
+                for p in root.rglob('*') if p.is_file()}
+
+    def run_projection(self, candidate, release):
+        script = self.tasks['Check target files against the controller-authenticated manifest']['ansible.builtin.command']['argv'][3]
+        with patch.object(sys, 'argv', ['public-code-verification', str(candidate), release, 'fresh']):
+            exec(compile(script, 'runtime.yml:public-directory-projection', 'exec'), {})
+
+    def test_authenticated_candidate_parents_are_traversable_without_changing_file_hashes_or_modes(self):
+        old_mask = os.umask(0o077)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                candidate, release, private = self.fixture(Path(tmp))
+                before = self.file_facts(candidate); private_before = self.file_facts(private)
+                self.assertEqual((candidate / 'scripts').stat().st_mode & 0o777, 0o700)
+                self.run_projection(candidate, release)
+                for path in [candidate] + [p for p in candidate.rglob('*') if p.is_dir()]:
+                    self.assertEqual(path.stat().st_mode & 0o777, 0o755)
+                self.assertEqual(self.file_facts(candidate), before)
+                self.assertEqual(self.file_facts(private), private_before)
+                self.assertEqual(private.stat().st_mode & 0o777, 0o700)
+                # The exact deployment is become:true/root; this synthetic pure
+                # fixture is owned by the real current test UID, not a forged UID.
+                self.assertTrue(self.play['become'])
+        finally:
+            os.umask(old_mask)
+
+    def test_public_directory_projection_refuses_symlink_hardlink_foreign_owner_and_untracked_private_file(self):
+        for variant in ('root_link', 'parent_link', 'hardlink', 'foreign_owner', 'body', 'mode', 'unknown_private'):
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp); candidate, release, private = self.fixture(folder)
+                selected = candidate
+                if variant == 'root_link':
+                    selected = folder / 'candidate-link'; selected.symlink_to(candidate, target_is_directory=True)
+                elif variant == 'parent_link':
+                    parent = candidate / 'scripts'; outside = folder / 'outside-public'; parent.rename(outside); parent.symlink_to(outside, target_is_directory=True)
+                elif variant == 'hardlink':
+                    os.link(candidate / 'scripts/axiom_runtime.py', folder / 'extra-public-alias')
+                elif variant == 'body':
+                    (candidate / 'scripts/axiom_runtime.py').write_bytes(b'changed-public-body')
+                elif variant == 'mode':
+                    (candidate / 'scripts/axiom_runtime.py').chmod(0o600)
+                elif variant == 'unknown_private':
+                    extra = candidate / 'unknown-secret'; extra.write_bytes(b'PRIVATE_UNIT_FIXTURE'); extra.chmod(0o600)
+                before = self.file_facts(candidate); private_before = self.file_facts(private)
+                modes = {str(p):p.lstat().st_mode for p in [candidate] + list(candidate.rglob('*'))}
+                if variant == 'foreign_owner':
+                    # Only the owner expectation is mocked; all actual private
+                    # files/links and the actual Role script remain genuine.
+                    with patch.object(os, 'geteuid', return_value=os.getuid() + 1), self.assertRaises(AssertionError):
+                        self.run_projection(selected, release)
+                else:
+                    with self.assertRaises(AssertionError):
+                        self.run_projection(selected, release)
+                self.assertEqual(self.file_facts(candidate), before)
+                self.assertEqual(self.file_facts(private), private_before)
+                self.assertEqual({str(p):p.lstat().st_mode for p in [candidate] + list(candidate.rglob('*'))}, modes)
+        stat_task = self.tasks['Inspect the public installation base without following links']['ansible.builtin.stat']
+        self.assertIs(stat_task['follow'], False)
+        expressions = self.tasks['Preserve linked private or foreign-owned installation bases']['ansible.builtin.assert']['that']
+        def admitted(**fields):
+            import re
+            data = SimpleNamespace(stat=SimpleNamespace(**fields))
+            # Evaluate the actual Role boolean expressions. These synthetic
+            # records supply every used field; only unused default filters are
+            # stripped, so Jinja/Ansible is not a new pure-test dependency.
+            return all(eval(re.sub(r"\s*\|\s*default\((?:false|-1|'')\)", '', expression),
+                            {'__builtins__': {}}, {'axiom_v2_base_identity': data}) for expression in expressions)
+        self.assertTrue(admitted(exists=False))
+        valid = {'exists':True, 'isdir':True, 'islnk':False, 'uid':0, 'mode':'0755'}
+        self.assertTrue(admitted(**valid))
+        for field, value in [('islnk',True), ('uid',1), ('mode','0700'), ('isdir',False)]:
+            changed = {**valid, field:value}; self.assertFalse(admitted(**changed))
+        loop_when = self.tasks['Create separate code, environments, configuration and state directories']['when']
+        for exists, expected in ((True,False), (False,True)):
+            self.assertEqual(eval(loop_when, {'__builtins__':{}}, {'item':SimpleNamespace(path='/opt/own'),
+                'axiom_v2_base':'/opt/own', 'axiom_v2_base_identity':SimpleNamespace(stat=SimpleNamespace(exists=exists))}), expected)
+
+    def test_public_environment_creation_umask_preserves_private_parent_and_standard_python_links(self):
+        pip = self.tasks['Install hash-locked dependencies outside the immutable code tree']['ansible.builtin.pip']
+        self.assertEqual(pip['umask'], '0022')
+        self.assertEqual(pip['virtualenv_command'], '/usr/bin/python3 -m venv')
+        self.assertIn('--require-hashes', pip['extra_args'])
+        old_mask = os.umask(0o077)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp); private = folder / 'private'; private.mkdir(mode=0o700)
+                key = private / 'test.key'; key.write_bytes(b'PRIVATE_UNIT_FIXTURE'); key.chmod(0o600)
+                private_before = self.file_facts(private); environment = folder / 'public-environment'
+                script = 'import os,sys,venv;os.umask(int(sys.argv[1],8));venv.EnvBuilder(with_pip=False,symlinks=True).create(sys.argv[2])'
+                process = update.subprocess.Popen([sys.executable, '-I', '-c', script, pip['umask'], str(environment)],
+                    stdin=update.subprocess.DEVNULL, stdout=update.subprocess.DEVNULL, stderr=update.subprocess.PIPE,
+                    env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1'}, start_new_session=True)
+                try:
+                    _, errors = process.communicate(timeout=30)
+                except BaseException:
+                    try:os.killpg(process.pid,9)
+                    except ProcessLookupError:pass
+                    process.wait(timeout=5)
+                    raise
+                finally:
+                    if process.stderr is not None:process.stderr.close()
+                self.assertEqual(process.returncode,0, errors.decode(errors='replace')[:1024])
+                print(json.dumps({'pure_public_venv_child_pid':process.pid,'exit_code':process.returncode,'direct_child_waited':True,
+                                  'pip_or_network_or_host_service':False}), flush=True)
+                site = environment / 'lib' / ('python' + str(sys.version_info.major) + '.' + str(sys.version_info.minor)) / 'site-packages'
+                for directory in (environment, environment/'bin', environment/'lib', site):
+                    self.assertEqual(directory.stat().st_mode & 0o777, 0o755)
+                self.assertEqual((environment/'pyvenv.cfg').stat().st_mode & 0o777,0o644)
+                self.assertEqual((environment/'bin/python').resolve(), Path(sys._base_executable).resolve())
+                self.assertEqual(self.file_facts(private),private_before)
+                self.assertEqual(private.stat().st_mode & 0o777,0o700)
+                self.assertEqual(os.umask(0o077),0o077)  # module mask did not replace parent private mask
+        finally:
+            os.umask(old_mask)
+
+
 if __name__=='__main__':unittest.main()

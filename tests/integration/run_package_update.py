@@ -816,8 +816,10 @@ def main(argv=None):
     require(summaries['A']['release_id']!=summaries['B']['release_id'],'distinct_package_content_required');record['packages']=summaries;save()
     fixtures=work/'fixture-sources-A';record['fixture_bindings']=public_fixture_closure(work/'admitted-A',fixtures)
     # Keep runtime-visible operator inputs outside ProtectHome/PrivateTmp.
-    base.mkdir(mode=0o755);operator_dir=base/'operator';operator_dir.mkdir(mode=0o755)
-    tools=base/'tools';tools.mkdir(mode=0o755);runtime_opa=tools/'opa';shutil.copyfile(args.opa,runtime_opa);runtime_opa.chmod(0o555)
+    base.mkdir(mode=0o755);base.chmod(0o755)
+    operator_dir=base/'operator';operator_dir.mkdir(mode=0o755);operator_dir.chmod(0o755)
+    tools=base/'tools';tools.mkdir(mode=0o755);tools.chmod(0o755)
+    runtime_opa=tools/'opa';shutil.copyfile(args.opa,runtime_opa);runtime_opa.chmod(0o555)
     require(digest(runtime_opa)==digest(args.opa),'runtime_OPA_copy_changed');record['runtime_OPA']={'path':str(runtime_opa),'sha256':digest(runtime_opa)}
     env['AXIOM_RUNTIME_TEST_OPA']=str(runtime_opa)
     token=operator_dir/'provider.token';token.write_text('SYNTHETIC-CI-TOKEN');token.chmod(0o600)
