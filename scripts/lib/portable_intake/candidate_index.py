@@ -77,3 +77,13 @@ def project_native_manual(records, *, repository_id, next_cursor=None):
         'scope': 'retained_manual_candidates', 'history_completeness': 'not_established',
         'official_latest': False, 'governance_acceptance': False,
         'blocking_authorized': False, 'freshness_renewed': False})
+
+
+def project_native_manual_domain(records, *, repository_id, next_cursor=None):
+    """Versioned working/architecture history, separate from released16/latest."""
+    from lib import native_manual_domain_result as core
+    return core.validate_history({'schema_version': 1, 'profile': core.HISTORY_PROFILE,
+        'repository_id': repository_id, 'entries': list(records), 'next_cursor': next_cursor,
+        'scope': 'retained_manual_candidates', 'history_completeness': 'not_established',
+        'official_latest': False, 'governance_acceptance': False,
+        'blocking_authorized': False, 'freshness_renewed': False})

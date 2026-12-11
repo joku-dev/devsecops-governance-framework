@@ -310,14 +310,15 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
         return JSONResponse(value, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
     @router.get("/repositories/{repository_id}/native-manual-results")
-    def native_manual_results(repository_id: str, request: Request, limit: int = 20, cursor: str | None = None):
+    def native_manual_results(repository_id: str, request: Request, limit: int = 20, cursor: str | None = None,
+                              profile: str = 'native-manual-devsecops-l1-intake-v1'):
         user = principal(request)
         allowed(user, repository_id)
         if application is None:
             raise HTTPException(503, detail={"code": "runtime_application_unavailable"})
         try:
             from lib.axiom_runtime.native_result_intake import history
-            value = history(application, repository_id, limit=limit, cursor=cursor)
+            value = history(application, repository_id, limit=limit, cursor=cursor, profile=profile)
         except Exception as exc:
             failure(exc)
         return JSONResponse(value, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})

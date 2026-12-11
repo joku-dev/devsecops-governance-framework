@@ -643,3 +643,31 @@ installed-package identity. Publication compatibility additionally requires an
 actual data-only source checkout at the package revision and the full genuine Git
 dependency closure. It does not make a declared source revision content proof or
 configure a missing central integration. Default CLI/config behavior is retained.
+
+## Record working-model and architecture results
+
+Select **DevSecOps-Arbeitsmodell oder Architektur** for the intake operation and
+supply the completed general report job ID. This explicit profile records all46
+working-model control decisions, or four architecture gates with the selected
+four/eleven requirement markers, remediation IDs and advice. The separate history
+selection **DevSecOps-Arbeitsmodell und Architektur** displays those records.
+Markers remain unassessed individually; an overall policy finding may coexist
+with zero failed controls.
+
+```bash
+python scripts/axiom_runtime.py intake-native-result --config /absolute/operator/runtime.json \
+  --repository-id '<registered opaque repository ID>' --subject '<local operator>' \
+  --idempotency-key domain-result-001 --report-job-id '<completed report job ID>' \
+  --intake-profile native-manual-domain-intake-v1
+python scripts/axiom_runtime.py worker --config /absolute/operator/runtime.json --once
+```
+
+The existing history endpoint accepts
+`?profile=native-manual-domain-intake-v1`. Omission retains the original16-result
+history. Cursors from either profile cannot be reused in the other. The new
+history retains its recorded catalog and source/model identity, not today's
+working model. Use stream-v1 for qualified terminal-state recovery; the existing
+legacy-v2/nonterminal queue-v1 restrictions remain. Manual recording does not
+establish producer verification, freshness, official/latest status or approval.
+Measured/consolidated intake remains separate. Current successor qualification
+is still pending; see [GCR210](../../governance/change-requests/GCR-2026-210-v2.1-manual-domain-result-intake.md).

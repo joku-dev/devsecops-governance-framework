@@ -1,5 +1,6 @@
 import { NativeManualResultView } from './NativeManualResultView.tsx';
 import { nativeManualProfile } from './native-manual-result-types.ts';
+import { nativeManualDomainProfile } from './native-manual-domain-result-types.ts';
 import { ProposalReferencesView } from './ProposalReferencesView.tsx';
 import { SourceCaseView } from './SourceCaseView.tsx';
 import { useEffect, useRef, useState } from 'react';
@@ -119,6 +120,8 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
   const [evidence, setEvidence] = useState<Record<string, unknown>[]>([]);
   const [kind, setKind] = useState<RuntimeJobKind>('intake_evidence');
   const [reference, setReference] = useState('');
+  const [intakeProfile, setIntakeProfile] = useState<typeof nativeManualProfile | typeof nativeManualDomainProfile>(nativeManualProfile);
+  const [manualHistoryProfile, setManualHistoryProfile] = useState<typeof nativeManualProfile | typeof nativeManualDomainProfile>(nativeManualProfile);
   const [subjectEvidenceId, setSubjectEvidenceId] = useState('');
   const [ciAttempt, setCiAttempt] = useState('1');
   const [ciRevision, setCiRevision] = useState('');
@@ -203,7 +206,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
       } else if (kind === 'verify_evidence') payload = { profile: 'vulnerability-scan-v1', scan_evidence_id: reference, subject_evidence_id: subjectEvidenceId, revision: ciRevision };
       else if (kind === 'compare_sources') payload = { old_source_job_id: reference, new_source_job_id: newSourceJob };
       else if (kind === 'evaluate' || kind === 'assess_evidence') payload = { evidence_id: reference };
-      else if (kind === 'intake_native_result') payload = { profile: nativeManualProfile, report_job_id: reference };
+      else if (kind === 'intake_native_result') payload = { profile: intakeProfile, report_job_id: reference };
       else if (kind === 'prepare_proposal') payload = reportType === 'legacy' ? { evaluation_job_id: reference, description } : { evaluation_job_id: reference, export_profile: reportType === 'domain' ? domainReportProfile : nativeReportProfile };
       else if (kind === 'inspect_ci' || kind === 'catalog_ci' || kind === 'collect_ci' || kind === 'capture_ci_facts' || kind === 'collect_ci_originals') {
         payload = { run_id: reference, attempt: Number(ciAttempt), revision: ciRevision };
@@ -265,7 +268,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
             <p>Die Uploadkennung ermöglicht die Fortsetzung nach einem Verbindungsabbruch. Die Aufnahme bewahrt das Original; sie erteilt keine fachliche Freigabe.</p>
           </>}
           {(kind === 'intake_source' || kind === 'intake_evidence' || kind === 'assess_measured' || kind === 'assess_consolidated') ? <label className="runtime-field">{kind === 'intake_evidence' ? 'Evidenzpaket (JSON)' : (kind === 'assess_measured' || kind === 'assess_consolidated') ? 'Bewertungsauftrag mit Originalbezügen (JSON)' : 'Quelldatei'}<input key={kind + '-file'} type="file" required accept={kind === 'intake_source' ? '.md,.markdown,.txt,.docx,.pdf' : '.json,application/json'} onChange={event => setFile(event.target.files?.[0] || null)} /></label>
-            : !['import_original', 'capture_scm_source'].includes(kind) && <label className="runtime-field">{['inspect_ci', 'catalog_ci', 'collect_ci', 'capture_ci_facts', 'collect_ci_originals'].includes(kind) ? 'CI-Laufkennung' : ['evaluate', 'assess_evidence'].includes(kind) ? 'Evidenzkennung' : kind === 'verify_evidence' ? 'Scanner-Evidenzkennung' : kind === 'compare_sources' ? 'Auftragskennung der bisherigen Quelle' : kind === 'intake_native_result' ? 'Kennung des abgeschlossenen L1-Bewertungsberichts' : kind === 'prepare_proposal' ? 'Kennung des Bewertungsauftrags' : 'Kennung des Maßnahmenvorschlags'}<input key={kind + '-reference'} required value={reference} onChange={event => setReference(event.target.value)} /></label>}
+            : !['import_original', 'capture_scm_source'].includes(kind) && <label className="runtime-field">{['inspect_ci', 'catalog_ci', 'collect_ci', 'capture_ci_facts', 'collect_ci_originals'].includes(kind) ? 'CI-Laufkennung' : ['evaluate', 'assess_evidence'].includes(kind) ? 'Evidenzkennung' : kind === 'verify_evidence' ? 'Scanner-Evidenzkennung' : kind === 'compare_sources' ? 'Auftragskennung der bisherigen Quelle' : kind === 'intake_native_result' ? (intakeProfile === nativeManualProfile ? 'Kennung des abgeschlossenen L1-Bewertungsberichts' : 'Kennung des abgeschlossenen DevSecOps-/Architekturberichts') : kind === 'prepare_proposal' ? 'Kennung des Bewertungsauftrags' : 'Kennung des Maßnahmenvorschlags'}<input key={kind + '-reference'} required value={reference} onChange={event => setReference(event.target.value)} /></label>}
           {kind === 'capture_scm_source' && <><label className="runtime-field">Exakte Commit-Revision<input required pattern="[a-f0-9]{40}|[a-f0-9]{64}" value={ciRevision} onChange={event => setCiRevision(event.target.value)} /></label><label className="runtime-field">Pfad im Repository<input required value={scmPath} onChange={event => setScmPath(event.target.value)} /></label></>}
           {kind === 'assess_measured' && <p>Der Auftrag verbindet die bewahrten Originale mit CI-Lauffakten und der exakten Repository-Quelle. Fehlende Herkunfts-, Laufzeit- und Freigabenachweise bleiben sichtbar.</p>}
           {kind === 'assess_consolidated' && <p>Der Auftrag ergänzt eine vorhandene Messbewertung mit den bewahrten Staging-Belegen. Die ursprüngliche Bewertung bleibt erhalten; technische Ergebnisse und fehlende Herkunfts-, Laufzeit- oder Freigabenachweise werden getrennt ausgewiesen.</p>}
@@ -278,7 +281,14 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
           {kind === 'compare_sources' && <><label className="runtime-field">Auftragskennung der neuen Quelle<input required value={newSourceJob} onChange={event => setNewSourceJob(event.target.value)} /></label><p>Beide aufgenommenen Originaldateien bleiben erhalten. Explizite Anforderungen werden verglichen; eine Empfehlung erteilt keine Quellenfreigabe.</p></>}
           {kind === 'verify_evidence' && <><label className="runtime-field">Evidenzkennung des geprüften Artefakts<input required value={subjectEvidenceId} onChange={event => setSubjectEvidenceId(event.target.value)} /></label><label className="runtime-field">Deklarierte getestete Commit-Revision<input required pattern="[a-f0-9]{40}|[a-f0-9]{64}" value={ciRevision} onChange={event => setCiRevision(event.target.value)} /></label><p>Scannerbericht und Artefakt werden aus ihren Originalbelegen geladen. Prüfsummen, Findings und Zeitangaben werden geprüft. Eine lokale Paarung belegt weder Scannerherkunft noch die tatsächliche Prüfung dieses Artefakts. Die fachliche Governance-Bewertung bleibt ein eigener Schritt.</p></>}
           {kind === 'assess_evidence' && <p>Die Evidenzdatei enthält Domain, Profil, Repository, Revision und Bewertungsinput. Freigegebenes L1-Paket und aktuelles Repository-Modell werden getrennt ausgewiesen. Fehlende Nachweise bleiben sichtbar; eine Bewertung ist keine Freigabe.</p>}
-          {kind === 'intake_native_result' && <p>Aufnahme eines abgeschlossenen nativen DevSecOps-Berichts zur freigegebenen L1-Baseline mit 16 Kontrollen. Das ursprüngliche Ergebnis bleibt erhalten. Der Auftrag erteilt keine Governance-Freigabe.</p>}
+          {kind === 'intake_native_result' && <>
+            <label className="runtime-field">Bewertungsumfang<select aria-label="Bewertungsumfang der Aufnahme" value={intakeProfile} onChange={event => setIntakeProfile(event.target.value as typeof intakeProfile)}>
+              <option value={nativeManualProfile}>Freigegebene DevSecOps-L1-Bewertung</option><option value={nativeManualDomainProfile}>DevSecOps-Arbeitsmodell oder Architektur</option>
+            </select></label>
+            {intakeProfile === nativeManualProfile
+              ? <p>Aufnahme eines abgeschlossenen nativen DevSecOps-Berichts zur freigegebenen L1-Baseline mit 16 Kontrollen. Das ursprüngliche Ergebnis bleibt erhalten. Der Auftrag erteilt keine Governance-Freigabe.</p>
+              : <p>Aufnahme eines abgeschlossenen Berichts mit 46 Kontrollen des Arbeitsmodells oder vier Architekturgates. Die ursprünglichen Regeln, Hinweise und Anforderungsmarker bleiben erhalten. Die Aufnahme erteilt keine Governance-Freigabe.</p>}
+          </>}
           {kind === 'prepare_proposal' && <>
             <label className="runtime-field">Berichtsart<select value={reportType} onChange={event => setReportType(event.target.value as 'legacy' | 'native' | 'domain')}>
               <option value="legacy">Bestehender Bewertungsvorschlag</option><option value="native">Vollständiger nativer L1-Messbericht</option><option value="domain">Vollständiger DevSecOps-/Architekturbericht</option>
@@ -307,7 +317,10 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
             {job.result && <details><summary>Ergebnis und Nachweisbezüge</summary><pre>{JSON.stringify(job.result, null, 2)}</pre></details>}
           </article>)}</div>
         </section>
-        <NativeManualResultView repository={selected} session={session} scope={scope} />
+        <label className="runtime-field">Bewertungsumfang im Verlauf<select aria-label="Bewertungsumfang im Verlauf" value={manualHistoryProfile} onChange={event => setManualHistoryProfile(event.target.value as typeof manualHistoryProfile)}>
+          <option value={nativeManualProfile}>Freigegebene DevSecOps-L1-Bewertungen</option><option value={nativeManualDomainProfile}>DevSecOps-Arbeitsmodell und Architektur</option>
+        </select></label>
+        <NativeManualResultView repository={selected} session={session} scope={scope} profile={manualHistoryProfile} />
         <ProposalReferencesView repository={selected} session={session} scope={scope} />
         <section><h3>Aufgenommene Evidenz</h3>{!evidence.length ? <p>Keine Evidenz erfasst.</p> : <ul>{evidence.map((item, index) => <li key={String(item.id || index)}><details><summary>{String(item.id || item.evidence_id || `Nachweis ${index + 1}`)}</summary><pre>{JSON.stringify(item, null, 2)}</pre></details></li>)}</ul>}</section>
         {events && <section><h3>Auftragsverlauf</h3><pre>{JSON.stringify(events, null, 2)}</pre></section>}

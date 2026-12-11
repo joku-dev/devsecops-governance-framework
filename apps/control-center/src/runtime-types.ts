@@ -189,7 +189,7 @@ export type NativeResultCandidate = {
   freshness_renewed: false;
 };
 
-function nativeCanonicalJson(value: unknown): string {
+export function nativeCanonicalJson(value: unknown): string {
   const invalid = (): never => { throw new Error('Die gespeicherten Berichtsbytes sind nicht eindeutig gebunden.'); };
   const compare = (left: string, right: string) => {
     const a = Array.from(left), b = Array.from(right);
@@ -213,7 +213,7 @@ function nativeCanonicalJson(value: unknown): string {
   return raw;
 }
 
-async function nativeSha512(raw: Uint8Array<ArrayBuffer>): Promise<string> {
+export async function nativeSha512(raw: Uint8Array<ArrayBuffer>): Promise<string> {
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-512', raw));
   return [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
 }

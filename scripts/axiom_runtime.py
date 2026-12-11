@@ -58,6 +58,8 @@ def main(argv=None):
     parser.add_argument('--reconcile-unknown-job-id', action='append', default=[])
     parser.add_argument('--attempt', type=int)
     parser.add_argument('--report-job-id')
+    parser.add_argument('--intake-profile', choices=('native-manual-devsecops-l1-intake-v1',
+        'native-manual-domain-intake-v1'), default='native-manual-devsecops-l1-intake-v1')
     parser.add_argument('--profile', choices=('vulnerability-scan-v1',), default='vulnerability-scan-v1')
     parser.add_argument('--subject', help='Operator subject in the trusted local OIDC grant configuration')
     args = parser.parse_args(argv)
@@ -175,8 +177,7 @@ def main(argv=None):
             payload = ({'evidence_id': args.evidence_id} if kind == 'assess_evidence'
                        else {'run_id': args.run_id, 'attempt': args.attempt, 'revision': args.revision})
             if kind == 'intake_native_result':
-                from lib.native_manual_result import PROFILE
-                payload = {'profile': PROFILE, 'report_job_id': args.report_job_id}
+                payload = {'profile': args.intake_profile, 'report_job_id': args.report_job_id}
             if kind == 'import_original':
                 if args.staged_id:
                     from lib.axiom_runtime.original_intake import recover_inputs

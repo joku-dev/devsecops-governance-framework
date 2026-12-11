@@ -3,7 +3,47 @@
 Stand: 11. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv, in Entwicklung; Gesamtziel und Betriebsabnahme offen**.
 
-## Aktueller Anschluss: native manuelle Bewertung dauerhaft aufnehmen
+## Aktueller Anschluss: Arbeitsmodell- und Architekturergebnisse aufnehmen
+
+Der letzte vollständig qualifizierte, signierte und gepushte Lieferstand ist
+`235cf930` (GCR209): identisches signiertes Testpaket mit59 Mac- und59 Linux-VM-
+Fällen ohne Fehler oder Skips, alle elf angefragten Hosted-Workflowbereiche und
+zwei zusätzliche Workflows erfolgreich. Originalnachweise sind getrennt dauerhaft
+gesichert. Das ist eine abgegrenzte Testqualifikation; Gesamtgoal und Betriebs-
+abnahme bleiben offen. [Draft PR450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+führt den aktuellen revisionsgebundenen Liefernachweis.
+
+Auf demselben Branch `feat/axiom-v2.1` erweitert
+[GCR-2026-210](../../governance/change-requests/GCR-2026-210-v2.1-manual-domain-result-intake.md)
+jetzt den gemeinsamen manuellen Aufnahmedienst um46 Arbeitskontrollen sowie
+vier Architekturgates mit vier beziehungsweise elf Anforderungsmarkern.
+Die Aufträge, Quittungen, Konflikte, Historie und Wiederherstellung nutzen
+dieselben Dienste. Das alte16-Profil bleibt erhalten; Marker werden weiterhin
+nicht individuell bewertet. Es entstehen keine neue Trust-Stufe, offizielle
+Latest-Auswahl, Quellenfreigabe, Datenbankmigration oder Blocking-Regel.
+
+Die Quellqualifikation dieses Anschlusses ist getrennt von der signierten
+Paketlieferung dokumentiert. Neue reine8 und Runtime12 sowie alte6/16 Fälle bestehen ohne Skip;
+Frontend49 mit Typprüfung/Build sowie signierte SQLite7/PG1 ebenfalls. Die
+vollständige API besteht152 Fälle ohne Skip in390,195 Sekunden bei identischen
+2324 Quellen und Modi. Echte ASGI-Daten aller drei neuen Profile, eines zusätzlichen
+Policy-only-Falls und des alten16-Profils bestehen den tatsächlichen TypeScript-
+Leser und die React-Ansicht:92 Kontrollzeilen, acht Gates und15 unbewertete Marker
+sowie separat16 alte Kontrollzeilen; acht Negativprüfungen. Auch die tatsächliche
+CLI und ein separater Worker bewahren das Original bei erneuter Aufnahme. Jeder
+Nachweis behält seinen Umfang; Browser-Unternehmens-OIDC ist damit nicht belegt.
+Ursprüngliche Fixture-/Setupfehler bleiben separat erhalten. Der Funktionsnachweis
+führt315 Definitionen ohne Ausführungs- oder Abnahmebehauptung. Alle elf Schritte
+der Pflichtfolge bestehen;1210 Fälle mit sechs bestehenden Skips in186,942 Sekunden.
+24 erzeugte Metadatendeltas sind frisch unabhängig geprüft und nach expliziter
+Koordinatorentscheidung exakt zurückgelegt; alle2325 Dateien und Modi stimmen
+mit dem erfassten Vorzustand überein. Classifier-Exit2 und Rohdaten bleiben erhalten.
+Drei echte Paket-/Quellidentitäts-/Prozessprüfungen bestehen ohne Skip.
+Abschlussreview, Signatur/Push und neue Mac-/Linux-/Hosted-Paketqualifikation werden
+im Integrations-PR als eigene revisionsgebundene Liefernachweise geführt.
+Alle210 Inventargegenstände behalten ihren bisherigen Abnahmestatus. Produktions-OSCAL bleibt getrennt.
+
+## Vorangegangener Anschluss: native manuelle Bewertung dauerhaft aufnehmen
 
 [GCR-2026-209](../../governance/change-requests/GCR-2026-209-v2.1-native-manual-result-intake.md)
 verbindet den tatsächlichen nativen DevSecOps-Bericht der freigegebenen L1-Baseline
@@ -33,12 +73,13 @@ fehlgeschlagener Job bleibt fehlgeschlagen und außerhalb erfolgreicher Historie
 Die ursprünglichen Fehlerläufe bleiben erhalten. Die erste Pflichtfolge bestand
 alle elf Schritte und1202 Tests mit sechs bestehenden Skips;24 reine erzeugte
 Metadatendeltas wurden frisch unabhängig geprüft und exakt zurückgelegt.
-Die abschließende Pflichtfolge qualifiziert die finalen Zwischenzustandskorrekturen
-separat. Signierter Commit/Push, Mac-/VM-Paketqualifikation, Hosted-CI und letzter
-Review dieses neuen Standes sind noch nicht abgeschlossen. Ein laufender neuer
+Die spätere abschließende Pflichtfolge besteht1202 Fälle mit sechs bestehenden
+Skips. Der signierte und gepushte Stand235cf930 besteht59 Mac- und59 Linux-VM-
+Fälle ohne Skip sowie alle13 Hosted-Workflowbereiche; der revisionsgebundene
+Abschlussreview ist vollständig. Diese Nachweise gelten für235. Ein laufender neuer
 Intakeauftrag bleibt zunächst ausdrücklich von Queue-Backup/Wiederaufnahme ausgeschlossen.
 
-Letzter vollständig qualifizierter, signierter und gepushter Vorgänger ist
+Der vollständig qualifizierte, signierte und gepushte Vorgänger von235 ist
 `9002d0fe` (GCR208): identisches signiertes Paket mit13 Mac- und13 Linux-VM-Fällen
 jeweils ohne Skip sowie alle elf Hosted-Workflowbereiche erfolgreich. Die
 Originalnachweise sind getrennt dauerhaft gesichert. Diese Qualifikation gilt

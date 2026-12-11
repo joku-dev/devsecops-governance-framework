@@ -95,6 +95,7 @@ jobs:
           python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_domain_report_postgresql.py
           python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_proposal_references_postgres.py
           python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_native_result_restore.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_native_domain_restore.py
         env:
           AXIOM_SNAPSHOT_TEST_POSTGRES_SOURCE_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_source
           AXIOM_SNAPSHOT_TEST_POSTGRES_TARGET_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_target
