@@ -427,6 +427,55 @@ class OriginalStore:
             except FileNotFoundError:pass
             os.close(fd);self._release(scratch_id)
 
+    @contextmanager
+    def open_verified_stage(self,repository_id,staged_id,*,expectedfacts,check=lambda:None):
+        """Authenticated finished-stage bytes; never yield tagless/partial input.
+
+        Only the trusted owner-scoped adapter supplies expectedfacts. Plaintext
+        is charged private scratch and is released read-only after the entire
+        tag/hash/source-identity check, with the old stage left untouched.
+        """
+        if not callable(check) or type(expectedfacts) is not dict:_fail('stage_reader_contract_invalid',400)
+        check();staged=self._load_stage(repository_id,staged_id,'.stage')
+        if (staged.get('repository_id')!=repository_id or staged.get('id')!=staged_id
+                or canonical_bytes(self._stage_facts(staged))!=canonical_bytes(expectedfacts)):_fail('stage_binding_mismatch')
+        try:self.get_receipt(repository_id,staged_id)
+        except RuntimeFault as error:
+            if error.code!='original_not_found':raise
+        else:_fail('stage_already_published')
+        if not self.writable:_fail('readonly_handle_requires_writable_scratch')
+        location='staging';name=staged['object_id']+'.data'
+        objects=self._directory(self.root_fd,'objects')
+        try:
+            try:os.stat(staged['object_id']+'.blob',dir_fd=objects,follow_symlinks=False)
+            except FileNotFoundError:pass
+            else:location='objects';name=staged['object_id']+'.blob'
+        finally:os.close(objects)
+        scratch_id=uuid.uuid4().hex
+        self._reserve(scratch_id,staged['size_bytes']+MAX_RESERVATION_BYTES,'stage-reader-'+scratch_id,
+            repository_id=repository_id,actor=staged['actor'],idempotency_key=staged['idempotency_key'])
+        directory=self._directory(self.root_fd,'staging');scratch=scratch_id+'.scratch'
+        try:
+            fd=os.open(scratch,os.O_RDWR|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600,dir_fd=directory)
+            with os.fdopen(fd,'w+b') as plain:
+                verified=self._decrypt({**staged,'verification':{}},plain,check,location=location,name=name)
+                plain.flush();os.fsync(plain.fileno());before=os.fstat(plain.fileno())
+            if canonical_bytes(self.staged_facts(repository_id,staged_id))!=canonical_bytes(expectedfacts):_fail('stage_changed')
+            try:self.get_receipt(repository_id,staged_id)
+            except RuntimeFault as error:
+                if error.code!='original_not_found':raise
+            else:_fail('stage_already_published')
+            readonly=os.open(scratch,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0),dir_fd=directory)
+            with os.fdopen(readonly,'rb') as stream:
+                after=os.fstat(stream.fileno());_private(after)
+                fields=('st_dev','st_ino','st_size','st_mtime_ns','st_ctime_ns')
+                if any(getattr(before,k)!=getattr(after,k) for k in fields):_fail('scratch_replaced')
+                os.unlink(scratch,dir_fd=directory);check();yield VerifiedOriginal(stream,verified)
+        finally:
+            try:os.unlink(scratch,dir_fd=directory)
+            except FileNotFoundError:pass
+            os.close(directory);self._release(scratch_id)
+
     @staticmethod
     def _stage_facts(staged):
         return {'staged_id':staged['id'],'reference':{'profile':PROFILE,'id':staged['id']},
@@ -844,7 +893,15 @@ class OriginalImport:
         self.stream.write(self.encryptor.update(chunk));self.size+=len(chunk)
         self.h512.update(chunk);self.h256.update(chunk)
 
-    def finish(self):
+    def finish(self,*,retained_stage=None):
+        if retained_stage is not None:
+            if (type(retained_stage) is not dict or set(retained_stage)!={'source_stage_id','source_stage_digest','source_content_digest'}
+                    or type(retained_stage['source_stage_id']) is not str or not _ID.fullmatch(retained_stage['source_stage_id'])
+                    or type(retained_stage['source_stage_digest']) is not str or not re.fullmatch('[a-f0-9]{128}',retained_stage['source_stage_digest'])
+                    or type(retained_stage['source_content_digest']) is not dict or set(retained_stage['source_content_digest'])!={'algorithm','value'}
+                    or retained_stage['source_content_digest']['algorithm']!='sha512'
+                    or type(retained_stage['source_content_digest']['value']) is not str or not re.fullmatch('[a-f0-9]{128}',retained_stage['source_content_digest']['value'])):_fail('retained_stage_binding_invalid',400)
+            retained_stage=_json(canonical_bytes(retained_stage))
         if self.closed or self.finished:_fail('import_closed')
         self.check();self.store.assert_current()
         if self.expected is not None and self.size!=self.expected:_fail('expected_size_mismatch')
@@ -854,6 +911,7 @@ class OriginalImport:
             'nonce':self.nonce.hex(),'tag':self.tag.hex(),'size_bytes':self.size,
             'content_digest':{'algorithm':'sha512','value':self.h512.hexdigest()},'sha256':self.h256.hexdigest(),
             'actor':self.actor,'idempotency_key':self.idempotency_key,'attempt_id':self.attempt_id}
+        if retained_stage is not None:staged['retained_stage']=retained_stage
         self.store._save_stage(self.repository_id,self.id,staged,'.stage')
         self.facts=self.store._stage_facts(staged);self.finished=True
         return self.facts

@@ -1,0 +1,82 @@
+"""Actual child exits at immutable publication seams; never mocked successful IO."""
+import unittest
+import test_axiom_runtime_package_updates as fixture
+
+
+class PackageUpdateCrashTests(fixture.PackageUpdateFixture,unittest.TestCase):
+    def crash_plan(self,seam):
+        self.child('b',"""
+from lib.axiom_runtime import package_updates as updates
+original=os.link;counter=[0]
+def link(source,destination,*args,**kwargs):
+    result=original(source,destination,*args,**kwargs)
+    if str(destination).endswith('.receipt'):
+        counter[0]+=1
+        if counter[0]==(1 if data['seam']=='intent' else 2):os._exit(23)
+    return result
+os.link=link
+updates.plan(config,actor=actor,source_root=data['a'],target_root=data['b'],trust_registry=data['trust'],operation_key='controlled-update-1')
+""",expected=23,seam=seam,a=str(self.a_root),b=str(self.b_root),trust=str(self.trust))
+
+    def test_process_exit_after_intent_reuses_exact_s0_and_original_receipt(self):
+        self.crash_plan('intent');self.plan_update();self.capture_update()
+        status=self.operation('status',update_id=self.update_id)
+        self.assertEqual(status['phase'],'captured')
+
+    def test_process_exit_after_blocked_receipt_before_db_gate_resumes_once(self):
+        self.crash_plan('transition:blocked');self.plan_update();self.capture_update()
+        answer=self.child('b',"""
+app=create_runtime(config)
+try:answer={'count':sum(e['kind']=='package_update_required' for e in app.jobs.events(data['old']))}
+finally:app.close()
+""",old=self.jobs['queued']['id'])
+        self.assertEqual(answer['count'],1)
+
+    def test_process_exit_after_signed_checkpoint_before_c_pointer_recovers_exact_file(self):
+        self.plan_update()
+        self.child('b',"""
+from lib.axiom_runtime import package_updates as updates
+original=os.link
+def link(source,destination,*args,**kwargs):
+    result=original(source,destination,*args,**kwargs)
+    if str(destination)==Path(data['fields']['destination']).name:os._exit(23)
+    return result
+os.link=link
+updates.operate(config,'capture',actor=actor,**data['fields'])
+""",expected=23,fields={'update_id':self.update_id,'destination':str(self.bundle),'encryption_key_base64':self.backup_key,
+    'key_id':'update-test','private_key_path':str(self.private),'trust_registry':str(self.trust)})
+        before=self.bundle.read_bytes();result=self.capture_update()
+        self.assertEqual(result['phase'],'captured');self.assertEqual(self.bundle.read_bytes(),before)
+
+    def test_process_exit_after_fresh_restore_before_r_transition_adopts_actual_s1(self):
+        self.plan_update();self.capture_update()
+        self.child('b',"""
+from lib.axiom_runtime import package_updates as updates
+from lib.axiom_runtime.snapshots import RESTORE_MARKER
+original=os.unlink
+def unlink(path,*args,**kwargs):
+    result=original(path,*args,**kwargs)
+    if str(path)==RESTORE_MARKER:os._exit(23)
+    return result
+os.unlink=unlink
+updates.operate(config,'verify_restore',actor=actor,**data['fields'])
+""",expected=23,fields={'update_id':self.update_id,'bundle_path':str(self.bundle),'verification_config':str(self.target_path),
+    'encryption_key_base64':self.backup_key,'trust_registry':str(self.trust)})
+        result=self.verify_update();self.assertEqual(result['phase'],'restore_verified');self.assertFalse(result['admitted'])
+
+    def test_process_exit_after_replacement_submit_before_link_adopts_one_job(self):
+        self.admit_update()
+        self.child('b',"""
+from lib.axiom_runtime import package_updates as updates
+from lib.axiom_runtime.contracts import digest
+expected=digest([updates.PROFILE,repo,data['update_id'],'replacement:'+data['old']+':link'])[:32]+'.receipt'
+original=os.link
+def link(source,destination,*args,**kwargs):
+    if str(destination)==expected:os._exit(23)
+    return original(source,destination,*args,**kwargs)
+os.link=link
+updates.operate(config,'reprepare',actor=actor,update_id=data['update_id'],old_job_id=data['old'],idempotency_key='fresh-b-input')
+""",expected=23,update_id=self.update_id,old=self.jobs['queued']['id'])
+        answer=self.operation('reprepare',update_id=self.update_id,old_job_id=self.jobs['queued']['id'],idempotency_key='fresh-b-input')
+        status=self.operation('status',update_id=self.update_id)
+        self.assertEqual(status['work'][0]['new_job_id'],answer['new_job_id'])

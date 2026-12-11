@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""Actual two-signed-package systemd qualification, disposable GitHub Ubuntu only.
+
+This program is destructive ONLY inside a newly allocated installation on an
+explicitly marked disposable runner. It never uses SSH or a personal VM. Package
+inputs are consumed, not built or relabelled. The private unprivileged scenario
+child uses original public A fixture methods, installed product code and a
+synthetic readonly provider wire; it is not producer or enterprise IdP evidence.
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import base64
+from copy import deepcopy
+import hashlib
+import http.server
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+A_REVISION = '59c51c8baad0baf3416e5e0a275ee7e415970cc2'
+DISPOSABLE_MARKER = Path('/run/axiom-package-update-disposable.json')
+
+
+def require(value, code):
+    if not value:
+        raise ValueError(code)
+
+
+def digest(path, algorithm='sha256'):
+    h = hashlib.new(algorithm)
+    with Path(path).open('rb') as source:
+        while chunk := source.read(1024 * 1024): h.update(chunk)
+    return h.hexdigest()
+
+
+def private_json(path, value):
+    path = Path(path)
+    with path.open('w') as stream: json.dump(value, stream, indent=2); stream.write('\n')
+    path.chmod(0o600)
+
+
+def validate_disposable_facts(facts):
+    """Pure preflight decision; only collect_disposable_facts supplies real facts."""
+    require(facts['system'] == 'Linux' and facts['euid'] == 0, 'disposable_root_linux_required')
+    require(facts['github_actions'] == 'true' and facts['repository'] == 'joku-dev/devsecops-governance-framework', 'disposable_github_runner_required')
+    require(facts['pid1'] == 'systemd' and facts['ubuntu'], 'disposable_ubuntu_systemd_required')
+    require(facts['machine_id'] and facts['machine_id'] == facts['requested_machine_id'], 'explicit_machine_identity_required')
+    require(facts['marker_regular'] and facts['marker_uid'] == 0 and facts['marker_mode'] == 0o600 and facts['marker_nlink'] == 1, 'private_disposable_marker_required')
+    require(facts['marker'] == {'purpose': 'axiom-package-update-disposable-v1', 'machine_id': facts['machine_id'], 'run_id': facts['run_id'], 'repository': facts['repository']}, 'disposable_marker_binding_required')
+    require(re.fullmatch(r'[0-9]+', facts['run_id'] or '') is not None, 'github_run_identity_required')
+    require(not facts['existing_installations'], 'existing_axiom_installation_refused')
+
+
+def collect_disposable_facts(machine_id):
+    # No subprocess or host mutation is reached before this explicit boundary.
+    info = DISPOSABLE_MARKER.lstat()
+    require(stat.S_ISREG(info.st_mode) and not DISPOSABLE_MARKER.is_symlink() and info.st_size <= 4096, 'private_disposable_marker_required')
+    marker = json.loads(DISPOSABLE_MARKER.read_text())
+    return {'system': platform.system(), 'euid': os.geteuid(), 'github_actions': os.environ.get('GITHUB_ACTIONS'),
+        'repository': os.environ.get('GITHUB_REPOSITORY'), 'run_id': os.environ.get('GITHUB_RUN_ID'),
+        'pid1': Path('/proc/1/exe').resolve().name, 'ubuntu': 'ID=ubuntu' in Path('/etc/os-release').read_text().splitlines(),
+        'machine_id': Path('/etc/machine-id').read_text().strip(), 'requested_machine_id': machine_id,
+        'marker_regular': stat.S_ISREG(info.st_mode), 'marker_uid': info.st_uid, 'marker_mode': stat.S_IMODE(info.st_mode),
+        'marker_nlink': info.st_nlink, 'marker': marker,
+        'existing_installations': sorted(str(p) for folder in ('/opt', '/etc', '/var/lib', '/etc/systemd/system') for p in Path(folder).glob('axiom*'))}
+
+
+def public_fixture_closure(installed, destination):
+    """A Git objects provide TEST fixtures only, never product imports/ROOTs."""
+    def git(*args):
+        return subprocess.check_output(['git', '-c', 'safe.directory=' + str(ROOT), '-C', str(ROOT), *args], timeout=30)
+    require(git('rev-parse', A_REVISION).decode().strip() == A_REVISION, 'original_A_source_objects_required')
+    paths = git('ls-tree', '-r', '--name-only', A_REVISION).decode().splitlines()
+    modules = {}
+    for path in paths:
+        if path.startswith(('tests/', 'services/control-center-api/tests/')) and path.endswith('.py'):
+            modules.setdefault(Path(path).stem, []).append(path)
+    pending = ['tests/axiom_runtime/test_axiom_runtime_native_domain_intake.py']; selected = {}; facts = []
+    while pending:
+        name = pending.pop()
+        if name in selected: continue
+        raw = git('show', A_REVISION + ':' + name); tree = ast.parse(raw)
+        selected[name] = (raw, tree)
+        for node in ast.walk(tree):
+            imports = [node.module] if isinstance(node, ast.ImportFrom) and node.level == 0 else [v.name for v in node.names] if isinstance(node, ast.Import) else []
+            for module in imports:
+                if module and module.startswith('test_'):
+                    require(len(modules.get(module, [])) == 1, 'ambiguous_A_fixture_import')
+                    pending.extend(modules[module])
+    destination.mkdir(mode=0o700)
+    def methods(tree):
+        return {(cls.name, fn.name): ast.dump(fn, include_attributes=False) for cls in tree.body if isinstance(cls, ast.ClassDef) for fn in cls.body if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    for name, (raw, tree) in sorted(selected.items()):
+        text = raw.decode(); lines = text.splitlines(keepends=True); changes = []
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(v, ast.Name) and v.id == 'ROOT' for v in node.targets):
+                changes.append((node.lineno - 1, node.end_lineno, 'ROOT = Path(' + repr(str(installed)) + ')\n'))
+            if name == 'tests/axiom_runtime/test_axiom_runtime_native_result_receipts.py' and isinstance(node, ast.ImportFrom) and node.module in ('scripts.lib.axiom_runtime.crypto', 'scripts.lib.axiom_runtime.evidence'):
+                require(node.level == 0 and all(v.asname is None for v in node.names), 'unexpected_A_receipt_import')
+                changes.append((node.lineno - 1, node.end_lineno, 'from ' + node.module.removeprefix('scripts.') + ' import ' + ', '.join(v.name for v in node.names) + '\n'))
+        for start, end, replacement in reversed(changes): lines[start:end] = [replacement]
+        rebound = ''.join(lines); require(methods(tree) == methods(ast.parse(rebound)), 'A_fixture_method_rewrite_refused')
+        target = destination / Path(name).name; require(not target.exists(), 'A_fixture_stem_collision'); target.write_text(rebound); target.chmod(0o600)
+        facts.append({'source_commit': A_REVISION, 'source': name, 'sha256': hashlib.sha256(raw).hexdigest(), 'rebound_sha256': digest(target), 'method_AST_unchanged': True, 'edits': len(changes)})
+    return facts
+
+
+def scenario(argv):
+    """Unprivileged test-data child. No installer/systemd/host administration."""
+    mode, installed, config_file, output = argv
+    installed = Path(installed).resolve(); config_file = Path(config_file); output = Path(output)
+    require(not (installed / '.git').exists(), 'installed_product_must_be_noGit')
+    from test_axiom_runtime_native_domain_intake import NativeDomainIntakeFixture
+    from lib.axiom_runtime.bootstrap import load_config, create_runtime
+    from lib.axiom_runtime.contracts import canonical_json, principal_key
+    from lib.axiom_runtime import native_result_intake as intake
+    from lib import native_manual_domain_result as domain_core, native_manual_result as core
+    def origins():
+        for name, module in list(sys.modules.items()):
+            if name == 'lib' or name.startswith(('lib.', 'axiom_control_center.')):
+                file = getattr(module, '__file__', None)
+                if file: require(Path(file).resolve().is_relative_to(installed), 'product_source_fallback_refused')
+    origins()
+    if mode == 'prepare_config':
+        fixture = NativeDomainIntakeFixture(methodName='runTest'); fixture.setUp()
+        try:
+            selected = deepcopy(fixture.config); target = json.loads(config_file.read_text())
+            selected.update(target); selected['integrations'][fixture.repo]['token_file'] = target['provider_token']
+            selected.pop('provider_token'); private_json(output, selected)
+        finally: fixture.doCleanups()
+        origins(); return
+    config = load_config(config_file)
+    app = create_runtime(config)
+    try:
+        repo = app.jobs.repositories()[0]['id']; actor = principal_key(config['oidc']['issuer'], 'operator')
+        if mode == 'partial':
+            upload = app.originals.begin(repo, maximum_bytes=4096, attempt_id='native-update-partial', actor=actor, idempotency_key='native-update-partial', check=app.assert_operating_lease)
+            upload.write(b'tagless-own-test-partial'); upload.stream.flush(); os.fsync(upload.stream.fileno()); os._exit(23)
+        if mode == 'seed':
+            fixture = NativeDomainIntakeFixture(methodName='runTest'); fixture.setUp()
+            try:
+                fixture.app.close(); fixture.use_application(app)
+                fixture.config = config; fixture.manual.config = config; fixture.general.config = config
+                from lib.axiom_runtime.providers import ProviderRegistry
+                app.providers = ProviderRegistry(config['integrations'], fixture.wire)
+                reports = []; records = []
+                for domain, profile in [('devsecops','released-l1'),('devsecops','repository-model'),('architecture','released-l1'),('architecture','repository-model')]:
+                    report = fixture.create_report(findings=True, domain=domain, profile=profile); reports.append(report)
+                    selected = core.PROFILE if (domain, profile) == ('devsecops','released-l1') else domain_core.PROFILE
+                    records.append(fixture.run_intake(report, profile=selected)['id'])
+                upload = app.originals.begin(repo, maximum_bytes=4096, attempt_id='native-update-ready', actor=actor, idempotency_key='native-update-ready', check=app.assert_operating_lease)
+                with upload: upload.write(b'authenticated retained update stage'); ready = upload.finish()
+                unknown = fixture.general.enqueue('apply_proposal', {'proposal_job_id': reports[0]['id']})
+                app.jobs.approve(unknown['id'], actor=fixture.reviewer, plan_digest=unknown['plan_digest'])
+                claimed, _ = app.jobs._claim('explicit-test-crash-before-handler', 0.05)
+                require(claimed['id'] == unknown['id'], 'unexpected_claim_in_seed'); time.sleep(0.1); app.jobs.recover()
+                require(app.jobs.get(unknown['id'])['state'] == 'outcome_unknown', 'genuine_unknown_transition_required')
+                approved = fixture.general.enqueue('apply_proposal', {'proposal_job_id': reports[1]['id']})
+                app.jobs.approve(approved['id'], actor=fixture.reviewer, plan_digest=approved['plan_digest'])
+                pending = fixture.enqueue_intake(reports[-1], idempotency_key='old-prepared-native')
+                require(not fixture.wire.writes, 'source_provider_write_refused')
+                private_json(output, {'reports':[v['id']for v in reports], 'records':records, 'unknown':unknown['id'], 'approved':approved['id'], 'pending_native':pending['id'], 'ready_stage':ready, 'provider_wire':'synthetic-readonly-test-transport', 'provider_writes':0})
+            finally: fixture.doCleanups()
+            # fixture cleanup may close the shared app; no further calls here.
+            origins(); return
+        jobs = app.jobs.list_jobs(repo)
+        require(len(jobs) < 100, 'scenario_inventory_bound')
+        history = {profile:intake.history(app,repo,profile=profile) for profile in (core.PROFILE,domain_core.PROFILE)}
+        immutable = {j['id']:{k:j[k]for k in ('id','kind','repository_id','actor','payload','result','created_at','attempt')} for j in jobs}
+        storage = {}
+        for name in ('evidence','originals'):
+            for f in (Path(config['state_root'])/name).rglob('*'):
+                if f.is_file() and not f.is_symlink(): storage[f.relative_to(config['state_root']).as_posix()] = digest(f)
+        private_json(output, {'immutable_jobs':immutable,'events':{j['id']:app.jobs.events(j['id'])for j in jobs},'history':history,'storage_files':storage,'job_states':{j['id']:j['state']for j in jobs}})
+        origins()
+    finally: app.close()
+
+
+def compare_retained(before, after, *, compare_history=True):
+    for identifier, value in before['immutable_jobs'].items(): require(after['immutable_jobs'].get(identifier) == value, 'old_job_immutable_fields_changed')
+    for identifier, events in before['events'].items(): require(after['events'][identifier][:len(events)] == events, 'old_event_prefix_changed')
+    for name, value in before['storage_files'].items(): require(after['storage_files'].get(name) == value, 'retained_storage_bytes_changed')
+    if compare_history:
+        for profile, page in before['history'].items(): require(after['history'][profile] == page, 'retained_history_projection_changed')
+
+
+def main(argv=None):
+    if argv is None: argv = sys.argv[1:]
+    if argv and argv[0] == '_scenario': return scenario(argv[1:])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--disposable-machine-id', required=True)
+    parser.add_argument('--ansible-playbook', required=True, type=Path)
+    parser.add_argument('--runtime-python', required=True, type=Path)
+    parser.add_argument('--source-archive', required=True, type=Path)
+    parser.add_argument('--source-archive-sha512', required=True)
+    parser.add_argument('--target-archive', required=True, type=Path)
+    parser.add_argument('--target-archive-sha512', required=True)
+    parser.add_argument('--target-revision', required=True)
+    parser.add_argument('--trust-registry', required=True, type=Path)
+    parser.add_argument('--opa', required=True, type=Path)
+    parser.add_argument('--output', required=True, type=Path)
+    args = parser.parse_args(argv); validate_disposable_facts(collect_disposable_facts(args.disposable_machine_id))
+    require(re.fullmatch('[a-f0-9]{40}',args.target_revision) and args.target_revision != A_REVISION, 'genuine_distinct_B_revision_required')
+    for path in (args.ansible_playbook,args.runtime_python,args.source_archive,args.target_archive,args.trust_registry,args.opa): require(path.is_absolute() and path.is_file(), 'explicit_regular_absolute_input_required')
+    for path in (args.source_archive,args.target_archive,args.trust_registry): require(not path.is_symlink(), 'linked_artifact_or_trust_refused')
+    # Venv interpreters can be symlinks: pin the actual executable, do not fake
+    # an unsigned alternate Python or rewrite a target subprocess argument.
+    # Preserve the selected venv entrypoint; resolving its symlink for execution
+    # would silently discard the venv. Hash/stat follow it only as metadata.
+    require(subprocess.check_output(['git','-c','safe.directory='+str(ROOT),'-C',str(ROOT),'rev-parse','HEAD'],timeout=30).decode().strip()==args.target_revision,'controller_must_match_exact_B_revision')
+    require(not subprocess.check_output(['git','-c','safe.directory='+str(ROOT),'-C',str(ROOT),'status','--porcelain','--untracked-files=no'],timeout=30),'controller_tracked_source_must_be_clean')
+    require(not args.output.exists(), 'fresh_output_required'); os.umask(0o077)
+    prefix='axiom-v21-update-'+uuid.uuid4().hex[:8]; work=Path(tempfile.mkdtemp(prefix=prefix+'-',dir='/var/tmp'));work.chmod(0o700)
+    base,state,cfgdir=Path('/opt')/prefix,Path('/var/lib')/prefix,Path('/etc')/prefix; database=prefix.replace('-','_');units=[prefix+'-'+v+'.service'for v in ('api','worker')]
+    require(all(not p.exists()for p in (base,state,cfgdir)), 'fresh_installation_namespace_required')
+    with socket.socket() as test: test.bind(('127.0.0.1',18769))
+    record={'profile':'actual-native-two-package-update-qualification-v1','machine_id':args.disposable_machine_id,'namespace':prefix,'work_root':str(work),'test_signer_only':True,'production_release':False,'checks':{},'status':'running'}
+    inputs=[args.runtime_python,args.ansible_playbook,args.opa,args.source_archive,args.target_archive,args.trust_registry]
+    input_before={str(path):{'sha256':digest(path),'mode':stat.S_IMODE(path.stat().st_mode),'size':path.stat().st_size}for path in inputs}
+    record['external_inputs_before']=input_before
+    scenario_script=work/'native-update-scenario.py';shutil.copyfile(Path(__file__).resolve(),scenario_script);scenario_script.chmod(0o600);record['operator_scenario_helper_sha256']=digest(scenario_script)
+    def save(): args.output.parent.mkdir(parents=True,exist_ok=True);private_json(args.output,record)
+    def run(command,name,*,success=True,env=None):
+        log=work/(name+'.log')
+        with log.open('wb')as stream: result=subprocess.run(list(map(str,command)),stdout=stream,stderr=subprocess.STDOUT,timeout=1800,env=env)
+        record['checks'][name]={'exit_code':result.returncode,'log':str(log),'sha256':digest(log)};save()
+        if success is True: require(result.returncode==0,name+'_failed')
+        if success is False: require(result.returncode!=0,name+'_unexpectedly_accepted')
+        return result,log
+    verifier=ROOT/'scripts/package_axiom_runtime.py';env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','ANSIBLE_NOCOLOR':'1','AXIOM_RUNTIME_TEST_OPA':str(args.opa)}
+    summaries={}
+    for name,archive,expected,revision in [('A',args.source_archive,args.source_archive_sha512,A_REVISION),('B',args.target_archive,args.target_archive_sha512,args.target_revision)]:
+        require(digest(archive,'sha512')==expected,'explicit_archive_digest_mismatch')
+        _,log=run([args.runtime_python,verifier,'verify','--archive',archive,'--trust-registry',args.trust_registry],'verify-'+name,env=env);summaries[name]=json.loads(log.read_text());require(summaries[name]['source']['revision']==revision,'package_revision_mismatch')
+        run([args.runtime_python,verifier,'extract','--archive',archive,'--trust-registry',args.trust_registry,'--destination',work/('admitted-'+name)],'extract-'+name,env=env)
+        # A revision label is never accepted as content proof. Join every
+        # non-web asset to the actual Git blob/mode of the named exact commit.
+        files={}
+        for row in subprocess.check_output(['git','-c','safe.directory='+str(ROOT),'-C',str(ROOT),'ls-tree','-rz','--full-tree',revision],timeout=30).split(b'\0'):
+            if row:
+                meta,path=row.split(b'\t');mode,kind,oid=meta.decode().split();files[path.decode()]=(int(mode,8),kind,oid)
+        manifest=json.loads((work/('admitted-'+name)/'.axiom-package-manifest.json').read_text());count=0
+        for item in manifest['files']:
+            if item['path'].startswith('web/'):continue
+            data=(work/('admitted-'+name)/item['path']).read_bytes();mode,kind,oid=files[item['path']]
+            require(kind=='blob'and(mode&0o777)==item['mode']and hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()==oid,'package_exact_Git_content_mismatch');count+=1
+        record['checks']['exact-Git-'+name]={'files':count,'revision':revision,'passed':True}
+    require(summaries['A']['release_id']!=summaries['B']['release_id'],'distinct_package_content_required');record['packages']=summaries;save()
+    fixtures=work/'fixture-sources-A';record['fixture_bindings']=public_fixture_closure(work/'admitted-A',fixtures)
+    # Keep runtime-visible operator inputs outside ProtectHome/PrivateTmp.
+    base.mkdir(mode=0o755);operator_dir=base/'operator';operator_dir.mkdir(mode=0o755)
+    tools=base/'tools';tools.mkdir(mode=0o755);runtime_opa=tools/'opa';shutil.copyfile(args.opa,runtime_opa);runtime_opa.chmod(0o555)
+    require(digest(runtime_opa)==digest(args.opa),'runtime_OPA_copy_changed');record['runtime_OPA']={'path':str(runtime_opa),'sha256':digest(runtime_opa)}
+    env['AXIOM_RUNTIME_TEST_OPA']=str(runtime_opa)
+    token=operator_dir/'provider.token';token.write_text('SYNTHETIC-CI-TOKEN');token.chmod(0o600)
+    overrides=work/'config-overrides.json';private_json(overrides,{'state_root':str(state),'database':{'driver':'postgresql','dsn':f'dbname={database} user={prefix} host=/var/run/postgresql'},'opa':str(runtime_opa),'provider_token':str(token)})
+    config=work/'runtime.json';childenv={**env,'PYTHONPATH':os.pathsep.join(map(str,(fixtures,work/'admitted-A/scripts',work/'admitted-A/services/control-center-api')))}
+    run([args.runtime_python,scenario_script,'_scenario','prepare_config',work/'admitted-A',overrides,config],'prepare-real-A-config',env=childenv)
+    inventory=work/'inventory.ini';inventory.write_text('[axiom]\nlocalhost ansible_connection=local ansible_python_interpreter=/usr/bin/python3\n')
+    variables={'axiom_v2_trust_registry':str(args.trust_registry),'axiom_v2_controller_python':str(args.runtime_python),'axiom_v2_runtime_config':str(config),'axiom_v2_base':str(base),'axiom_v2_state':str(state),'axiom_v2_user':prefix,'axiom_v2_unit_prefix':prefix,'axiom_v2_config_dir':str(cfgdir),'axiom_v2_database_name':database,'axiom_v2_port':18769}
+    def play(label,package='B',extra=None,success=True):
+        a=args.source_archive if package=='A'else args.target_archive;h=args.source_archive_sha512 if package=='A'else args.target_archive_sha512
+        varfile=work/(label+'.json');private_json(varfile,{**variables,'axiom_v2_archive':str(a),'axiom_v2_archive_sha512':h,**(extra or {})})
+        return run([args.ansible_playbook,'-i',inventory,ROOT/'infra/ansible/runtime.yml','-e','@'+str(varfile)],label,success=success,env=env)
+    def service(action,label):return run(['systemctl',action,*units],label,env=env)
+    def readonly_acl(path,directory=False):run(['setfacl','-m','u:'+prefix+(':r-x'if directory else ':r--'),path],'acl-'+uuid.uuid4().hex[:6],env=env)
+    def child(mode,installed,label,*,success=True):
+        out=work/(label+'.json');out.touch(mode=0o600);shutil.chown(out,user=prefix)
+        f=work/('fixture-'+label);record['fixture_bindings_'+label]=public_fixture_closure(installed,f);readonly_acl(f,True)
+        for path in f.iterdir():readonly_acl(path)
+        ce={**env,'PYTHONPATH':os.pathsep.join(map(str,(f,installed/'scripts',installed/'services/control-center-api')))}
+        command=['runuser','-u',prefix,'--','env',*[k+'='+v for k,v in ce.items()if k in ('PYTHONDONTWRITEBYTECODE','PYTHONPATH','AXIOM_RUNTIME_TEST_OPA')],base/'environments'/summaries['A' if installed.name==summaries['A']['release_id']else 'B']['release_id']/'bin/python',scenario_script,'_scenario',mode,installed,config,out]
+        _,log=run(command,label,success=False if mode=='partial'else success,env=env)
+        if mode=='partial':require(record['checks'][label]['exit_code']==23,'actual_partial_child_exit23_required');return None
+        if success is False:return log
+        return json.loads(out.read_text())
+    def update(action,fields,label,success=True):
+        req=work/(label+'-request.json');private_json(req,fields);readonly_acl(req)
+        _,log=run(['runuser','-u',prefix,'--','env','PYTHONDONTWRITEBYTECODE=1',base/'environments'/summaries['B']['release_id']/'bin/python',base/'releases'/summaries['B']['release_id']/'scripts/axiom_runtime.py','package-update-'+action,'--config',config,'--subject','operator','--request-file',req],label,success=success,env=env)
+        return json.loads(log.read_text())if success else None
+    try:
+        play('install-A',package='A');service('stop','stop-A-before-real-seed')
+        readonly_acl(work,True);readonly_acl(config);readonly_acl(token);readonly_acl(scenario_script)
+        # A scenario only, with genuine installed A and external original A fixtures.
+        seeded=child('seed',base/'releases'/summaries['A']['release_id'],'seed-A');child('partial',base/'releases'/summaries['A']['release_id'],'partial-A-crash')
+        before=child('inspect',base/'releases'/summaries['A']['release_id'],'A-retained-before-update');record['seed_summary']=seeded
+        play('stage-only-B',extra={'axiom_v2_stage_only':True});require((base/'current').resolve()==base/'releases'/summaries['A']['release_id'],'stage_switched_A')
+        # Actual signer for the UPDATE CHECKPOINT only; A/B packages stay unchanged.
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+        key=MLDSA65PrivateKey.generate();private=work/'checkpoint.private.pem';public=operator_dir/'checkpoint.public.pem'
+        private.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()));private.chmod(0o600)
+        public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo));public.chmod(0o444)
+        trust=json.loads(args.trust_registry.read_text())
+        for i,item in enumerate(trust['keys']):
+            original=Path(item['public_key_path']);copy=operator_dir/('original-PUBLIC-'+str(i)+'.pem');copy.write_bytes(original.read_bytes());copy.chmod(0o444);require(digest(copy,'sha512')==item['public_key_sha512'],'original_PUBLIC_trust_bytes_changed');item['public_key_path']=str(copy)
+        trust['keys'].append({'key_id':'update-checkpoint-TEST','public_key_path':str(public),'public_key_sha512':digest(public,'sha512'),'not_before':'2020-01-01T00:00:00Z','not_after':'2100-01-01T00:00:00Z'})
+        trustfile=operator_dir/'update-public-trust.json';private_json(trustfile,trust);trustfile.chmod(0o444)
+        readonly_acl(private)
+        plan=update('plan',{'source_root':str(base/'releases'/summaries['A']['release_id']),'target_root':str(base/'releases'/summaries['B']['release_id']),'trust_registry':str(trustfile),'operation_key':'actual-native-two-package-update'},'plan');identifier=plan['update_id'];record['update_id']=identifier
+        # Source A must genuinely refuse the new gate, never be patched to accept it.
+        refusal=child('inspect',base/'releases'/summaries['A']['release_id'],'A-unknown-gate-refusal',success=False)
+        require('recovery_anchor_integrity_failed'in refusal.read_text(),'wrong_A_refusal_reason')
+        backup=work/'update-checkpoint.axs';backup.touch(mode=0o600);backup.unlink();readonly_acl(work,True)
+        # The runtime user needs a fresh writable PRIVATE backup output directory.
+        outputs=work/'runtime-outputs';outputs.mkdir(mode=0o700);shutil.chown(outputs,user=prefix);backup=outputs/'checkpoint.axs'
+        encryption=base64.b64encode(os.urandom(32)).decode();captured=update('capture',{'update_id':identifier,'destination':str(backup),'encryption_key_base64':encryption,'key_id':'update-checkpoint-TEST','private_key_path':str(private),'trust_registry':str(trustfile)},'capture')
+        restore_state=outputs/'restored-state';restored_db=database+'_restore';run(['runuser','-u','postgres','--','createdb','--owner',prefix,restored_db],'fresh-restore-database',env=env)
+        restored=json.loads(config.read_text());restored['state_root']=str(restore_state);restored['database']['dsn']=f'dbname={restored_db} user={prefix} host=/var/run/postgresql'
+        restored_config=work/'restore-verification.json';private_json(restored_config,restored);readonly_acl(restored_config)
+        proof=update('verify-restore',{'update_id':identifier,'bundle_path':str(backup),'verification_config':str(restored_config),'encryption_key_base64':encryption,'trust_registry':str(trustfile)},'actual-fresh-PG-restore');require(proof['phase']=='restore_verified','fresh_restore_not_verified')
+        selection={'axiom_v2_package_update_id':identifier,'axiom_v2_package_update_source_release_id':summaries['A']['release_id'],'axiom_v2_package_update_subject':'operator'}
+        # Force actual candidate liveness failure after genuine activation marker.
+        class Unready(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):self.send_response(503);self.end_headers();self.wfile.write(b'not the candidate API')
+            def log_message(self,*_):pass
+        with http.server.ThreadingHTTPServer(('127.0.0.1',18769),Unready)as occupied:
+            thread=threading.Thread(target=occupied.serve_forever,daemon=True);thread.start()
+            try:play('switch-health-failure-preserves-B-gate',extra=selection,success=False)
+            finally:occupied.shutdown();thread.join(timeout=5)
+        require((base/'current').resolve()==base/'releases'/summaries['B']['release_id'],'unsupported_A_rollback_occurred')
+        for unit in units:
+            state_value=subprocess.check_output(['systemctl','show',unit,'-p','ActiveState','--value'],text=True).strip();require(state_value in ('inactive','failed'),'failed_candidate_still_active')
+        play('retry-actual-B-activation',extra=selection)
+        after=child('inspect',base/'releases'/summaries['B']['release_id'],'B-retained-before-admit');compare_retained(before,after)
+        require(after['job_states'][seeded['unknown']]=='outcome_unknown','unknown_replayed')
+        admitted=update('admit',{'update_id':identifier},'explicit-current-B-admit');require(admitted['phase']=='admitted','B_not_admitted')
+        update('reprepare',{'update_id':identifier,'old_job_id':seeded['pending_native'],'idempotency_key':'fresh-B-native-replacement'},'fresh-B-native-reprepare')
+        # Managed B worker must perform the newly prepared request, not old A work.
+        for _ in range(90):
+            current=child('inspect',base/'releases'/summaries['B']['release_id'],'B-poll-'+str(_));new=set(current['immutable_jobs'])-set(before['immutable_jobs'])
+            if new and all(current['job_states'][j]=='succeeded'for j in new):break
+            time.sleep(1)
+        require(new and all(current['job_states'][j]=='succeeded'for j in new),'fresh_B_work_not_completed');compare_retained(before,current,compare_history=False)
+        require(current['job_states'][seeded['unknown']]=='outcome_unknown','unknown_replayed_after_admit')
+        # A schema match is not compatibility. A genuinely requested downgrade
+        # must fail and leave B selected/state intact; it never restores history.
+        play('explicit-incompatible-A-rollback-refused',package='A',extra={**selection,'axiom_v2_package_update_source_release_id':summaries['B']['release_id']},success=False)
+        require((base/'current').resolve()==base/'releases'/summaries['B']['release_id'],'old_A_selected_after_incompatible_rollback')
+        retained=child('inspect',base/'releases'/summaries['B']['release_id'],'B-after-rollback-refusal');compare_retained(current,retained)
+        play('recover-trusted-B-after-rollback-refusal',extra=selection)
+        record.update(status='passed',actual_A_and_B_signed=True,actual_update_checkpoint_and_fresh_PostgreSQL_restore=True,actual_service_activation_and_retry=True,unknown_preserved=True,new_B_jobs=sorted(new),configured_provider_publication=False,producer_provenance=False,human_acceptance=False,whole_Goal_complete=False)
+    except Exception as error:
+        record.update(status='failed',failure_type=type(error).__name__,failure=str(error));raise
+    finally:
+        # Own unique units only. Never remove state or rewind database/history.
+        run(['systemctl','disable',*units],'disable-owned-test-units',success=None,env=env)
+        run(['systemctl','stop',*units],'stop-owned-test-units',success=None,env=env)
+        record['external_inputs_after']={str(path):{'sha256':digest(path),'mode':stat.S_IMODE(path.stat().st_mode),'size':path.stat().st_size}for path in inputs}
+        require(record['external_inputs_after']==input_before,'external_qualified_inputs_changed')
+        require(digest(runtime_opa)==record['runtime_OPA']['sha256'],'runtime_OPA_changed');save()
+    print(json.dumps({'status':record['status'],'output':str(args.output),'work_root':str(work)}))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -257,6 +257,68 @@ class RuntimeJobs:
         job.pop("_snapshot_approval", None)
         return job
 
+    def _append_package_update_marker(self, session, job_id, *, update_id, intent_digest, actor):
+        """Fixed metadata-only D1 append under the real exclusive operator lease.
+
+        The update kernel fully authenticates historical bodies and reconciles
+        its exact outside-fence inventory before this bounded metadata operation.
+        No caller-supplied state/result commitment or arbitrary event is accepted.
+        """
+        import re
+        from .snapshots import RuntimeLease
+        lease = getattr(self.store, '_recovery_operator_lease', None)
+        if not isinstance(lease, RuntimeLease) or lease.exclusive is not True:
+            raise RuntimeFault('package_update_exclusive_operator_lease_required', 403)
+        lease.assert_current()
+        if (type(job_id) is not str or re.fullmatch(r'job_[a-f0-9]{32}', job_id) is None
+                or type(update_id) is not str or re.fullmatch(r'[a-f0-9]{32}', update_id) is None
+                or type(intent_digest) is not str or re.fullmatch(r'[a-f0-9]{128}', intent_digest) is None):
+            raise RuntimeFault('package_update_marker_invalid', 400)
+        actor = label(actor, code='actor_invalid')
+        # Lock only the concrete own job, then take a fresh statement snapshot.
+        # PostgreSQL must not combine its aggregate events projection with the
+        # waiting FOR UPDATE statement (READ COMMITTED can return a newer row).
+        locked = session.execute('SELECT id FROM axiom_runtime_jobs WHERE id=?' + session.lock_row,
+                                 (job_id,)).fetchone()
+        if locked is None:
+            raise RuntimeFault('job_not_found', 404)
+        if session.dialect == 'postgresql':
+            columns = self._snapshot_columns(headers_only=True)
+        else:
+            columns = ','.join('j.' + key for key in (
+                'id', 'kind', 'repository_id', 'actor', 'idempotency_key', 'request_digest', 'plan_digest',
+                'header', 'state_document', 'state', 'created_at', 'updated_at', 'attempt', 'error',
+                'worker_id', 'lease_until', 'claim_token', 'cancellation_requested'))
+        row = session.execute('SELECT ' + columns + ' FROM axiom_runtime_jobs j WHERE j.id=?',
+                              (job_id,)).fetchone()
+        self._validate_identity_header(row)
+        self._validate_metadata_state(session, row)
+        events = self._event_headers(session, row)
+        data = {'update_id': update_id, 'intent_digest': intent_digest}
+        matching = [event for event in events if event['kind'] == 'package_update_required'
+                    and event['data'].get('update_id') == update_id]
+        if matching:
+            if len(matching) != 1 or matching[0] != events[-1] or matching[0]['data'] != data:
+                raise RuntimeFault('package_update_marker_conflict', 409)
+            lease.assert_current()
+            return
+        protected = self.store.decode_document(row['state_document'], table='jobs',
+                                               column='state_document', record_id=job_id)
+        sequence, at = len(events) + 1, self.clock()
+        event_document = self.store.encode_document({'version': 2, 'job_id': job_id,
+            'sequence': sequence, 'timestamp': at, 'kind': 'package_update_required',
+            'actor': actor, 'data': data}, table='events', column='data', record_id=job_id + ':' + str(sequence))
+        session.execute('INSERT INTO axiom_runtime_events(job_id,sequence,timestamp,kind,actor,data) VALUES (?,?,?,?,?,?)',
+                        (job_id, sequence, at, 'package_update_required', actor, event_document))
+        # The protected result digest was authenticated above; copying it keeps
+        # body authentication outside the fence and preserves the exact state.
+        document = self.store.encode_document({**protected, 'event_count': sequence,
+            'last_event_sequence': sequence, 'last_event_digest': hashlib.sha512(event_document.encode()).hexdigest()},
+            table='jobs', column='state_document', record_id=job_id)
+        session.execute('UPDATE axiom_runtime_jobs SET state_document=? WHERE id=?', (document, job_id))
+        session._recovery_closure_checked = False
+        lease.assert_current()
+
     def _event(self, session, job_id, kind, actor, data=None):
         # Every writer already holds the job row lock (or created the row).
         row = session.execute("SELECT COALESCE(MAX(sequence),0)+1 AS next_sequence FROM axiom_runtime_events WHERE job_id=?",
@@ -374,6 +436,8 @@ class RuntimeJobs:
             row = self._row(session, job_id, locked=True)
             recovery.assert_all_admitted(self, session)
             recovery_status = recovery.job_recovery(self, session, row, executing=True)
+            if recovery_status is not None and recovery_status['reason'].startswith('package_update_'):
+                raise RuntimeFault(recovery_status['reason'], 409)
             if row["kind"] not in MUTATING_KINDS or row["state"] not in ("awaiting_approval", "queued"):
                 raise RuntimeFault("approval_not_applicable", 409)
             if row["actor"] == actor:
@@ -459,6 +523,10 @@ class RuntimeJobs:
                 self._validate_header(row)
                 self._validate_state(session, row)
                 self._approval(session, row)
+                checkpoint = session._recovery_anchors.get(row['repository_id'])
+                if checkpoint is not None and checkpoint.get('profile') == 'axiom-runtime-package-update-v1':
+                    if not recovery.assert_execution(self, session, row, held_ok=True):
+                        continue
                 # Even apparently read-only handlers may still own processes.
                 # Without proof that they ended, a requested cancellation is not
                 # promoted to confirmed cancellation.

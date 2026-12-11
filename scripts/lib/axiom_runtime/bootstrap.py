@@ -120,6 +120,10 @@ def create_runtime(config):
         def current_config():
             return load_config(config['_config_path']) if config.get('_config_path') else config
 
+        def operator_config():
+            from .recovery import _current
+            return _current(config)
+
         def registry():
             from .providers import ProviderRegistry
             return ProviderRegistry(current_config().get('integrations', {}))
@@ -145,7 +149,7 @@ def create_runtime(config):
                 if not approval or approval['revoked'] or not permits(approval['actor'], 'reviewer'):
                     raise MutationNotStarted('reviewer_authority_revoked', 403)
 
-        return RuntimeApplication(jobs, evidence, opa=config.get('opa'), providers=registry, ci=ci_registry, authorize=authorize, runtime_lease=lease, originals=originals, ci_streaming=config.get('ci_streaming'), measured_small_byte_budget=config.get('measured_small_byte_budget', 64 * 1024**2))
+        return RuntimeApplication(jobs, evidence, opa=config.get('opa'), providers=registry, ci=ci_registry, authorize=authorize, runtime_lease=lease, originals=originals, ci_streaming=config.get('ci_streaming'), measured_small_byte_budget=config.get('measured_small_byte_budget', 64 * 1024**2), configuration=operator_config)
     except BaseException:
         try:
             if originals is not None:

@@ -1,3 +1,4 @@
+import { PackageUpdateView } from './PackageUpdateView.tsx';
 import { NativeManualResultView } from './NativeManualResultView.tsx';
 import { nativeManualProfile } from './native-manual-result-types.ts';
 import { nativeManualDomainProfile } from './native-manual-domain-result-types.ts';
@@ -248,6 +249,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
     {error && <InlineNotification kind="warning" title="Vorgang nicht bestätigt" subtitle={error} hideCloseButton />}
     {!loading && !session && <div className="runtime-actions"><a className="runtime-login" href="/api/runtime/v1/auth/login">Mit Unternehmensidentität anmelden</a><Button kind="tertiary" onClick={() => setRefresh(value => value + 1)}>Erneut prüfen</Button></div>}
     {session && <>
+      {repositories.length > 0 && repositories.every(repo => session.repository_roles[repositoryIdentity(repo)]?.includes('operator')) && <PackageUpdateView session={session} scope={scope} />}
       <label className="runtime-field">Repository<select value={selected} disabled={busy} onChange={event => setSelected(event.target.value)}><option value="">Repository auswählen</option>{repositories.map(repo => <option key={repositoryIdentity(repo)} value={repositoryIdentity(repo)}>{repo.display_name || repo.path || repositoryIdentity(repo)} · {repo.provider}</option>)}</select></label>
       {!repositories.length && <p role="status">Für diese Identität sind keine Repositories freigegeben.</p>}
       {selected && <>

@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "dc88af2fb4e269156ed285e5ea53154780c071700674e487c1b6200ac7c6bf26",
+  "coverage_canonical_sha256": "c12cf61a58d229da6062bb5e307b04b67ccd7431780bb1d4fd054d9cc8960c93",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -2212,6 +2212,601 @@
       "kind": "test_definition",
       "path": "services/control-center-api/tests/test_native_manual_result_api.py",
       "symbol": "NativeDomainResultAPITests.test_missing_owned_domain_core_fails_http_without_empty_or_legacy_fallback"
+    },
+    {
+      "evidence_id": "TEST-03b5e64bfcce402f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_package_update_work.py",
+      "symbol": "PackageUpdateWorkTests.test_all_nineteen_kinds_project_only_public_fields_without_mutation"
+    },
+    {
+      "evidence_id": "TEST-72eac9b8036c3e6c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_package_update_work.py",
+      "symbol": "PackageUpdateWorkTests.test_actual_eight_states_preserve_terminal_and_unknown_effects"
+    },
+    {
+      "evidence_id": "TEST-7226c5ffdf0f3932",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_package_update_work.py",
+      "symbol": "PackageUpdateWorkTests.test_native_and_legacy_proposals_keep_exact_separate_request_shapes"
+    },
+    {
+      "evidence_id": "TEST-5f725784fca6a1ad",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_package_update_work.py",
+      "symbol": "PackageUpdateWorkTests.test_dependency_maps_are_typed_and_full_role_sets_remain_private"
+    },
+    {
+      "evidence_id": "TEST-c5aa2909e6de3554",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_package_update_work.py",
+      "symbol": "PackageUpdateWorkTests.test_preflight_refuses_aggregate_and_escaped_payloads_before_serialization"
+    },
+    {
+      "evidence_id": "TEST-5c3733ba13050cce",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_package_update_work.py",
+      "symbol": "PackageUpdateWorkTests.test_intent_is_acyclic_and_strictly_distinct_from_transition"
+    },
+    {
+      "evidence_id": "TEST-d7253d260834f538",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_package_update_work.py",
+      "symbol": "PackageUpdateWorkTests.test_checkpoint_and_fresh_restore_commitments_are_phase_specific"
+    },
+    {
+      "evidence_id": "TEST-ac2cea910782c6b3",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "PackageUpdateRequestsTests.test_old_queued_then_cancelled_input_reaches_real_fresh_handler_without_authority_copy"
+    },
+    {
+      "evidence_id": "TEST-06ed8d14745039a7",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "PackageUpdateRequestsTests.test_real_source_parent_bindings_are_regenerated_not_forwarded"
+    },
+    {
+      "evidence_id": "TEST-02c3d28c3e751db1",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "PackageUpdateRequestsTests.test_only_verified_capability_and_current_actor_can_prepare"
+    },
+    {
+      "evidence_id": "TEST-172af482e03b0743",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "PackageUpdateRequestsTests.test_terminal_history_remains_history_and_unknown_or_running_never_replay"
+    },
+    {
+      "evidence_id": "TEST-9e9c06a115dae472",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "PackageUpdateRequestsTests.test_new_key_target_and_source_are_rechecked_before_submission"
+    },
+    {
+      "evidence_id": "TEST-a87511c0d0a23fc4",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "PackageUpdateRequestsTests.test_real_stage_reprepare_reconciles_lost_response_and_retains_original_parent"
+    },
+    {
+      "evidence_id": "TEST-ae0156fb94cf0964",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "PackageUpdateRequestsTests.test_stage_dependency_rebinding_cannot_claim_same_bytes_from_another_parent"
+    },
+    {
+      "evidence_id": "TEST-1b24fc07f7d07001",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "PackageUpdateRequestsTests.test_explicit_parent_remapping_is_repo_scoped_and_only_succeeded"
+    },
+    {
+      "evidence_id": "TEST-f96d98961c90d7e8",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_retained_stage_reprepare.py",
+      "symbol": "RetainedStageReprepareTests.test_real_authenticated_restage_preserves_old_bytes_and_publishes_new_original"
+    },
+    {
+      "evidence_id": "TEST-3e77bee59b737d1c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_retained_stage_reprepare.py",
+      "symbol": "RetainedStageReprepareTests.test_same_content_different_parent_does_not_reconcile_same_new_key"
+    },
+    {
+      "evidence_id": "TEST-29d4e805c8b6d71d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_retained_stage_reprepare.py",
+      "symbol": "RetainedStageReprepareTests.test_lost_response_reuses_exact_stage_and_authenticates_both_bodies"
+    },
+    {
+      "evidence_id": "TEST-3e66cb26f75c07b1",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_retained_stage_reprepare.py",
+      "symbol": "RetainedStageReprepareTests.test_foreign_actor_and_old_key_are_refused_before_any_body"
+    },
+    {
+      "evidence_id": "TEST-51572b56d4183604",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_retained_stage_reprepare.py",
+      "symbol": "RetainedStageReprepareTests.test_cipher_tamper_never_yields_provisional_plaintext_or_new_stage"
+    },
+    {
+      "evidence_id": "TEST-73bf8dd7c91c1167",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_retained_stage_reprepare.py",
+      "symbol": "RetainedStageReprepareTests.test_parent_binding_and_stable_source_inode_tamper_are_refused"
+    },
+    {
+      "evidence_id": "TEST-b315a84fd4d7dfb7",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_retained_stage_reprepare.py",
+      "symbol": "RetainedStageReprepareTests.test_partial_tagless_input_remains_opaque_and_legacy_finished_shape_unchanged"
+    },
+    {
+      "evidence_id": "TEST-071793d3995bee6c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_retained_stage_reprepare.py",
+      "symbol": "RetainedStageReprepareTests.test_cancel_or_revoked_authority_prevents_return_and_keeps_old_stage"
+    },
+    {
+      "evidence_id": "TEST-558dc48a2921feec",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_retained_stage_reprepare.py",
+      "symbol": "RetainedStageReprepareTests.test_quota_charges_old_scratch_and_new_and_retry_has_one_scratch_at_a_time"
+    },
+    {
+      "evidence_id": "TEST-7b76bd474d517899",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_actual_signed_pair_fresh_restore_admit_reprepare_and_real_handler"
+    },
+    {
+      "evidence_id": "TEST-a022b2ae6842f090",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_actual_old_installed_writer_rejects_unfamiliar_gate_before_claim"
+    },
+    {
+      "evidence_id": "TEST-7674e1c470d0097b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_current_grant_revocation_blocks_admission_and_no_old_work_runs"
+    },
+    {
+      "evidence_id": "TEST-1b4e946cdc1b7ef5",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_old_jobs_held_new_fresh_jobs_execute_without_new_human_gate"
+    },
+    {
+      "evidence_id": "TEST-9c78b2d25be58147",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_abort_retains_blocked_unknown_profile_and_never_promises_a_rollback"
+    },
+    {
+      "evidence_id": "TEST-201f20c6179bdf28",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_status_uses_existing_application_lease_and_public_projection_only"
+    },
+    {
+      "evidence_id": "TEST-5905483a7603b38c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_restore.py",
+      "symbol": "PackageUpdateRestoreTests.test_signed_pending_complete_and_opaque_partial_originals_restore_exactly"
+    },
+    {
+      "evidence_id": "TEST-30624e933cb194a4",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_restore.py",
+      "symbol": "PackageUpdateRestoreTests.test_corrupt_signed_checkpoint_never_creates_verification_target"
+    },
+    {
+      "evidence_id": "TEST-63594618ceed9e20",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_restore.py",
+      "symbol": "PackageUpdateRestoreTests.test_ordinary_queue_v1_cannot_relabel_or_replace_update_gate"
+    },
+    {
+      "evidence_id": "TEST-b0fc549a57ffb3de",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_restore.py",
+      "symbol": "PackageUpdateRestoreTests.test_unrelated_authenticated_evidence_addition_is_not_an_allowed_d2_suffix"
+    },
+    {
+      "evidence_id": "TEST-e118e38edf8f13fe",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_restore.py",
+      "symbol": "PackageUpdateRestoreTests.test_missing_update_anchor_with_terminal_marked_old_job_blocks_new_submission"
+    },
+    {
+      "evidence_id": "TEST-5edb74752959b547",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_restore.py",
+      "symbol": "PackageUpdateRestoreTests.test_fresh_restore_retains_exact_ciphertext_files_and_original_event_prefixes"
+    },
+    {
+      "evidence_id": "TEST-cceb132f9e06efb4",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_crashes.py",
+      "symbol": "PackageUpdateCrashTests.test_process_exit_after_intent_reuses_exact_s0_and_original_receipt"
+    },
+    {
+      "evidence_id": "TEST-8a3a57b165c13576",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_crashes.py",
+      "symbol": "PackageUpdateCrashTests.test_process_exit_after_blocked_receipt_before_db_gate_resumes_once"
+    },
+    {
+      "evidence_id": "TEST-4a207bff01aac407",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_crashes.py",
+      "symbol": "PackageUpdateCrashTests.test_process_exit_after_signed_checkpoint_before_c_pointer_recovers_exact_file"
+    },
+    {
+      "evidence_id": "TEST-930a406c865e0775",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_crashes.py",
+      "symbol": "PackageUpdateCrashTests.test_process_exit_after_fresh_restore_before_r_transition_adopts_actual_s1"
+    },
+    {
+      "evidence_id": "TEST-0b479f9f2523bf54",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_crashes.py",
+      "symbol": "PackageUpdateCrashTests.test_process_exit_after_replacement_submit_before_link_adopts_one_job"
+    },
+    {
+      "evidence_id": "TEST-fb596b1897429116",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_postgresql.py",
+      "symbol": "PackageUpdatePostgreSQLTests.test_real_postgres_signed_update_restore_admission_replacement_and_actual_execution"
+    },
+    {
+      "evidence_id": "TEST-89b852aacf0fb55f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "PackageUpdateDeployment.test_exact_kernel_pair_and_real_restore_commitments_are_required"
+    },
+    {
+      "evidence_id": "TEST-3747e82f19bdb904",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "PackageUpdateDeployment.test_backup_declarations_or_liveness_cannot_replace_update_evidence"
+    },
+    {
+      "evidence_id": "TEST-427bd1d1437a39b8",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "PackageUpdateDeployment.test_actual_activation_is_after_switch_and_before_any_service_start"
+    },
+    {
+      "evidence_id": "TEST-6eed636e2ade2acc",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "PackageUpdateDeployment.test_rescue_keeps_state_and_services_stopped_without_schema_only_rollback"
+    },
+    {
+      "evidence_id": "TEST-e2419e1ecb9f22cd",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "PackageUpdateDeployment.test_transient_operator_credentials_are_not_runtime_writable_or_retained_state"
+    },
+    {
+      "evidence_id": "TEST-e4f973270bdc66f5",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "PackageUpdateDeployment.test_disposable_marker_and_empty_host_are_both_mandatory"
+    },
+    {
+      "evidence_id": "TEST-4f515454fd77777a",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "PackageUpdateDeployment.test_host_refusal_precedes_any_child_or_installer_process"
+    },
+    {
+      "evidence_id": "TEST-d36b11ae64985ace",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "PackageUpdateDeployment.test_retained_job_event_prefix_and_storage_loss_cannot_hide_behind_new_work"
+    },
+    {
+      "evidence_id": "TEST-1084d42e8315d072",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdateApiTests.test_whole_installation_authorization_precedes_any_status_or_mutation"
+    },
+    {
+      "evidence_id": "TEST-b041cbd3a1dce881",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdateApiTests.test_status_uses_current_actor_and_disables_cache"
+    },
+    {
+      "evidence_id": "TEST-ca7f27aae0dfacad",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdateApiTests.test_reprepare_passes_only_ids_and_new_request_key"
+    },
+    {
+      "evidence_id": "TEST-253acc2fa61c98fb",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdateApiTests.test_private_paths_actor_and_server_bindings_cannot_enter_api"
+    },
+    {
+      "evidence_id": "TEST-f2cd5e60ff072648",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdateApiTests.test_invalid_key_and_selection_bounds_never_reach_service"
+    },
+    {
+      "evidence_id": "TEST-3600d206c46dfd36",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdateApiTests.test_revocation_during_service_check_is_not_converted_to_503_or_success"
+    },
+    {
+      "evidence_id": "TEST-1493e368f093c80f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdateApiTests.test_private_failure_text_never_enters_transport"
+    },
+    {
+      "evidence_id": "TEST-419de285618adc4b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdateApiTests.test_real_browser_cookie_requires_csrf_before_update_admission"
+    },
+    {
+      "evidence_id": "TEST-8d864caf7a1bf677",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdatePrivateRequestTests.test_world_readable_secret_request_is_refused"
+    },
+    {
+      "evidence_id": "TEST-6f2fb02f5d72610d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdatePrivateRequestTests.test_symlink_and_fifo_are_refused_without_following_or_blocking"
+    },
+    {
+      "evidence_id": "TEST-fa232ea32a822671",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdatePrivateRequestTests.test_oversized_private_request_is_refused_before_json_decode"
+    },
+    {
+      "evidence_id": "TEST-39bd936670b76174",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdatePrivateRequestTests.test_duplicate_keys_and_actor_spoof_are_refused_without_private_traceback"
+    },
+    {
+      "evidence_id": "TEST-cceabf813ba9b80c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_public_profile_metadata_is_ordinary_not_managed_slot_authority"
+    },
+    {
+      "evidence_id": "TEST-29e63bbbe2cb6fa1",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_critical_identity_change_rejected_before_registration_and_db_writes"
+    },
+    {
+      "evidence_id": "TEST-ec22e5f74b450dff",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_admitted_same_native_identity_rename_uses_current_b_preparation"
+    },
+    {
+      "evidence_id": "TEST-bba7e5b7b2d31aea",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_initial_d1_fence_has_no_foreign_large_payload_or_result_reads"
+    },
+    {
+      "evidence_id": "TEST-eb828aeee45ca571",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_initial_late_file_change_refuses_before_d1_anchor_publication"
+    },
+    {
+      "evidence_id": "TEST-9c8b4355536defa0",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_fresh_cold_start_accepts_only_known_empty_store_directories_and_zero_locks"
+    },
+    {
+      "evidence_id": "TEST-cbdd94891c26b783",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_deleted_database_with_retained_local_update_bytes_refuses_without_initializing"
+    },
+    {
+      "evidence_id": "TEST-e71158e76319a6ce",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_restore.py",
+      "symbol": "PackageUpdateRestoreTests.test_actual_signed_a_b_c_repeat_real_c_execution_and_old_b_refusal"
+    },
+    {
+      "evidence_id": "TEST-ce5f214849a6f69f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_restore.py",
+      "symbol": "PackageUpdateRestoreTests.test_repeat_wrong_source_release_refused_without_new_gate"
+    },
+    {
+      "evidence_id": "TEST-a20d8a24af698c26",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_restore.py",
+      "symbol": "PackageUpdateRestoreTests.test_repeat_nonadmitted_predecessor_cannot_open_another_update"
+    },
+    {
+      "evidence_id": "TEST-62551054c9f655e2",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_restore.py",
+      "symbol": "PackageUpdateRestoreTests.test_repeat_missing_ancestor_receipt_blocks_historical_capture_no_recreation"
+    },
+    {
+      "evidence_id": "TEST-19afe36753eb762b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "ActualPackageUpdateDomainProfileTests.test_old_approved_apply_is_retained_and_replacement_needs_new_independent_review"
+    },
+    {
+      "evidence_id": "TEST-d9bb706828227793",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "ActualPackageUpdateDomainProfileTests.test_actual_unknown_and_retained_running_claim_are_never_replayed"
+    },
+    {
+      "evidence_id": "TEST-ad1286312055fb77",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "ActualPackageUpdateDomainProfileTests.test_live_A_worker_operating_lease_blocks_update_without_state_rewrite"
+    },
+    {
+      "evidence_id": "TEST-99bb1272e7a1456c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "ActualPackageUpdateDomainProfileTests.test_pending_native_and_failed_finished_custody_survive_real_B_capture_and_restore"
+    },
+    {
+      "evidence_id": "TEST-111d6542b8444829",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "ActualPackageUpdateDomainProfileTests.test_missing_owned_native_dependency_is_refused_by_real_restored_reader"
+    },
+    {
+      "evidence_id": "TEST-9548f62ccb5ebe85",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_update_requests.py",
+      "symbol": "ActualPackageUpdateDomainProfileTests.test_mechanical_authenticated_historical_conflict_has_conditional_full_custody"
+    },
+    {
+      "evidence_id": "TEST-21783a9812b38164",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdateMarkerPortTests.test_missing_fake_and_shared_operator_capabilities_cannot_append"
+    },
+    {
+      "evidence_id": "TEST-ff5b20a7a63e46a3",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdateMarkerPortTests.test_actual_exclusive_capability_does_not_admit_malformed_marker_fields"
+    },
+    {
+      "evidence_id": "TEST-ff611994e3e19a1f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdateMarkerPortTests.test_actual_exclusive_capability_cannot_create_a_marker_for_missing_job"
+    },
+    {
+      "evidence_id": "TEST-a36b89f9abaf649c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_package_update_api.py",
+      "symbol": "PackageUpdateMarkerPortTests.test_target_identity_header_is_authenticated_before_any_marker_append"
+    },
+    {
+      "evidence_id": "TEST-19c18a942d000492",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_authentic_cancel_of_retained_running_job_displays_current_state_and_never_replays"
+    },
+    {
+      "evidence_id": "TEST-30ebb81b7aa55ab1",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
+      "symbol": "PackageUpdateTests.test_authentic_revoke_after_admission_preserves_status_and_fresh_independent_apply_preparation"
     }
   ],
   "functional_acceptance": false,
@@ -2252,7 +2847,7 @@
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
-      "description": "Native encrypted jobs, original objects and immutable receipts retain separate manual histories for released16, working46 and architecture4/11. Core, actual local attempts/conflicts and FINISHED ownership connect to signed terminal recovery using retained catalogs, without current-model reassessment. Pending native-intake queue checkpoints remain refused. Accepted ledgers, prefix/replay authority, official/latest/lifecycle transitions and cross-version update remain open Goal work.",
+      "description": "Native encrypted jobs, original objects and immutable receipts retain separate manual histories for released16, working46 and architecture4/11. Core, actual local attempts/conflicts and FINISHED ownership connect to signed terminal recovery using retained catalogs, without current-model reassessment. Pending native-intake queue checkpoints remain refused. Accepted ledgers, prefix/replay authority, official/latest/lifecycle transitions and accepted cross-version update remain open Goal work.",
       "gap_id": "GAP-history",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
@@ -2282,7 +2877,7 @@
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
-      "description": "Fresh-target byte/streaming terminal snapshots and explicit gated queue checkpoints preserve pending work/inputs with exact inventory reconciliation, source retirement and fresh independent approval. Queue recovery currently requires the same package and available exclusively fenced source. Complete source-host-loss, cross-version update/migration/cutover, multihost effects, unowned legacy reservations and deployed operating acceptance remain separate Goal work.",
+      "description": "Candidate update service joins actual signed A/B/C content, private deterministic slot authority, critical state/config binding, acyclic signed capture/fresh restore, separate activation/admission and fresh work across all19 projected kinds. Bounded marker-prefix/predecessor history and metadata-only D1 share existing stores/leases. Ordinary queue-v1 keeps its exact same-package rules; old approvals/unknown claims remain held. Actual new29 update,30 Domain and16 API/CLI definitions are not execution proof. A historical conflict seed is explicitly mechanical and conditional. Current-source SQLite/PG/full validation, real managed-service signed delivery, source-host-loss, multihost/unowned legacy scope and operating acceptance remain separate Goal work.",
       "gap_id": "GAP-operations",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
@@ -2845,7 +3440,7 @@
       "service_id": "SVC-packaging"
     },
     {
-      "name": "Application lifetime lease, signed snapshots and gated same-package source-available queue recovery",
+      "name": "Application lifetime lease, signed snapshots, gated queue recovery and explicit work-preserving package update admission",
       "routes": [
         {
           "kind": "shared_service",
@@ -2927,6 +3522,31 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/native_result_intake.py",
           "symbol": "validate_snapshot"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/package_update_work.py",
+          "symbol": "project_request"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/package_updates.py",
+          "symbol": "operate"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/package_updates.py",
+          "symbol": "application_status"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/package_updates.py",
+          "symbol": "application_reprepare"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/original_intake.py",
+          "symbol": "restage_retained"
         }
       ],
       "service_id": "SVC-operations"
@@ -10422,19 +11042,19 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "15dc6c233839f388a549ecd342bfe9f27ffc615e92f1dd889786c07468747ec5",
+      "current_sha256": "eb469be447b56bfddb223fffd97079a491c4012c892107f8e5dbbc497fc23a60",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 3,
+        "change_note": "GCR-2026-211 connects the existing workflow to an explicit fresh-host two-signed-package native update qualification; original inventory identity is retained and semantic qualification remains pending.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "15dc6c233839f388a549ecd342bfe9f27ffc615e92f1dd889786c07468747ec5"
+        "sha256": "eb469be447b56bfddb223fffd97079a491c4012c892107f8e5dbbc497fc23a60"
       },
       "gap_ids": [
         "GAP-packaging"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "ci_workflows",
       "negative_evidence_ids": [
         "TEST-a46fd7eae0392eec",
@@ -10676,14 +11296,101 @@
         "TEST-a05f021573164143",
         "TEST-e184a5152eb2a0ee",
         "TEST-948ee1e7432a8c43",
-        "TEST-c1d26fffe6a85ce0"
+        "TEST-c1d26fffe6a85ce0",
+        "TEST-c5aa2909e6de3554",
+        "TEST-02c3d28c3e751db1",
+        "TEST-172af482e03b0743",
+        "TEST-9e9c06a115dae472",
+        "TEST-ae0156fb94cf0964",
+        "TEST-1b24fc07f7d07001",
+        "TEST-3e77bee59b737d1c",
+        "TEST-3e66cb26f75c07b1",
+        "TEST-51572b56d4183604",
+        "TEST-73bf8dd7c91c1167",
+        "TEST-b315a84fd4d7dfb7",
+        "TEST-071793d3995bee6c",
+        "TEST-558dc48a2921feec",
+        "TEST-a022b2ae6842f090",
+        "TEST-7674e1c470d0097b",
+        "TEST-9c78b2d25be58147",
+        "TEST-30624e933cb194a4",
+        "TEST-63594618ceed9e20",
+        "TEST-b0fc549a57ffb3de",
+        "TEST-e118e38edf8f13fe",
+        "TEST-cceb132f9e06efb4",
+        "TEST-8a3a57b165c13576",
+        "TEST-4a207bff01aac407",
+        "TEST-930a406c865e0775",
+        "TEST-0b479f9f2523bf54",
+        "TEST-89b852aacf0fb55f",
+        "TEST-3747e82f19bdb904",
+        "TEST-6eed636e2ade2acc",
+        "TEST-e2419e1ecb9f22cd",
+        "TEST-e4f973270bdc66f5",
+        "TEST-4f515454fd77777a",
+        "TEST-d36b11ae64985ace",
+        "TEST-1084d42e8315d072",
+        "TEST-253acc2fa61c98fb",
+        "TEST-f2cd5e60ff072648",
+        "TEST-3600d206c46dfd36",
+        "TEST-1493e368f093c80f",
+        "TEST-419de285618adc4b",
+        "TEST-8d864caf7a1bf677",
+        "TEST-6f2fb02f5d72610d",
+        "TEST-fa232ea32a822671",
+        "TEST-39bd936670b76174",
+        "TEST-cceabf813ba9b80c",
+        "TEST-29e63bbbe2cb6fa1",
+        "TEST-eb828aeee45ca571",
+        "TEST-cbdd94891c26b783",
+        "TEST-ce5f214849a6f69f",
+        "TEST-a20d8a24af698c26",
+        "TEST-62551054c9f655e2",
+        "TEST-d9bb706828227793",
+        "TEST-ad1286312055fb77",
+        "TEST-111d6542b8444829",
+        "TEST-21783a9812b38164",
+        "TEST-ff5b20a7a63e46a3",
+        "TEST-ff611994e3e19a1f",
+        "TEST-a36b89f9abaf649c",
+        "TEST-19c18a942d000492",
+        "TEST-30ebb81b7aa55ab1"
       ],
       "original_json_pointer": "/operating_workflows/5",
       "positive_evidence_ids": [
         "TEST-116ab8f8d03197dc",
         "TEST-450ec7898de56e15",
         "TEST-6bded1febd0f1707",
-        "TEST-c558f82651a8f144"
+        "TEST-c558f82651a8f144",
+        "TEST-03b5e64bfcce402f",
+        "TEST-72eac9b8036c3e6c",
+        "TEST-7226c5ffdf0f3932",
+        "TEST-5f725784fca6a1ad",
+        "TEST-5c3733ba13050cce",
+        "TEST-d7253d260834f538",
+        "TEST-ac2cea910782c6b3",
+        "TEST-06ed8d14745039a7",
+        "TEST-a87511c0d0a23fc4",
+        "TEST-f96d98961c90d7e8",
+        "TEST-29d4e805c8b6d71d",
+        "TEST-7b76bd474d517899",
+        "TEST-1b4e946cdc1b7ef5",
+        "TEST-201f20c6179bdf28",
+        "TEST-5905483a7603b38c",
+        "TEST-5edb74752959b547",
+        "TEST-fb596b1897429116",
+        "TEST-427bd1d1437a39b8",
+        "TEST-b041cbd3a1dce881",
+        "TEST-ca7f27aae0dfacad",
+        "TEST-ec22e5f74b450dff",
+        "TEST-bba7e5b7b2d31aea",
+        "TEST-9c8b4355536defa0",
+        "TEST-e71158e76319a6ce",
+        "TEST-19afe36753eb762b",
+        "TEST-99bb1272e7a1456c",
+        "TEST-9548f62ccb5ebe85",
+        "TEST-19c18a942d000492",
+        "TEST-30ebb81b7aa55ab1"
       ],
       "service_ids": [
         "SVC-operations"
@@ -11248,12 +11955,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 171,
-    "intentional_source_changes_qualification_pending": 1,
+    "historical_byte_and_mode_equal": 170,
+    "intentional_source_changes_qualification_pending": 2,
     "partial": 172,
     "pending": 38,
     "subjects": 210,
-    "test_definitions_referenced": 315,
+    "test_definitions_referenced": 400,
     "test_execution_claims": 0
   }
 }

@@ -21,7 +21,7 @@ def strict_json(raw):
 
 
 class RuntimeApplication:
-    def __init__(self, jobs, evidence, *, opa=None, providers=None, ci=None, authorize=None, runtime_lease=None, originals=None, ci_streaming=None, measured_small_byte_budget=64 * 1024**2):
+    def __init__(self, jobs, evidence, *, opa=None, providers=None, ci=None, authorize=None, runtime_lease=None, originals=None, ci_streaming=None, measured_small_byte_budget=64 * 1024**2, configuration=None):
         self.jobs, self.evidence, self.opa = jobs, evidence, opa
         self.providers, self.authorize = providers, authorize
         self.ci = ci
@@ -29,6 +29,7 @@ class RuntimeApplication:
         self.ci_streaming = ci_streaming
         self.measured_small_byte_budget = measured_small_byte_budget
         self.runtime_lease = runtime_lease
+        self._configuration = configuration
         self._closed = False
 
     def close(self):
@@ -64,6 +65,29 @@ class RuntimeApplication:
     def assert_operating_lease(self):
         if self.runtime_lease is not None:
             self.runtime_lease.assert_current()
+
+    def operator_configuration(self):
+        """Private current configuration for authenticated operator services."""
+        self.assert_operating_lease()
+        if not callable(self._configuration):
+            raise RuntimeFault('package_update_configuration_unavailable', 503)
+        value = self._configuration()
+        if type(value) is not dict:
+            raise RuntimeFault('package_update_configuration_unavailable', 503)
+        return value
+
+    def package_update_status(self, *, actor, update_id=None, limit=20, cursor=None, check=lambda: None):
+        from .package_updates import application_status
+        return application_status(self, update_id, actor=actor, limit=limit, cursor=cursor, check=check)
+
+    def package_update_admit(self, update_id, *, actor, check=lambda: None):
+        from .package_updates import application_admit
+        return application_admit(self, update_id, actor=actor, check=check)
+
+    def package_update_reprepare(self, update_id, old_job_id, idempotency_key, *, actor, check=lambda: None, selection=None):
+        from .package_updates import application_reprepare
+        return application_reprepare(self, update_id, old_job_id, idempotency_key,
+                                     actor=actor, check=check, selection=selection)
 
     def ci_registry(self):
         if self.ci is None:

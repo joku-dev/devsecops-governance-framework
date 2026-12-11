@@ -500,8 +500,9 @@ and database name in an ownership marker. Conflicting managed and unmanaged
 units are rejected before installation. The older marker is accepted only with
 its original default paths/account/database and matching unit directives.
 Existing database roles must be unprivileged and the database must belong to
-the selected account. A failed compatible activation also restores prior unit
-bytes alongside prior code/environment and private configuration.
+the selected account. Previous unit/code/environment/configuration copies are
+retained for explicit recovery; the controlled-update candidate does not restart
+old code merely because the database schema number is unchanged.
 
 A single transport archive carries controller-verified regular files into a
 private unpublished target directory. The complete target manifest/digest/mode
@@ -510,22 +511,31 @@ Ansible file transfers without changing signed admission or target integrity.
 
 ## Upgrade and recovery boundaries
 
-Before switching from an existing release, the operator must verify a usable
-database backup and review backward compatibility. The playbook requires
-`axiom_v2_database_backup_verified: true` and
-`axiom_v2_database_compatibility_confirmed: true` for that upgrade. These are
-operator declarations, not generated proof that a backup or restore succeeded.
-An unsupported database schema is rejected; no implicit downgrade/migration of
-old candidate state is performed.
+The current GCR-2026-211 implementation candidate connects the existing role to
+[controlled package updates](axiom-v2.1-controlled-package-updates.md). Its new
+source changes are not qualified by the older installation results below.
 
-The role retains the previous code, environment and private configuration. It
-checks API liveness and both service units after activation. On failure it stops
-the candidate and compares the observed database schema version before/after.
-It restores previous service selection only when that version is unchanged and
-the previous configuration is present. If schema inspection fails or the
-version changed, services remain stopped for manual recovery. It never restores
-or downgrades database/history automatically. Liveness and a schema version
-match do not prove all application workflows or semantic database compatibility.
+Stage the actual signed B archive with `axiom_v2_stage_only: true`. This verifies
+and prepares code, environment and private candidate configuration without
+switching the active services. Stop the managed API/worker for the exclusive
+local plan/capture/fresh-restore verification operations. The B controller binds
+the actual A/B pair and retained state through the versioned update protocol.
+
+To activate a different release, the existing role requires
+`axiom_v2_package_update_id`, `axiom_v2_package_update_subject` and
+`axiom_v2_package_update_source_release_id`. The source ID must match the actual
+previous managed release. B must report the same pair and verified checkpoint/
+restore commitments. Operator backup/compatibility booleans alone are not update
+readiness. After switching paired code/environment/configuration, the role calls
+the actual B activation operation before starting either managed service. New
+execution remains gated until a separate current operator admits it.
+
+The role retains prior copies and checks service liveness. A failed activation
+leaves services stopped and preserves the retained state and trusted B recovery
+path. There is no schema-equality-only automatic restart of A, database/history
+rewind, implicit migration or downgrade. Existing terminal stream-v1 and ordinary
+same-package queue-v1 semantics remain separate. Successful liveness does not
+establish workflow compatibility, governance approval or operating acceptance.
 
 ## Verification status
 

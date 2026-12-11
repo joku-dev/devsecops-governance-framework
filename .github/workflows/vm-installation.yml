@@ -21,6 +21,14 @@ on:
       - 'scripts/serve_governance_workbench.py'
       - 'tests/test_vm_deployment.py'
       - 'tests/integration/run_vm_deployment.py'
+      - 'tests/integration/run_package_update.py'
+      - 'tests/test_runtime_package_update_deployment.py'
+      - 'scripts/axiom_runtime.py'
+      - 'scripts/package_axiom_runtime.py'
+      - 'scripts/lib/axiom_runtime/**'
+      - 'scripts/lib/package_update_work.py'
+      - 'schemas/axiom-runtime-package-update.schema.json'
+      - 'apps/control-center/**'
       - 'requirements-deployment.*'
       - '.github/workflows/vm-installation.yml'
   workflow_dispatch:
@@ -72,3 +80,112 @@ jobs:
         run: sudo --preserve-env=GITHUB_ACTIONS .venv-deployment/bin/python tests/integration/run_consumer_intake.py --allow-disposable-host
       - name: Test portable collector credentials and projection on the same disposable host
         run: sudo --preserve-env=GITHUB_ACTIONS .venv-deployment/bin/python tests/integration/run_portable_consumer_intake.py --allow-disposable-host
+
+  native-package-update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read the actual retained A source separately
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 59c51c8baad0baf3416e5e0a275ee7e415970cc2
+          path: .package-update-a
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+          cache-dependency-path: apps/control-center/package-lock.json
+      - name: Prepare separate hash-locked runtime and Ansible controllers
+        run: |
+          python -m venv "$RUNNER_TEMP/update-runtime"
+          "$RUNNER_TEMP/update-runtime/bin/python" -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
+          python -m venv "$RUNNER_TEMP/update-ansible"
+          "$RUNNER_TEMP/update-ansible/bin/python" -m pip install --require-hashes -r requirements-deployment.lock
+          PYTHON_BIN=python VALIDATION_VENV="$RUNNER_TEMP/update-validation" ./scripts/bootstrap_validation_env.sh
+      - name: Build each package's own Control Center
+        run: |
+          npm --prefix .package-update-a/apps/control-center ci --ignore-scripts
+          npm --prefix .package-update-a/apps/control-center run build
+          npm --prefix apps/control-center ci --ignore-scripts
+          npm --prefix apps/control-center run build
+      - name: Create two distinct test-signed archives from actual A and B
+        env:
+          PYTHONPATH: scripts
+        run: |
+          "$RUNNER_TEMP/update-runtime/bin/python" - <<'PYPAIR'
+          from dataclasses import asdict
+          import hashlib, json, os, subprocess
+          from pathlib import Path
+          from cryptography.hazmat.primitives import serialization
+          from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+          from lib.axiom_runtime.crypto import TrustKey
+          root=Path(os.environ['GITHUB_WORKSPACE']); work=Path(os.environ['RUNNER_TEMP'])/'update-pair'
+          work.mkdir(mode=0o700); key=MLDSA65PrivateKey.generate()
+          private=work/'test-only-private.pem'; public=work/'test-only-public.pem'
+          private.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption())); private.chmod(0o600)
+          public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo)); public.chmod(0o600)
+          row=asdict(TrustKey('update-ci-test',public,'2020-01-01T00:00:00Z','2100-01-01T00:00:00Z',public_key_sha512=hashlib.sha512(public.read_bytes()).hexdigest())); row['public_key_path']=str(public)
+          trust=work/'public-trust.json'; trust.write_text(json.dumps({'schema_version':1,'keys':[row]})); trust.chmod(0o600)
+          summaries={}
+          for name,source in (('A',root/'.package-update-a'),('B',root)):
+              command=[str(Path(os.environ['RUNNER_TEMP'])/'update-runtime/bin/python'),str(source/'scripts/package_axiom_runtime.py'),'build','--source-root',str(source),'--archive',str(work/(name+'.tar.gz')),'--trust-registry',str(trust),'--key-id','update-ci-test','--private-key',str(private),'--web-dist',str(source/'apps/control-center/dist')]
+              result=subprocess.run(command,check=True,capture_output=True,text=True); summaries[name]=json.loads(result.stdout)
+          assert summaries['A']['release_id'] != summaries['B']['release_id']
+          metadata={'test_signer_only':True,'packages':summaries,'archive_sha512':{name:hashlib.sha512((work/(name+'.tar.gz')).read_bytes()).hexdigest() for name in ('A','B')}}
+          (work/'pair.json').write_text(json.dumps(metadata)); (work/'pair.json').chmod(0o600)
+          PYPAIR
+      - name: Bind this fresh disposable runner before any system mutation
+        run: |
+          sudo --preserve-env=GITHUB_RUN_ID,GITHUB_REPOSITORY python - <<'PYMARKER'
+          import json, os
+          from pathlib import Path
+          path=Path('/run/axiom-package-update-disposable.json')
+          value={'purpose':'axiom-package-update-disposable-v1','machine_id':Path('/etc/machine-id').read_text().strip(),'run_id':os.environ['GITHUB_RUN_ID'],'repository':os.environ['GITHUB_REPOSITORY']}
+          fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+          with os.fdopen(fd,'w') as stream: json.dump(value,stream)
+          PYMARKER
+      - name: Qualify retained A work through actual B activation, admission and failed rollback
+        run: |
+          source_hash=$(sha512sum "$RUNNER_TEMP/update-pair/A.tar.gz" | cut -d ' ' -f1)
+          target_hash=$(sha512sum "$RUNNER_TEMP/update-pair/B.tar.gz" | cut -d ' ' -f1)
+          target_revision=$(git rev-parse HEAD)
+          sudo --preserve-env=GITHUB_ACTIONS,GITHUB_REPOSITORY,GITHUB_RUN_ID "$RUNNER_TEMP/update-runtime/bin/python" tests/integration/run_package_update.py \
+            --disposable-machine-id "$(cat /etc/machine-id)" \
+            --ansible-playbook "$RUNNER_TEMP/update-ansible/bin/ansible-playbook" \
+            --runtime-python "$RUNNER_TEMP/update-runtime/bin/python" \
+            --source-archive "$RUNNER_TEMP/update-pair/A.tar.gz" --source-archive-sha512 "$source_hash" \
+            --target-archive "$RUNNER_TEMP/update-pair/B.tar.gz" --target-archive-sha512 "$target_hash" \
+            --target-revision "$target_revision" --trust-registry "$RUNNER_TEMP/update-pair/public-trust.json" \
+            --opa "$RUNNER_TEMP/update-validation/bin/opa" --output "$RUNNER_TEMP/native-package-update.json"
+      - name: Allow the runner to read exactly the root-produced summary
+        if: always()
+        run: |
+          if sudo test -f "$RUNNER_TEMP/native-package-update.json"; then
+            sudo python - "$RUNNER_TEMP/native-package-update.json" "$(id -u)" <<'PYREAD'
+          import os, stat, sys
+          fd=os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+          try:
+              info=os.fstat(fd)
+              assert stat.S_ISREG(info.st_mode) and info.st_uid == 0 and info.st_nlink == 1
+              os.fchown(fd, int(sys.argv[2]), -1)
+              os.fchmod(fd, 0o600)
+          finally: os.close(fd)
+          PYREAD
+          fi
+      - name: Retain the bounded qualification summary only
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: native-package-update-summary
+          path: ${{ runner.temp }}/native-package-update.json
+          if-no-files-found: warn

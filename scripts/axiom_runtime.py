@@ -43,7 +43,10 @@ def main(argv=None):
     submissions = ('intake-native-result', 'inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence', 'import-original', 'recover-original', 'capture-ci-facts', 'capture-scm-source', 'collect-ci-originals', 'assess-measured', 'assess-consolidated')
     snapshots = ('backup-runtime', 'restore-runtime')
     recoveries = ('recovery-inventory', 'recovery-resume', 'recovery-discard-attempt')
-    parser.add_argument('action', choices=('check-config', 'serve', 'worker', *submissions, *snapshots, *recoveries, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
+    update_actions = ('package-update-plan', 'package-update-capture', 'package-update-verify-restore',
+                      'package-update-activate', 'package-update-admit', 'package-update-status',
+                      'package-update-reprepare', 'package-update-abort')
+    parser.add_argument('action', choices=('check-config', 'serve', 'worker', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
@@ -72,6 +75,34 @@ def main(argv=None):
     if args.action == 'check-config':
         print('AXIOM runtime configuration valid; database and service health not tested.')
         return 0
+    if args.action in update_actions:
+        if not args.subject or not args.request_file:
+            parser.error('package-update actions require subject and an absolute bounded private JSON request-file')
+        from lib.axiom_runtime.bootstrap import configured_policy
+        from lib.axiom_runtime.application import strict_json
+        from lib.axiom_runtime.permissions import read_private_configuration
+        from lib.axiom_runtime.package_updates import operate as update_operation
+        request_path = Path(args.request_file)
+        if not request_path.is_absolute():
+            parser.error('package-update request-file must be absolute')
+        from lib.axiom_runtime.contracts import RuntimeFault
+        try:
+            fields = strict_json(read_private_configuration(request_path, maximum_bytes=1024**2))
+            if type(fields) is not dict:
+                parser.error('package-update request must be a JSON object')
+            if set(fields) & {'actor', 'config', 'action'}:
+                parser.error('package-update request may not supply actor, config or action')
+            user = configured_policy(config).principal({'sub': args.subject}, config['oidc']['issuer'])
+            result = update_operation(config, args.action.removeprefix('package-update-').replace('-', '_'),
+                                      actor=user.actor, **fields)
+        except RuntimeFault as error:
+            # Update faults contain stable public codes; never print native
+            # exception text, request JSON or private operator paths.
+            import re
+            code = error.code if re.fullmatch(r'[a-z][a-z0-9_]{0,127}', error.code) else 'runtime_operation_failed'
+            print('AXIOM package update failed. [reason=' + code + ']', file=sys.stderr)
+            return 2
+        print(json.dumps(result)); return 0
     if args.action in recoveries:
         if not args.subject:
             parser.error('recovery actions require subject from the trusted local grant configuration')
@@ -217,12 +248,19 @@ def main(argv=None):
             uvicorn.run(create_api(config, application), host=args.host, port=args.port,
                         access_log=False, proxy_headers=False)
         else:
+            from lib.axiom_runtime.contracts import RuntimeFault
             stopped = threading.Event()
             for sig in (signal.SIGINT, signal.SIGTERM):
                 signal.signal(sig, lambda *_: stopped.set())
             while not stopped.is_set():
                 application.assert_operating_lease()
-                application.jobs.run_one(application.handlers, worker_id='worker-' + str(os.getpid()), stop_event=stopped)
+                try:
+                    application.jobs.run_one(application.handlers, worker_id='worker-' + str(os.getpid()), stop_event=stopped)
+                except RuntimeFault as error:
+                    # A verified update gate keeps the managed worker alive and
+                    # idle. Every other lease, integrity or runtime fault escapes.
+                    if error.code != 'package_update_admission_required':
+                        raise
                 if args.once:
                     break
                 stopped.wait(1)

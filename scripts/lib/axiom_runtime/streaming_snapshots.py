@@ -8,7 +8,7 @@ retained without re-running current policy. Sessions are excluded.
 """
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import base64
 import hashlib
 import json
@@ -42,6 +42,9 @@ MAGIC=b'AXSS1\x00\r\n'
 SIGNING_CONTEXT={'purpose':'axiom-streaming-snapshot-manifest','profile':PROFILE}
 QUEUE_MAGIC=b'AXQC1\x00\r\n'
 QUEUE_SIGNING_CONTEXT={'purpose':'axiom-queue-checkpoint-manifest','profile':recovery.PROFILE}
+UPDATE_PROFILE='axiom-runtime-package-update-checkpoint-v1'
+UPDATE_MAGIC=b'AXUP1\x00\r\n'
+UPDATE_SIGNING_CONTEXT={'purpose':'axiom-package-update-checkpoint-manifest','profile':UPDATE_PROFILE}
 _PENDING=re.compile(r'originals/staging/(?:[a-f0-9]{32}\.(?:data|reserve|stage|publication)|\.[a-f0-9]{32}\.(?:stage|publication|reserve)\.[a-f0-9]{32}\.tmp)')
 MAX_HEADER_BYTES=256*1024
 MAX_PAYLOAD_BYTES=64*1024**3-32
@@ -116,7 +119,7 @@ def checkpoint_context(config, *, deployment_id, runtime_revision, snapshot_id, 
             snapshot_id=snapshot_id,signing_key_id=signing_key_id,source_identity=identity,state_digest=state_digest)
 
 
-def source_state_digest(config, lease):
+def source_state_digest(config, lease, *, update=False):
     class DigestWriter:
         def __init__(self):self.hash=hashlib.sha512();self.size=0
         def write(self,raw):
@@ -126,7 +129,7 @@ def source_state_digest(config, lease):
         def frame(self,header):
             raw=_encoded(header);self.write(struct.pack('>I',len(raw)));self.write(raw)
     writer=DigestWriter()
-    _capture_payload(config,lease,writer,_limits(config),None,lease.assert_current,True)
+    _capture_payload(config,lease,writer,_limits(config),None,lease.assert_current,True,update=update)
     return writer.hash.hexdigest()
 
 
@@ -268,6 +271,8 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
     originals=OriginalStore(folder/'originals',key,create=False,**_original_options(config))
     application=SimpleNamespace(jobs=RuntimeJobs(store),evidence=records,originals=originals)
     try:
+        from .package_updates import validate_snapshot as validate_update_snapshot
+        validate_update_snapshot(application,check=check)
         expected=sorted(repository_identity(repo)[0] for repo in config['repositories'])
         if sorted(repo['id'] for repo in application.jobs.repositories())!=expected:_error('repository_mismatch')
         raw=sqlite3.connect((folder/'runtime.sqlite3').as_uri()+'?mode=ro&immutable=1',uri=True)
@@ -279,7 +284,14 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                 identity=store.decode_document(row[1],table='repositories',column='identity',record_id=row[0])
                 document=store.decode_document(row[2],table='repositories',column='document',record_id=row[0])
                 if repository_identity(document)[1]!=identity:_error('repository_mismatch')
-                if not queue and recovery.anchor(document) is not None:_error('queue_checkpoint_profile_required')
+                selected=recovery.anchor(document)
+                if context and context.get('profile')==UPDATE_PROFILE and (selected is None or selected.get('profile')!='axiom-runtime-package-update-v1'):_error('update_anchor_required')
+                if not queue and selected is not None:_error('queue_checkpoint_profile_required')
+                if selected is not None and selected.get('profile')=='axiom-runtime-package-update-v1':
+                    if not context or context.get('profile')!=UPDATE_PROFILE:_error('package_update_checkpoint_profile_required')
+                    if (selected['phase']!='blocked' or selected['update_id']!=context['update_id'] or selected['intent_reference']!=context['intent_reference']
+                            or selected['record']['s0_digest']!=context['s0_digest'] or selected['record']['pair']!=context['pair']
+                            or selected['target_binding']!=context['package_binding'] or selected['record']['deployment_identity']!=context['source_binding']):_error('update_anchor_context_mismatch')
             objects=set()
             for repo in expected:
                 check()
@@ -393,11 +405,11 @@ def _parse_payload(source,config,folder,limits,validate_closure,check,queue=Fals
     return {'files':files,'jobs':rows['axiom_runtime_jobs']}
 
 
-def _capture_payload(config,lease,output,limits,validate_closure,check,queue=False):
+def _capture_payload(config,lease,output,limits,validate_closure,check,queue=False,*,update=False):
     counts={table:0 for table in legacy.TABLES};count=0
     with legacy._source_database(config,lease) as (connection,_):
         if queue and connection.execute('SELECT COUNT(*) FROM axiom_runtime_jobs').fetchone()[0]>recovery.MAX_JOBS:_error('queue_job_inventory_limit')
-        if queue and connection.execute("SELECT COUNT(*) FROM axiom_runtime_jobs WHERE kind='intake_native_result' AND state NOT IN ('succeeded','failed','cancelled','outcome_unknown')").fetchone()[0]:
+        if queue and not update and connection.execute("SELECT COUNT(*) FROM axiom_runtime_jobs WHERE kind='intake_native_result' AND state NOT IN ('succeeded','failed','cancelled','outcome_unknown')").fetchone()[0]:
             _error('native_manual_pending_checkpoint_unsupported')
         for table in legacy.TABLES:
             if table=='axiom_runtime_sessions':continue
@@ -422,18 +434,18 @@ def _open_bundle(bundle):
     stream=os.fdopen(fd,'rb');legacy._private(os.fstat(fd));return stream
 
 
-def _header(source,expected,verifier,limit,queue=False):
-    magic=QUEUE_MAGIC if queue else MAGIC
+def _header(source,expected,verifier,limit,queue=False,*,update=False):
+    magic=UPDATE_MAGIC if update else QUEUE_MAGIC if queue else MAGIC
     if _read_exact(source,len(magic))!=magic:_error('format_invalid')
     length=struct.unpack('>I',_read_exact(source,4))[0]
     if not 1<=length<=MAX_HEADER_BYTES:_error('header_limit')
     header=_json(_read_exact(source,length))
     fields={'profile','context','stream_id','encryption','nonce','tag','size','content_sha512','cipher_sha512','signature'}
-    if type(header) is not dict or set(header)!=fields or header['profile']!=(recovery.PROFILE if queue else PROFILE) or header['encryption']!='AES-256-GCM':_error('manifest_invalid')
+    if type(header) is not dict or set(header)!=fields or header['profile']!=(UPDATE_PROFILE if update else recovery.PROFILE if queue else PROFILE) or header['encryption']!='AES-256-GCM':_error('manifest_invalid')
     if (type(header['size']) is not int or not 0<=header['size']<=limit
             or any(type(header[k]) is not str or not re.fullmatch('[a-f0-9]{'+str(n)+'}',header[k]) for k,n in [('stream_id',32),('nonce',24),('tag',32),('content_sha512',128),('cipher_sha512',128)])):_error('manifest_invalid')
     unsigned={key:value for key,value in header.items() if key!='signature'}
-    verified=verifier.verify(canonical_bytes(unsigned),QUEUE_SIGNING_CONTEXT if queue else SIGNING_CONTEXT,header['signature'])
+    verified=verifier.verify(canonical_bytes(unsigned),UPDATE_SIGNING_CONTEXT if update else QUEUE_SIGNING_CONTEXT if queue else SIGNING_CONTEXT,header['signature'])
     signer=expected['signing_key_id']
     if (canonical_bytes(header['context'])!=canonical_bytes(expected) or type(header['signature']) is not dict or header['signature'].get('key_id')!=signer
             or type(verified) is not dict or verified.get('signature')!='verified' or verified.get('key_id')!=signer):_error('signer_or_context_mismatch')
@@ -455,23 +467,31 @@ def _decrypt_bundle(source,header,key,output,check):
     output.flush();output.seek(0)
 
 
-def backup_runtime(config,destination,*,deployment_id,runtime_revision,snapshot_id,encryption_key,signer,key_id,private_key_path,validate_closure=None,_queue=False):
-    queue=_queue
-    limits=_limits(config);context=(checkpoint_context if queue else snapshot_context)(config,deployment_id=deployment_id,runtime_revision=runtime_revision,snapshot_id=snapshot_id,signing_key_id=key_id)
+def backup_runtime(config,destination,*,deployment_id,runtime_revision,snapshot_id,encryption_key,signer,key_id,private_key_path,validate_closure=None,_queue=False,_update_context=None,_lease=None):
+    update=_update_context is not None
+    queue=_queue or update
+    limits=_limits(config);context=_update_context if update else (checkpoint_context if queue else snapshot_context)(config,deployment_id=deployment_id,runtime_revision=runtime_revision,snapshot_id=snapshot_id,signing_key_id=key_id)
+    if update:validate_update_context(config,context)
+    if _lease is not None and not update:_error('existing_lease_update_only')
     if encryption_key==base64.b64decode(config['evidence_key_base64'],validate=True):_error('separate_backup_key_required')
     destination=Path(destination)
     if not destination.is_absolute() or destination.parent.is_symlink():_error('private_destination_required')
     parent=os.open(destination.parent,OriginalStore._dirflags());legacy._private(os.fstat(parent),directory=True)
     temporary='.'+uuid.uuid4().hex+'.snapshot';published=False
     try:
-        with legacy.RuntimeLease(config['state_root'],exclusive=True,database=config['database']) as lease:
+        with (nullcontext(_lease) if _lease is not None else legacy.RuntimeLease(config['state_root'],exclusive=True,database=config['database'])) as lease:
+            if update:
+                configured_root=Path(config['state_root'])
+                if (not isinstance(lease,legacy.RuntimeLease) or lease.exclusive is not True or not configured_root.is_absolute()
+                        or configured_root.is_symlink() or Path(lease.root)!=configured_root.resolve(strict=True)):_error('exclusive_update_lease_required')
+                lease.assert_current()
             allowed={legacy.LEASE_NAME,'evidence','originals'}|({'runtime.sqlite3','runtime.sqlite3-wal','runtime.sqlite3-shm'} if config['database']['driver']=='sqlite' else set())
             if set(os.listdir(lease.root_fd))-allowed:_error('unexpected_state_entry')
-            header={'profile':recovery.PROFILE if queue else PROFILE,'context':context,'stream_id':uuid.uuid4().hex,'encryption':'AES-256-GCM','nonce':os.urandom(12).hex()}
+            header={'profile':UPDATE_PROFILE if update else recovery.PROFILE if queue else PROFILE,'context':context,'stream_id':uuid.uuid4().hex,'encryption':'AES-256-GCM','nonce':os.urandom(12).hex()}
             encryptor=Cipher(algorithms.AES(_cipher_key(encryption_key,header)),modes.GCM(bytes.fromhex(header['nonce']))).encryptor();encryptor.authenticate_additional_data(_aad(header))
             with tempfile.TemporaryFile() as sealed:
                 writer=_Writer(sealed,encryptor,limits['max_bytes'],lease.assert_current)
-                rows,files=_capture_payload(config,lease,writer,limits,validate_closure,lease.assert_current,queue)
+                rows,files=_capture_payload(config,lease,writer,limits,validate_closure,lease.assert_current,queue,update=update)
                 tail=encryptor.finalize();sealed.write(tail);writer.cipherhash.update(tail)
                 header.update(tag=encryptor.tag.hex(),size=writer.size,content_sha512=writer.plainhash.hexdigest(),cipher_sha512=writer.cipherhash.hexdigest())
                 # Independently validate the exact serialized capture before signing.
@@ -483,17 +503,17 @@ def backup_runtime(config,destination,*,deployment_id,runtime_revision,snapshot_
                     recovery.assert_package(context['package_binding'])
                     if recovery.source_binding(config,lease)!=context['source_binding']:_error('source_identity_changed')
                     if header['content_sha512']!=context['source_state_digest']:_error('source_changed_since_checkpoint')
-                header['signature']=signer.sign(canonical_bytes(header),QUEUE_SIGNING_CONTEXT if queue else SIGNING_CONTEXT,key_id=key_id,private_key_path=private_key_path)
+                header['signature']=signer.sign(canonical_bytes(header),UPDATE_SIGNING_CONTEXT if update else QUEUE_SIGNING_CONTEXT if queue else SIGNING_CONTEXT,key_id=key_id,private_key_path=private_key_path)
                 if header['signature'].get('key_id')!=key_id:_error('signer_mismatch')
-                verified=signer.verify(canonical_bytes({k:v for k,v in header.items() if k!='signature'}),QUEUE_SIGNING_CONTEXT if queue else SIGNING_CONTEXT,header['signature'])
+                verified=signer.verify(canonical_bytes({k:v for k,v in header.items() if k!='signature'}),UPDATE_SIGNING_CONTEXT if update else QUEUE_SIGNING_CONTEXT if queue else SIGNING_CONTEXT,header['signature'])
                 if verified.get('signature')!='verified' or verified.get('key_id')!=key_id:_error('signature_invalid')
                 encoded=canonical_bytes(header)
                 if len(encoded)>MAX_HEADER_BYTES:_error('header_limit')
                 fd=os.open(temporary,os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600,dir_fd=parent)
                 with os.fdopen(fd,'wb') as output:
-                    output.write((QUEUE_MAGIC if queue else MAGIC)+struct.pack('>I',len(encoded))+encoded);sealed.seek(0);_copy(sealed,output,lease.assert_current,maximum=limits['max_bytes']);output.flush();os.fsync(output.fileno())
+                    output.write((UPDATE_MAGIC if update else QUEUE_MAGIC if queue else MAGIC)+struct.pack('>I',len(encoded))+encoded);sealed.seek(0);_copy(sealed,output,lease.assert_current,maximum=limits['max_bytes']);output.flush();os.fsync(output.fileno())
                 lease.assert_current();os.link(temporary,destination.name,src_dir_fd=parent,dst_dir_fd=parent,follow_symlinks=False);published=True;os.unlink(temporary,dir_fd=parent);os.fsync(parent)
-        return {'created':True,'profile':recovery.PROFILE if queue else PROFILE,'payload_bytes':header['size'],'files':files,'jobs':rows['axiom_runtime_jobs'],'context':context}
+        return {'created':True,'profile':UPDATE_PROFILE if update else recovery.PROFILE if queue else PROFILE,'payload_bytes':header['size'],'files':files,'jobs':rows['axiom_runtime_jobs'],'context':context}
     except (BackupError,KeyboardInterrupt,SystemExit):raise
     except Exception:_error('capture_failed')
     finally:
@@ -555,23 +575,24 @@ def _publish_staged(config,folder,stats,context,queue=False):
     return {'restored':True,'destination':'fresh','profile':PROFILE,**stats,'sessions_restored':False,'reauthentication_required':True,'runtime_revision':context['runtime_revision']}
 
 
-def restore_runtime(config,bundle_path,*,expected_context,encryption_key,verifier,validate_closure=None,_queue=False):
-    queue=_queue
+def restore_runtime(config,bundle_path,*,expected_context,encryption_key,verifier,validate_closure=None,_queue=False,_update=False):
+    update=_update
+    queue=_queue or update
     try:
         limits=_limits(config)
         context_builder=_checkpoint_target_context if queue else snapshot_context
         extra={'source_identity':expected_context['source_binding'],'state_digest':expected_context['source_state_digest']} if queue else {}
-        actual=context_builder(config,**extra,**{key:expected_context[key] for key in ('deployment_id','runtime_revision','snapshot_id','signing_key_id')})
+        actual=validate_update_context(config,expected_context) if update else context_builder(config,**extra,**{key:expected_context[key] for key in ('deployment_id','runtime_revision','snapshot_id','signing_key_id')})
         if canonical_bytes(actual)!=canonical_bytes(expected_context):_error('restore_context_mismatch')
         if encryption_key==base64.b64decode(config['evidence_key_base64'],validate=True):_error('separate_backup_key_required')
         with _open_bundle(bundle_path) as source:
-            header=_header(source,expected_context,verifier,limits['max_bytes'],queue)
+            header=_header(source,expected_context,verifier,limits['max_bytes'],queue,update=update)
             with tempfile.TemporaryDirectory(prefix='axiom-stream-restore-') as scratch, tempfile.TemporaryFile() as plain:
                 _decrypt_bundle(source,header,encryption_key,plain,lambda:None)
                 stats=_parse_payload(plain,config,Path(scratch),limits,validate_closure,lambda:None,queue,expected_context)
-                if queue:recovery.stage_gate(config,Path(scratch),expected_context)
+                if queue and not update:recovery.stage_gate(config,Path(scratch),expected_context)
                 result=_publish_staged(config,Path(scratch),stats,expected_context,queue)
-                if queue:result.update(profile=recovery.PROFILE,recovery_required=True,checkpoint_id=expected_context['snapshot_id'])
+                if queue:result.update(profile=UPDATE_PROFILE if update else recovery.PROFILE,recovery_required=True,checkpoint_id=expected_context['snapshot_id'])
                 return result
     except (BackupError,KeyboardInterrupt,SystemExit):raise
     except Exception:_error('restore_failed')
@@ -583,3 +604,105 @@ def backup_checkpoint(config, destination, **kwargs):
 
 def restore_checkpoint(config, bundle_path, **kwargs):
     return restore_runtime(config, bundle_path, _queue=True, **kwargs)
+
+
+
+def update_checkpoint_context(config, *, update_anchor, state_digest, signing_key_id):
+    from .package_updates import parse_anchor
+    from . import packaging
+    selected=parse_anchor(update_anchor)
+    manifest=packaging._json((recovery.ROOT/packaging.MANIFEST_NAME).read_bytes())
+    context=snapshot_context(config,deployment_id='package-update',runtime_revision=manifest['source']['revision'],
+        snapshot_id=selected['update_id'],signing_key_id=signing_key_id)
+    context.update(profile=UPDATE_PROFILE,job_policy='preserve_all_work_gated',
+        update_id=selected['update_id'],pair=selected['record']['pair'],
+        s0_digest=selected['record']['s0_digest'],intent_reference=selected['intent_reference'],
+        package_binding=selected['target_binding'],source_binding=selected['record']['deployment_identity'],
+        source_state_digest=state_digest,original_options=_original_options(config),
+        state_source=selected['record']['pair']['source']['release_id'],
+        capture_reader=selected['record']['pair']['target']['release_id'],
+        target=selected['record']['pair']['target']['release_id'])
+    return validate_update_context(config,context)
+
+
+def validate_update_context(config,context):
+    from .package_updates import CHECKPOINT_PROFILE,_hex
+    if type(context) is not dict or context.get('profile')!=CHECKPOINT_PROFILE:_error('update_context_invalid')
+    extras={'update_id','pair','s0_digest','intent_reference','package_binding','source_binding',
+        'source_state_digest','original_options','state_source','capture_reader','target'}
+    base=snapshot_context(config,**{key:context[key] for key in ('deployment_id','runtime_revision','snapshot_id','signing_key_id')})
+    expected={**base,'profile':UPDATE_PROFILE,'job_policy':'preserve_all_work_gated',**{k:context[k] for k in extras}}
+    if (canonical_bytes(expected)!=canonical_bytes(context) or context['update_id']!=context['snapshot_id']
+            or not _hex(context['update_id'],32) or not _hex(context['source_state_digest'])
+            or not _hex(context['s0_digest']) or not _hex(context['source_binding'])
+            or context['original_options']!=_original_options(config)
+            or context['state_source']!=context['pair']['source']['release_id']
+            or context['capture_reader']!=context['pair']['target']['release_id']
+            or context['target']!=context['capture_reader'] or context['state_source']==context['target']):
+        _error('update_context_invalid')
+    recovery.assert_package(context['package_binding'])
+    return context
+
+
+def backup_update_checkpoint(config,destination,*,update_context,**kwargs):
+    return backup_runtime(config,destination,_update_context=update_context,
+        **{key:update_context[key] for key in ('deployment_id','runtime_revision','snapshot_id')},**kwargs)
+
+
+def restore_update_checkpoint(config,bundle_path,**kwargs):
+    return restore_runtime(config,bundle_path,_update=True,**kwargs)
+
+
+
+def inspect_update_checkpoint(config,bundle_path,*,encryption_key,verifier,validate_closure=None):
+    """Full private verification for exact post-publication capture retries."""
+    with _open_bundle(bundle_path) as source:
+        if _read_exact(source,len(UPDATE_MAGIC))!=UPDATE_MAGIC:_error('format_invalid')
+        length=struct.unpack('>I',_read_exact(source,4))[0]
+        if not 1<=length<=MAX_HEADER_BYTES:_error('header_limit')
+        envelope=_json(_read_exact(source,length));context=validate_update_context(config,envelope['context'])
+        source.seek(0);header=_header(source,context,verifier,_limits(config)['max_bytes'],True,update=True)
+        with tempfile.TemporaryDirectory(prefix='axiom-update-verify-') as scratch,tempfile.TemporaryFile() as plain:
+            _decrypt_bundle(source,header,encryption_key,plain,lambda:None)
+            stats=_parse_payload(plain,config,Path(scratch),_limits(config),validate_closure,lambda:None,True,context)
+    return {'context':context,'profile':UPDATE_PROFILE,**stats}
+
+
+
+def reconcile_update_publication(config,bundle_path,*,encryption_key,verifier,update_id,intent_reference,key_id,validate_closure=None):
+    """Recover only one final+temporary hardlink of this authenticated bundle.
+
+    No unlinked/torn temporary is inferred as a finished checkpoint. Unrelated
+    names are retained; all authentication and graph checks precede unlink.
+    """
+    import stat
+    path=Path(bundle_path);parent=path.parent
+    if not path.is_absolute() or parent.is_symlink():_error('private_destination_required')
+    directory=os.open(parent,OriginalStore._dirflags())
+    try:
+        legacy._private(os.fstat(directory),directory=True)
+        fd=os.open(path.name,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0),dir_fd=directory)
+        with os.fdopen(fd,'rb') as source:
+            info=os.fstat(source.fileno())
+            if info.st_nlink==1:return
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or stat.S_IMODE(info.st_mode)!=0o600 or info.st_nlink!=2):_error('unsafe_publication_alias')
+            names=_names(directory,10000)
+            matches=[name for name in names if name!=path.name and (lambda current:(current.st_dev,current.st_ino)==(info.st_dev,info.st_ino))(os.stat(name,dir_fd=directory,follow_symlinks=False))]
+            if len(matches)!=1 or not re.fullmatch(r'\.[a-f0-9]{32}\.snapshot',matches[0]):_error('unsafe_publication_alias')
+            if _read_exact(source,len(UPDATE_MAGIC))!=UPDATE_MAGIC:_error('format_invalid')
+            length=struct.unpack('>I',_read_exact(source,4))[0]
+            if not 1<=length<=MAX_HEADER_BYTES:_error('header_limit')
+            context=validate_update_context(config,_json(_read_exact(source,length))['context'])
+            if context['update_id']!=update_id or context['intent_reference']!=intent_reference or context['signing_key_id']!=key_id:_error('publication_alias_context_mismatch')
+            source.seek(0);header=_header(source,context,verifier,_limits(config)['max_bytes'],True,update=True)
+            with tempfile.TemporaryDirectory(prefix='axiom-update-alias-') as scratch,tempfile.TemporaryFile() as plain:
+                _decrypt_bundle(source,header,encryption_key,plain,lambda:None)
+                _parse_payload(plain,config,Path(scratch),_limits(config),validate_closure,lambda:None,True,context)
+            mark=lambda x:(x.st_dev,x.st_ino,x.st_size,x.st_mtime_ns,x.st_ctime_ns,x.st_nlink,x.st_mode,x.st_uid)
+            if (mark(os.fstat(source.fileno()))!=mark(info) or mark(os.stat(path.name,dir_fd=directory,follow_symlinks=False))!=mark(info)
+                    or mark(os.stat(matches[0],dir_fd=directory,follow_symlinks=False))!=mark(info)):_error('publication_alias_changed')
+            os.unlink(matches[0],dir_fd=directory);os.fsync(directory)
+            current=os.stat(path.name,dir_fd=directory,follow_symlinks=False)
+            legacy._private(current)
+            if (current.st_dev,current.st_ino)!=(info.st_dev,info.st_ino):_error('publication_alias_changed')
+    finally:os.close(directory)

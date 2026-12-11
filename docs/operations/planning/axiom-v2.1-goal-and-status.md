@@ -3,10 +3,61 @@
 Stand: 11. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv, in Entwicklung; Gesamtziel und Betriebsabnahme offen**.
 
-## Aktueller Anschluss: Arbeitsmodell- und Architekturergebnisse aufnehmen
+## Aktueller Anschluss: kontrollierter Paketwechsel mit erhaltener Arbeit
 
-Der letzte vollständig qualifizierte, signierte und gepushte Lieferstand ist
-`235cf930` (GCR209): identisches signiertes Testpaket mit59 Mac- und59 Linux-VM-
+Auf `feat/axiom-v2.1` beginnt [GCR-2026-211](../../governance/change-requests/GCR-2026-211-v2.1-controlled-package-updates.md)
+den nächsten fachlichen Anschluss. Das spezialisierte Team implementiert eine
+versionsgebundene Updatezulassung, einen ausdrücklich neuen Checkpoint und
+kontrollierte Neuvorbereitung mit den vorhandenen Runtime-, Speicher-, Evidenz-
+und Installationsdiensten. Die 19 Auftragsarten und acht gespeicherten Zustände
+bleiben nachvollziehbar. Historien, Originale, lokale Versuche und Konflikte
+werden bewahrt; alte Freigaben werden nicht auf neue Paketbytes übertragen.
+Ein nicht vollständig authentifizierter Stage bleibt als solcher erhalten.
+
+Dieser Anschluss ist als Kandidat implementiert; **Gesamtziel und Betriebsabnahme
+bleiben offen**. Die aktuelle Korrekturfassung besteht30 SQLite-Updatefälle
+und den neuen PostgreSQL-Fall ohne Skip, einschließlich echter A→B→C-Kette,
+Wiederherstellung, Worker und fünf echter Crashausgänge. Die13 unveränderten
+PostgreSQL-Recoveryfälle bestehen in ihrem getrennten vorangegangenen Lauf.
+Fachlich bestehen14 aktuelle Auftragsfälle; sieben reine und neun Stage-Fälle
+bleiben getrennte Nachweise desselben unveränderten Fachcodes. Der ursprüngliche
+Lauf mit27 bestandenen und drei am Testinventar gestoppten Fällen bleibt erhalten.
+
+Ein tatsächlicher Freigabewiderruf nach Updatezulassung blockierte zunächst
+Status und Neuvorbereitung. Der identische Gegenversuch und zwei echte Regressionen
+bestehen nach enger Korrektur: Neue Arbeit wartet auf neue unabhängige Freigabe;
+alte Freigaben und alte laufende Aufträge erlangen keine Ausführungsrechte.
+16 aktuelle API-/CLI-Grenzfälle bestehen ebenfalls.53 Frontendfälle mit Typprüfung/
+Build und acht reine Installerfälle sind getrennte unveränderte Komponentenbelege.
+Die aktuelle gemeinsame Probe besteht34 echte ASGI-Antworten, sechs tatsächliche
+TypeScript-Phasenseiten, neun synthetische Negativfälle und React-/Sitzungswechsel-
+prüfungen. Ihr ursprünglicher OPA-Prüfskriptfehler bleibt separat erhalten.
+
+Der Ledger führt400 Definitionen ohne Ausführungs- oder Abnahmebehauptung.
+Pflichtvalidierung, revisionsgebundene Reviews und signierte Mac-/Linux-/Hosted-
+Lieferung werden als eigene Nachweise für den jeweiligen Stand in PR450 geführt.
+Ein Komponentenpass oder ein historisch qualifiziertes Paket erfüllt das Goal nicht.
+Für den historischen signierten und gepushten GCR210-Stand `59c51c8b` gilt:
+Dasselbe signierte Testpaket besteht je91 Mac-/Linux-VM-Fälle ohne Fehler oder Skips;
+der unabhängige Vergleich, Nachweise und das kanonische Testartefakt sind
+getrennt dauerhaft gesichert. Diese Qualifikation gilt für59 und nicht für den
+neuen Arbeitsbaum. Die Hosted-Qualifikation von59 ist jetzt abgeschlossen:
+alle13 unterschiedlichen Workflowpfade sind erfolgreich, einschließlich aller
+acht Runtimejobs und des einmal gezielt wiederholten VM-Installationsjobs mit
+allen drei tatsächlichen Qualifiern. Originalabbruch und neue Ausführung bleiben
+getrennt nachweisbar; wiederverwendete Consumer-Jobmetadaten zählen nicht als
+zweite Ausführung. Matrix- und andere Umgebungs-Skips bleiben je Lauf ausgewiesen.
+
+[Draft PR450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt der einzige Integrations-PR. Den jeweils aktuellen Commit und seine getrennten Liefernachweise führt der PR. Main,
+veröffentlichte Baselines/Tags, die24 geschützten Pilotdateien und die
+ursprüngliche Nutzerarbeit bleiben erhalten. Alle210 Inventargegenstände behalten
+ihren bisherigen Abnahmestatus. Gesamtgoal und Betriebsabnahme bleiben offen.
+
+## Vorangegangener Anschluss: Arbeitsmodell- und Architekturergebnisse aufnehmen
+
+Der vor diesem Anschluss vollständig qualifizierte, signierte und gepushte
+Lieferstand war `235cf930` (GCR209): identisches signiertes Testpaket mit59 Mac- und59 Linux-VM-
 Fällen ohne Fehler oder Skips, alle elf angefragten Hosted-Workflowbereiche und
 zwei zusätzliche Workflows erfolgreich. Originalnachweise sind getrennt dauerhaft
 gesichert. Das ist eine abgegrenzte Testqualifikation; Gesamtgoal und Betriebs-

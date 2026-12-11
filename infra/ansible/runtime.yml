@@ -17,6 +17,43 @@
     axiom_v2_local_postgres: true
     axiom_v2_controller_python: '{{ ansible_playbook_python }}'
     axiom_v2_verifier: '{{ playbook_dir }}/../../scripts/package_axiom_runtime.py'
+    # Staging verifies B and prepares its environment without touching A services.
+    axiom_v2_stage_only: false
+    axiom_v2_update_proof_check: |
+      import json,re,sys
+      raw=sys.stdin.buffer.read(1048577)
+      if len(raw)>1048576: raise ValueError('package_update_proof_limit')
+      value=json.loads(raw)
+      update_id,source,target,phases=sys.argv[1:]
+      fields={'profile','update_id','phase','pair','s0_digest','s1_digest','checkpoint','restore','rollback_allowed','admitted'}
+      # Status may additionally contain the bounded public work listing. Those
+      # presentation rows never substitute for the authenticated kernel facts.
+      if type(value) is not dict or not fields<=set(value): raise ValueError('package_update_proof_shape')
+      if value['profile']!='axiom-runtime-package-update-v1' or value['update_id']!=update_id:
+          raise ValueError('package_update_proof_identity')
+      if value['phase'] not in phases.split(','): raise ValueError('package_update_proof_phase')
+      pair=value['pair']
+      if type(pair) is not dict or set(pair)!={'source','target'}: raise ValueError('package_update_pair')
+      for name,expected in (('source',source),('target',target)):
+          if type(pair[name]) is not dict or pair[name].get('release_id')!=expected:
+              raise ValueError('package_update_pair')
+      for name in ('s0_digest','s1_digest'):
+          if type(value[name]) is not str or re.fullmatch('[a-f0-9]{128}',value[name]) is None:
+              raise ValueError('package_update_inventory')
+      checkpoint,restore=value['checkpoint'],value['restore']
+      if (type(checkpoint) is not dict or set(checkpoint)!={'content_digest','context_digest','size_bytes'}
+          or type(checkpoint['size_bytes']) is not int or checkpoint['size_bytes']<=0):
+          raise ValueError('package_update_checkpoint')
+      if (type(restore) is not dict or set(restore)!={'checkpoint_digest','s1_digest','closure_digest'}
+          or restore['checkpoint_digest']!=checkpoint['content_digest'] or restore['s1_digest']!=value['s1_digest']):
+          raise ValueError('package_update_restore')
+      for digest in (checkpoint['content_digest'],checkpoint['context_digest'],restore['closure_digest']):
+          if type(digest) is not str or re.fullmatch('[a-f0-9]{128}',digest) is None:
+              raise ValueError('package_update_digest')
+      if value['rollback_allowed'] is not False or value['admitted'] is not (value['phase']=='admitted'):
+          raise ValueError('package_update_authority')
+      print(json.dumps({'profile':value['profile'],'update_id':update_id,'phase':value['phase'],
+          'source_release_id':source,'target_release_id':target,'rollback_allowed':False}))
     axiom_v2_schema_probe: |
       import json,sys
       import psycopg
@@ -148,13 +185,32 @@
         fail_msg: Existing units belong to another or unmanaged installation and were preserved. Select a distinct unit prefix, paths, account and database or perform an explicit reviewed migration.
       loop: '{{ axiom_v2_existing_unit_contents.results }}'
       when: item.content is defined
-    - name: Require reviewed database compatibility and a verified backup before upgrade
+    - name: Require a concrete controlled update reference before changing a managed release
       ansible.builtin.assert:
         that:
-          - axiom_v2_database_compatibility_confirmed | default(false) | bool
-          - axiom_v2_database_backup_verified | default(false) | bool
-        fail_msg: Verify a database backup and backward-compatible schema transition before upgrading. These operator declarations are not generated backup evidence. This playbook never restores or downgrades database history.
-      when: axiom_v2_previous != '' and axiom_v2_previous != axiom_v2_release
+          - axiom_v2_package_update_id is defined
+          - axiom_v2_package_update_id is match('^[a-f0-9]{32}$')
+          - axiom_v2_package_update_subject is defined
+          - axiom_v2_package_update_subject is string
+          - axiom_v2_package_update_subject | length > 0
+          - axiom_v2_package_update_subject | length <= 1024
+          - axiom_v2_package_update_source_release_id is defined
+          - axiom_v2_package_update_source_release_id is match('^[a-f0-9]{128}$')
+          - axiom_v2_package_update_source_release_id == axiom_v2_previous | basename
+        fail_msg: Stage B first, then supply the real kernel update ID, source identity and current operator. Compatibility or backup booleans are not update evidence.
+      when: not axiom_v2_stage_only | bool and axiom_v2_previous != '' and axiom_v2_previous != axiom_v2_release
+    - name: Validate explicit update references for interrupted same-target retry
+      ansible.builtin.assert:
+        that:
+          - axiom_v2_previous != ''
+          - axiom_v2_package_update_id is match('^[a-f0-9]{32}$')
+          - axiom_v2_package_update_source_release_id is defined
+          - axiom_v2_package_update_source_release_id is match('^[a-f0-9]{128}$')
+          - axiom_v2_package_update_source_release_id != axiom_v2_package.release_id
+          - axiom_v2_package_update_subject is defined
+          - axiom_v2_package_update_subject is string
+          - 0 < axiom_v2_package_update_subject | length <= 1024
+      when: not axiom_v2_stage_only | bool and axiom_v2_package_update_id is defined
     - name: Verify the target actually enforces required systemd isolation and credentials
       block:
         - name: Create a disposable private-tmp visibility probe
@@ -206,7 +262,7 @@
   tasks:
     - name: Install native Python and optional database prerequisites
       ansible.builtin.apt:
-        name: '{{ ["python3-venv", "ca-certificates", "openssl"] + (["postgresql", "acl"] if axiom_v2_local_postgres | bool else []) }}'
+        name: '{{ ["python3-venv", "ca-certificates", "openssl", "acl"] + (["postgresql"] if axiom_v2_local_postgres | bool else []) }}'
         state: present
         update_cache: true
         cache_valid_time: 86400
@@ -423,6 +479,13 @@
         PYTHONDONTWRITEBYTECODE: '1'
       changed_when: false
       no_log: true
+    - name: Finish verified staging without switching or starting services
+      ansible.builtin.debug:
+        msg: Candidate bytes and environment are staged. No update plan, backup, restore, activation or admission is inferred.
+      when: axiom_v2_stage_only | bool
+    - name: End explicit stage-only operation
+      ansible.builtin.meta: end_play
+      when: axiom_v2_stage_only | bool
     - name: Inspect previously active private configuration
       ansible.builtin.stat:
         path: '{{ axiom_v2_config_dir }}/runtime.json'
@@ -457,7 +520,66 @@
             name: '{{ axiom_v2_unit_prefix }}-{{ item }}'
             state: stopped
           loop: [api, worker]
-          when: axiom_v2_previous != '' and axiom_v2_previous != axiom_v2_release
+          when: axiom_v2_previous != '' and (axiom_v2_previous != axiom_v2_release or axiom_v2_package_update_id is defined)
+        - name: Allocate private controller credentials outside retained runtime state
+          ansible.builtin.tempfile:
+            state: directory
+            path: /run
+            prefix: '{{ axiom_v2_unit_prefix }}-update-'
+          register: axiom_v2_update_credentials
+          when: axiom_v2_package_update_id is defined
+        - name: Keep transient controller credentials root owned
+          ansible.builtin.file:
+            path: '{{ axiom_v2_update_credentials.path }}'
+            owner: root
+            group: root
+            mode: '0700'
+          when: axiom_v2_package_update_id is defined
+        - name: Supply a private current configuration to the exclusive controller
+          ansible.builtin.copy:
+            src: '{{ axiom_v2_config_dir }}/runtime.candidate.json'
+            dest: '{{ axiom_v2_update_credentials.path }}/runtime.json'
+            remote_src: true
+            owner: root
+            group: root
+            mode: '0600'
+          no_log: true
+          when: axiom_v2_package_update_id is defined
+        - name: Supply only the opaque update ID to the controller request
+          ansible.builtin.copy:
+            content: '{{ {"update_id": axiom_v2_package_update_id} | to_json }}'
+            dest: '{{ axiom_v2_update_credentials.path }}/request.json'
+            owner: root
+            group: root
+            mode: '0600'
+          no_log: true
+          when: axiom_v2_package_update_id is defined
+        - name: Allow only runtime identity to traverse the private controller directory
+          ansible.builtin.command:
+            argv: [setfacl, -m, 'u:{{ axiom_v2_user }}:r-x', '{{ axiom_v2_update_credentials.path }}']
+          when: axiom_v2_package_update_id is defined
+        - name: Grant read only credentials without runtime ownership or write access
+          ansible.builtin.command:
+            argv: [setfacl, -m, 'u:{{ axiom_v2_user }}:r--', '{{ axiom_v2_update_credentials.path }}/runtime.json', '{{ axiom_v2_update_credentials.path }}/request.json']
+          no_log: true
+          when: axiom_v2_package_update_id is defined
+        - name: Read genuine staged B update and fresh restore facts
+          ansible.builtin.command:
+            argv: ['{{ axiom_v2_base }}/environments/{{ axiom_v2_package.release_id }}/bin/python', '{{ axiom_v2_release }}/scripts/axiom_runtime.py', package-update-status, --config, '{{ axiom_v2_update_credentials.path }}/runtime.json', --subject, '{{ axiom_v2_package_update_subject }}', --request-file, '{{ axiom_v2_update_credentials.path }}/request.json']
+          become_user: '{{ axiom_v2_user }}'
+          environment:
+            PYTHONDONTWRITEBYTECODE: '1'
+          register: axiom_v2_update_status
+          changed_when: false
+          no_log: true
+          when: axiom_v2_package_update_id is defined
+        - name: Bind activation to the exact kernel pair and verified checkpoint restore
+          ansible.builtin.command:
+            argv: [/usr/bin/python3, -I, -c, '{{ axiom_v2_update_proof_check }}', '{{ axiom_v2_package_update_id }}', '{{ axiom_v2_package_update_source_release_id }}', '{{ axiom_v2_package.release_id }}', 'restore_verified,activated,admitted']
+            stdin: '{{ axiom_v2_update_status.stdout }}'
+          changed_when: false
+          register: axiom_v2_update_admission_before
+          when: axiom_v2_package_update_id is defined
         - name: Activate validated private configuration
           ansible.builtin.copy:
             src: '{{ axiom_v2_config_dir }}/runtime.candidate.json'
@@ -484,6 +606,22 @@
               - '{{ axiom_v2_base }}/environments/{{ axiom_v2_package.release_id }}'
               - '{{ axiom_v2_base }}/current-env'
           when: axiom_v2_previous != axiom_v2_release
+        - name: Record actual B activation after switching and before starting services
+          ansible.builtin.command:
+            argv: ['{{ axiom_v2_base }}/current-env/bin/python', '{{ axiom_v2_base }}/current/scripts/axiom_runtime.py', package-update-activate, --config, '{{ axiom_v2_update_credentials.path }}/runtime.json', --subject, '{{ axiom_v2_package_update_subject }}', --request-file, '{{ axiom_v2_update_credentials.path }}/request.json']
+            chdir: '{{ axiom_v2_base }}/current'
+          become_user: '{{ axiom_v2_user }}'
+          environment:
+            PYTHONDONTWRITEBYTECODE: '1'
+          register: axiom_v2_update_activated
+          no_log: true
+          when: axiom_v2_package_update_id is defined and (axiom_v2_update_admission_before.stdout | from_json).phase == 'restore_verified'
+        - name: Verify the actual activation marker before service start
+          ansible.builtin.command:
+            argv: [/usr/bin/python3, -I, -c, '{{ axiom_v2_update_proof_check }}', '{{ axiom_v2_package_update_id }}', '{{ axiom_v2_package_update_source_release_id }}', '{{ axiom_v2_package.release_id }}', 'activated,admitted']
+            stdin: '{{ axiom_v2_update_activated.stdout if axiom_v2_update_activated is not skipped else axiom_v2_update_status.stdout }}'
+          changed_when: false
+          when: axiom_v2_package_update_id is defined
         - name: Install stable API and worker systemd units
           ansible.builtin.template:
             src: runtime.service.j2
@@ -530,39 +668,13 @@
           no_log: true
           failed_when: false
           register: axiom_v2_schema_after
-        - name: Restore prior configuration only with unchanged observed schema
-          ansible.builtin.copy:
-            src: '{{ axiom_v2_config_dir }}/runtime.previous.json'
-            dest: '{{ axiom_v2_config_dir }}/runtime.json'
-            remote_src: true
-            owner: root
-            group: root
-            mode: '0600'
-          no_log: true
-          when: axiom_v2_previous != '' and axiom_v2_previous_config.stat.exists and axiom_v2_schema_after.rc == 0 and axiom_v2_schema_after.stdout == axiom_v2_schema_before.stdout
-        - name: Restore prior code and environment only with unchanged observed schema
-          ansible.builtin.command:
-            argv: [/usr/bin/python3, -I, -c, 'import os,sys,uuid; target,link=sys.argv[1:]; temporary=link+"."+uuid.uuid4().hex; os.symlink(target,temporary); os.replace(temporary,link)', '{{ item.target }}', '{{ item.link }}']
-          loop:
-            - {target: '{{ axiom_v2_previous }}', link: '{{ axiom_v2_base }}/current'}
-            - {target: '{{ axiom_v2_base }}/environments/{{ axiom_v2_previous | basename }}', link: '{{ axiom_v2_base }}/current-env'}
-          when: axiom_v2_previous != '' and axiom_v2_schema_after.rc == 0 and axiom_v2_schema_after.stdout == axiom_v2_schema_before.stdout
-        - name: Restore prior owned units only with unchanged observed schema
-          ansible.builtin.copy:
-            content: '{{ item.content | b64decode }}'
-            dest: '{{ item.item.stat.path }}'
-            owner: root
-            group: root
-            mode: '0644'
-          loop: '{{ axiom_v2_existing_unit_contents.results }}'
-          when: item.content is defined and axiom_v2_previous != '' and axiom_v2_previous_config.stat.exists and axiom_v2_schema_after.rc == 0 and axiom_v2_schema_after.stdout == axiom_v2_schema_before.stdout
-        - name: Restart prior compatible services only with unchanged observed schema
-          ansible.builtin.systemd_service:
-            name: '{{ axiom_v2_unit_prefix }}-{{ item }}'
-            state: restarted
-            daemon_reload: true
-          loop: [api, worker]
-          when: axiom_v2_previous != '' and axiom_v2_previous_config.stat.exists and axiom_v2_schema_after.rc == 0 and axiom_v2_schema_after.stdout == axiom_v2_schema_before.stdout
-        - name: Fail explicitly without restoring or downgrading database history
+        - name: Refuse implicit rollback of gated retained state
           ansible.builtin.fail:
-            msg: Candidate activation failed. Prior services were selected only if the schema version remained unchanged and previous configuration existed. Otherwise services remain stopped for manual recovery. Database/history were not restored or downgraded; inspect schema and service journals before retrying.
+            msg: Candidate activation failed. Managed services remain stopped. Schema equality and liveness do not authorize old A to read the update gate. Retain the verified B controller, private configuration and state for explicit recovery; database/history were not restored or downgraded.
+      always:
+        - name: Remove only this invocation transient controller credentials
+          ansible.builtin.file:
+            path: '{{ axiom_v2_update_credentials.path }}'
+            state: absent
+          no_log: true
+          when: axiom_v2_update_credentials is defined and axiom_v2_update_credentials.path is defined

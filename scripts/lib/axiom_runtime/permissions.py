@@ -39,9 +39,11 @@ def _private_access_acl(raw: bytes, *, mode: int, owner: int, reader: int) -> bo
     return True
 
 
-def read_private_configuration(path: Path) -> bytes:
+def read_private_configuration(path: Path, *, maximum_bytes: int | None = None) -> bytes:
     # Keep symlinks/non-regular paths rejected before opening, and bind the
     # permission check and bytes to one no-follow/nonblocking descriptor.
+    if maximum_bytes is not None and (type(maximum_bytes) is not int or maximum_bytes < 1):
+        raise ValueError(PRIVATE_CONFIGURATION_REQUIRED)
     if not stat.S_ISREG(path.lstat().st_mode):
         raise ValueError(PRIVATE_CONFIGURATION_REQUIRED)
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
@@ -56,4 +58,7 @@ def read_private_configuration(path: Path) -> bytes:
                 private = False
         if not stat.S_ISREG(info.st_mode) or not private:
             raise ValueError(PRIVATE_CONFIGURATION_REQUIRED)
-        return stream.read()
+        raw = stream.read() if maximum_bytes is None else stream.read(maximum_bytes + 1)
+        if maximum_bytes is not None and len(raw) > maximum_bytes:
+            raise ValueError('package_update_request_file_too_large')
+        return raw

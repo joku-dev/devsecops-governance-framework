@@ -102,6 +102,8 @@ export function recoveryStateLabel(value: unknown): string | null {
     recovery_fresh_review_required: 'Erneute unabhängige Freigabe erforderlich',
     recovery_human_decision_required: 'Neue getrennte Entscheidung erforderlich',
     recovery_uncertain_outcome: 'Ungeklärte Wirkung; keine automatische Wiederholung',
+    package_update_admission_required: 'Paketwechsel: Ausführung bis zur kontrollierten Zulassung gesperrt',
+    package_update_reprepare_required: 'Paketwechsel: neue Vorbereitung erforderlich',
   };
   return typeof reason === 'string' && Object.hasOwn(labels, reason) ? labels[reason] : 'Wiederaufnahmestatus ungeklärt';
 }

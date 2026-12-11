@@ -47,3 +47,9 @@ def validate_closure(application, job):
         return validate_snapshot(application, job)
     if job['kind'] not in BUILTIN_KINDS:
         raise BackupError('snapshot_job_closure_adapter_required')
+
+
+def validate_package_update(application, *, check=lambda:None):
+    """Mandatory historical update-record closure, no current-policy replay."""
+    from .package_updates import validate_snapshot
+    return validate_snapshot(application,check=check)

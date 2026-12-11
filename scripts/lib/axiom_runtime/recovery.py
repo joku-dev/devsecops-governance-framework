@@ -44,6 +44,9 @@ def anchor(value):
     selected = value.get(ANCHOR)
     if selected is None:
         return None
+    if type(selected) is dict and selected.get('profile') == 'axiom-runtime-package-update-v1':
+        from .package_updates import parse_anchor
+        return parse_anchor(selected)
     if (type(selected) is not dict or set(selected) != {'profile', 'checkpoint_id', 'state', 'context', 'cutover_target'}
             or selected['profile'] != PROFILE or selected['state'] not in ('blocked', 'admitted', 'retired')
             or type(selected['checkpoint_id']) is not str or not re.fullmatch('[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', selected['checkpoint_id'])
@@ -178,7 +181,10 @@ def _marker(jobs, session, row):
 
 def job_recovery(jobs, session, row, *, executing=False):
     assert_anchor_closure(jobs, session)
-    record = anchor(_repository_document(jobs, session, row['repository_id']))
+    record = session._recovery_anchors.get(row['repository_id'])
+    if record is not None and record.get('profile') == 'axiom-runtime-package-update-v1':
+        from .package_updates import job_recovery as update_job_recovery
+        return update_job_recovery(jobs, session, row, record, executing=executing)
     marker = _marker(jobs, session, row)
     if marker is not None and (record is None or marker != {'checkpoint_id': record['checkpoint_id'], 'context_digest': digest(record['context'])}):
         fail('anchor_history_mismatch', 503)
@@ -231,15 +237,17 @@ def assert_anchor_closure(jobs, session):
     if session.dialect == 'postgresql' and any(anchor(value) is not None for value in documents.values()):
         rows = session.execute('SELECT id,document FROM axiom_runtime_repositories ORDER BY id FOR UPDATE').fetchall()
         documents = {row['id']: jobs.store.decode_document(row['document'], table='repositories', column='document', record_id=row['id']) for row in rows}
+    anchors={}
     for identifier, document in documents.items():
         if repository_identity(public_repository(document))[0] != identifier:
             fail('repository_integrity_failed', 503)
-        anchor(document)
+        anchors[identifier]=anchor(document)
     if session.dialect == 'postgresql':
         import uuid
         cursor = session.connection.cursor(name='recovery_closure_' + uuid.uuid4().hex)
     else:
         cursor = session.connection.cursor()
+    seen_update_jobs=set()
     try:
         columns=('id,kind,repository_id,actor,idempotency_key,request_digest,plan_digest,header,state_document,'
             'state,created_at,updated_at,attempt,error,worker_id,lease_until,claim_token,cancellation_requested')
@@ -253,12 +261,25 @@ def assert_anchor_closure(jobs, session):
             jobs._validate_identity_header(row); jobs._validate_metadata_state(session, row)
             events = jobs._event_headers(session, row)
             markers = [event['data'] for event in events if event['kind'] == 'recovery_required']
-            if markers:
+            seen_update_jobs.add(row['id'])
+            update_markers = [event for event in events if event['kind'] == 'package_update_required']
+            document = documents.get(row['repository_id'])
+            selected = anchors.get(row['repository_id'])
+            if update_markers or selected is not None and selected.get('profile') == 'axiom-runtime-package-update-v1':
+                from .package_updates import marker_valid
+                if selected is None or selected.get('profile') != 'axiom-runtime-package-update-v1' or not marker_valid(selected, events,row['id']):
+                    fail('anchor_history_mismatch', 503)
+            elif markers:
                 document = documents.get(row['repository_id'])
-                selected = anchor(document) if document is not None else None
+                selected = anchors.get(row['repository_id'])
                 if selected is None or markers[-1] != {'checkpoint_id': selected['checkpoint_id'], 'context_digest': digest(selected['context'])}:
                     fail('anchor_history_mismatch', 503)
     finally: cursor.close()
+    for document in documents.values():
+        selected=anchor(document)
+        if selected is not None and selected.get('profile')=='axiom-runtime-package-update-v1' and set(selected['source_job_ids'])-seen_update_jobs:
+            fail('anchor_history_mismatch',503)
+    session._recovery_anchors=anchors
     session._recovery_closure_checked = True
 
 
@@ -268,7 +289,11 @@ def assert_all_admitted(jobs, session):
     for row in rows:
         value = jobs.store.decode_document(row['document'], table='repositories', column='document', record_id=row['id'])
         selected = anchor(value)
-        if selected is not None:
+        if selected is not None and selected.get('profile') == 'axiom-runtime-package-update-v1':
+            assert_package(selected['target_binding'])
+            if selected['phase'] != 'admitted':
+                raise RuntimeFault('package_update_admission_required', 409)
+        elif selected is not None:
             assert_package(selected['context']['package_binding'])
             if selected['state'] != 'admitted':
                 fail('source_retired' if selected['state'] == 'retired' else 'resume_required')
@@ -358,14 +383,16 @@ def bootstrap_admission(config, lease):
     driver = config['database']['driver']
     if driver == 'sqlite':
         path = lease.root / 'runtime.sqlite3'
-        if not path.exists(): return
+        if not path.exists():
+            _assert_fresh_state_footprint(lease)
+            return
         _private(path.lstat())
         db = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)
     else:
         import psycopg
         db = psycopg.connect(config['database']['dsn'], autocommit=True, connect_timeout=10)
         if db.execute("SELECT 1 FROM pg_tables WHERE schemaname=current_schema() AND tablename LIKE 'axiom_runtime_%' LIMIT 1").fetchone() is None:
-            db.close(); return
+            db.close(); _assert_fresh_state_footprint(lease); return
     try:
         _check_database_layout(db, driver)
         if db.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall() != [(1, 2)]:
@@ -373,6 +400,8 @@ def bootstrap_admission(config, lease):
         if driver == 'sqlite' and (db.execute('PRAGMA quick_check').fetchall() != [('ok',)] or db.execute('PRAGMA foreign_key_check').fetchone()):
             fail('database_integrity_failed', 503)
     finally: db.close()
+    from .package_updates import assert_bootstrap
+    assert_bootstrap(config,lease)
 
 
 def assert_not_retired(jobs, session):
@@ -380,7 +409,10 @@ def assert_not_retired(jobs, session):
     for row in session.execute('SELECT id,document FROM axiom_runtime_repositories').fetchall():
         document = jobs.store.decode_document(row['document'], table='repositories', column='document', record_id=row['id'])
         selected = anchor(document)
-        if selected is not None and selected['state'] == 'retired':
+        if selected is not None and selected.get('profile') == 'axiom-runtime-package-update-v1':
+            assert_package(selected['target_binding'])
+            if selected['phase'] != 'admitted':raise RuntimeFault('package_update_admission_required',409)
+        elif selected is not None and selected['state'] == 'retired':
             fail('source_retired')
 
 
@@ -635,3 +667,38 @@ def discard_attempt(config, *, subject, checkpoint_id, inventory_digest, reposit
             {'origin': 'queue_recovery', 'phase': 'completed'})
         return {'profile': PROFILE, 'checkpoint_id': checkpoint_id, 'discarded': True,
             'intent_evidence_id': intent['id'], 'completed_evidence_id': completed['id']}
+
+
+def _assert_fresh_state_footprint(lease):
+    """No fresh DB initialization over retained local bytes; never cleanup.
+
+    This is a local-footprint witness, not remote DB history/rollback detection.
+    Only exact known empty store directories and zero-length lock files pass.
+    """
+    from .snapshots import LEASE_NAME, _private
+    allowed={'':{'evidence','originals'},'evidence':{'blobs','receipts'},
+        'originals':{'objects','receipts','staging'}}
+    def walk(directory,prefix):
+        names=os.listdir(directory)
+        if len(names)>10000:fail('existing_state_database_missing',503)
+        for name in names:
+            relative=prefix+'/'+name if prefix else name
+            info=os.stat(name,dir_fd=directory,follow_symlinks=False)
+            if stat.S_ISDIR(info.st_mode):
+                permitted=name in allowed.get(prefix,set()) or prefix in ('evidence/receipts','originals/receipts') and re.fullmatch('[a-f0-9]{128}',name)
+                if not permitted:fail('existing_state_database_missing',503)
+                _private(info,directory=True)
+                child=os.open(name,os.O_RDONLY|os.O_DIRECTORY|getattr(os,'O_NOFOLLOW',0),dir_fd=directory)
+                try:
+                    opened=os.fstat(child)
+                    if (opened.st_dev,opened.st_ino)!=(info.st_dev,info.st_ino):fail('existing_state_database_missing',503)
+                    walk(child,relative)
+                    current=os.stat(name,dir_fd=directory,follow_symlinks=False)
+                    if (current.st_dev,current.st_ino)!=(info.st_dev,info.st_ino):fail('existing_state_database_missing',503)
+                finally:os.close(child)
+            else:
+                lock=(relative==LEASE_NAME or relative=='originals/.quota.lock' or relative=='evidence/blobs/.write.lock'
+                    or re.fullmatch(r'evidence/receipts/[a-f0-9]{128}/\.write\.lock',relative))
+                if not lock or info.st_size!=0:fail('existing_state_database_missing',503)
+                _private(info)
+    lease.assert_current();walk(lease.root_fd,'');lease.assert_current()

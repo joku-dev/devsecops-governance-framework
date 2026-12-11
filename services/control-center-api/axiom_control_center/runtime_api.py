@@ -93,7 +93,7 @@ class ApprovalSubmission(BaseModel):
 class RecoveryInfoModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     state: Literal["blocked", "held"]
-    reason: Literal["recovery_resume_required", "recovery_source_retired", "recovery_fresh_review_required", "recovery_human_decision_required", "recovery_uncertain_outcome"]
+    reason: Literal["recovery_resume_required", "recovery_source_retired", "recovery_fresh_review_required", "recovery_human_decision_required", "recovery_uncertain_outcome", "package_update_admission_required", "package_update_reprepare_required"]
     checkpoint_id: str
 
 
@@ -184,6 +184,24 @@ class ProposalReviewResponse(BaseModel):
     files: list[ProposalFileReview] = Field(min_length=1, max_length=8)
 
 
+class PackageUpdateAdmission(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class PackageUpdateSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    source_kind: Literal['job', 'evidence', 'original']
+    source_id: str = Field(min_length=1, max_length=128)
+    target_id: str = Field(min_length=1, max_length=128)
+    profile: Literal['axiom-evidence-v1', 'axiom-original-stream-v1'] | None = None
+
+
+class PackageUpdateReprepare(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    old_job_id: str = Field(pattern=r'^job_[a-f0-9]{32}$')
+    selection: list[PackageUpdateSelection] | None = Field(default=None, max_length=128)
+
+
 def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabilities=None, source_case_context=None) -> APIRouter:
     """The caller explicitly composes trusted stores, providers and identity policy."""
     router = APIRouter(prefix=PREFIX, tags=["AXIOM runtime"])
@@ -237,6 +255,69 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
         # Native credentials, integration paths and server configuration are not
         # part of this presentation contract.
         return {key: row[key] for key in ("id", "provider", "instance", "native_id", "path", "display_name") if key in row}
+
+    def package_update_operator(request, *, write=False):
+        user = principal(request, write=write)
+        if application is None:
+            raise HTTPException(503, detail={"code": "runtime_application_unavailable"})
+        # Update status covers the complete installation, including repositories
+        # omitted from this user's visible repository list.
+        try:
+            rows = jobs.repositories()
+            if not rows or any(not user.permits(row['id'], 'operator') for row in rows):
+                raise HTTPException(403, detail={"code": "package_update_operator_required"})
+        except HTTPException:
+            raise
+        except Exception as exc:
+            failure(exc)
+        return user
+
+    def package_update_check(request, actor, *, write=False):
+        def check():
+            current = package_update_operator(request, write=write)
+            if current.actor != actor:
+                raise HTTPException(403, detail={"code": "package_update_identity_changed"})
+        return check
+
+    @router.get('/package-updates')
+    def package_update_status(request: Request, update_id: str | None = None, limit: int = 20, cursor: str | None = None):
+        user = package_update_operator(request)
+        try:
+            value = application.package_update_status(actor=user.actor, update_id=update_id, limit=limit, cursor=cursor,
+                check=package_update_check(request, user.actor))
+        except HTTPException:
+            raise
+        except Exception as exc:
+            failure(exc)
+        return JSONResponse(value, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+    @router.post('/package-updates/{update_id}/admit')
+    def package_update_admit(update_id: str, body: PackageUpdateAdmission, request: Request):
+        user = package_update_operator(request, write=True)
+        try:
+            value = application.package_update_admit(update_id, actor=user.actor,
+                check=package_update_check(request, user.actor, write=True))
+        except HTTPException:
+            raise
+        except Exception as exc:
+            failure(exc)
+        return JSONResponse(value, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+    @router.post('/package-updates/{update_id}/reprepare', status_code=202)
+    def package_update_reprepare(update_id: str, body: PackageUpdateReprepare, request: Request):
+        user = package_update_operator(request, write=True)
+        key = request.headers.get('Idempotency-Key', '')
+        if not 1 <= len(key) <= 128 or any(ord(c) < 33 or ord(c) > 126 for c in key):
+            raise HTTPException(400, detail={"code": "idempotency_key_required"})
+        selection = None if body.selection is None else [row.model_dump(exclude_none=True) for row in body.selection]
+        try:
+            value = application.package_update_reprepare(update_id, body.old_job_id, key, actor=user.actor, selection=selection,
+                check=package_update_check(request, user.actor, write=True))
+        except HTTPException:
+            raise
+        except Exception as exc:
+            failure(exc)
+        return JSONResponse(value, status_code=202, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
     @router.get("/health")
     def health(request: Request):

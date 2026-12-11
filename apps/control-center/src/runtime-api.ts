@@ -1,3 +1,5 @@
+import { validateUpdatePage, validateUpdateStatus, validateReplacement } from './package-update-types.ts';
+import type { UpdateSelection } from './package-update-types.ts';
 import { validateNativeManualHistory } from './native-manual-result-types.ts';
 import { nativeManualDomainProfile, validateNativeManualDomainHistory } from './native-manual-domain-result-types.ts';
 import { validateProposalReferencePage, validateProposalReferenceJob } from './proposal-reference-types.ts';
@@ -158,6 +160,16 @@ function mutation(csrf: string, body?: unknown, idempotencyKey?: string): Reques
 }
 
 export const runtimeApi = {
+  packageUpdateStatus: async (cursor: string | null = null, updateId?: string, signal?: AbortSignal) => {
+    const query = new URLSearchParams({ limit: '20' });
+    if (cursor !== null) query.set('cursor', cursor);
+    if (updateId) query.set('update_id', updateId);
+    return validateUpdatePage(await referenceJson('/package-updates?' + query, 256 * 1024, signal));
+  },
+  packageUpdateAdmit: async (update: string, csrf: string, signal?: AbortSignal) => validateUpdateStatus(
+    await request<unknown>('/package-updates/' + encodeURIComponent(update) + '/admit', { ...mutation(csrf, {}), signal })),
+  packageUpdateReprepare: async (update: string, oldJob: string, key: string, csrf: string, selection?: UpdateSelection[], signal?: AbortSignal) => validateReplacement(
+    await request<unknown>('/package-updates/' + encodeURIComponent(update) + '/reprepare', { ...mutation(csrf, { old_job_id: oldJob, ...(selection ? { selection } : {}) }, key), signal }), update, oldJob),
   nativeManualDomainResults: async (repository: string, cursor: string | null = null, signal?: AbortSignal) => {
     const query = '?limit=20&profile=' + encodeURIComponent(nativeManualDomainProfile) + (cursor === null ? '' : '&cursor=' + encodeURIComponent(cursor));
     return validateNativeManualDomainHistory(await referenceJson('/repositories/' + encodeURIComponent(repository) + '/native-manual-results' + query, 128 * 1024, signal), repository);
