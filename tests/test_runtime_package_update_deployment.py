@@ -740,4 +740,99 @@ class PublicInstalledCodeTraversal(unittest.TestCase):
             os.umask(old_mask)
 
 
+class ControllerServiceConfigurationSplit(unittest.TestCase):
+    def controller(self, folder, *, body=None):
+        value = {'state_root': str(folder/'state'), 'database': {'driver':'postgresql'},
+                 'web_root': None, 'private_fixture': 'PRIVATE_CONFIG_SECRET'}
+        raw = json.dumps(value, sort_keys=True).encode() if body is None else body
+        path = folder / 'runtime.json'; path.write_bytes(raw); path.chmod(0o600)
+        return path, raw, value
+
+    def identity(self, path):
+        value = path.lstat()
+        return (value.st_dev,value.st_ino,value.st_size,value.st_mode,value.st_uid,value.st_gid,value.st_mtime_ns,value.st_ctime_ns)
+
+    def test_controller_mode_guard_and_exact_private_service_copy_are_separate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp); controller, raw, value = self.controller(folder)
+            play = yaml.safe_load((ROOT/'infra/ansible/runtime.yml').read_bytes())[0]
+            task = next(item for item in play['pre_tasks'] if item.get('name') == 'Check deployment-specific private configuration on the controller')
+            script = task['ansible.builtin.command']['argv'][3]
+            def validate():
+                with patch.object(sys,'argv',['controller-preflight',str(controller),value['state_root']]):
+                    exec(compile(script,'runtime.yml:private-controller-configuration','exec'),{})
+            validate()
+            # POSIX ACL mask group bits are modelled by0640; no actual ACL or
+            # privileged user action is performed by this pure regression.
+            controller.chmod(0o640)
+            with self.assertRaises(AssertionError):validate()
+            controller.chmod(0o600); before = self.identity(controller)
+            service = folder/'runtime.service.json'
+            proof = update.private_service_configuration_copy(controller,service,os.getuid(),os.getgid())
+            self.assertEqual(controller.read_bytes(),raw); self.assertEqual(self.identity(controller),before)
+            self.assertEqual(service.read_bytes(),raw); self.assertNotEqual(service.stat().st_ino,controller.stat().st_ino)
+            self.assertEqual((service.stat().st_uid,service.stat().st_gid,service.stat().st_mode & 0o777,service.stat().st_nlink),
+                             (os.getuid(),os.getgid(),0o600,1))
+            self.assertEqual(proof,{'controller_private_unchanged':True,'service_copy_exact_bytes':True,
+                                    'service_copy_private':True,'owner_is_service':True})
+            self.assertNotIn('PRIVATE_CONFIG_SECRET',json.dumps(proof)); validate()
+        tree = ast.parse((ROOT/'tests/integration/run_package_update.py').read_bytes())
+        main = next(node for node in tree.body if isinstance(node,ast.FunctionDef) and node.name == 'main')
+        variables = next(node.value for node in ast.walk(main) if isinstance(node,ast.Assign)
+                         and any(isinstance(v,ast.Name) and v.id == 'variables' for v in node.targets))
+        role_config = next(item for key,item in zip(variables.keys,variables.values) if isinstance(key,ast.Constant) and key.value == 'axiom_v2_runtime_config')
+        self.assertEqual(ast.dump(role_config,include_attributes=False),ast.dump(ast.parse('str(config)',mode='eval').body,include_attributes=False))
+        child = next(node for node in main.body if isinstance(node,ast.FunctionDef) and node.name == 'child')
+        command = next(node.value for node in child.body if isinstance(node,ast.Assign) and any(isinstance(v,ast.Name) and v.id == 'command' for v in node.targets))
+        self.assertIsInstance(command.elts[-2],ast.Name); self.assertEqual(command.elts[-2].id,'service_config')
+        operator = next(node for node in main.body if isinstance(node,ast.FunctionDef) and node.name == 'update')
+        argv = next(node.args[0] for node in ast.walk(operator) if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id == 'run')
+        index = next(i for i,node in enumerate(argv.elts) if isinstance(node,ast.Constant) and node.value == '--config')
+        self.assertEqual(argv.elts[index+1].id,'service_config')
+        self.assertFalse(any(isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id == 'readonly_acl'
+                             and isinstance(node.args[0],ast.Name) and node.args[0].id == 'config' for node in ast.walk(main)))
+
+    def test_private_service_copy_refuses_links_existing_destinations_and_nonprivate_inputs_without_leakage(self):
+        cases = ('source_link','source_hardlink','nonprivate','oversize','destination_exists','destination_link',
+                 'same_path','parent_link','parent_writable','foreign_owner','chown_failure','replaced_destination')
+        for variant in cases:
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp); controller, raw, _ = self.controller(folder)
+                source = controller; destination = folder/'runtime.service.json'; retained = None
+                if variant == 'source_link':
+                    source = folder/'source-link'; source.symlink_to(controller)
+                elif variant == 'source_hardlink':
+                    os.link(controller,folder/'source-alias')
+                elif variant == 'nonprivate':controller.chmod(0o640)
+                elif variant == 'oversize':controller.write_bytes(b'P'*(1024**2+1))
+                elif variant == 'destination_exists':
+                    destination.write_bytes(b'PRIVATE_EXISTING'); destination.chmod(0o600); retained=destination
+                elif variant == 'destination_link':
+                    retained=folder/'existing';retained.write_bytes(b'PRIVATE_EXISTING');destination.symlink_to(retained)
+                elif variant == 'same_path':destination=controller;retained=controller
+                elif variant == 'parent_link':
+                    actual=folder/'actual-parent';actual.mkdir(mode=0o700);parent=folder/'linked-parent';parent.symlink_to(actual,target_is_directory=True);destination=parent/'runtime.service.json'
+                elif variant == 'parent_writable':
+                    parent=folder/'writable-parent';parent.mkdir();parent.chmod(0o770);destination=parent/'runtime.service.json'
+                before=self.identity(controller);before_raw=controller.read_bytes()
+                retained_before=retained.read_bytes() if retained is not None else None
+                with contextlib.ExitStack() as stack:
+                    if variant == 'foreign_owner':stack.enter_context(patch.object(update.os,'geteuid',return_value=os.getuid()+1))
+                    if variant == 'chown_failure':stack.enter_context(patch.object(update.os,'fchown',side_effect=PermissionError(13,'PRIVATE_CHOWN_SECRET')))
+                    if variant == 'replaced_destination':
+                        def replace(fd,uid,gid):
+                            destination.unlink();destination.write_bytes(b'PRIVATE_UNKNOWN_REPLACEMENT');destination.chmod(0o600)
+                            raise PermissionError(13,'PRIVATE_CHOWN_SECRET')
+                        stack.enter_context(patch.object(update.os,'fchown',side_effect=replace))
+                    with self.assertRaises(ValueError) as error:
+                        update.private_service_configuration_copy(source,destination,os.getuid(),os.getgid())
+                self.assertIn(str(error.exception),('private_service_configuration_required','private_service_configuration_copy_failed'))
+                self.assertNotIn('PRIVATE_',str(error.exception))
+                self.assertEqual(controller.read_bytes(),before_raw);self.assertEqual(self.identity(controller),before)
+                if retained is not None:self.assertEqual(retained.read_bytes(),retained_before)
+                if variant == 'replaced_destination':self.assertEqual(destination.read_bytes(),b'PRIVATE_UNKNOWN_REPLACEMENT')
+                elif variant not in ('destination_exists','destination_link','same_path'):
+                    self.assertFalse(destination.exists())
+
+
 if __name__=='__main__':unittest.main()

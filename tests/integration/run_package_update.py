@@ -319,6 +319,47 @@ def own_synthetic_token(path, uid, gid):
     finally: os.close(descriptor)
 
 
+def private_service_configuration_copy(source, destination, uid, gid):
+    """Keep the Root controller input private; a separate exact-byte service file has no ACL."""
+    source, destination = Path(source), Path(destination)
+    require(source.is_absolute() and destination.is_absolute() and source != destination
+            and type(uid) is int and uid >= 0 and type(gid) is int and gid >= 0, 'private_service_configuration_required')
+    created = None; completed = False
+    try:
+        descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        with os.fdopen(descriptor, 'rb') as stream:
+            initial = os.fstat(stream.fileno())
+            identity = lambda value: (value.st_dev,value.st_ino,value.st_size,value.st_mode,value.st_uid,value.st_gid,value.st_mtime_ns,value.st_ctime_ns)
+            require(stat.S_ISREG(initial.st_mode) and initial.st_nlink == 1 and initial.st_uid == os.geteuid()
+                    and stat.S_IMODE(initial.st_mode) == 0o600 and initial.st_size <= 1024**2, 'private_controller_configuration_required')
+            raw = stream.read(1024**2+1)
+            require(len(raw) == initial.st_size and identity(initial) == identity(os.fstat(stream.fileno())) == identity(source.lstat()), 'controller_configuration_changed')
+            parent = destination.parent.lstat()
+            require(stat.S_ISDIR(parent.st_mode) and not destination.parent.is_symlink() and parent.st_uid == os.geteuid()
+                    and not stat.S_IMODE(parent.st_mode) & 0o022, 'private_service_configuration_parent_required')
+            target = os.open(destination, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+            with os.fdopen(target, 'w+b') as output:
+                info = os.fstat(output.fileno()); created = (info.st_dev,info.st_ino)
+                output.write(raw); output.flush(); os.fsync(output.fileno())
+                os.fchown(output.fileno(), uid, gid); os.fchmod(output.fileno(), 0o600)
+                output.seek(0); require(output.read(1024**2+1) == raw, 'private_service_configuration_copy_changed')
+                final = os.fstat(output.fileno())
+                require(stat.S_ISREG(final.st_mode) and final.st_nlink == 1 and final.st_uid == uid and final.st_gid == gid
+                        and stat.S_IMODE(final.st_mode) == 0o600 and identity(final) == identity(destination.lstat()), 'private_service_configuration_copy_changed')
+            stream.seek(0)
+            require(stream.read(1024**2+1) == raw and identity(initial) == identity(os.fstat(stream.fileno())) == identity(source.lstat()), 'controller_configuration_changed')
+            completed = True
+            return {'controller_private_unchanged': True, 'service_copy_exact_bytes': True, 'service_copy_private': True, 'owner_is_service': True}
+    except (OSError,ValueError):
+        raise ValueError('private_service_configuration_copy_failed') from None
+    finally:
+        if created is not None and not completed:
+            try:
+                info = destination.lstat()
+                if stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and (info.st_dev,info.st_ino) == created: destination.unlink()
+            except OSError: pass
+
+
 def validate_disposable_facts(facts):
     """Pure preflight decision; only collect_disposable_facts supplies real facts."""
     require(facts['system'] == 'Linux' and facts['euid'] == 0, 'disposable_root_linux_required')
@@ -824,7 +865,7 @@ def main(argv=None):
     env['AXIOM_RUNTIME_TEST_OPA']=str(runtime_opa)
     token=operator_dir/'provider.token';token.write_text('SYNTHETIC-CI-TOKEN');token.chmod(0o600)
     overrides=work/'config-overrides.json';private_json(overrides,{'state_root':str(state),'database':{'driver':'postgresql','dsn':f'dbname={database} user={prefix} host=/var/run/postgresql'},'opa':str(runtime_opa),'provider_token':str(token)})
-    config=work/'runtime.json';childenv={**env,'PYTHONPATH':os.pathsep.join(map(str,(fixtures,work/'admitted-A/scripts',work/'admitted-A/services/control-center-api')))}
+    config=work/'runtime.json';service_config=work/'runtime.service.json';childenv={**env,'PYTHONPATH':os.pathsep.join(map(str,(fixtures,work/'admitted-A/scripts',work/'admitted-A/services/control-center-api')))}
     run([args.runtime_python,scenario_script,'_scenario','prepare_config',work/'admitted-A',overrides,config],'prepare-real-A-config',env=childenv)
     inventory=work/'inventory.ini';inventory.write_text('[axiom]\nlocalhost ansible_connection=local ansible_python_interpreter=/usr/bin/python3\n')
     variables={'axiom_v2_trust_registry':str(args.trust_registry),'axiom_v2_controller_python':str(args.runtime_python),'axiom_v2_runtime_config':str(config),'axiom_v2_base':str(base),'axiom_v2_state':str(state),'axiom_v2_user':prefix,'axiom_v2_unit_prefix':prefix,'axiom_v2_config_dir':str(cfgdir),'axiom_v2_database_name':database,'axiom_v2_port':18769}
@@ -852,19 +893,21 @@ def main(argv=None):
         f=work/('fixture-'+label);record['fixture_bindings_'+label]=public_fixture_closure(installed,f);readonly_acl(f,True)
         for path in f.iterdir():readonly_acl(path)
         ce={**env,'PYTHONPATH':os.pathsep.join(map(str,(f,installed/'scripts',installed/'services/control-center-api')))}
-        command=['runuser','-u',prefix,'--','env',*[k+'='+v for k,v in ce.items()if k in ('PYTHONDONTWRITEBYTECODE','PYTHONPATH','AXIOM_RUNTIME_TEST_OPA')],base/'environments'/summaries['A' if installed.name==summaries['A']['release_id']else 'B']['release_id']/'bin/python',scenario_script,'_scenario',mode,installed,config,out]
+        command=['runuser','-u',prefix,'--','env',*[k+'='+v for k,v in ce.items()if k in ('PYTHONDONTWRITEBYTECODE','PYTHONPATH','AXIOM_RUNTIME_TEST_OPA')],base/'environments'/summaries['A' if installed.name==summaries['A']['release_id']else 'B']['release_id']/'bin/python',scenario_script,'_scenario',mode,installed,service_config,out]
         _,log=run(command,label,success=False if mode=='partial'else success,env=env)
         if mode=='partial':require(record['checks'][label]['exit_code']==23,'actual_partial_child_exit23_required');return None
         if success is False:return log
         return json.loads(out.read_text())
     def update(action,fields,label,success=True):
         req=work/(label+'-request.json');private_json(req,fields);readonly_acl(req)
-        _,log=run(['runuser','-u',prefix,'--','env','PYTHONDONTWRITEBYTECODE=1',base/'environments'/summaries['B']['release_id']/'bin/python',base/'releases'/summaries['B']['release_id']/'scripts/axiom_runtime.py','package-update-'+action,'--config',config,'--subject','operator','--request-file',req],label,success=success,env=env)
+        _,log=run(['runuser','-u',prefix,'--','env','PYTHONDONTWRITEBYTECODE=1',base/'environments'/summaries['B']['release_id']/'bin/python',base/'releases'/summaries['B']['release_id']/'scripts/axiom_runtime.py','package-update-'+action,'--config',service_config,'--subject','operator','--request-file',req],label,success=success,env=env)
         return json.loads(log.read_text())if success else None
     try:
         play('install-A',package='A');service('stop','stop-A-before-real-seed')
-        readonly_acl(work,True);readonly_acl(config);readonly_acl(scenario_script)
-        service_user=pwd.getpwnam(prefix);own_synthetic_token(token,service_user.pw_uid,service_user.pw_gid)
+        readonly_acl(work,True);readonly_acl(scenario_script)
+        service_user=pwd.getpwnam(prefix)
+        record['service_configuration']=private_service_configuration_copy(config,service_config,service_user.pw_uid,service_user.pw_gid);save()
+        own_synthetic_token(token,service_user.pw_uid,service_user.pw_gid)
         record['synthetic_provider_token']={'owner_is_service':True,'mode':0o600};save()
         # A scenario only, with genuine installed A and external original A fixtures.
         seeded=child('seed',base/'releases'/summaries['A']['release_id'],'seed-A');child('partial',base/'releases'/summaries['A']['release_id'],'partial-A-crash')
