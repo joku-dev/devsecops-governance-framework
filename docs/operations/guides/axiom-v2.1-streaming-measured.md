@@ -563,3 +563,25 @@ separate Aussagen. Ein Sitzungs- oder Repositorywechsel verwirft die alte Ansich
 [GCR-2026-206](../../governance/change-requests/GCR-2026-206-v2.1-native-result-view-consumer.md)
 führt Vertrag und Grenzen. Dieser Leseweg schreibt keine öffentliche Statusdatei
 und ersetzt die gesondert geregelte Ergebnisaufnahme nicht.
+
+## Quellenreview mit aktuellem GRQ-/DCR-Kontext prüfen
+
+Bei einem abgeschlossenen separaten Quellenreview **Quellenprüfung ansehen**
+öffnen. Die Ansicht zeigt für beide Originalversionen die exakte
+Registerzuordnung und aktuelle heuristische GRQ-Vorschläge aus den Quellendeltas.
+Bei einem darstellbaren registrierten Umfang erscheinen die zehn tatsächlichen
+strukturellen DCR-Regeln. Andernfalls erscheint der konkrete Grund, warum diese
+Prüfung nicht ausgeführt wurde. Detailtexte werden in dieser begrenzten Ansicht
+vollständig unterdrückt; Regelzustände und Anzahl der Hinweise bleiben erhalten.
+Den vollständigen DCR-Bericht liefert weiterhin die bestehende geregelte
+Operatorstrecke. Die Repository-Leseberechtigung gilt auch hier.
+
+Dies ist eine vorübergehende Analyse mit dem aktuellen Modell und aktuellen
+Extraktionsadapter. Ein erneuter Abruf kann nach Modelländerungen andere Hinweise
+liefern. Gespeicherte Originale und Reviewempfehlung bleiben gesonderte Nachweise.
+Ein fehlender sauberer Git-Prüfstand bleibt sichtbar; eine Paketrevision ersetzt
+ihn nicht. Registermetadaten und ähnliche Anforderungen erteilen keine
+Quellenfreigabe. Quellenentscheidung und semantische Prüfung bleiben offen;
+formaler Quellenfall und GRQ-Aktivierung werden nicht ausgeführt.
+[GCR-2026-207](../../governance/change-requests/GCR-2026-207-v2.1-source-case-support.md)
+beschreibt tatsächliche Bindungen, Ressourcenlimits und den aktuellen Umfang.

@@ -184,7 +184,7 @@ class ProposalReviewResponse(BaseModel):
     files: list[ProposalFileReview] = Field(min_length=1, max_length=8)
 
 
-def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabilities=None) -> APIRouter:
+def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabilities=None, source_case_context=None) -> APIRouter:
     """The caller explicitly composes trusted stores, providers and identity policy."""
     router = APIRouter(prefix=PREFIX, tags=["AXIOM runtime"])
 
@@ -317,6 +317,19 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
         if row.get("result") is None:
             raise HTTPException(409, detail={"code": "job_result_unavailable"})
         return {"job_id": job_id, "repository_id": row["repository_id"], "state": row["state"], "result": row["result"]}
+
+    @router.get("/jobs/{job_id}/source-case")
+    def source_case(job_id: str, request: Request):
+        """Current decision support for one recorded, separately reviewed source pair."""
+        row = get_job(job_id, principal(request))
+        if application is None:
+            raise HTTPException(503, detail={"code": "runtime_application_unavailable"})
+        try:
+            from lib.axiom_runtime.source_case_reads import read
+            value = read(application, row, context_port=source_case_context)
+        except Exception as exc:
+            failure(exc)
+        return JSONResponse(value, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
     @router.get("/jobs/{job_id}/native-result")
     def native_result(job_id: str, request: Request):

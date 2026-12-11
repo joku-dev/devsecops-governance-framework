@@ -3,7 +3,51 @@
 Stand: 11. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv, in Entwicklung; Gesamtziel und Betriebsabnahme offen**.
 
-## Aktueller Anschluss: gespeicherte native Ergebnisse im Control Center
+## Aktueller Anschluss: Quellenreview mit tatsächlichem GRQ-/DCR-Kontext
+
+Auf demselben Branch `feat/axiom-v2.1` entsteht die aktuelle lesende
+Entscheidungshilfe aus zwei tatsächlich aufgenommenen Originalen, ihrem Vergleich
+und dem getrennten Review.
+[GCR-2026-207](../../governance/change-requests/GCR-2026-207-v2.1-source-case-support.md)
+verbindet echte aktive GRQ-Klassifizierungen und die exakte registrierte
+Versions-/Bytezuordnung mit den vorhandenen DCR-Kernen. Die tatsächliche
+Control-Center-Ansicht zeigt beide Versionen, alle analysierten Deltaseiten und
+ausgeführte DCR-Regeln oder einen ausdrücklichen Nichtausführungsgrund.
+
+Der Kontext wird aktuell beobachtet und erneut geprüft; es entsteht kein
+historisch eingefrorenes Dossier. Quellenfreigabe, formaler GRQ-Fall und Aktivierung
+werden nicht ausgeführt. Eine fehlende saubere Git-Revision bleibt null und kann
+nicht durch Paketmetadaten ersetzt werden. Die bestehende formal geregelte
+Operatorstrecke bleibt verfügbar. Implementierung, fokussierte Nachweise und
+vollständige revisionsgebundene Lieferqualifikation bleiben getrennt.
+
+Sechs reine, zehn Kontext-, fünf Reader- und drei authentifizierte API-Fälle
+bestehen ohne Skip; Frontend38 und Build ebenfalls. Sechs reale Pythonketten
+werden vom tatsächlichen TypeScript-Validator mit34 Negativabweisungen geprüft.
+Vier unabhängig gefundene Fehler sind mit tatsächlichen Vorher-/Nachherbelegen
+korrigiert. Der beschreibende Funktionsnachweis führt198 Testdefinitionen für
+dieselben210 Gegenstände, weiterhin ohne funktionale Abnahmeerhöhung.
+Die endgültige aktuelle API besteht140 Fälle ohne Skip in376,011 Sekunden.
+Alle elf Bootstrap-/Generator-/Demo-/Validierungsschritte bestehen; die
+Pflichtsuite besteht1196 Fälle mit sechs bestehenden Skips in169,674 Sekunden.
+24 reine Metadatenänderungen wurden frisch unabhängig geprüft und exakt
+zurückgelegt; alle2294 erfassten Dateien und Modi sind danach identisch mit dem
+unmittelbaren Vorlauf. Der ursprüngliche Classifier-Exit2 bleibt erhalten.
+Der abschließende Statusnachtrag verändert ausschließlich diesen Nachweis und
+die GCR-Beschreibung. Signatur, Push und installierte Mac-/Linux-Prüfung dieses
+neuen Anschlusses bleiben eigene noch offene Liefernachweise.
+
+Der signierte und gepushte Stand `7dc8193e` vor diesem Anschluss hat die lokale
+API-/Pflichtvalidierung und37 installierte Mac-Fälle bestanden. Seine identische
+Linux-Paketprüfung besteht ebenfalls37 Fälle ohne Skip; alle elf eindeutigen
+Hosted-Workflowbereiche sind erfolgreich. Diese Nachweise gehören ausschließlich
+zu7dc. Ihre revisionsgebundenen Originalbelege führt weiterhin der eine
+[Draft-PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450).
+Der Vorgänger `2aa7201a` hat Mac34, Linux34 und alle zehn damaligen Hostedbereiche
+bestanden. Kein Ergebnis wird auf die neuen Arbeitsdateien übertragen. Das
+Gesamtgoal und die fachliche Betriebsabnahme bleiben offen.
+
+## Vorangegangener Anschluss: gespeicherte native Ergebnisse im Control Center
 
 Auf demselben Branch `feat/axiom-v2.1` entsteht jetzt die geschützte lesende
 Ergebnisansicht aus tatsächlich abgeschlossenen nativen Berichten.

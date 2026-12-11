@@ -1,3 +1,4 @@
+import { SourceCaseView } from './SourceCaseView.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
 import type { SessionScope } from './session.ts';
@@ -292,6 +293,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
               {canReview && job.kind === 'apply_proposal' && ['queued', 'running'].includes(job.state) && <Button kind="danger--ghost" size="sm" disabled={busy} onClick={() => action(() => runtimeApi.revoke(job.id, session.csrf))}>Freigabe widerrufen</Button>}
             </div>
             {job.kind === 'apply_proposal' && <ProposalPlanReview job={job} session={session} canReview={canReview && canReviewRecoveredJob(job)} busy={busy} onApprove={digest => { void action(() => runtimeApi.approve(job.id, digest, session.csrf)); }} />}
+            {job.kind === 'record_source_review' && job.state === 'succeeded' && <SourceCaseView job={job} session={session} scope={scope} />}
             {job.kind === 'compare_sources' && job.state === 'succeeded' && <SourceComparisonReview job={job} canReview={canReview} busy={busy} onSubmit={(payload, key) => action(async () => { await runtimeApi.submit('record_source_review', selected, payload, session.csrf, key); })} />}
             {hasNativeReport(job) && <section aria-label="Geschützte Bewertungsberichte"><NativeResultView job={job} session={session} scope={scope} /><p>Vollständige interne Bewertung. Die öffentlichen Vorschlagsdateien enthalten eine begrenzte Projektion.</p>
               <div className="runtime-actions"><Button kind="tertiary" size="sm" disabled={busy} onClick={() => void downloadReport(job, 'report.md')}>Vollständigen Bericht herunterladen</Button>

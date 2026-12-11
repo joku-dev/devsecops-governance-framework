@@ -1,3 +1,4 @@
+import { validateSourceCase } from './source-case-types.ts';
 import type { RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession, RuntimeReportArtifact } from './runtime-types.ts';
 import { validateNativeResult, validateProposalReview } from './runtime-types.ts';
 
@@ -79,6 +80,39 @@ async function nativeResult(job: RuntimeJob, signal?: AbortSignal) {
   return validateNativeResult(value, job);
 }
 
+async function sourceCase(job: RuntimeJob, signal?: AbortSignal) {
+  const response = await fetch(root + `/jobs/${encodeURIComponent(job.id)}/source-case`, {
+    signal, credentials: 'same-origin', cache: 'no-store',
+  });
+  if (!response.ok) await failedResponse(response);
+  const maximum = 1024 * 1024;
+  const declared = response.headers.get('Content-Length');
+  if (response.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json'
+      || !response.body || (declared !== null && !/^[0-9]+$/.test(declared))) {
+    await response.body?.cancel(); throw new RuntimeApiError(502, 'source_case_response_invalid');
+  }
+  if (declared !== null && Number(declared) > maximum) {
+    await response.body.cancel(); throw new RuntimeApiError(413, 'source_case_too_large');
+  }
+  const reader = response.body.getReader(); const chunks: Uint8Array[] = []; let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maximum) { await reader.cancel(); throw new RuntimeApiError(413, 'source_case_too_large'); }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  if (!size || (declared !== null && Number(declared) !== size)) throw new RuntimeApiError(502, 'source_case_response_invalid');
+  const raw = new Uint8Array(size); let offset = 0;
+  for (const chunk of chunks) { raw.set(chunk, offset); offset += chunk.byteLength; }
+  let value: unknown;
+  try { value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); }
+  catch { throw new RuntimeApiError(502, 'source_case_response_invalid'); }
+  return validateSourceCase(value, job);
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(root + path, { ...options, credentials: 'same-origin', cache: 'no-store' });
   if (!response.ok) await failedResponse(response);
@@ -95,6 +129,7 @@ function mutation(csrf: string, body?: unknown, idempotencyKey?: string): Reques
 export const runtimeApi = {
   reportArtifact,
   nativeResult,
+  sourceCase,
   stageOriginal: (repository: string, file: File, csrf: string, key: string) => request<{ staged_facts: Record<string, unknown> }>(`/repositories/${encodeURIComponent(repository)}/originals/stages`, {
     method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-AXIOM-CSRF': csrf, 'Idempotency-Key': key }, body: file,
   }),

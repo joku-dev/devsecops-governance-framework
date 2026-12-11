@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 15 | 1 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **172**. Intentional changes with qualification pending: **0**.
-Referenced test definitions: **174**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **198**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -43,7 +43,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - **SVC-models-reports** — Retained model/report generation and source-bound model consumption: `model/controls/dscb-l1.yaml`, `architecture/arch-l1.yaml`, `scripts/generate_control_coverage_report.py`, `scripts/generate_document_control_matrix.py`, `scripts/generate_governance_graph.py`
 - **SVC-security** — Retained self-security/SBOM/operations analysis and native access controls: `scripts/assess_governance_repository_security.py`, `scripts/export_repository_sbom.py`, `scripts/generate_operations_report.py`, `scripts/lib/axiom_runtime/permissions.py`
 - **SVC-review** — Model-neutral revision-bound review/routing/receipt services: `scripts/lib/agent_review.py`, `scripts/lib/agent_routing.py`, `scripts/lib/agent_receipts.py`, `scripts/run_agent_reviews.py`, `.agents/review-protocol.yaml`
-- **SVC-requirements-dcr** — Retained requirement/DCR lifecycle with native source candidate intake: `scripts/manage_requirement_lifecycle.py`, `scripts/validate_requirement_lifecycle.py`, `scripts/generate_document_consistency_review_manifest.py`, `scripts/lib/axiom_runtime/sources.py`, `scripts/lib/axiom_runtime/source_lifecycle.py:compare_sources`, `scripts/lib/axiom_runtime/source_lifecycle.py:record_source_review`
+- **SVC-requirements-dcr** — Retained requirement/DCR lifecycle and native current source-case decision support: `scripts/manage_requirement_lifecycle.py`, `scripts/validate_requirement_lifecycle.py`, `scripts/generate_document_consistency_review_manifest.py`, `scripts/lib/axiom_runtime/sources.py`, `scripts/lib/axiom_runtime/source_lifecycle.py:compare_sources`, `scripts/lib/axiom_runtime/source_lifecycle.py:record_source_review`, `scripts/lib/source_case_support.py:build`, `scripts/lib/axiom_runtime/source_case_context.py:GovernanceContextPort.load`, `scripts/lib/axiom_runtime/source_case_reads.py:read`, `services/control-center-api/axiom_control_center/runtime_api.py:create_runtime_api`, `apps/control-center/src/SourceCaseView.tsx`
 - **SVC-lifecycle** — Retained governed finding/decision/action/closure lifecycle: `scripts/lib/governance_lifecycle`, `scripts/run_consumer_lifecycle.py`, `scripts/intake_governance_lifecycle_action.py`, `scripts/run_lifecycle_pilot_update.py`
 - **SVC-viewer** — Retained viewer projection and installed protected Control Center consumer: `apps/control-center/src/RuntimeView.tsx`, `services/control-center-api/axiom_control_center/runtime_api.py`, `scripts/generate_status_viewer.py`, `services/control-center-api/axiom_control_center/runtime_api.py:create_runtime_api.report_artifact`, `scripts/lib/native_result_view.py:project_candidates`, `scripts/lib/viewer_app.py:project`, `apps/control-center/src/NativeResultView.tsx`
 - **SVC-readiness-capacity** — Retained readiness/onboarding/capacity decision aids: `scripts/generate_blocking_readiness.py`, `scripts/generate_portfolio_onboarding_status.py`, `scripts/simulate_consumer_scale.py`
@@ -54,8 +54,8 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 
 | Subject | Original item | Service mapping | State | Test definitions (+/−) | Open questions |
 | --- | --- | --- | --- | --- | --- |
-| `FP-01` | `Governance-Quellen verwalten` | SVC-source, SVC-requirements-dcr | partial | 4/4 | GAP-source, GAP-requirements-dcr |
-| `FP-02` | `Änderungen an Vorgaben vorbereiten` | SVC-requirements-dcr, SVC-source-reports | partial | 4/4 | GAP-requirements-dcr, GAP-source-reports |
+| `FP-01` | `Governance-Quellen verwalten` | SVC-source, SVC-requirements-dcr | partial | 11/21 | GAP-source, GAP-requirements-dcr |
+| `FP-02` | `Änderungen an Vorgaben vorbereiten` | SVC-requirements-dcr, SVC-source-reports | partial | 11/21 | GAP-requirements-dcr, GAP-source-reports |
 | `FP-03` | `Herkunft und Zusammenhänge nachweisen` | SVC-source-reports, SVC-models-reports | partial | 2/2 | GAP-source-reports, GAP-models-reports |
 | `FP-04` | `DevSecOps-Kontrollen modellieren` | SVC-models-reports, SVC-controls | partial | 6/12 | GAP-models-reports, GAP-controls |
 | `FP-05` | `DevSecOps-Kontrollen auswerten` | SVC-controls, SVC-measured-typed | partial | 14/13 | GAP-controls, GAP-measured-typed |
@@ -275,7 +275,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `OP-compatible-state-cutover` | `compatible-state-cutover` | SVC-operations | partial | 19/19 | GAP-operations |
 | `OP-credential-isolation-rotation` | `credential-isolation-rotation` | SVC-operations | partial | 4/4 | GAP-operations |
 | `OP-rollback` | `rollback` | SVC-operations | partial | 4/4 | GAP-operations |
-| `OP-source-authoring-review` | `source-authoring-review` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
+| `OP-source-authoring-review` | `source-authoring-review` | SVC-requirements-dcr | partial | 10/20 | GAP-requirements-dcr |
 | `OP-release-candidate-publish` | `release-candidate-publish` | SVC-packaging | partial | 1/1 | GAP-packaging |
 | `OP-accepted-result-intake` | `accepted-result-intake` | SVC-results | partial | 1/1 | GAP-results |
 | `OP-lifecycle-consent-action-close-reopen` | `lifecycle-consent-action-close-reopen` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
@@ -456,6 +456,30 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-ff5e026e9cc049a6`: `services/control-center-api/tests/test_native_result_api.py:NativeResultAPITests.test_acl_historical_policy_drift_and_non_report_refusal_with_no_mutation` — execution not claimed.
 - `TEST-ed9d341a69d51805`: `tests/test_viewer_app.py:ViewerAppTests.test_default_and_empty_native_candidate_projection_are_byte_equivalent` — execution not claimed.
 - `TEST-392ba9f9133dae53`: `tests/test_viewer_app.py:ViewerAppTests.test_recorded_native_candidates_are_additive_without_official_selection_or_input_mutation` — execution not claimed.
+- `TEST-205cf979aac8d1a5`: `tests/axiom_runtime/test_axiom_runtime_source_case_reads.py:SourceCaseReadTests.test_real_two_originals_comparison_and_independent_review_bind_all_receipts` — execution not claimed.
+- `TEST-25d53f79d718f658`: `tests/axiom_runtime/test_axiom_runtime_source_case_reads.py:SourceCaseReadTests.test_nonreview_cross_repository_and_changed_supplied_review_are_rejected` — execution not claimed.
+- `TEST-5321524a5c71149a`: `tests/axiom_runtime/test_axiom_runtime_source_case_reads.py:SourceCaseReadTests.test_actual_missing_original_comparison_and_review_receipts_fail_closed` — execution not claimed.
+- `TEST-5c03fa1a7810f6de`: `tests/axiom_runtime/test_axiom_runtime_source_case_reads.py:SourceCaseReadTests.test_real_original_comparison_and_review_ciphertext_changes_are_rejected` — execution not claimed.
+- `TEST-1d10a102a07a1494`: `tests/axiom_runtime/test_axiom_runtime_source_case_reads.py:SourceCaseReadTests.test_current_adapter_revalidation_is_real_and_operating_lease_checked_between_phases` — execution not claimed.
+- `TEST-d70912cf8f374f2e`: `services/control-center-api/tests/test_source_case_api.py:SourceCaseAPITests.test_real_review_runs_current_catalog_and_retains_unregistered_and_owner_boundaries` — execution not claimed.
+- `TEST-a771be674efe8219`: `services/control-center-api/tests/test_source_case_api.py:SourceCaseAPITests.test_anonymous_and_foreign_viewer_are_denied_before_reader_and_context` — execution not claimed.
+- `TEST-24d8797ceb73ff31`: `services/control-center-api/tests/test_source_case_api.py:SourceCaseAPITests.test_missing_physical_review_receipt_and_tampered_graph_have_no_fallback_or_disclosure` — execution not claimed.
+- `TEST-929b3fcd7eaf9bac`: `tests/test_source_case_support.py:SourceCaseSupportTests.test_real_catalog_analysis_for_each_explicit_delta_side_preserves_v1_results` — execution not claimed.
+- `TEST-3403568eaf50d471`: `tests/test_source_case_support.py:SourceCaseSupportTests.test_reject_recommend_and_changes_all_remain_nonadopting_decision_support` — execution not claimed.
+- `TEST-bba85a95220779fb`: `tests/test_source_case_support.py:SourceCaseSupportTests.test_graph_review_original_and_context_mismatch_refused` — execution not claimed.
+- `TEST-277669678258b17d`: `tests/test_source_case_support.py:SourceCaseSupportTests.test_actual_rows_times_catalog_budget_refuses_before_sequence_matcher` — execution not claimed.
+- `TEST-3a178bf800583c6f`: `tests/test_source_case_support.py:SourceCaseSupportTests.test_actual_normalized_text_work_budget_refuses_before_sequence_matcher` — execution not claimed.
+- `TEST-73e8bc1f486f1d23`: `tests/test_source_case_support.py:SourceCaseSupportTests.test_strict_schema_flags_unknown_fields_and_preflight_dto_cap` — execution not claimed.
+- `TEST-235ca2dcd91d80e3`: `tests/axiom_runtime/test_axiom_runtime_source_case_context.py:SourceCaseContextTests.test_real_no_git_dcr_all10_rules_and_byte_id_mapping_keep_candidate_separate` — execution not claimed.
+- `TEST-cf63c34ff342b6cc`: `tests/axiom_runtime/test_axiom_runtime_source_case_context.py:SourceCaseContextTests.test_actual_clean_authoring_git_then_dirty_context_never_uses_package_revision` — execution not claimed.
+- `TEST-4d3ad0121666ae14`: `tests/axiom_runtime/test_axiom_runtime_source_case_context.py:SourceCaseContextTests.test_approved_bytes_null_version_and_explicit_version_mismatch_do_not_borrow_claims` — execution not claimed.
+- `TEST-e4003bc14aae30c2`: `tests/axiom_runtime/test_axiom_runtime_source_case_context.py:SourceCaseContextTests.test_same_declared_id_two_versions_and_ambiguous_register_bytes_are_not_renamed` — execution not claimed.
+- `TEST-6ced0783b7be0aef`: `tests/axiom_runtime/test_axiom_runtime_source_case_context.py:SourceCaseContextTests.test_context_drift_alias_duplicate_yaml_and_model_symlink_fail_closed` — execution not claimed.
+- `TEST-be9e5f45f7f1f840`: `tests/axiom_runtime/test_axiom_runtime_source_case_context.py:SourceCaseContextTests.test_register_and_source_file_caps_fail_before_v1_reads` — execution not claimed.
+- `TEST-40027bc320a3a787`: `tests/axiom_runtime/test_axiom_runtime_source_case_context.py:SourceCaseContextTests.test_missing_git_tool_is_not_an_invented_dcr_report_and_lease_failure_is_preserved` — execution not claimed.
+- `TEST-9e19ac09efa4bcd1`: `tests/axiom_runtime/test_axiom_runtime_source_case_context.py:SourceCaseContextTests.test_same_registered_path_repeated_read_cannot_replace_first_observation` — execution not claimed.
+- `TEST-797bd4d3adb6cfc7`: `tests/axiom_runtime/test_axiom_runtime_source_case_context.py:SourceCaseContextTests.test_child_closed_pipes_timeout_kills_its_process_group` — execution not claimed.
+- `TEST-1aed2786bd983d07`: `tests/axiom_runtime/test_axiom_runtime_source_case_context.py:SourceCaseContextTests.test_model_root_python_shadows_never_replace_installed_dcr_or_startup_code` — execution not claimed.
 
 ## Open mapping questions
 
@@ -476,7 +500,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - **GAP-models-reports**: Versioned models are consumed; editing/derivation approval, complete traceability/render/report/export orchestration and exact required consumer data contracts remain separate. Existing generators should be reused.
 - **GAP-security**: Security/SBOM/operations sources and CI are retained; complete native operating assessment, scoped publication and actual post-install security results require current-source integration/evidence.
 - **GAP-review**: The coordinator uses current neutral review/receipt services; actual agent execution and human acceptance are separate. Existing source/operator CLI routes may satisfy effects without another runtime copy.
-- **GAP-requirements-dcr**: Original-version comparison and local review recommendations now connect through native source jobs. Complete existing GRQ/DCR lifecycle, exact human adoption/activation and source-to-effective-policy lineage remain separate; a recommendation grants no source or requirement approval.
+- **GAP-requirements-dcr**: Real native source review closure now feeds ephemeral current GRQ advice and exact registered-version DCR eligibility. Formal governed source-case writing, human adoption/activation and source-to-effective-policy lineage remain separate; current structural/advisory output grants no authority or historical replay.
 - **GAP-lifecycle**: Generic native jobs/proposals are not the business finding/action lifecycle. Keep accepted pilot files untouched and add a versioned native bridge/projection for finding, authority/consent, action evidence, close/reopen and recovery.
 - **GAP-viewer**: Existing default viewer selection is retained; an additive native candidate namespace is consumed by the installed authenticated Control Center with complete recorded rows. Native discovery/history, governed official/latest transitions and actual deployment acceptance remain separate; no static public result file is written by the read port.
 - **GAP-readiness-capacity**: Retain source decision aids and measured historical profiles; qualify current target versions/editions, capacities and negative/stale/missing required-status behavior where scoped blocking is authorized.

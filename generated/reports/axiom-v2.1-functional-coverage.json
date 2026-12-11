@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "db3b82fa3e0644da8d36e9e1001357dbf2e5a50aad41b22f468955cf0da8d33a",
+  "coverage_canonical_sha256": "58adc772f7714ef8b133f72fb33b1a4c9d012e308f4527def7b28fab79566ae5",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -1225,6 +1225,174 @@
       "kind": "test_definition",
       "path": "tests/test_viewer_app.py",
       "symbol": "ViewerAppTests.test_recorded_native_candidates_are_additive_without_official_selection_or_input_mutation"
+    },
+    {
+      "evidence_id": "TEST-205cf979aac8d1a5",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_reads.py",
+      "symbol": "SourceCaseReadTests.test_real_two_originals_comparison_and_independent_review_bind_all_receipts"
+    },
+    {
+      "evidence_id": "TEST-25d53f79d718f658",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_reads.py",
+      "symbol": "SourceCaseReadTests.test_nonreview_cross_repository_and_changed_supplied_review_are_rejected"
+    },
+    {
+      "evidence_id": "TEST-5321524a5c71149a",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_reads.py",
+      "symbol": "SourceCaseReadTests.test_actual_missing_original_comparison_and_review_receipts_fail_closed"
+    },
+    {
+      "evidence_id": "TEST-5c03fa1a7810f6de",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_reads.py",
+      "symbol": "SourceCaseReadTests.test_real_original_comparison_and_review_ciphertext_changes_are_rejected"
+    },
+    {
+      "evidence_id": "TEST-1d10a102a07a1494",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_reads.py",
+      "symbol": "SourceCaseReadTests.test_current_adapter_revalidation_is_real_and_operating_lease_checked_between_phases"
+    },
+    {
+      "evidence_id": "TEST-d70912cf8f374f2e",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_source_case_api.py",
+      "symbol": "SourceCaseAPITests.test_real_review_runs_current_catalog_and_retains_unregistered_and_owner_boundaries"
+    },
+    {
+      "evidence_id": "TEST-a771be674efe8219",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_source_case_api.py",
+      "symbol": "SourceCaseAPITests.test_anonymous_and_foreign_viewer_are_denied_before_reader_and_context"
+    },
+    {
+      "evidence_id": "TEST-24d8797ceb73ff31",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_source_case_api.py",
+      "symbol": "SourceCaseAPITests.test_missing_physical_review_receipt_and_tampered_graph_have_no_fallback_or_disclosure"
+    },
+    {
+      "evidence_id": "TEST-929b3fcd7eaf9bac",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_source_case_support.py",
+      "symbol": "SourceCaseSupportTests.test_real_catalog_analysis_for_each_explicit_delta_side_preserves_v1_results"
+    },
+    {
+      "evidence_id": "TEST-3403568eaf50d471",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_source_case_support.py",
+      "symbol": "SourceCaseSupportTests.test_reject_recommend_and_changes_all_remain_nonadopting_decision_support"
+    },
+    {
+      "evidence_id": "TEST-bba85a95220779fb",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_source_case_support.py",
+      "symbol": "SourceCaseSupportTests.test_graph_review_original_and_context_mismatch_refused"
+    },
+    {
+      "evidence_id": "TEST-277669678258b17d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_source_case_support.py",
+      "symbol": "SourceCaseSupportTests.test_actual_rows_times_catalog_budget_refuses_before_sequence_matcher"
+    },
+    {
+      "evidence_id": "TEST-3a178bf800583c6f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_source_case_support.py",
+      "symbol": "SourceCaseSupportTests.test_actual_normalized_text_work_budget_refuses_before_sequence_matcher"
+    },
+    {
+      "evidence_id": "TEST-73e8bc1f486f1d23",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_source_case_support.py",
+      "symbol": "SourceCaseSupportTests.test_strict_schema_flags_unknown_fields_and_preflight_dto_cap"
+    },
+    {
+      "evidence_id": "TEST-235ca2dcd91d80e3",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_context.py",
+      "symbol": "SourceCaseContextTests.test_real_no_git_dcr_all10_rules_and_byte_id_mapping_keep_candidate_separate"
+    },
+    {
+      "evidence_id": "TEST-cf63c34ff342b6cc",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_context.py",
+      "symbol": "SourceCaseContextTests.test_actual_clean_authoring_git_then_dirty_context_never_uses_package_revision"
+    },
+    {
+      "evidence_id": "TEST-4d3ad0121666ae14",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_context.py",
+      "symbol": "SourceCaseContextTests.test_approved_bytes_null_version_and_explicit_version_mismatch_do_not_borrow_claims"
+    },
+    {
+      "evidence_id": "TEST-e4003bc14aae30c2",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_context.py",
+      "symbol": "SourceCaseContextTests.test_same_declared_id_two_versions_and_ambiguous_register_bytes_are_not_renamed"
+    },
+    {
+      "evidence_id": "TEST-6ced0783b7be0aef",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_context.py",
+      "symbol": "SourceCaseContextTests.test_context_drift_alias_duplicate_yaml_and_model_symlink_fail_closed"
+    },
+    {
+      "evidence_id": "TEST-be9e5f45f7f1f840",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_context.py",
+      "symbol": "SourceCaseContextTests.test_register_and_source_file_caps_fail_before_v1_reads"
+    },
+    {
+      "evidence_id": "TEST-40027bc320a3a787",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_context.py",
+      "symbol": "SourceCaseContextTests.test_missing_git_tool_is_not_an_invented_dcr_report_and_lease_failure_is_preserved"
+    },
+    {
+      "evidence_id": "TEST-9e19ac09efa4bcd1",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_context.py",
+      "symbol": "SourceCaseContextTests.test_same_registered_path_repeated_read_cannot_replace_first_observation"
+    },
+    {
+      "evidence_id": "TEST-797bd4d3adb6cfc7",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_context.py",
+      "symbol": "SourceCaseContextTests.test_child_closed_pipes_timeout_kills_its_process_group"
+    },
+    {
+      "evidence_id": "TEST-1aed2786bd983d07",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_case_context.py",
+      "symbol": "SourceCaseContextTests.test_model_root_python_shadows_never_replace_installed_dcr_or_startup_code"
     }
   ],
   "functional_acceptance": false,
@@ -1315,7 +1483,7 @@
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
-      "description": "Original-version comparison and local review recommendations now connect through native source jobs. Complete existing GRQ/DCR lifecycle, exact human adoption/activation and source-to-effective-policy lineage remain separate; a recommendation grants no source or requirement approval.",
+      "description": "Real native source review closure now feeds ephemeral current GRQ advice and exact registered-version DCR eligibility. Formal governed source-case writing, human adoption/activation and source-to-effective-policy lineage remain separate; current structural/advisory output grants no authority or historical replay.",
       "gap_id": "GAP-requirements-dcr",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
@@ -1353,7 +1521,8 @@
     "Acceptance requires a separate future versioned authority contract; this candidate cannot promote a subject to accepted.",
     "Native report definitions cover complete recorded measured/consolidated reports and an explicitly redacted candidate, not source-lineage/architecture index compatibility or official accepted intake. Existing scoped routes and gaps remain; this mapping does not assert execution or acceptance.",
     "General-domain report definitions bind real assess_evidence/input/capture graphs, complete16/46 control or4gate private reports, bounded redacted reviewed candidates and signed historical recovery. These are candidate definition mappings, not executed results, official result/latest intake, lifecycle transitions or functional acceptance. Existing scoped gaps and all210subjects remain.",
-    "Recorded native result-view definitions cover an explicit authenticated report ID and actual additive Control Center consumption, not durable intake, complete history, replay admission, official/latest selection, producer trust or functional acceptance. Existing210subjects and retained routes remain in scope."
+    "Recorded native result-view definitions cover an explicit authenticated report ID and actual additive Control Center consumption, not durable intake, complete history, replay admission, official/latest selection, producer trust or functional acceptance. Existing210subjects and retained routes remain in scope.",
+    "Current source-case support reuses real active GRQ and DCR kernels for explicitly bound original/comparison/review jobs, as ephemeral current-model decision support. Formal case creation, source adoption, owner approval, activation, policy derivation and full functional acceptance remain open. No retained analysis or clean Git context is invented."
   ],
   "kind": "axiom_v2.1_functional_coverage_candidate",
   "product": "AXIOM V2.1",
@@ -1931,7 +2100,7 @@
       "service_id": "SVC-review"
     },
     {
-      "name": "Retained requirement/DCR lifecycle with native source candidate intake",
+      "name": "Retained requirement/DCR lifecycle and native current source-case decision support",
       "routes": [
         {
           "kind": "retained_operator_route",
@@ -1958,6 +2127,30 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/source_lifecycle.py",
           "symbol": "record_source_review"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/source_case_support.py",
+          "symbol": "build"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/source_case_context.py",
+          "symbol": "GovernanceContextPort.load"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/source_case_reads.py",
+          "symbol": "read"
+        },
+        {
+          "kind": "shared_service",
+          "path": "services/control-center-api/axiom_control_center/runtime_api.py",
+          "symbol": "create_runtime_api"
+        },
+        {
+          "kind": "shared_service",
+          "path": "apps/control-center/src/SourceCaseView.tsx"
         }
       ],
       "service_id": "SVC-requirements-dcr"
@@ -2085,14 +2278,38 @@
         "TEST-098d4c6d2f64dec0",
         "TEST-295747b97eadd1ee",
         "TEST-40bdaef62cfcbce7",
-        "TEST-8f7261ada377eec3"
+        "TEST-8f7261ada377eec3",
+        "TEST-25d53f79d718f658",
+        "TEST-5321524a5c71149a",
+        "TEST-5c03fa1a7810f6de",
+        "TEST-1d10a102a07a1494",
+        "TEST-a771be674efe8219",
+        "TEST-24d8797ceb73ff31",
+        "TEST-bba85a95220779fb",
+        "TEST-277669678258b17d",
+        "TEST-3a178bf800583c6f",
+        "TEST-73e8bc1f486f1d23",
+        "TEST-e4003bc14aae30c2",
+        "TEST-6ced0783b7be0aef",
+        "TEST-be9e5f45f7f1f840",
+        "TEST-40027bc320a3a787",
+        "TEST-9e19ac09efa4bcd1",
+        "TEST-797bd4d3adb6cfc7",
+        "TEST-1aed2786bd983d07"
       ],
       "original_json_pointer": "/areas/0",
       "positive_evidence_ids": [
         "TEST-3b8424e9ac0a008c",
         "TEST-3dc47a23be6638fb",
         "TEST-a77b1aebd7702d50",
-        "TEST-ca01836b22a41f4c"
+        "TEST-ca01836b22a41f4c",
+        "TEST-205cf979aac8d1a5",
+        "TEST-d70912cf8f374f2e",
+        "TEST-929b3fcd7eaf9bac",
+        "TEST-3403568eaf50d471",
+        "TEST-235ca2dcd91d80e3",
+        "TEST-cf63c34ff342b6cc",
+        "TEST-4d3ad0121666ae14"
       ],
       "service_ids": [
         "SVC-source",
@@ -2113,14 +2330,38 @@
         "TEST-098d4c6d2f64dec0",
         "TEST-40bdaef62cfcbce7",
         "TEST-76567d29d2ab902c",
-        "TEST-8f7261ada377eec3"
+        "TEST-8f7261ada377eec3",
+        "TEST-25d53f79d718f658",
+        "TEST-5321524a5c71149a",
+        "TEST-5c03fa1a7810f6de",
+        "TEST-1d10a102a07a1494",
+        "TEST-a771be674efe8219",
+        "TEST-24d8797ceb73ff31",
+        "TEST-bba85a95220779fb",
+        "TEST-277669678258b17d",
+        "TEST-3a178bf800583c6f",
+        "TEST-73e8bc1f486f1d23",
+        "TEST-e4003bc14aae30c2",
+        "TEST-6ced0783b7be0aef",
+        "TEST-be9e5f45f7f1f840",
+        "TEST-40027bc320a3a787",
+        "TEST-9e19ac09efa4bcd1",
+        "TEST-797bd4d3adb6cfc7",
+        "TEST-1aed2786bd983d07"
       ],
       "original_json_pointer": "/areas/1",
       "positive_evidence_ids": [
         "TEST-3b8424e9ac0a008c",
         "TEST-3dc47a23be6638fb",
         "TEST-ca01836b22a41f4c",
-        "TEST-e41cc35e18c4dcde"
+        "TEST-e41cc35e18c4dcde",
+        "TEST-205cf979aac8d1a5",
+        "TEST-d70912cf8f374f2e",
+        "TEST-929b3fcd7eaf9bac",
+        "TEST-3403568eaf50d471",
+        "TEST-235ca2dcd91d80e3",
+        "TEST-cf63c34ff342b6cc",
+        "TEST-4d3ad0121666ae14"
       ],
       "service_ids": [
         "SVC-requirements-dcr",
@@ -9210,13 +9451,37 @@
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
         "TEST-40bdaef62cfcbce7",
-        "TEST-8f7261ada377eec3"
+        "TEST-8f7261ada377eec3",
+        "TEST-25d53f79d718f658",
+        "TEST-5321524a5c71149a",
+        "TEST-5c03fa1a7810f6de",
+        "TEST-1d10a102a07a1494",
+        "TEST-a771be674efe8219",
+        "TEST-24d8797ceb73ff31",
+        "TEST-bba85a95220779fb",
+        "TEST-277669678258b17d",
+        "TEST-3a178bf800583c6f",
+        "TEST-73e8bc1f486f1d23",
+        "TEST-e4003bc14aae30c2",
+        "TEST-6ced0783b7be0aef",
+        "TEST-be9e5f45f7f1f840",
+        "TEST-40027bc320a3a787",
+        "TEST-9e19ac09efa4bcd1",
+        "TEST-797bd4d3adb6cfc7",
+        "TEST-1aed2786bd983d07"
       ],
       "original_json_pointer": "/operating_workflows/12",
       "positive_evidence_ids": [
         "TEST-3b8424e9ac0a008c",
         "TEST-3dc47a23be6638fb",
-        "TEST-ca01836b22a41f4c"
+        "TEST-ca01836b22a41f4c",
+        "TEST-205cf979aac8d1a5",
+        "TEST-d70912cf8f374f2e",
+        "TEST-929b3fcd7eaf9bac",
+        "TEST-3403568eaf50d471",
+        "TEST-235ca2dcd91d80e3",
+        "TEST-cf63c34ff342b6cc",
+        "TEST-4d3ad0121666ae14"
       ],
       "service_ids": [
         "SVC-requirements-dcr"
@@ -9320,7 +9585,7 @@
     "partial": 172,
     "pending": 38,
     "subjects": 210,
-    "test_definitions_referenced": 174,
+    "test_definitions_referenced": 198,
     "test_execution_claims": 0
   }
 }
