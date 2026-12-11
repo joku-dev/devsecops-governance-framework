@@ -318,6 +318,22 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
             raise HTTPException(409, detail={"code": "job_result_unavailable"})
         return {"job_id": job_id, "repository_id": row["repository_id"], "state": row["state"], "result": row["result"]}
 
+    @router.get("/jobs/{job_id}/native-result")
+    def native_result(job_id: str, request: Request):
+        """One recorded candidate, consumed by the protected Control Center."""
+        row = get_job(job_id, principal(request))
+        if application is None:
+            raise HTTPException(503, detail={"code": "runtime_application_unavailable"})
+        try:
+            from lib.axiom_runtime.native_result_reads import read
+            from lib.viewer_app import project
+            candidate = read(application, row)
+            value = project({"repositories": []}, {"repositories": []}, [],
+                            native_candidates=(candidate,))
+        except Exception as exc:
+            failure(exc)
+        return JSONResponse(value, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
     @router.get("/jobs/{job_id}/artifacts/{artifact_name}")
     def report_artifact(job_id: str, artifact_name: str, request: Request):
         """Resolve only named, stored report outputs after repository access checks."""

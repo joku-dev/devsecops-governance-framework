@@ -543,3 +543,23 @@ running today's model, OPA, formatter or source decision again.
 [GCR-2026-205](../../governance/change-requests/GCR-2026-205-v2.1-general-domain-report-delivery.md)
 and the [current Goal status](../planning/axiom-v2.1-goal-and-status.md) distinguish
 implementation, actual qualification and outstanding acceptance.
+
+
+## Gespeicherte native Bewertung im Control Center ansehen
+
+Bei einem abgeschlossenen nativen Bericht **Bewertung ansehen** öffnen. Die
+Ansicht verwendet genau den gespeicherten Bericht: alle16/46 Controlzeilen,
+vier Architekturgates mit Maßnahmen und Hinweisen oder16 technische und16
+Assurancebewertungen. Vollständige interne Details bleiben über die vorhandenen
+Berichtsdownloads verfügbar. Die Repository-Leseberechtigung gilt auch hier.
+
+Die Ansicht führt keine neue Bewertung oder Herkunftsprüfung aus. Deklarierte
+Revisionen und fehlender CI-Kontext behalten ihre Bedeutung; ein gespeicherter
+Messkontext bestätigt keinen getesteten Checkout. Die Prüfung umfasst gespeicherte
+Parent-/Berichtsbindungen und abgeleitete Berichtsbytes. Große ursprüngliche
+Nachweise werden dafür nicht erneut gehasht, Trust und Aktualität nicht erneuert.
+Offizieller Ergebnisstand, Quellenentscheidung und fachliche Abnahme bleiben
+separate Aussagen. Ein Sitzungs- oder Repositorywechsel verwirft die alte Ansicht.
+[GCR-2026-206](../../governance/change-requests/GCR-2026-206-v2.1-native-result-view-consumer.md)
+führt Vertrag und Grenzen. Dieser Leseweg schreibt keine öffentliche Statusdatei
+und ersetzt die gesondert geregelte Ergebnisaufnahme nicht.

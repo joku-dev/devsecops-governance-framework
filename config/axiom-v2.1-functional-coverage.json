@@ -20,7 +20,8 @@
     "Historical hashes are reference facts, not a blanket prohibition on changing172 scripts/workflows. Intentional current bindings may be versioned with qualification still pending.",
     "Acceptance requires a separate future versioned authority contract; this candidate cannot promote a subject to accepted.",
     "Native report definitions cover complete recorded measured/consolidated reports and an explicitly redacted candidate, not source-lineage/architecture index compatibility or official accepted intake. Existing scoped routes and gaps remain; this mapping does not assert execution or acceptance.",
-    "General-domain report definitions bind real assess_evidence/input/capture graphs, complete16/46 control or4gate private reports, bounded redacted reviewed candidates and signed historical recovery. These are candidate definition mappings, not executed results, official result/latest intake, lifecycle transitions or functional acceptance. Existing scoped gaps and all210subjects remain."
+    "General-domain report definitions bind real assess_evidence/input/capture graphs, complete16/46 control or4gate private reports, bounded redacted reviewed candidates and signed historical recovery. These are candidate definition mappings, not executed results, official result/latest intake, lifecycle transitions or functional acceptance. Existing scoped gaps and all210subjects remain.",
+    "Recorded native result-view definitions cover an explicit authenticated report ID and actual additive Control Center consumption, not durable intake, complete history, replay admission, official/latest selection, producer trust or functional acceptance. Existing210subjects and retained routes remain in scope."
   ],
   "services": [
     {
@@ -295,7 +296,7 @@
     },
     {
       "service_id": "SVC-results",
-      "name": "Native full private reports and redacted candidates plus retained scoped result intake",
+      "name": "Native full reports, protected recorded candidate reader and retained scoped intake",
       "routes": [
         {
           "kind": "shared_service",
@@ -341,6 +342,16 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/domain_reports.py",
           "symbol": "viewmodel"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/native_result_reads.py",
+          "symbol": "read"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/native_result_view.py",
+          "symbol": "validate"
         }
       ]
     },
@@ -628,7 +639,7 @@
     },
     {
       "service_id": "SVC-viewer",
-      "name": "Authenticated Control Center plus retained accepted-result viewer",
+      "name": "Retained viewer projection and installed protected Control Center consumer",
       "routes": [
         {
           "kind": "shared_service",
@@ -646,6 +657,20 @@
           "kind": "shared_service",
           "path": "services/control-center-api/axiom_control_center/runtime_api.py",
           "symbol": "create_runtime_api.report_artifact"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/native_result_view.py",
+          "symbol": "project_candidates"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/viewer_app.py",
+          "symbol": "project"
+        },
+        {
+          "kind": "shared_service",
+          "path": "apps/control-center/src/NativeResultView.tsx"
         }
       ]
     },
@@ -1799,6 +1824,125 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_domain_report_jobs.py",
       "symbol": "DomainReportJobsTests.test_historical_declared_and_ci_reports_survive_rename_but_live_policy_and_foreign_identity_do_not",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c182da95bdad79d0",
+      "kind": "test_definition",
+      "path": "tests/test_native_result_view.py",
+      "symbol": "NativeResultViewTests.test_valid_record_uses_exact_v1_byte_contract_and_has_no_new_authority",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-99702eb3fc70b0d3",
+      "kind": "test_definition",
+      "path": "tests/test_native_result_view.py",
+      "symbol": "NativeResultViewTests.test_unknown_private_fields_flags_schema_and_repository_identity_refused",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-2b3683d5746b8f1e",
+      "kind": "test_definition",
+      "path": "tests/test_native_result_view.py",
+      "symbol": "NativeResultViewTests.test_path_rename_does_not_change_native_identity",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-86887f03a50e754a",
+      "kind": "test_definition",
+      "path": "tests/test_native_result_view.py",
+      "symbol": "NativeResultViewTests.test_deduplicate_first_identical_and_reject_conflicting_record_without_latest_selection",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b8b2adc8a9a37f93",
+      "kind": "test_definition",
+      "path": "tests/test_native_result_view.py",
+      "symbol": "NativeResultViewTests.test_count_bytes_aggregate_preflight_and_invalid_json_fail_before_unsafe_work",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-a189f19f2e8cdb61",
+      "kind": "test_definition",
+      "path": "tests/test_native_result_view.py",
+      "symbol": "NativeResultViewTests.test_structural_schema_registry_never_loads_catalog_or_renderer",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-5bfd25242510e1d3",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_result_reads.py",
+      "symbol": "NativeResultReadTests.test_actual_four_general_profiles_retain_all_decisions_gates_and_private_boundary",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-3fbbd3342aa537fd",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_result_reads.py",
+      "symbol": "NativeResultReadTests.test_actual_measured94_and_consolidated105_keep_full16_plus16_without_image_rehash",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-f9ba578b90d9d3c8",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_result_reads.py",
+      "symbol": "NativeResultReadTests.test_historical_read_survives_revoked_mutation_policy_model_renderer_drift_and_same_id_rename",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c363dd68dd7d84b8",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_result_reads.py",
+      "symbol": "NativeResultReadTests.test_nonreport_legacy_pending_and_changed_callers_never_fallback_or_supply_metadata",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c48f78b6c8801fbf",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_result_reads.py",
+      "symbol": "NativeResultReadTests.test_actual_private_cipher_missing_receipt_and_parent_mutation_fail",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-5d3acdd58765bfbe",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_result_reads.py",
+      "symbol": "NativeResultReadTests.test_public_manifest_corruption_and_wrong_instance_refused_after_real_report",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-d773d569277e85b8",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_native_result_api.py",
+      "symbol": "NativeResultAPITests.test_four_general_profiles_are_consumed_without_official_selection_or_private_prose",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-374f1417cd611a45",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_native_result_api.py",
+      "symbol": "NativeResultAPITests.test_measured_and_consolidated_retain_their_actual_recorded_context_and16plus16",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-ff5e026e9cc049a6",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_native_result_api.py",
+      "symbol": "NativeResultAPITests.test_acl_historical_policy_drift_and_non_report_refusal_with_no_mutation",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-ed9d341a69d51805",
+      "kind": "test_definition",
+      "path": "tests/test_viewer_app.py",
+      "symbol": "ViewerAppTests.test_default_and_empty_native_candidate_projection_are_byte_equivalent",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-392ba9f9133dae53",
+      "kind": "test_definition",
+      "path": "tests/test_viewer_app.py",
+      "symbol": "ViewerAppTests.test_recorded_native_candidates_are_additive_without_official_selection_or_input_mutation",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -1849,7 +1993,7 @@
     },
     {
       "gap_id": "GAP-results",
-      "description": "Complete native measured/consolidated and general DevSecOps/architecture private report routes plus same-repo redacted candidates are implemented. Official/candidate result index and latest-state eligibility still require scoped governed native intake; report generation does not replace source-lineage or accepted status contracts.",
+      "description": "Complete native private reports and redacted candidates now have an explicit protected recorded-result read adapter and actual Control Center consumer. Supplied candidates have no history-completeness or replay-admission claim; governed result-index/latest intake and actual required authority remain separate Goal work. Definitions assert neither execution nor acceptance.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
@@ -1899,7 +2043,7 @@
     },
     {
       "gap_id": "GAP-viewer",
-      "description": "Authenticated measured/consolidated and general domain full report downloads and exact public proposal review are implemented. Further lineage/Trust/finding/result-index projections and their accepted eligibility remain separate; candidate routes confer no acceptance.",
+      "description": "Existing default viewer selection is retained; an additive native candidate namespace is consumed by the installed authenticated Control Center with complete recorded rows. Native discovery/history, governed official/latest transitions and actual deployment acceptance remain separate; no static public result file is written by the read port.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
@@ -2232,7 +2376,17 @@
         "TEST-46e638c256180b86",
         "TEST-208e93deffdc8cbd",
         "TEST-20214d45149a7e5b",
-        "TEST-dfbe466d304504f3"
+        "TEST-dfbe466d304504f3",
+        "TEST-c182da95bdad79d0",
+        "TEST-2b3683d5746b8f1e",
+        "TEST-a189f19f2e8cdb61",
+        "TEST-5bfd25242510e1d3",
+        "TEST-3fbbd3342aa537fd",
+        "TEST-f9ba578b90d9d3c8",
+        "TEST-d773d569277e85b8",
+        "TEST-374f1417cd611a45",
+        "TEST-ed9d341a69d51805",
+        "TEST-392ba9f9133dae53"
       ],
       "negative_evidence_ids": [
         "TEST-1099373b1a5627c7",
@@ -2264,7 +2418,14 @@
         "TEST-9bf6582963b217ef",
         "TEST-38567b407e5591ca",
         "TEST-6f37af29f60ce6fb",
-        "TEST-dfbe466d304504f3"
+        "TEST-dfbe466d304504f3",
+        "TEST-99702eb3fc70b0d3",
+        "TEST-86887f03a50e754a",
+        "TEST-b8b2adc8a9a37f93",
+        "TEST-c363dd68dd7d84b8",
+        "TEST-c48f78b6c8801fbf",
+        "TEST-5d3acdd58765bfbe",
+        "TEST-ff5e026e9cc049a6"
       ],
       "gap_ids": [
         "GAP-results",
@@ -2407,7 +2568,17 @@
         "TEST-46e638c256180b86",
         "TEST-208e93deffdc8cbd",
         "TEST-20214d45149a7e5b",
-        "TEST-dfbe466d304504f3"
+        "TEST-dfbe466d304504f3",
+        "TEST-c182da95bdad79d0",
+        "TEST-2b3683d5746b8f1e",
+        "TEST-a189f19f2e8cdb61",
+        "TEST-5bfd25242510e1d3",
+        "TEST-3fbbd3342aa537fd",
+        "TEST-f9ba578b90d9d3c8",
+        "TEST-d773d569277e85b8",
+        "TEST-374f1417cd611a45",
+        "TEST-ed9d341a69d51805",
+        "TEST-392ba9f9133dae53"
       ],
       "negative_evidence_ids": [
         "TEST-ef7e1762b1e3855a",
@@ -2428,7 +2599,14 @@
         "TEST-9bf6582963b217ef",
         "TEST-38567b407e5591ca",
         "TEST-6f37af29f60ce6fb",
-        "TEST-dfbe466d304504f3"
+        "TEST-dfbe466d304504f3",
+        "TEST-99702eb3fc70b0d3",
+        "TEST-86887f03a50e754a",
+        "TEST-b8b2adc8a9a37f93",
+        "TEST-c363dd68dd7d84b8",
+        "TEST-c48f78b6c8801fbf",
+        "TEST-5d3acdd58765bfbe",
+        "TEST-ff5e026e9cc049a6"
       ],
       "gap_ids": [
         "GAP-viewer",
@@ -4333,7 +4511,9 @@
         "SVC-viewer"
       ],
       "positive_evidence_ids": [
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-ed9d341a69d51805",
+        "TEST-392ba9f9133dae53"
       ],
       "negative_evidence_ids": [
         "TEST-ef7e1762b1e3855a"

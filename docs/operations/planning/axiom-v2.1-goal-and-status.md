@@ -3,7 +3,48 @@
 Stand: 11. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv, in Entwicklung; Gesamtziel und Betriebsabnahme offen**.
 
-## Aktueller Anschluss: allgemeine DevSecOps-/Architekturberichte
+## Aktueller Anschluss: gespeicherte native Ergebnisse im Control Center
+
+Auf demselben Branch `feat/axiom-v2.1` entsteht jetzt die geschützte lesende
+Ergebnisansicht aus tatsächlich abgeschlossenen nativen Berichten.
+[GCR-2026-206](../../governance/change-requests/GCR-2026-206-v2.1-native-result-view-consumer.md)
+verbindet den gemeinsamen Ergebnisprojektor und einen expliziten Report-ID-Leseport
+mit dem vorhandenen installierten Control Center. Angezeigt werden alle16/46
+Controlentscheidungen, vier Architekturgates mit Maßnahmen und Hinweisen oder16
+technische und16 Assurancezeilen. Quellen, Ergebniswahl und Trust behalten ihren
+aufgezeichneten Umfang. Keine neue Ergebnisfreigabe wird verlangt.
+
+Die gespeicherten Berichtjobs bleiben die dauerhafte Quelle. Dieser Anschluss
+benötigt keine neue Ergebnistabelle oder Zustandsmigration und erzeugt keine
+vollständige Historie, Replayaufnahme oder offizielle Latest-Aussage. Es gibt
+keinen100-Job-Bodyscan und keine öffentliche Statusdatei. Native opaque
+Repositoryidentität bleibt von einem Anzeigenamen oder Pfad getrennt.
+
+Der Frontendbuild,35 Fälle und beide bestehenden DOM-Integrationen bestehen,
+einschließlich tatsächlicher Darstellung aller Fachprofile und Schutz vor alten
+Sitzungsantworten. Sechs DTO-, sechs Reader-,17 Viewer- und drei authentifizierte
+API-Fälle bestehen ebenfalls ohne Skip. Der ursprüngliche DOM-Fixturefehler bleibt
+dokumentiert. Ein unabhängig gefundener UI-Bindungsfehler ist mit echtem
+Vorher-Fehlversuch und identischer bestandener Regression korrigiert: Inhalt,
+Repositoryidentität und echte Prüfsummen werden mit dem ausgewählten gespeicherten
+Bericht abgeglichen. Der Funktionsnachweis enthält174 Definitionen für dieselben
+210 Gegenstände, ohne Abnahmeerhöhung. Die vollständige API besteht137 Fälle ohne
+Skip; die gepinnte Pflichtvalidierung besteht1190 Fälle mit sechs bestehenden
+Skips. Alle elf Bootstrap-/Generator-/Demo-/Validierungsschritte waren erfolgreich.
+24 reine Metadatenänderungen wurden frisch unabhängig geprüft und exakt
+zurückgesetzt; der ursprüngliche Klassifikator-Exit2 bleibt erhalten. Zur Lieferung
+gehören außerdem Abschlussreview, Signatur und revisionsgebundene installierte
+Mac-/Linux-Prüfung. Deren aktuellen Stand führt der Integrations-PR.
+
+Der signierte und gepushte Vorgänger `2aa7201a` ist lokal und mit34 installierten
+Mac-Fällen geprüft. Dessen getrennte identische Linux-Paketprüfung und neue
+Hosted-CI liefen beim Beginn dieses Anschlusses noch; ihre späteren Ergebnisse
+gehören ausschließlich zum Vorgänger. Aktuelle revisionsgebundene Lieferbelege
+führt weiterhin der eine
+[Draft-PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450).
+Das Gesamtgoal bleibt aktiv und unvollständig.
+
+## Vorangegangener Anschluss: allgemeine DevSecOps-/Architekturberichte
 
 Alle Produkt- und Featurearbeiten werden auf `feat/axiom-v2.1` als AXIOM V2.1
 zusammengeführt. Signierter, gepushter und vollständig paketqualifizierter

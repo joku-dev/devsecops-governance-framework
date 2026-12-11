@@ -45,7 +45,7 @@ def load_repository_security(root: Path):
 
 
 def project(devsecops, architecture, snapshots, l1_snapshots=(), assurance_snapshots=(),
-            staging_snapshots=(), consolidated_l1_snapshots=()):
+            staging_snapshots=(), consolidated_l1_snapshots=(), native_candidates=()):
     repositories = {}
     for domain, index in [('devsecops', devsecops), ('architecture', architecture)]:
         for row in index['repositories']:
@@ -131,7 +131,14 @@ def project(devsecops, architecture, snapshots, l1_snapshots=(), assurance_snaps
                     if service not in group['images']:
                         group['images'].append(service)
         repo['findings'] = sorted(groups.values(), key=lambda f: (f['severity'] != 'CRITICAL', f['id'], f['package']))
-    return {'version': 1, 'repositories': sorted(repositories.values(), key=lambda r: (r['id'] != 'joku-dev/ha-CPsWMS', r['id']))}
+    data = {'version': 1, 'repositories': sorted(repositories.values(), key=lambda r: (r['id'] != 'joku-dev/ha-CPsWMS', r['id']))}
+    # Supplied recorded candidates are separate from official/index selection.
+    # No schema or runtime-state IO occurs on the unchanged default path.
+    if native_candidates:
+        from lib.native_result_view import project_candidates
+        candidates = project_candidates(native_candidates)
+        if candidates: data['native_result_candidates'] = candidates
+    return data
 
 
 def requirement_journey_revision(root: Path):
