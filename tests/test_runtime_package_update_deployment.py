@@ -1,5 +1,6 @@
 """Installer admission and disposable-host boundaries; no real host mutations."""
 from copy import deepcopy
+import ast
 import contextlib
 import importlib.util
 import io
@@ -8,6 +9,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -258,6 +260,132 @@ class SafeInstallationFailureDiagnostics(unittest.TestCase):
             with self.assertRaises(ValueError):update.own_synthetic_token(other,os.geteuid(),os.getegid())
             linked=Path(folder)/'linked';linked.symlink_to(path)
             with self.assertRaises(OSError):update.own_synthetic_token(linked,os.geteuid(),os.getegid())
+
+
+class SafeOwnServiceJournalReasons(unittest.TestCase):
+    prefix='axiom-v21-update-1234abcd'
+    def message(self,code):return update.STARTUP_REASON_PREFIX+code+']'
+    def row(self,message,unit=None,**extra):
+        return json.dumps({'_SYSTEMD_UNIT':unit or self.prefix+'-api.service','MESSAGE':message,**extra}).encode()+b'\n'
+    def parse(self,raw):return update.safe_journal_reasons(raw,self.prefix+'-api.service')
+    def inspect(self,*,data=None,timeout=False,kill_race=False,returncode=0,unreapable=False):
+        # Synthetic process/pipe/selector facts only; never executes journalctl.
+        clock=[100.0];processes=[];commands=[];current=[None]
+        class Selector:
+            def __enter__(self):self.key=None;return self
+            def __exit__(self,*args):pass
+            def register(self,file,events):self.key=SimpleNamespace(fd=42,fileobj=file)
+            def unregister(self,file):self.key=None
+            def get_map(self):return {}if self.key is None else {42:self.key}
+            def select(self,timeout):return [(self.key,1)]
+        class Process:
+            def __init__(self,body):
+                self.body=body;self.offset=0;self.killed=False;self.waits=[];self.returncode=None
+                self.stdout=SimpleNamespace(closed=False)
+                self.stdout.close=lambda:setattr(self.stdout,'closed',True)
+            def poll(self):return self.returncode
+            def wait(self,timeout=None):
+                self.waits.append(timeout)
+                if unreapable:raise update.subprocess.TimeoutExpired('private inspector',timeout)
+                self.returncode=-9 if self.killed else returncode;return self.returncode
+            def kill(self):
+                self.killed=True
+                if kill_race:raise ProcessLookupError('PRIVATE_ERROR_NOT_EXPORTED')
+        def popen(command,**kwargs):
+            commands.append(command)
+            self.assertIs(kwargs['stdout'],update.subprocess.PIPE);self.assertIs(kwargs['stderr'],update.subprocess.DEVNULL)
+            unit=command[2].removeprefix('--unit=')
+            body=data if data is not None else self.row(self.message('runtime_os_error_13'),unit=unit)
+            process=Process(body);processes.append(process);current[0]=process
+            if timeout:clock[0]+=6
+            return process
+        def read(fd,count):
+            self.assertEqual(fd,42);self.assertLessEqual(count,8192)
+            process=current[0];chunk=process.body[process.offset:process.offset+count];process.offset+=len(chunk);return chunk
+        stdout=io.StringIO();stderr=io.StringIO()
+        with patch.object(update.subprocess,'Popen',side_effect=popen),patch.object(update.selectors,'DefaultSelector',Selector),\
+             patch.object(update.os,'read',side_effect=read),patch.object(update.time,'monotonic',side_effect=lambda:clock[0]),\
+             patch.object(update.Path,'open',side_effect=AssertionError('Raw journal disk write/read forbidden')),\
+             contextlib.redirect_stdout(stdout),contextlib.redirect_stderr(stderr):
+            result=update.own_unit_public_reasons(self.prefix,since_usec=123456789)
+        self.assertEqual(stdout.getvalue(),'');self.assertEqual(stderr.getvalue(),'')
+        return result,commands,processes
+
+    def test_public_startup_literals_match_current_cli_and_parse_exactly(self):
+        tree=ast.parse((ROOT/'scripts/axiom_runtime.py').read_text())
+        assignment=next(n for n in tree.body if isinstance(n,ast.Assign)and any(isinstance(v,ast.Name)and v.id=='PUBLIC_FAILURE_REASONS'for v in n.targets))
+        self.assertEqual(update.PUBLIC_STARTUP_REASONS,frozenset(ast.literal_eval(assignment.value.args[0])))
+        self.assertEqual(len(update.PUBLIC_STARTUP_REASONS),20)
+        codes=sorted(update.PUBLIC_STARTUP_REASONS)+['runtime_configuration_or_operation_failed','runtime_os_error_0','runtime_os_error_4095']
+        result=self.parse(b''.join(self.row(self.message(code))for code in codes))
+        self.assertEqual(result['reason_codes'],sorted(codes));self.assertEqual(result['matched_messages'],23)
+        self.assertFalse(result['truncated'])
+
+    def test_wrong_units_private_messages_and_nonstring_fields_are_never_exported(self):
+        secret='PRIVATE_TOKEN_DSN_PATH_ENV_KEY'
+        valid=self.message('runtime_os_error_13')
+        rows=[self.row(valid,unit='other.service'),self.row(valid,unit=[self.prefix+'-api.service']),
+            self.row([valid]),self.row(secret),self.row('prefix '+valid),self.row(valid+' '+secret),self.row(valid+'\n'+secret),
+            json.dumps({'MESSAGE':valid,'secret':secret}).encode()+b'\n']
+        for raw in rows:
+            with self.subTest(raw_shape=len(raw)):
+                value=self.parse(raw);self.assertEqual(value['reason_codes'],[]);self.assertNotIn(secret,json.dumps(value))
+        result=self.parse(self.row(valid,SECRET_ENV=secret,ExecStart=secret,DSN=secret))
+        self.assertEqual(result['reason_codes'],['runtime_os_error_13']);self.assertNotIn(secret,json.dumps(result))
+
+    def test_errno_range_spelling_unknown_and_embedded_codes_are_refused(self):
+        for code in ('runtime_os_error_4096','runtime_os_error_-1','runtime_os_error_01','runtime_os_error_+1',
+                     'runtime_os_error_0000','runtime_os_error_1.0','runtime_os_error_999999999','runtime_os_error_13/path',
+                     'unknown_private_reason','provider_credential_unavailable'):
+            with self.subTest(code=code):self.assertEqual(self.parse(self.row(self.message(code)))['reason_codes'],[])
+        self.assertEqual(self.parse(self.row('RuntimeFault: runtime_os_error_13'))['reason_codes'],[])
+
+    def test_journal_json_byte_line_count_depth_and_duplicate_bounds(self):
+        self.assertTrue(self.parse(b'X'*(update.JOURNAL_BYTES+1))['truncated'])
+        self.assertTrue(self.parse(self.row(self.message('runtime_os_error_1'))*65)['truncated'])
+        self.assertTrue(self.parse(self.row(self.message('runtime_os_error_1'),extra='X'*8192))['truncated'])
+        unit=json.dumps(self.prefix+'-api.service');msg=json.dumps(self.message('runtime_os_error_1'))
+        raws=[b'{bad}',b'\xff\xfe',b'['*2000+b'0'+b']'*2000,
+              ('{"_SYSTEMD_UNIT":'+unit+',"_SYSTEMD_UNIT":'+unit+',"MESSAGE":'+msg+'}').encode(),
+              ('{"_SYSTEMD_UNIT":'+unit+',"MESSAGE":'+msg+',"MESSAGE":'+msg+'}').encode()]
+        for raw in raws:
+            with self.subTest(length=len(raw)):self.assertEqual(self.parse(raw)['reason_codes'],[])
+        self.assertEqual(self.parse(b'')['matched_messages'],0)
+
+    def test_inspector_uses_only_exact_own_units_boot_play_start_and_fields(self):
+        result,commands,processes=self.inspect()
+        self.assertEqual(set(result),{'api','worker'})
+        for kind,command in zip(('api','worker'),commands):
+            self.assertEqual(command,['/usr/bin/journalctl','--boot=0','--unit='+self.prefix+'-'+kind+'.service',
+                '--since=@123.456789','--output=json','--output-fields=_SYSTEMD_UNIT,MESSAGE','--lines=64','--no-pager','--quiet'])
+            self.assertEqual(result[kind]['reason_codes'],['runtime_os_error_13'])
+            self.assertTrue(result[kind]['inspection_child_reaped']);self.assertEqual(result[kind]['inspection'],'completed')
+        self.assertTrue(all(p.stdout.closed and p.waits for p in processes))
+        with patch.object(update.subprocess,'Popen',side_effect=AssertionError('Foreign-unit process forbidden')):
+            with self.assertRaises(ValueError):update.own_unit_public_reasons('foreign.service',since_usec=1)
+            for since in (True,-1,'1',2**63):
+                with self.assertRaises(ValueError):update.own_unit_public_reasons(self.prefix,since_usec=since)
+            with self.assertRaises(ValueError):update.safe_journal_reasons(b'',self.prefix+'-api.service-other')
+
+    def test_output_cap_and_timeout_kill_and_reap_only_their_inspectors(self):
+        for kwargs in ({'data':b'X'*(update.JOURNAL_BYTES+1)},{'timeout':True}):
+            with self.subTest(bound=next(iter(kwargs))):
+                result,commands,processes=self.inspect(**kwargs)
+                self.assertEqual(len(commands),2)
+                self.assertTrue(all(p.killed and p.waits and p.stdout.closed for p in processes))
+                self.assertTrue(all(v['inspection_child_reaped']and v['inspection']=='unavailable'and not v['reason_codes']for v in result.values()))
+                if 'data'in kwargs:self.assertTrue(all(v['truncated']for v in result.values()))
+                self.assertTrue(all(0<timeout<=5 for p in processes for timeout in p.waits))
+
+    def test_nonzero_inspector_cleanup_race_and_unreaped_failure_stay_explicit(self):
+        result,_,_=self.inspect(returncode=1)
+        self.assertTrue(all(v['exit_code']==1 and v['inspection']=='unavailable'and not v['reason_codes']for v in result.values()))
+        result,_,processes=self.inspect(timeout=True,kill_race=True)
+        self.assertTrue(all(v['inspection_child_reaped']and not v['reason_codes']for v in result.values()))
+        self.assertNotIn('PRIVATE_ERROR_NOT_EXPORTED',json.dumps(result))
+        self.assertTrue(all(p.killed and p.waits for p in processes))
+        result,_,_=self.inspect(timeout=True,unreapable=True)
+        self.assertTrue(all(v['inspection']=='cleanup_pending'and not v['inspection_child_reaped']and not v['reason_codes']for v in result.values()))
 
 
 if __name__=='__main__':unittest.main()

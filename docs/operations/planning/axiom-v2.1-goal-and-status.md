@@ -54,6 +54,26 @@ veröffentlichte Baselines/Tags, die24 geschützten Pilotdateien und die
 ursprüngliche Nutzerarbeit bleiben erhalten. Alle210 Inventargegenstände behalten
 ihren bisherigen Abnahmestatus. Gesamtgoal und Betriebsabnahme bleiben offen.
 
+## Ergänzung der nativen Startdiagnose
+
+Der signierte Folgecommit `cc887030` korrigierte Browser-Testkonfiguration und
+Git-Historienvoraussetzung. Sein Browser-Workflow besteht tatsächlich. Der native
+Pakettest erreicht nun als ersten Fehler `Check actual API liveness`; API und
+Worker beenden sich mit Exitcode2, noch vor Testdaten und Paketwechsel. Die innere
+Startursache ist weiterhin offen. Der Lauf verwendet einen neu gebauten A59 und
+B aus einem PR-Merge-Commit mit demselben Baum wiecc; diese Identitäten bleiben
+vom kanonischen A-Paket388d und vom signierten Branch-Commit getrennt.
+
+Die nächste Diagnose liest vor dem Aufräumen begrenzt das Journal exakt der
+beiden eigenen Testdienste, aus dem aktuellen Boot und seit Beginn des Plays.
+Nur vollständige öffentliche CLI-Fehlermeldungen mit bekannten Fehlercodes oder
+kanonischer begrenzter errno-Nummer werden als Codes ausgegeben. Beliebige
+Journalnachrichten, Pfade, Konfigurationen und Geheimnisse bleiben ausgeschlossen;
+Laufzeit und Datenmenge sind begrenzt, eigene Abfrageprozesse werden beendet und
+abgewartet.22 reine Diagnose-/Installerfälle bestehen ohne Skip. Das sind keine
+Dienststarts oder nativen Paketwechselnachweise. Der Ledger enthält414
+Definitionen; alle210 Gegenstände behalten ihren Abnahmestatus.
+
 ## Aktueller CI-Nachlauf zum Paketwechsel
 
 Der kontrollierte Source-Commit `9b4703a7` ist signiert und gepusht. Seine lokalen

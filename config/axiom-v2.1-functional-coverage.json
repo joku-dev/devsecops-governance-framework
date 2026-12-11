@@ -3733,6 +3733,55 @@
       "path": "tests/test_runtime_package_update_deployment.py",
       "symbol": "SafeInstallationFailureDiagnostics.test_tail_bounds_malformed_results_and_unknown_task_reset",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-655658b704c59083",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_errno_range_spelling_unknown_and_embedded_codes_are_refused",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-de469a83fec1dfd9",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_inspector_uses_only_exact_own_units_boot_play_start_and_fields",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-25c583b350ba0f88",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_journal_json_byte_line_count_depth_and_duplicate_bounds",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-32b2bcd12d50331c",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_nonzero_inspector_cleanup_race_and_unreaped_failure_stay_explicit",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-fe23be9d7b8737fc",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_output_cap_and_timeout_kill_and_reap_only_their_inspectors",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-7db8c8e6b0b50eda",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_public_startup_literals_match_current_cli_and_parse_exactly",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-361d0932260de806",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_wrong_units_private_messages_and_nonstring_fields_are_never_exported",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -9893,7 +9942,9 @@
         "TEST-30ebb81b7aa55ab1",
         "TEST-0b02c8915b46d8b7",
         "TEST-790f54a3b23042bc",
-        "TEST-805314e51b5a9127"
+        "TEST-805314e51b5a9127",
+        "TEST-de469a83fec1dfd9",
+        "TEST-7db8c8e6b0b50eda"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
@@ -9978,7 +10029,12 @@
         "TEST-aa81daab807a67c7",
         "TEST-c5cd62e1d548fde9",
         "TEST-8952b7cdf2c61085",
-        "TEST-b81ac465c028a450"
+        "TEST-b81ac465c028a450",
+        "TEST-655658b704c59083",
+        "TEST-25c583b350ba0f88",
+        "TEST-32b2bcd12d50331c",
+        "TEST-fe23be9d7b8737fc",
+        "TEST-361d0932260de806"
       ],
       "gap_ids": [
         "GAP-operations"

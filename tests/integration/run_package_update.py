@@ -194,6 +194,117 @@ def own_unit_status(prefix, *, env=None):
     return result
 
 
+
+# These are the identical literal public CLI reasons of actual A59 and current B.
+PUBLIC_STARTUP_REASONS = frozenset((
+    'runtime_configuration_requires_private_regular_file', 'runtime_configuration_incomplete',
+    'runtime_configuration_types_invalid', 'repositories_list_required', 'duplicate_repository',
+    'absolute_state_root_required', 'aes256_key_required', 'database_driver_invalid',
+    'database_dsn_required', 'oidc_configuration_required', 'oidc_https_endpoint_required',
+    'oidc_grants_invalid', 'oidc_browser_invalid', 'oidc_browser_incomplete',
+    'session_aes256_key_required', 'shared_identity_callback_migration_required',
+    'package_web_root_escapes_release', 'built_control_center_required',
+    'identity_ca_absolute_path_required', 'identity_ca_unavailable',
+))
+STARTUP_REASON_PREFIX = 'AXIOM runtime configuration or operation failed; inspect private operator configuration. [reason='
+JOURNAL_BYTES, JOURNAL_LINES, JOURNAL_LINE_BYTES = 65536, 64, 8192
+
+
+def _own_service_unit(unit):
+    return type(unit) is str and re.fullmatch(r'axiom-v21-update-[a-f0-9]{8}-(?:api|worker)\.service', unit) is not None
+
+
+def _public_startup_reason(message):
+    if type(message) is not str or not message.startswith(STARTUP_REASON_PREFIX) or not message.endswith(']'):
+        return None
+    code = message[len(STARTUP_REASON_PREFIX):-1]
+    if code in PUBLIC_STARTUP_REASONS or code == 'runtime_configuration_or_operation_failed': return code
+    match = re.fullmatch(r'runtime_os_error_(0|[1-9][0-9]{0,3})', code)
+    if match and int(match.group(1)) <= 4095: return code
+    return None
+
+
+def safe_journal_reasons(raw, unit):
+    """Private memory in, public codes out; raw journal values never leave here."""
+    require(type(raw) is bytes and _own_service_unit(unit), 'owned_journal_input_required')
+    result = {'reason_codes': [], 'matched_messages': 0, 'truncated': False}
+    if len(raw) > JOURNAL_BYTES:
+        result['truncated'] = True; return result
+    lines = raw.splitlines()
+    if len(lines) > JOURNAL_LINES:
+        result['truncated'] = True; return result
+    def unique(pairs):
+        value = {}
+        for key, child in pairs:
+            if key in value: raise ValueError('duplicate_journal_key')
+            value[key] = child
+        return value
+    codes = set()
+    for line in lines:
+        if len(line) > JOURNAL_LINE_BYTES:
+            result['truncated'] = True; continue
+        try: row = json.loads(line.decode('utf-8'), object_pairs_hook=unique)
+        except (ValueError, RecursionError): continue
+        if type(row) is not dict or row.get('_SYSTEMD_UNIT') != unit: continue
+        code = _public_startup_reason(row.get('MESSAGE'))
+        if code is not None:
+            codes.add(code); result['matched_messages'] += 1
+    result['reason_codes'] = sorted(codes)
+    return result
+
+
+def own_unit_public_reasons(prefix, *, since_usec, env=None):
+    """Read exact own-unit startup codes, never a raw journal file or console."""
+    require(type(prefix) is str and re.fullmatch(r'axiom-v21-update-[a-f0-9]{8}', prefix) is not None, 'own_unit_namespace_required')
+    require(type(since_usec) is int and 0 <= since_usec < 2**63, 'own_journal_start_required')
+    seconds, micros = divmod(since_usec, 1000000)
+    since = '--since=@' + str(seconds) + '.' + str(micros).zfill(6)
+    result = {}
+    for kind in ('api', 'worker'):
+        unit = prefix + '-' + kind + '.service'
+        command = ['/usr/bin/journalctl', '--boot=0', '--unit=' + unit, since,
+                   '--output=json', '--output-fields=_SYSTEMD_UNIT,MESSAGE', '--lines=64', '--no-pager', '--quiet']
+        value = {'inspection': 'unavailable', 'exit_code': None, 'inspection_child_reaped': False,
+                 **safe_journal_reasons(b'', unit)}
+        process = None; reaped = False
+        # Reserve one of the five seconds for killing/reaping this inspector.
+        deadline = time.monotonic() + 5; capture_deadline = deadline - 1
+        try:
+            process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+            raw = bytearray()
+            with selectors.DefaultSelector() as selector:
+                selector.register(process.stdout, selectors.EVENT_READ)
+                while selector.get_map():
+                    remaining = capture_deadline - time.monotonic()
+                    require(remaining > 0, 'journal_inspection_timeout')
+                    for key, _ in selector.select(min(0.1, remaining)):
+                        chunk = os.read(key.fd, min(8192, JOURNAL_BYTES + 1 - len(raw)))
+                        if not chunk: selector.unregister(key.fileobj)
+                        else:
+                            raw.extend(chunk)
+                            if len(raw) > JOURNAL_BYTES:
+                                value['truncated'] = True
+                                raise ValueError('journal_inspection_output_limit')
+                rc = process.wait(timeout=max(0.01, capture_deadline - time.monotonic())); reaped = True
+            value['exit_code'] = rc
+            if rc == 0:
+                value.update(inspection='completed', **safe_journal_reasons(bytes(raw), unit))
+        except (OSError, ValueError, subprocess.TimeoutExpired): pass
+        finally:
+            if process is not None:
+                try:
+                    if not reaped:
+                        if process.poll() is None:
+                            try: process.kill()
+                            except ProcessLookupError: pass
+                        process.wait(timeout=max(0.01, deadline - time.monotonic())); reaped = True
+                except (OSError, subprocess.TimeoutExpired): value['inspection'] = 'cleanup_pending'
+                finally: process.stdout.close()
+            value['inspection_child_reaped'] = reaped
+        result[kind] = value
+    return result
+
+
 def own_synthetic_token(path, uid, gid):
     """The synthetic disk token uses normal private ownership, not service ACLs."""
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -429,9 +540,10 @@ def main(argv=None):
     def play(label,package='B',extra=None,success=True):
         a=args.source_archive if package=='A'else args.target_archive;h=args.source_archive_sha512 if package=='A'else args.target_archive_sha512
         varfile=work/(label+'.json');private_json(varfile,{**variables,'axiom_v2_archive':str(a),'axiom_v2_archive_sha512':h,**(extra or {})})
+        play_started_usec=time.time_ns()//1000
         result,log=run([args.ansible_playbook,'-i',inventory,ROOT/'infra/ansible/runtime.yml','-e','@'+str(varfile)],label,success=None,env=env)
         if result.returncode != 0:
-            safe={'ansible':failure_from_log(log,role_task_names()),'own_units_before_cleanup':own_unit_status(prefix,env=env)}
+            safe={'ansible':failure_from_log(log,role_task_names()),'own_units_before_cleanup':own_unit_status(prefix,env=env),'own_service_public_reasons_before_cleanup':own_unit_public_reasons(prefix,since_usec=play_started_usec,env=env)}
             record['checks'][label]['failure_diagnostics']=safe;save()
             print(json.dumps({'native_update_step':label,'exit_code':result.returncode,'failure_diagnostics':safe}),flush=True)
         if success is True: require(result.returncode==0,label+'_failed')

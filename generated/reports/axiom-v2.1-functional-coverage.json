@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "e6639ce50f98ec60c564cde4085a396239fe030b659492af31e20f2f530eb8c6",
+  "coverage_canonical_sha256": "b6817139546ff66545bbb7b292a98b9f8495de157a44e3031a05d6ef2e6293d8",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -2856,6 +2856,55 @@
       "kind": "test_definition",
       "path": "tests/test_runtime_package_update_deployment.py",
       "symbol": "SafeInstallationFailureDiagnostics.test_tail_bounds_malformed_results_and_unknown_task_reset"
+    },
+    {
+      "evidence_id": "TEST-655658b704c59083",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_errno_range_spelling_unknown_and_embedded_codes_are_refused"
+    },
+    {
+      "evidence_id": "TEST-de469a83fec1dfd9",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_inspector_uses_only_exact_own_units_boot_play_start_and_fields"
+    },
+    {
+      "evidence_id": "TEST-25c583b350ba0f88",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_journal_json_byte_line_count_depth_and_duplicate_bounds"
+    },
+    {
+      "evidence_id": "TEST-32b2bcd12d50331c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_nonzero_inspector_cleanup_race_and_unreaped_failure_stay_explicit"
+    },
+    {
+      "evidence_id": "TEST-fe23be9d7b8737fc",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_output_cap_and_timeout_kill_and_reap_only_their_inspectors"
+    },
+    {
+      "evidence_id": "TEST-7db8c8e6b0b50eda",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_public_startup_literals_match_current_cli_and_parse_exactly"
+    },
+    {
+      "evidence_id": "TEST-361d0932260de806",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeOwnServiceJournalReasons.test_wrong_units_private_messages_and_nonstring_fields_are_never_exported"
     }
   ],
   "functional_acceptance": false,
@@ -11407,7 +11456,12 @@
         "TEST-aa81daab807a67c7",
         "TEST-c5cd62e1d548fde9",
         "TEST-8952b7cdf2c61085",
-        "TEST-b81ac465c028a450"
+        "TEST-b81ac465c028a450",
+        "TEST-655658b704c59083",
+        "TEST-25c583b350ba0f88",
+        "TEST-32b2bcd12d50331c",
+        "TEST-fe23be9d7b8737fc",
+        "TEST-361d0932260de806"
       ],
       "original_json_pointer": "/operating_workflows/5",
       "positive_evidence_ids": [
@@ -11446,7 +11500,9 @@
         "TEST-30ebb81b7aa55ab1",
         "TEST-0b02c8915b46d8b7",
         "TEST-790f54a3b23042bc",
-        "TEST-805314e51b5a9127"
+        "TEST-805314e51b5a9127",
+        "TEST-de469a83fec1dfd9",
+        "TEST-7db8c8e6b0b50eda"
       ],
       "service_ids": [
         "SVC-operations"
@@ -12016,7 +12072,7 @@
     "partial": 172,
     "pending": 38,
     "subjects": 210,
-    "test_definitions_referenced": 407,
+    "test_definitions_referenced": 414,
     "test_execution_claims": 0
   }
 }

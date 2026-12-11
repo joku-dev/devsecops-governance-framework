@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 15 | 1 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **170**. Intentional changes with qualification pending: **2**.
-Referenced test definitions: **407**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **414**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -268,7 +268,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `OP-start-stop-restart` | `start-stop-restart` | SVC-operations | partial | 12/26 | GAP-operations |
 | `OP-paused-shadow-collect` | `paused-shadow-collect` | SVC-collector | partial | 2/3 | GAP-collector |
 | `OP-publication-reconcile` | `publication-reconcile` | SVC-scm-publication | partial | 6/8 | GAP-scm-publication |
-| `OP-update` | `update` | SVC-operations | partial | 36/83 | GAP-operations |
+| `OP-update` | `update` | SVC-operations | partial | 38/88 | GAP-operations |
 | `OP-failed-activation-recover` | `failed-activation-recover` | SVC-operations | partial | 4/21 | GAP-operations |
 | `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 28/48 | GAP-operations |
 | `OP-restore-inactive` | `restore-inactive` | SVC-operations | partial | 28/44 | GAP-operations |
@@ -689,6 +689,13 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-805314e51b5a9127`: `tests/test_runtime_package_update_deployment.py:SafeInstallationFailureDiagnostics.test_synthetic_disk_token_uses_exact_ordinary_private_file_boundary` — execution not claimed.
 - `TEST-8952b7cdf2c61085`: `tests/test_runtime_package_update_deployment.py:SafeInstallationFailureDiagnostics.test_systemctl_projection_rejects_private_unknown_duplicate_and_oversize_values` — execution not claimed.
 - `TEST-b81ac465c028a450`: `tests/test_runtime_package_update_deployment.py:SafeInstallationFailureDiagnostics.test_tail_bounds_malformed_results_and_unknown_task_reset` — execution not claimed.
+- `TEST-655658b704c59083`: `tests/test_runtime_package_update_deployment.py:SafeOwnServiceJournalReasons.test_errno_range_spelling_unknown_and_embedded_codes_are_refused` — execution not claimed.
+- `TEST-de469a83fec1dfd9`: `tests/test_runtime_package_update_deployment.py:SafeOwnServiceJournalReasons.test_inspector_uses_only_exact_own_units_boot_play_start_and_fields` — execution not claimed.
+- `TEST-25c583b350ba0f88`: `tests/test_runtime_package_update_deployment.py:SafeOwnServiceJournalReasons.test_journal_json_byte_line_count_depth_and_duplicate_bounds` — execution not claimed.
+- `TEST-32b2bcd12d50331c`: `tests/test_runtime_package_update_deployment.py:SafeOwnServiceJournalReasons.test_nonzero_inspector_cleanup_race_and_unreaped_failure_stay_explicit` — execution not claimed.
+- `TEST-fe23be9d7b8737fc`: `tests/test_runtime_package_update_deployment.py:SafeOwnServiceJournalReasons.test_output_cap_and_timeout_kill_and_reap_only_their_inspectors` — execution not claimed.
+- `TEST-7db8c8e6b0b50eda`: `tests/test_runtime_package_update_deployment.py:SafeOwnServiceJournalReasons.test_public_startup_literals_match_current_cli_and_parse_exactly` — execution not claimed.
+- `TEST-361d0932260de806`: `tests/test_runtime_package_update_deployment.py:SafeOwnServiceJournalReasons.test_wrong_units_private_messages_and_nonstring_fields_are_never_exported` — execution not claimed.
 
 ## Open mapping questions
 
