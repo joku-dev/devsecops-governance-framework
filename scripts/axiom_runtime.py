@@ -40,7 +40,7 @@ def public_failure_reason(error):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    submissions = ('inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence', 'import-original', 'recover-original', 'capture-ci-facts', 'capture-scm-source', 'collect-ci-originals', 'assess-measured', 'assess-consolidated')
+    submissions = ('intake-native-result', 'inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence', 'import-original', 'recover-original', 'capture-ci-facts', 'capture-scm-source', 'collect-ci-originals', 'assess-measured', 'assess-consolidated')
     snapshots = ('backup-runtime', 'restore-runtime')
     recoveries = ('recovery-inventory', 'recovery-resume', 'recovery-discard-attempt')
     parser.add_argument('action', choices=('check-config', 'serve', 'worker', *submissions, *snapshots, *recoveries, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
@@ -57,6 +57,7 @@ def main(argv=None):
     parser.add_argument('--snapshot-profile', choices=('legacy-v2', 'stream-v1', 'queue-v1'), default='legacy-v2')
     parser.add_argument('--reconcile-unknown-job-id', action='append', default=[])
     parser.add_argument('--attempt', type=int)
+    parser.add_argument('--report-job-id')
     parser.add_argument('--profile', choices=('vulnerability-scan-v1',), default='vulnerability-scan-v1')
     parser.add_argument('--subject', help='Operator subject in the trusted local OIDC grant configuration')
     args = parser.parse_args(argv)
@@ -134,6 +135,9 @@ def main(argv=None):
         elif args.action == 'capture-scm-source':
             if not all((args.revision, args.source_path)):
                 parser.error('capture-scm-source requires revision and source-path')
+        elif args.action == 'intake-native-result':
+            if not args.report_job_id:
+                parser.error('intake-native-result requires report-job-id')
         elif args.action in ('assess-measured', 'assess-consolidated'):
             if not args.request_file:
                 parser.error(args.action + ' requires request-file with the public original-reference request')
@@ -170,6 +174,9 @@ def main(argv=None):
             kind = args.action.replace('-', '_')
             payload = ({'evidence_id': args.evidence_id} if kind == 'assess_evidence'
                        else {'run_id': args.run_id, 'attempt': args.attempt, 'revision': args.revision})
+            if kind == 'intake_native_result':
+                from lib.native_manual_result import PROFILE
+                payload = {'profile': PROFILE, 'report_job_id': args.report_job_id}
             if kind == 'import_original':
                 if args.staged_id:
                     from lib.axiom_runtime.original_intake import recover_inputs

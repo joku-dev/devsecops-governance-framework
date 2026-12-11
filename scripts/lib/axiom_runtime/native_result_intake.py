@@ -1,0 +1,544 @@
+"""V2.1 durable manual native intake on shared encrypted evidence/jobs.
+
+This explicit local manual profile never enters the portable/mainline index.
+Heavy source closure is outside short claim fences. Historical validation retains
+recorded semantics and never runs today's assessment, model or report renderer.
+"""
+from contextlib import contextmanager
+from copy import deepcopy
+from functools import wraps
+import base64
+import hashlib
+import importlib
+import json
+from pathlib import Path
+import re
+import time
+
+from lib import native_manual_result as core
+from . import native_report_jobs as reports, domain_report_parents as parents
+from .contracts import JobCancelled, RuntimeFault, canonical_json, digest, repository_identity
+
+ROOT = Path(__file__).resolve().parents[3]
+KIND = 'intake_native_result'
+PROFILE = core.PROFILE
+RECORD_PURPOSE = 'native-manual-record-v1'
+ATTEMPT_PURPOSE = 'native-manual-attempt-v1'
+CONFLICT_PURPOSE = 'native-manual-conflict-v1'
+PUBLIC_FIELDS = frozenset(('profile', 'report_job_id'))
+CURSOR_TABLE = 'native-manual-history-cursors-v1'
+CURSOR_COLUMN = 'position'
+MAX_SCAN = 5000
+SCAN_BYTES = 16 * 1024 * 1024
+CODE_FILES = ('scripts/lib/native_manual_result.py', 'scripts/lib/axiom_runtime/native_result_intake.py',
+    'scripts/lib/portable_intake/candidate_index.py')
+SOURCE_FILES = (*CODE_FILES, core.SCHEMA)
+_LOADED = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in CODE_FILES}
+
+
+def _boundary(function):
+    @wraps(function)
+    def checked(*args, **kwargs):
+        try: return function(*args, **kwargs)
+        except (RuntimeFault, JobCancelled): raise
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, UnicodeError, RecursionError):
+            core.fail('stored_contract_invalid')
+    return checked
+
+
+def _check(check=None):
+    if check is not None and check(): raise JobCancelled(cleanup_confirmed=True)
+
+
+def _request(payload, *, prepared=False):
+    expected = PUBLIC_FIELDS | ({'intake_binding'} if prepared else set())
+    if (type(payload) is not dict or set(payload) != expected or payload.get('profile') != PROFILE
+            or type(payload.get('report_job_id')) is not str
+            or not re.fullmatch('job_[a-f0-9]{32}', payload['report_job_id'])):
+        core.fail('request_invalid', 400)
+
+
+def source_binding(check=None):
+    from .evidence_assurance import _loaded_matches_source
+    bound = reports.reports.source_binding(check, profile=parents.PROFILE)
+    files = dict(bound['source_files'])
+    for name in SOURCE_FILES:
+        _check(check); path = ROOT / name
+        if path.is_symlink() or not path.resolve().is_relative_to(ROOT.resolve()) or path.stat().st_size > 1024 * 1024:
+            core.fail('source_invalid', 503)
+        raw = path.read_bytes(); files[name] = hashlib.sha256(raw).hexdigest()
+        if name in _LOADED:
+            module = importlib.import_module(name.removeprefix('scripts/').removesuffix('.py').replace('/', '.'))
+            if files[name] != _LOADED[name] or not _loaded_matches_source(module, raw):
+                core.fail('helper_reload_required', 503)
+    return {'source_files': files, 'source_digest': digest(files),
+        'loaded_helper_digest': digest({'own': _LOADED, 'report': bound['loaded_helper_digest']})}
+
+
+def _job_metadata(application, identifier, repo, kind, check=None):
+    from . import recovery
+    _check(check); jobs = application.jobs
+    with jobs.store.transaction(write=False) as session:
+        recovery.assert_anchor_closure(jobs, session)
+        columns = jobs._snapshot_columns(headers_only=True) if session.dialect == 'postgresql' else (
+            'id,kind,repository_id,actor,idempotency_key,request_digest,plan_digest,header,state_document,'
+            'state,created_at,updated_at,attempt,error,worker_id,lease_until,claim_token,cancellation_requested')
+        row = session.execute('SELECT ' + columns + ' FROM axiom_runtime_jobs j WHERE j.id=?', (identifier,)).fetchone()
+        if row is None: core.fail('source_job_missing')
+        jobs._validate_identity_header(row); jobs._validate_metadata_state(session, row); jobs._event_headers(session, row)
+        if row['repository_id'] != repo or row['kind'] != kind or row['state'] != 'succeeded': core.fail('source_job_invalid')
+        state = jobs.store.decode_document(row['state_document'], table='jobs', column='state_document', record_id=identifier)
+        if state['result_digest'] is None: core.fail('source_job_invalid')
+        return {'job_id': identifier, 'kind': kind, 'repository_id': repo, 'plan_digest': row['plan_digest'],
+            'recorded_result_ciphertext_digest': state['result_digest']}
+
+
+def _recorded_graph(application, repo, bound, check=None, budget=None):
+    if type(bound) is not dict or set(bound) != {'report_job_id', 'report_result_digest', 'report_payload_digest', 'parent',
+            'record_digest', 'semantic_digest', 'job_metadata'}: core.fail('graph_binding_invalid')
+    expected_ids = {bound['report_job_id']: 'prepare_proposal', bound['parent']['job_id']: 'assess_evidence'}
+    capture = bound['parent']['ci_capture']
+    if capture is not None: expected_ids[capture['job_id']] = 'collect_ci'
+    if len(bound['job_metadata']) != len(expected_ids): core.fail('graph_binding_invalid')
+    for value in bound['job_metadata']:
+        if expected_ids.pop(value['job_id'], None) != value['kind']: core.fail('graph_binding_invalid')
+        if _job_metadata(application, value['job_id'], repo, value['kind'], check) != value: core.fail('source_changed')
+    receipt = parents._record(application, repo, bound['parent']['input']['reference']['id'])
+    if budget is not None: budget(len(canonical_json(receipt).encode()))
+    if parents._projection(receipt) != bound['parent']['input']: core.fail('source_changed')
+    if capture is not None:
+        archive = parents._record(application, repo, capture['archive']['reference']['id'])
+        if budget is not None: budget(len(canonical_json(archive).encode()))
+        if parents._projection(archive) != capture['archive']: core.fail('source_changed')
+    _check(check)
+
+
+def _graph(application, repo, identifier, *, verify_originals=False, check=None):
+    _check(check); report = reports._proposal(application, application.jobs.get(identifier))
+    if report['repository_id'] != repo or report['payload'].get('export_profile') != parents.PROFILE:
+        core.fail('report_profile_invalid')
+    parent, actual = parents.load(application, repo, report['payload']['evaluation_job_id'],
+        verify_originals=False, check=check, validate_shape=False)
+    value = parent['result']['evaluation']; binding = value['binding']
+    if (binding['domain'] != 'devsecops' or binding['profile'] != 'released-l1'
+            or type(binding['selected_item_count']) is not int or binding['selected_item_count'] != 16
+            or binding['baseline'] != core.BASELINE or binding['authority'] != 'released_snapshot'):
+        core.fail('source_profile_unsupported')
+    manifest = report['result'].get('native_export')
+    if (type(manifest) is not dict or manifest.get('profile') != parents.PROFILE
+            or manifest.get('classification') != 'derived_report'
+            or manifest.get('parent') != actual or manifest.get('binding') != report['payload']['export_binding']
+            or actual != report['payload']['export_binding']['parent']
+            or report['payload']['parent_result_digest'] != actual['result_digest']):
+        core.fail('report_binding_invalid')
+    if verify_originals:
+        reports._validate_completed(application, report, live=False, verify_originals=True, check=check)
+    else:
+        # Only bounded public files and authenticated small job/receipt facts.
+        reports._validate_plan(report, manifest)
+    projection = None; raw = None
+    for item in report['result']['plan']['files']:
+        if item['path'].endswith('/assessment.json'):
+            raw = base64.b64decode(item['content_base64'], validate=True)
+            if len(raw) > 128 * 1024: core.fail('projection_limit', 413)
+            projection = json.loads(raw)
+    if projection is None or raw != (canonical_json(projection) + '\n').encode('utf-8'):
+        core.fail('projection_invalid')
+    record = core.build_record(report=report, parent=parent, parent_binding=actual,
+        projection=projection, projection_sha512=hashlib.sha512(raw).hexdigest())
+    bound = {'report_job_id': report['id'], 'report_result_digest': digest(report['result']),
+        'report_payload_digest': digest(report['payload']), 'parent': deepcopy(actual),
+        'record_digest': digest(record), 'semantic_digest': record['source']['semantic_digest'],
+        'job_metadata': [_job_metadata(application, report['id'], repo, 'prepare_proposal', check),
+                         _job_metadata(application, parent['id'], repo, 'assess_evidence', check)]}
+    if actual['ci_capture'] is not None:
+        bound['job_metadata'].append(_job_metadata(application, actual['ci_capture']['job_id'], repo, 'collect_ci', check))
+    _check(check)
+    return report, parent, record, bound
+
+
+@_boundary
+def prepare(application, repository_id, payload, *, actor):
+    _request(payload); application.assert_operating_lease()
+    application.jobs.repository(repository_id)
+    if not callable(application.authorize): core.fail('live_authority_required', 503)
+    application.authorize({'kind': KIND, 'repository_id': repository_id, 'actor': actor})
+    _, _, _, graph = _graph(application, repository_id, payload['report_job_id'])
+    return {**deepcopy(payload), 'intake_binding': {'schema_version': 1, 'profile': PROFILE,
+        'graph': graph, 'source': source_binding()}}
+
+
+def _receipt_digest(receipt):
+    return digest({key: value for key, value in receipt.items() if key != 'verification'})
+
+
+def _ref(receipt):
+    return {'profile': 'axiom-evidence-v1', 'id': receipt['id'],
+        'content_digest': deepcopy(receipt['content_digest']), 'receipt_digest': _receipt_digest(receipt)}
+
+
+def _slot_id(repo, purpose, key):
+    return digest(['AXIOM-DETERMINISTIC-RECEIPT-ID-v1', purpose, repo, key])[:32]
+
+
+def _metadata(classification, processing_key, phase=None, owned_core=None):
+    value = {'profile': PROFILE, 'classification': classification, 'processing_key': processing_key}
+    if phase is not None: value['phase'] = phase
+    if phase == 'finished':
+        if type(owned_core) is not dict: core.fail('owned_core_reference_required')
+        value['owned_core'] = deepcopy(owned_core)
+    elif owned_core is not None: core.fail('owned_core_reference_unexpected')
+    return value
+
+
+def _core_reference(reference, repo, processing):
+    if (type(processing) is not str or not re.fullmatch('[a-f0-9]{64}', processing)
+            or type(reference) is not dict or set(reference) != {'profile', 'id', 'content_digest', 'receipt_digest'}
+            or reference['profile'] != 'axiom-evidence-v1'
+            or reference['id'] != _slot_id(repo, RECORD_PURPOSE, processing)
+            or type(reference['receipt_digest']) is not str or not re.fullmatch('[a-f0-9]{128}', reference['receipt_digest'])
+            or type(reference['content_digest']) is not dict or set(reference['content_digest']) != {'algorithm', 'value'}
+            or reference['content_digest']['algorithm'] != 'sha512'
+            or type(reference['content_digest']['value']) is not str or not re.fullmatch('[a-f0-9]{128}', reference['content_digest']['value'])):
+        core.fail('owned_core_reference_invalid')
+    return deepcopy(reference)
+
+
+def _verify_receipt_binding(receipt, repo, purpose, key, metadata):
+    expected = {'version': 1, 'purpose': purpose, 'key': key, 'repository_id': repo, 'profile': PROFILE}
+    actual = deepcopy(receipt['metadata']); reserved = actual.pop('_deterministic_receipt', None)
+    if actual.get('phase') == 'finished':
+        _core_reference(actual.get('owned_core'), repo, actual.get('processing_key'))
+    if (receipt['repository_id'] != repo or receipt['id'] != _slot_id(repo, purpose, key)
+            or canonical_json(actual) != canonical_json(metadata)
+            or canonical_json(reserved) != canonical_json(expected)): core.fail('receipt_binding_invalid')
+
+
+def _read_slot(application, repo, reference, purpose, key, metadata, definition, check=None, budget=None):
+    _check(check)
+    receipt = application.evidence._record(repo, reference['id'])
+    if budget is not None: budget(len(canonical_json(receipt).encode()))
+    if type(receipt.get('size_bytes')) is not int or not 0 <= receipt['size_bytes'] <= core.CAPS[definition]:
+        core.fail('receipt_limit', 413)
+    _verify_receipt_binding(receipt, repo, purpose, key, metadata)
+    raw, actual = application.evidence.get(repo, reference['id']); _check(check)
+    if budget is not None: budget(len(raw) + len(canonical_json(actual).encode()))
+    _verify_receipt_binding(actual, repo, purpose, key, metadata)
+    if _ref(actual) != reference or _ref(receipt) != reference or len(raw) > core.CAPS[definition]:
+        core.fail('receipt_changed')
+    value = json.loads(raw)
+    if raw != core.encoded(value, core.CAPS[definition]): core.fail('receipt_content_invalid')
+    getattr(core, 'validate_' + definition)(value)
+    return value, actual
+
+
+def _claim(application, job):
+    events = application.jobs.events(job['id'])
+    starts = [event for event in events if event['kind'] == 'started']
+    if len(starts) != job['attempt'] or not starts: core.fail('attempt_context_invalid')
+    return starts[-1]['timestamp']
+
+
+def _admission_token(application, repo):
+    # Raw SQL aggregate is ONLY an admission-change refusal hint. It does not
+    # authenticate/classify jobs. The bounded preflight below performs that.
+    with application.jobs.store.transaction(write=False) as session:
+        row = session.execute('SELECT COUNT(*) AS count, MAX(id) AS last_id, MAX(updated_at) AS newest '
+            'FROM (SELECT id,updated_at FROM axiom_runtime_jobs WHERE repository_id=? AND kind=? AND state=? '
+            'ORDER BY id LIMIT ?) AS retained_admissions', (repo, KIND, 'succeeded', MAX_SCAN + 1)).fetchone()
+        if row['count'] > MAX_SCAN: core.fail('history_scan_limit', 413)
+        return row['count'], row['last_id'], row['newest']
+
+
+def _prior_owned(application, repo, processing, check=None):
+    """Authenticate earlier ownership before a deterministic put can create.
+
+    This is deliberately bounded O(retained metadata), outside the DB fence.
+    It prevents treating a lost receipt of a sealed earlier job as a new slot.
+    """
+    from . import recovery
+    jobs, store = application.jobs, application.jobs.store
+    token = _admission_token(application, repo)
+    expected_core, consumed = None, 0
+    def budget(amount):
+        nonlocal consumed
+        consumed += amount
+        if consumed > SCAN_BYTES: core.fail('history_scan_limit', 413)
+    with store.transaction(write=False) as session:
+        recovery.assert_anchor_closure(jobs, session)
+        columns = jobs._snapshot_columns(headers_only=True) if session.dialect == 'postgresql' else (
+            'id,kind,repository_id,actor,idempotency_key,request_digest,plan_digest,header,state_document,'
+            'state,created_at,updated_at,attempt,error,worker_id,lease_until,claim_token,cancellation_requested')
+        rows = session.execute('SELECT ' + columns + ' FROM axiom_runtime_jobs j '
+            'WHERE j.repository_id=? AND j.kind=? AND j.state=? ORDER BY j.id LIMIT ?',
+            (repo, KIND, 'succeeded', MAX_SCAN + 1)).fetchall()
+        if len(rows) > MAX_SCAN: core.fail('history_scan_limit', 413)
+        for row in rows:
+            _check(check)
+            jobs._validate_identity_header(row); jobs._validate_metadata_state(session, row); jobs._event_headers(session, row)
+            if row['repository_id'] != repo or row['kind'] != KIND or row['state'] != 'succeeded': core.fail('source_job_invalid')
+            size = session.execute('SELECT LENGTH(payload) AS payload_bytes,LENGTH(result) AS result_bytes '
+                'FROM axiom_runtime_jobs WHERE id=?', (row['id'],)).fetchone()
+            if size is None or size['result_bytes'] is None: core.fail('result_binding_invalid')
+            # Ciphertext is ASCII; reject before payload/result decryption.
+            budget(size['payload_bytes'] + size['result_bytes'])
+            job = jobs._job(session, jobs._row(session, row['id']))
+            _request(job['payload'], prepared=True); core.validate_job_result(job['result'])
+            actual_key = core.identity(repo, job['payload']['report_job_id'])['processing_key']
+            if actual_key != processing: continue
+            entry = read(application, job, check=check, _budget=budget)
+            reference = entry['record_reference']
+            if expected_core is not None and canonical_json(expected_core) != canonical_json(reference):
+                core.fail('owned_core_binding_invalid')
+            expected_core = reference
+    if _admission_token(application, repo) != token: core.fail('admission_changed')
+    _check(check)
+    return token, expected_core
+
+
+def _owned_core_metadata(application, repo, processing, reference):
+    if reference is None: return
+    receipt = application.evidence._record(repo, reference['id'])
+    _verify_receipt_binding(receipt, repo, RECORD_PURPOSE, processing,
+        _metadata('recorded_manual_result', processing))
+    if _ref(receipt) != reference: core.fail('owned_core_changed')
+
+
+@_boundary
+def execute(application, job, cancelled):
+    _request(job['payload'], prepared=True)
+    current = application.jobs.get(job['id'])
+    if (current['kind'] != KIND or current['state'] not in ('running', 'cancellation_requested')
+            or any(current[k] != job[k] for k in ('id', 'repository_id', 'actor', 'payload', 'attempt'))):
+        core.fail('worker_context_changed')
+    authority, fence = application.authorize, getattr(cancelled, 'publication_guard', None)
+    if not callable(authority) or not callable(fence): core.fail('publication_fence_required', 503)
+    deadline = time.monotonic() + 90
+    def check():
+        application.assert_operating_lease(); _check(cancelled)
+        if time.monotonic() > deadline: core.fail('deadline_exceeded', 503)
+        return False
+    admission = None
+    processing = None
+    @contextmanager
+    def publish_guard():
+        check(); authority(job)
+        with fence():
+            check(); authority(job)
+            if admission is None or _admission_token(application, job['repository_id']) != admission[0]:
+                core.fail('admission_changed')
+            _owned_core_metadata(application, job['repository_id'], processing, admission[1])
+            yield
+            check()
+    check(); authority(job)
+    binding = job['payload']['intake_binding']
+    if source_binding(check) != binding['source']: core.fail('binding_changed')
+    _, _, incoming, graph = _graph(application, job['repository_id'], job['payload']['report_job_id'],
+        verify_originals=True, check=check)
+    if graph != binding['graph'] or source_binding(check) != binding['source']: core.fail('binding_changed')
+    processing = incoming['processing_key']; claim_time = _claim(application, job)
+    admission = _prior_owned(application, job['repository_id'], processing, check)
+    def put(value, purpose, key, definition, *, owned_core=None):
+        check()
+        metadata = _metadata(value['classification'], processing, value.get('phase'), owned_core)
+        answer = application.evidence.put_deterministic(job['repository_id'], purpose=purpose, key=key,
+            content=core.encoded(value, core.CAPS[definition]), metadata=metadata,
+            check=check, publish_guard=publish_guard)
+        receipt = answer['receipt']
+        _verify_receipt_binding(receipt, job['repository_id'], purpose, key, metadata)
+        if definition != 'record' and answer['outcome'] == 'conflict': core.fail('attempt_slot_conflict')
+        return answer
+    started = core.build_attempt(job=job, processing_key=processing, claim_time=claim_time, phase='started')
+    start = put(started, ATTEMPT_PURPOSE, core.key([job['id'], job['attempt'], 'started']), 'attempt')
+    result = put(incoming, RECORD_PURPOSE, processing, 'record')
+    outcome = {'created': 'recorded', 'duplicate': 'duplicate', 'conflict': 'conflict'}[result['outcome']]
+    conflict_ref = None
+    if outcome == 'conflict':
+        existing_ref = _ref(result['existing_receipt'])
+        existing, _ = _read_slot(application, job['repository_id'], existing_ref, RECORD_PURPOSE, processing,
+            _metadata('recorded_manual_result', processing), 'record', check)
+        conflict = core.build_conflict(existing, incoming)
+        conflict_key = core.key([processing, existing['source']['semantic_digest'], incoming['source']['semantic_digest']])
+        captured = put(conflict, CONFLICT_PURPOSE, conflict_key, 'conflict')
+        conflict_ref = _ref(captured['receipt'])
+    finished = core.build_attempt(job=job, processing_key=processing, claim_time=claim_time, phase='finished', outcome=outcome)
+    finish = put(finished, ATTEMPT_PURPOSE, core.key([job['id'], job['attempt'], 'finished']), 'attempt',
+        owned_core=_ref(result['receipt']))
+    check(); authority(job)
+    # Full graph was verified before publication; final small commitments detect
+    # parent or source changes during the multi-slot commit without body-in-fence.
+    if _graph(application, job['repository_id'], job['payload']['report_job_id'], check=check)[3] != graph:
+        core.fail('binding_changed')
+    if source_binding(check) != binding['source']: core.fail('binding_changed')
+    return core.validate_job_result({'schema_version': 1, 'profile': PROFILE, 'classification': 'native_manual_intake',
+        'outcome': outcome, 'processing_key': processing, 'record': _ref(result['receipt']),
+        'attempts': {'started': _ref(start['receipt']), 'finished': _ref(finish['receipt'])}, 'conflict': conflict_ref,
+        'source': {k: incoming['source'][k] for k in ('report_job_id', 'parent_job_id', 'report_result_digest', 'parent_result_digest')},
+        'incoming_semantic_digest': incoming['source']['semantic_digest'],
+        'governance_acceptance': False, 'blocking_authorized': False, 'producer_authority': False, 'freshness_renewed': False})
+
+
+@_boundary
+def read(application, intake_job, *, verify_originals=False, check=None, _budget=None):
+    job = application.jobs.get(intake_job['id'] if isinstance(intake_job, dict) else intake_job)
+    if job['kind'] != KIND or job['state'] != 'succeeded': core.fail('intake_job_invalid')
+    _request(job['payload'], prepared=True); result = core.validate_job_result(job['result'])
+    graph = job['payload']['intake_binding']['graph']
+    _recorded_graph(application, job['repository_id'], graph, check, _budget)
+    incoming = None
+    if verify_originals:
+        _, _, incoming, current_graph = _graph(application, job['repository_id'], job['payload']['report_job_id'],
+            verify_originals=True, check=check)
+        if current_graph != graph: core.fail('source_changed')
+    if result['incoming_semantic_digest'] != graph['semantic_digest']: core.fail('source_changed')
+    processing = core.identity(job['repository_id'], job['payload']['report_job_id'])['processing_key']
+    expected_source = {'report_job_id': graph['report_job_id'], 'parent_job_id': graph['parent']['job_id'],
+        'report_result_digest': graph['report_result_digest'], 'parent_result_digest': graph['parent']['result_digest']}
+    if result['processing_key'] != processing or result['source'] != expected_source: core.fail('result_binding_invalid')
+    record, _ = _read_slot(application, job['repository_id'], result['record'], RECORD_PURPOSE, processing,
+        _metadata('recorded_manual_result', processing), 'record', check, _budget)
+    if record['processing_key'] != processing: core.fail('record_binding_invalid')
+    claim_time = _claim(application, job)
+    for phase in ('started', 'finished'):
+        expected = core.build_attempt(job=job, processing_key=processing, claim_time=claim_time, phase=phase,
+            outcome=result['outcome'] if phase == 'finished' else None)
+        actual, _ = _read_slot(application, job['repository_id'], result['attempts'][phase], ATTEMPT_PURPOSE,
+            core.key([job['id'], job['attempt'], phase]), _metadata('local_native_intake_attempt', processing, phase,
+                result['record'] if phase == 'finished' else None), 'attempt', check, _budget)
+        if actual != expected: core.fail('attempt_binding_invalid')
+    if result['outcome'] == 'conflict':
+        key = core.key([processing, record['source']['semantic_digest'], result['incoming_semantic_digest']])
+        actual, _ = _read_slot(application, job['repository_id'], result['conflict'], CONFLICT_PURPOSE,
+            key, _metadata('manual_result_conflict', processing), 'conflict', check, _budget)
+        if (actual['existing_record_digest'] != digest(record) or actual['incoming_record_digest'] != graph['record_digest']
+                or actual['existing_semantic_digest'] != record['source']['semantic_digest']
+                or actual['incoming_semantic_digest'] != result['incoming_semantic_digest']
+                or actual['processing_key'] != processing or actual['repository_id'] != job['repository_id']
+                or actual['source_report_job_id'] != job['payload']['report_job_id']): core.fail('conflict_binding_invalid')
+        if incoming is not None and actual != core.build_conflict(record, incoming): core.fail('conflict_binding_invalid')
+    elif digest(record) != graph['record_digest'] or record['source']['semantic_digest'] != result['incoming_semantic_digest']:
+        core.fail('record_binding_invalid')
+    return core.project_record(record, result['record'], job['id'], conflict_ref=result['conflict'])
+
+
+def _cursor(store, repo, value=None, *, position=None):
+    if store.encrypted is not True: core.fail('encrypted_store_required', 503)
+    if position is not None:
+        return store.encode_document({'profile': PROFILE, 'repository_id': repo, 'position': list(position)},
+            table=CURSOR_TABLE, column=CURSOR_COLUMN, record_id=repo)
+    if value is None: return None
+    if type(value) is not str or len(value.encode('utf-8')) > 4096: core.fail('cursor_invalid', 400)
+    try:
+        envelope = json.loads(value)
+        if type(envelope) is not dict or envelope.get('encryption') != 'A256GCM': core.fail('cursor_invalid', 400)
+        obj = store.decode_document(value, table=CURSOR_TABLE, column=CURSOR_COLUMN, record_id=repo)
+        if set(obj) != {'profile', 'repository_id', 'position'} or obj['profile'] != PROFILE or obj['repository_id'] != repo:
+            core.fail('cursor_invalid', 400)
+        created, identifier = obj['position']
+        import math
+        if type(created) not in (int, float) or not math.isfinite(created) or type(identifier) is not str or not re.fullmatch('job_[a-f0-9]{32}', identifier):
+            core.fail('cursor_invalid', 400)
+        return created, identifier
+    except (ValueError, KeyError, TypeError, RuntimeFault): core.fail('cursor_invalid', 400)
+
+
+@_boundary
+def history(application, repository_id, *, limit=20, cursor=None):
+    from . import recovery
+    from lib.portable_intake.candidate_index import project_native_manual
+    if type(limit) is not int or not 1 <= limit <= 20: core.fail('limit_invalid', 400)
+    application.jobs.repository(repository_id)
+    jobs, store = application.jobs, application.jobs.store
+    position = _cursor(store, repository_id, cursor)
+    entries, seen, consumed = [], set(), 0
+    def budget(amount):
+        nonlocal consumed
+        consumed += amount
+        if consumed > SCAN_BYTES: core.fail('history_scan_limit', 413)
+    next_cursor = None
+    # Only small owned job/record material is decoded, never private report files.
+    # Existing global recovery/event costs remain; this is not O(page) history.
+    with store.transaction(write=False) as session:
+        recovery.assert_anchor_closure(jobs, session)
+        columns = jobs._snapshot_columns(headers_only=True) if session.dialect == 'postgresql' else (
+            'id,kind,repository_id,actor,idempotency_key,request_digest,plan_digest,header,state_document,'
+            'state,created_at,updated_at,attempt,error,worker_id,lease_until,claim_token,cancellation_requested')
+        query = 'SELECT ' + columns + ' FROM axiom_runtime_jobs j WHERE j.repository_id=? AND j.kind=? AND j.state=?'
+        parameters = [repository_id, KIND, 'succeeded']
+        # Reconstruct the bounded seen-reference set before the cursor too.
+        # A SQL suffix alone could show an old redelivery again on a later page.
+        query += ' ORDER BY j.created_at DESC,j.id DESC LIMIT ?'; parameters.append(MAX_SCAN + 1)
+        headers = session.execute(query, tuple(parameters)).fetchall()
+        for index, row in enumerate(headers):
+            if index >= MAX_SCAN: core.fail('history_scan_limit', 413)
+            jobs._validate_identity_header(row); jobs._validate_metadata_state(session, row); jobs._event_headers(session, row)
+            full = jobs._row(session, row['id'])
+            # Bound ciphertext before decoding owned payload/results.
+            if len((full['payload'] or '').encode()) + len((full['result'] or '').encode()) > SCAN_BYTES - consumed:
+                core.fail('history_scan_limit', 413)
+            job = jobs._job(session, full)
+            budget(len(canonical_json(job['payload']).encode()) + len(canonical_json(job['result']).encode()))
+            # read() reauthenticates actual source metadata but no raw/derived bodies.
+            entry = read(application, job, _budget=budget)
+            budget(len(core.encoded(entry, 128 * 1024)))
+            if consumed > SCAN_BYTES: core.fail('history_scan_limit', 413)
+            unique = (entry['record_reference']['id'], entry['conflict_reference']['id'] if entry['conflict_reference'] else None)
+            if position is not None and (row['created_at'], row['id']) >= position:
+                seen.add(unique)
+                continue
+            if unique not in seen:
+                if len(entries) == limit:
+                    next_cursor = _cursor(store, repository_id, position=last_position)
+                    break
+                seen.add(unique); entries.append(entry)
+            last_position = (row['created_at'], row['id'])
+    return project_native_manual(entries, repository_id=repository_id, next_cursor=next_cursor)
+
+
+@_boundary
+def validate_snapshot(application, job, *, check=None):
+    actual = application.jobs.get(job['id'])
+    if actual['repository_id'] != job['repository_id'] or actual['kind'] != KIND: core.fail('intake_job_invalid')
+    _request(actual['payload'], prepared=True)
+    if actual['state'] == 'succeeded':
+        # Terminal refs are mandatory; all earlier present own slots are also
+        # checked below, so a later successful retry cannot hide old corruption.
+        read(application, actual, verify_originals=False, check=check)
+    # Validate genuine historical source closure for interrupted/failed jobs too.
+    # Present attempt slots authenticate; no absent slot is invented as success.
+    _, _, record, graph = _graph(application, actual['repository_id'], actual['payload']['report_job_id'], verify_originals=True, check=check)
+    if graph != actual['payload']['intake_binding']['graph']: core.fail('source_changed')
+    from .evidence import EvidenceError
+    starts = [event for event in application.jobs.events(actual['id']) if event['kind'] == 'started']
+    if len(starts) != actual['attempt']: core.fail('attempt_context_invalid')
+    for number, event in enumerate(starts, 1):
+        started_seen = False
+        for phase in ('started', 'finished'):
+            key = core.key([actual['id'], number, phase]); identifier = _slot_id(actual['repository_id'], ATTEMPT_PURPOSE, key)
+            try: receipt = application.evidence._record(actual['repository_id'], identifier)
+            except EvidenceError as error:
+                if str(error) != 'evidence_not_found': raise
+                continue
+            owned_core = (_core_reference(receipt['metadata'].get('owned_core'), actual['repository_id'], record['processing_key'])
+                          if phase == 'finished' else None)
+            attempt, _ = _read_slot(application, actual['repository_id'], _ref(receipt), ATTEMPT_PURPOSE, key,
+                _metadata('local_native_intake_attempt', record['processing_key'], phase, owned_core), 'attempt', check)
+            expected_job = {**actual, 'attempt': number}
+            if attempt != core.build_attempt(job=expected_job, processing_key=record['processing_key'], claim_time=event['timestamp'],
+                    phase=phase, outcome=attempt['outcome']): core.fail('attempt_binding_invalid')
+            if phase == 'started': started_seen = True
+            elif not started_seen: core.fail('attempt_binding_invalid')
+            if phase == 'finished':
+                processing = record['processing_key']
+                retained, _ = _read_slot(application, actual['repository_id'], owned_core, RECORD_PURPOSE,
+                    processing, _metadata('recorded_manual_result', processing), 'record', check)
+                if attempt['outcome'] == 'conflict':
+                    conflict = core.build_conflict(retained, record)
+                    conflict_key = core.key([processing, retained['source']['semantic_digest'], record['source']['semantic_digest']])
+                    receipt = application.evidence._record(actual['repository_id'],
+                        _slot_id(actual['repository_id'], CONFLICT_PURPOSE, conflict_key))
+                    observed, _ = _read_slot(application, actual['repository_id'], _ref(receipt), CONFLICT_PURPOSE,
+                        conflict_key, _metadata('manual_result_conflict', processing), 'conflict', check)
+                    if observed != conflict: core.fail('conflict_binding_invalid')
+                elif retained != record: core.fail('record_binding_invalid')
+    return True

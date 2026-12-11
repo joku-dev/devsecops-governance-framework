@@ -241,6 +241,9 @@ def _read_tables(connection):
         if len(rows) > 10000: raise BackupError('snapshot_database_row_limit')
         tables[name] = [list(row) for row in rows]
     if tables['axiom_runtime_schema'] != [[1, SCHEMA_VERSION]]: raise BackupError('snapshot_schema_mismatch')
+    kind = TABLES['axiom_runtime_jobs'].index('kind')
+    if any(row[kind] == 'intake_native_result' for row in tables['axiom_runtime_jobs']):
+        raise BackupError('snapshot_native_result_stream_profile_required')
     state = TABLES['axiom_runtime_jobs'].index('state')
     if any(row[state] not in TERMINAL for row in tables['axiom_runtime_jobs']): raise BackupError('snapshot_active_jobs_present')
     return tables
@@ -409,12 +412,15 @@ def _backup_runtime(config, *, deployment_id, runtime_revision, snapshot_id, enc
     key=base64.b64decode(config['evidence_key_base64'],validate=True)
     if encryption_key == key: raise BackupError('snapshot_separate_backup_key_required')
     with RuntimeLease(config['state_root'],exclusive=True,database=config['database']) as lease:
-        allowed={LEASE_NAME,'evidence','runtime.sqlite3','runtime.sqlite3-wal','runtime.sqlite3-shm'} if config['database']['driver']=='sqlite' else {LEASE_NAME,'evidence'}
-        if set(os.listdir(lease.root_fd))-allowed: raise BackupError('snapshot_unexpected_state_entry')
-        for name in os.listdir(lease.root_fd):
-            if name!='evidence': _private(os.stat(name,dir_fd=lease.root_fd,follow_symlinks=False))
         with _source_database(config,lease) as (connection,_):
-            tables=_read_tables(connection); files=_read_files(lease)
+            # Explicit profile refusal precedes active-job/Originals/parent
+            # handling for every native-intake state, capture and restore.
+            tables=_read_tables(connection)
+            allowed={LEASE_NAME,'evidence','runtime.sqlite3','runtime.sqlite3-wal','runtime.sqlite3-shm'} if config['database']['driver']=='sqlite' else {LEASE_NAME,'evidence'}
+            if set(os.listdir(lease.root_fd))-allowed: raise BackupError('snapshot_unexpected_state_entry')
+            for name in os.listdir(lease.root_fd):
+                if name!='evidence': _private(os.stat(name,dir_fd=lease.root_fd,follow_symlinks=False))
+            files=_read_files(lease)
             payload={'profile':SNAPSHOT_PROFILE,'schema_digest':SCHEMA_DIGEST,'tables':tables,'evidence':files}
             raw=_state_bytes(payload)
             if len(raw)>MAX_CONTENT_BYTES: raise BackupError('snapshot_state_byte_limit')

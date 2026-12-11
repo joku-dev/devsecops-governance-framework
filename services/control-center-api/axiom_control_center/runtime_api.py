@@ -75,7 +75,7 @@ class RuntimeRequestBoundary:
 
 class JobSubmission(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    kind: Literal["intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review", "verify_evidence", "import_original", "capture_ci_facts", "capture_scm_source", "collect_ci_originals", "assess_measured", "assess_consolidated"]
+    kind: Literal["intake_native_result", "intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review", "verify_evidence", "import_original", "capture_ci_facts", "capture_scm_source", "collect_ci_originals", "assess_measured", "assess_consolidated"]
     repository_id: str = Field(min_length=1, max_length=256)
     payload: dict[str, Any]
 
@@ -305,6 +305,19 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
         allowed(user, repository_id)
         try:
             value = jobs.proposal_references(repository_id, limit=limit, cursor=cursor)
+        except Exception as exc:
+            failure(exc)
+        return JSONResponse(value, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+    @router.get("/repositories/{repository_id}/native-manual-results")
+    def native_manual_results(repository_id: str, request: Request, limit: int = 20, cursor: str | None = None):
+        user = principal(request)
+        allowed(user, repository_id)
+        if application is None:
+            raise HTTPException(503, detail={"code": "runtime_application_unavailable"})
+        try:
+            from lib.axiom_runtime.native_result_intake import history
+            value = history(application, repository_id, limit=limit, cursor=cursor)
         except Exception as exc:
             failure(exc)
         return JSONResponse(value, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})

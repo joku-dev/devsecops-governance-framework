@@ -79,6 +79,7 @@ class RuntimeApplication:
         self.assert_operating_lease()
         repository = self.jobs.repository(repository_id)
         allowed = {
+            'intake_native_result': ({'profile', 'report_job_id'}, {'profile', 'report_job_id'}),
             'capture_ci_facts': ({'run_id', 'attempt', 'revision'}, {'run_id', 'attempt', 'revision'}),
             'capture_scm_source': ({'commit', 'path'}, {'commit', 'path'}),
             'collect_ci_originals': ({'run_id', 'attempt', 'revision', 'job_id', 'artifact_id'}, {'run_id', 'attempt', 'revision', 'job_id', 'artifact_id'}),
@@ -114,7 +115,7 @@ class RuntimeApplication:
             if kind == 'collect_ci':
                 for key in ('job_id', 'artifact_id'):
                     prepared[key] = label(payload[key], maximum=128, code='ci_selection_invalid')
-        if kind.startswith('intake_'):
+        if kind in ('intake_source', 'intake_evidence'):
             try:
                 raw = base64.b64decode(payload['content_base64'], validate=True)
             except (ValueError, TypeError):
@@ -143,6 +144,9 @@ class RuntimeApplication:
             prepared = prepare(self, repository_id, payload, actor=actor)
         if kind == 'assess_consolidated':
             from .consolidated_jobs import prepare
+            prepared = prepare(self, repository_id, payload, actor=actor)
+        if kind == 'intake_native_result':
+            from .native_result_intake import prepare
             prepared = prepare(self, repository_id, payload, actor=actor)
         if kind == 'import_original':
             from .original_jobs import prepare
@@ -214,7 +218,7 @@ class RuntimeApplication:
 
     @property
     def handlers(self):
-        return {name: self.execute for name in ('intake_evidence', 'intake_source', 'evaluate',
+        return {name: self.execute for name in ('intake_evidence', 'intake_source', 'intake_native_result', 'evaluate',
                                                 'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci', 'assess_evidence', 'compare_sources', 'record_source_review', 'verify_evidence', 'import_original', 'capture_ci_facts', 'capture_scm_source', 'collect_ci_originals', 'assess_measured', 'assess_consolidated')}
 
     def execute(self, job, cancelled):
@@ -263,6 +267,9 @@ class RuntimeApplication:
             return execute(self, job, cancelled)
         if job['kind'] == 'import_original':
             from .original_jobs import execute
+            return execute(self, job, cancelled)
+        if job['kind'] == 'intake_native_result':
+            from .native_result_intake import execute
             return execute(self, job, cancelled)
         if job['kind'] == 'intake_evidence':
             return self.evidence.put(repository_id, base64.b64decode(payload['content_base64'], validate=True),

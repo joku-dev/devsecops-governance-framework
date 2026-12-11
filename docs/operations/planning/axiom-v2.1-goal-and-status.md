@@ -3,7 +3,51 @@
 Stand: 11. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv, in Entwicklung; Gesamtziel und Betriebsabnahme offen**.
 
-## Aktueller Anschluss: ältere gespeicherte Vorschläge auffinden
+## Aktueller Anschluss: native manuelle Bewertung dauerhaft aufnehmen
+
+[GCR-2026-209](../../governance/change-requests/GCR-2026-209-v2.1-native-manual-result-intake.md)
+verbindet den tatsächlichen nativen DevSecOps-Bericht der freigegebenen L1-Baseline
+mit einem verschlüsselten fachlichen Datensatz, getrennten lokalen Versuchen und
+Konflikten sowie einem geschützten Verlauf im Control Center. Das zunächst feste
+manuelle Profil bewahrt alle16 Ergebnisse und das ursprüngliche Gesamturteil.
+Es bestätigt weder Producerherkunft noch offiziellen Latest-Stand oder Freigabe.
+Andere native Profile und die noch fehlenden fachlichen Übergänge bleiben offen.
+
+Die spezialisierte Mannschaft implementiert auf demselben Integrationsbranch.
+Aktuell bestehen16 Laufzeitfälle,31 Belegspeicherfälle, sieben signierte
+SQLite-Restorefälle, ein echter PostgreSQL-Restore und drei Paket-/Git-/Collector-/
+Prozessprüfungen ohne Skip. Alle44 Frontendtests und der Build bestehen. Die
+vollständige aktuelle API besteht148 Fälle ohne Skip in394,793 Sekunden;
+alle2316 erfassten Quelldateien und Modi bleiben unverändert. Echte OPA-/Berichts-/
+Aufnahme-/Redelivery-/HTTP-Daten bestehen anschließend im tatsächlichen
+TypeScript-Leser und der montierten React-Ansicht drei Positiv- und fünf
+Negativprüfungen mit16 exakten Ergebniszeilen. Dieser Transportfixture-Nachweis
+ist weder ein realer Unternehmens-IdP noch eine Linux-Installationsabnahme.
+
+Drei echte fachliche Fehler sind mit identischen Gegenversuchen korrigiert:
+Policybefunde trotz16 bestandenen Kontrollen, Verlust einer bereits zugesicherten
+Datensatzquittung und ein vollständiger FINISHED-Speicherzustand vor anschließendem
+Jobfehler. Eine verlorene zugesicherte Quittung wird nicht still neu angelegt.
+FINISHED bindet jetzt ausdrücklich den tatsächlichen Originaldatensatz; ein
+fehlgeschlagener Job bleibt fehlgeschlagen und außerhalb erfolgreicher Historie.
+Die ursprünglichen Fehlerläufe bleiben erhalten. Die erste Pflichtfolge bestand
+alle elf Schritte und1202 Tests mit sechs bestehenden Skips;24 reine erzeugte
+Metadatendeltas wurden frisch unabhängig geprüft und exakt zurückgelegt.
+Die abschließende Pflichtfolge qualifiziert die finalen Zwischenzustandskorrekturen
+separat. Signierter Commit/Push, Mac-/VM-Paketqualifikation, Hosted-CI und letzter
+Review dieses neuen Standes sind noch nicht abgeschlossen. Ein laufender neuer
+Intakeauftrag bleibt zunächst ausdrücklich von Queue-Backup/Wiederaufnahme ausgeschlossen.
+
+Letzter vollständig qualifizierter, signierter und gepushter Vorgänger ist
+`9002d0fe` (GCR208): identisches signiertes Paket mit13 Mac- und13 Linux-VM-Fällen
+jeweils ohne Skip sowie alle elf Hosted-Workflowbereiche erfolgreich. Die
+Originalnachweise sind getrennt dauerhaft gesichert. Diese Qualifikation gilt
+für9002 und wird nicht auf die aktuellen Arbeitsbytes übertragen. Alle210
+Inventargegenstände bleiben ohne funktionale Gesamtannahme. Reale benötigte
+Integrationen, vollständige fachliche Parität, Betriebsabnahme und menschliche
+Freigaben bleiben Teil des aktiven Gesamtgoals; Produktions-OSCAL ist getrennt.
+
+## Vorangegangener Anschluss: ältere gespeicherte Vorschläge auffinden
 
 Auf `feat/axiom-v2.1` ergänzt
 [GCR-2026-208](../../governance/change-requests/GCR-2026-208-v2.1-retained-proposal-discovery.md)
@@ -24,7 +68,7 @@ Die abschließende Pflichtsuite besteht1196 Fälle mit sechs bestehenden Skips
 in179,307 Sekunden; die vollständige API besteht144 Fälle ohne Skip in382,644
 Sekunden. Beide Quellenkarten blieben jeweils unverändert.24 reine erzeugte
 Metadatendeltas wurden frisch unabhängig geprüft und exakt zurückgelegt; der
-ursprüngliche Classifier-Exit2 bleibt erhalten. Danach ergänzte ausschließlich
+ursprüngliche Classifier-Exit2 bleibt erhalten. Danach ergänzten ausschließlich
 zwei Testdateien die vier gezielten OPA-Voraussetzungen: mit OPA laufen alle
 Berichtsfälle, ohne OPA bleiben nur diese explizit übersprungen. Produktcode und
 Fixtureklasse blieben dabei unverändert; aktuelle fokussierte und vollständige
@@ -33,16 +77,12 @@ Liefernachweise. Ein real reproduzierter
 UI-Fehler beim Zurückwechseln in ein vorheriges Repository ist mit identischer
 Regression korrigiert. Alle210 Inventargegenstände bleiben unaccepted.
 
-Letzter signierter und gepushter Lieferstand ist `771e3adf` (GCR207). Dessen
-identisches signiertes Paket besteht25 installierte Mac- und25 Linux-VM-Fälle
-jeweils ohne Skip; diese Nachweise gelten ausschließlich für771. Alle elf
-eindeutigen Hosted-Workflowbereiche von771 sind inzwischen erfolgreich und ihre
-Originalnachweise dauerhaft getrennt archiviert. Den aktuellen
-revisionsgebundenen Stand und die Originalnachweise führt der eine
+Der spätere signierte und gepushte GCR208-Stand `9002d0fe` besteht13 installierte
+Mac- und13 Linux-VM-Fälle ohne Skip und alle elf Hosted-Workflowbereiche.
+Die getrennten dauerhaften Originalnachweise und aktuellen Revisionsbezüge führt
 [Draft-PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450).
-Neue GCR208-Arbeitsbytes übernehmen keine Qualifikation ihres Vorgängers.
-Gesamtgoal, erforderliche reale Integrationen, Betriebsabnahme und menschliche
-Freigaben bleiben offen. Produktions-OSCAL bleibt ein gesonderter Folgeauftrag.
+Diese Nachweise gelten ausschließlich für9002. Die GCR209-Arbeitsbytes übernehmen
+keine Qualifikation ihres Vorgängers. Gesamtgoal und Betriebsabnahme bleiben offen.
 
 ## Vorangegangener Anschluss: Quellenreview mit tatsächlichem GRQ-/DCR-Kontext
 

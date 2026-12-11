@@ -1,3 +1,4 @@
+import { validateNativeManualHistory } from './native-manual-result-types.ts';
 import { validateProposalReferencePage, validateProposalReferenceJob } from './proposal-reference-types.ts';
 import type { ProposalReference } from './proposal-reference-types.ts';
 import { validateSourceCase } from './source-case-types.ts';
@@ -156,6 +157,10 @@ function mutation(csrf: string, body?: unknown, idempotencyKey?: string): Reques
 }
 
 export const runtimeApi = {
+  nativeManualResults: async (repository: string, cursor: string | null = null, signal?: AbortSignal) => {
+    const query = '?limit=20' + (cursor === null ? '' : '&cursor=' + encodeURIComponent(cursor));
+    return validateNativeManualHistory(await referenceJson(`/repositories/${encodeURIComponent(repository)}/native-manual-results` + query, 128 * 1024, signal), repository);
+  },
   reportArtifact,
   nativeResult,
   sourceCase,

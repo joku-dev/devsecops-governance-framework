@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import stat
 import uuid
+from contextlib import contextmanager, nullcontext
 
 from .crypto import CryptoError, CryptographySigner, OpenSSLSigner, canonical_bytes, hash_bytes, verify_digest
 
@@ -301,3 +302,397 @@ class EvidenceStore:
             record["verification"] = {"content": "not_checked", "signature": "not_checked", "provenance": "unverified"}
             result.append(record)
         return result
+
+    # Native admission limits are separate from old put/list behavior. Names
+    # include locks and both names during atomic link publication.
+    DETERMINISTIC_NAME_LIMIT = 9000
+    DETERMINISTIC_METADATA_LIMIT = 16 * 1024 * 1024
+    DETERMINISTIC_CONTENT_LIMIT = 64 * 1024 * 1024
+    DETERMINISTIC_CAPS = {
+        "native-manual-record-v1": 128 * 1024,
+        "native-manual-attempt-v1": 16 * 1024,
+        "native-manual-conflict-v1": 32 * 1024,
+    }
+    _DETERMINISTIC_FIELD = "_deterministic_receipt"
+
+    @staticmethod
+    def _deterministic_id(repo_id, purpose, key):
+        return hash_bytes(canonical_bytes([
+            "AXIOM-DETERMINISTIC-RECEIPT-ID-v1", purpose, repo_id, key])).value[:32]
+
+    @contextmanager
+    def _deterministic_lock(self, directory):
+        flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            descriptor = os.open(".write.lock", flags | os.O_CREAT | os.O_EXCL,
+                                 0o600, dir_fd=directory)
+        except FileExistsError:
+            descriptor = os.open(".write.lock", flags, dir_fd=directory)
+        try:
+            self._assert_private(os.fstat(descriptor))
+            fcntl.flock(descriptor, fcntl.LOCK_EX)
+            current = os.stat(".write.lock", dir_fd=directory, follow_symlinks=False)
+            actual = os.fstat(descriptor)
+            if (current.st_dev, current.st_ino) != (actual.st_dev, actual.st_ino):
+                raise EvidenceError("evidence_deterministic_lock_changed")
+            yield
+        finally:
+            os.close(descriptor)
+
+    def _deterministic_root(self):
+        if self._root_fd is None:
+            raise EvidenceError("evidence_store_closed")
+        actual = os.fstat(self._root_fd)
+        current = self.root.lstat()
+        self._assert_private(actual, directory=True)
+        if (not stat.S_ISDIR(current.st_mode)
+                or (current.st_dev, current.st_ino) != (actual.st_dev, actual.st_ino)):
+            raise EvidenceError("evidence_deterministic_root_changed")
+
+    @staticmethod
+    def _deterministic_stat(info):
+        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns,
+                info.st_ctime_ns, info.st_nlink, info.st_mode, info.st_uid)
+
+    def _deterministic_inventory(self, directory, *, maximum):
+        names = []
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                names.append(entry.name)
+                if len(names) > maximum:
+                    raise EvidenceError("evidence_deterministic_name_limit")
+        return tuple((name, self._deterministic_stat(os.stat(
+            name, dir_fd=directory, follow_symlinks=False))) for name in sorted(names))
+
+    def _deterministic_read(self, directory, name, maximum):
+        """Read selected object; authenticate before its sole alias is removed."""
+        try:
+            descriptor = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=directory)
+        except FileNotFoundError:
+            return None, None
+        with os.fdopen(descriptor, "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(before.st_mode) or before.st_uid != os.geteuid()
+                    or stat.S_IMODE(before.st_mode) != 0o600 or before.st_nlink not in (1, 2)):
+                raise EvidenceError("evidence_deterministic_unsafe_object")
+            if before.st_size > maximum:
+                raise EvidenceError("evidence_deterministic_object_limit")
+            alias = None
+            if before.st_nlink == 2:
+                matches = []
+                for candidate, facts in self._deterministic_inventory(directory, maximum=10000):
+                    if candidate != name and facts[:2] == (before.st_dev, before.st_ino):
+                        matches.append(candidate)
+                if len(matches) != 1 or re.fullmatch(r"\.[a-f0-9]{32}\.tmp", matches[0]) is None:
+                    raise EvidenceError("evidence_deterministic_partial_present")
+                temporary = os.stat(matches[0], dir_fd=directory, follow_symlinks=False)
+                if self._deterministic_stat(temporary) != self._deterministic_stat(before):
+                    raise EvidenceError("evidence_deterministic_partial_present")
+                alias = (name, matches[0], self._deterministic_stat(before))
+            raw = stream.read(maximum + 1)
+            after = os.fstat(stream.fileno())
+            current = os.stat(name, dir_fd=directory, follow_symlinks=False)
+            if (len(raw) > maximum or self._deterministic_stat(before) != self._deterministic_stat(after)
+                    or self._deterministic_stat(current) != self._deterministic_stat(after)):
+                raise EvidenceError("evidence_deterministic_object_changed")
+            return raw, alias
+
+    def _deterministic_blob(self, blobs, digest, size, maximum=None):
+        if (type(digest) is not dict or digest.get("algorithm") != "sha512"
+                or re.fullmatch(r"[a-f0-9]{128}", digest.get("value", "")) is None):
+            raise EvidenceError("evidence_invalid_content_digest")
+        name = digest["value"] + ".blob"
+        raw, alias = self._deterministic_read(blobs, name, min(self.max_bytes, maximum if maximum is not None else self.max_bytes) + 32)
+        if raw is None:
+            raise EvidenceError("evidence_deterministic_content_missing")
+        content = self._decrypt(raw, ("AXIOM-BLOB-v1:sha512:" + digest["value"]).encode())
+        verify_digest(content, digest)
+        if type(size) is not int or len(content) != size:
+            raise EvidenceError("evidence_size_mismatch")
+        return content, alias
+
+    def _deterministic_existing(self, receipts, blobs, repo_id, identifier, binding):
+        raw, receipt_alias = self._deterministic_read(receipts, identifier + ".receipt", 2 * 1024 * 1024)
+        if raw is None:
+            return None, None, []
+        try:
+            record = json.loads(self._decrypt(raw, ("AXIOM-RECEIPT-v1:" + repo_id + ":" + identifier).encode()))
+            if (type(record["schema_version"]) is not int or record["schema_version"] != 1 or record["id"] != identifier
+                    or record["repository_id"] != repo_id or type(record["metadata"]) is not dict
+                    or canonical_bytes(record["metadata"].get(self._DETERMINISTIC_FIELD)) != canonical_bytes(binding)
+                    or record["signature"] is not None
+                    or set(record) != {"schema_version", "id", "repository_id", "content_digest", "size_bytes", "metadata", "signature", "verification"}
+                    or canonical_bytes(record["verification"]) != canonical_bytes({"content": "sha512_verified", "signature": "unsigned", "provenance": "unverified"})):
+                raise EvidenceError("evidence_deterministic_binding_mismatch")
+            cap = min(self.max_bytes, self.DETERMINISTIC_CAPS[binding["purpose"]])
+            if type(record["size_bytes"]) is not int or not 0 <= record["size_bytes"] <= cap:
+                raise EvidenceError("evidence_deterministic_object_limit")
+            content, blob_alias = self._deterministic_blob(blobs, record["content_digest"], record["size_bytes"], cap)
+            if len(content) > self.DETERMINISTIC_CAPS[binding["purpose"]]:
+                raise EvidenceError("evidence_deterministic_object_limit")
+        except (KeyError, TypeError, json.JSONDecodeError) as error:
+            raise EvidenceError("evidence_deterministic_invalid_receipt") from error
+        aliases = [(receipts, receipt_alias)] if receipt_alias else []
+        if blob_alias:
+            aliases.append((blobs, blob_alias))
+        return record, content, aliases
+
+    def _deterministic_owned_core(self, receipts, blobs, repo_id, binding, metadata, verified):
+        """Authenticate retained ownership; never recreate a missing dependency.
+
+        Only the server-reserved native namespace gives this metadata meaning.
+        The caller invokes this during bounded preflight, outside the DB fence.
+        """
+        finished = binding["purpose"] == "native-manual-attempt-v1" and metadata.get("phase") == "finished"
+        if not finished:
+            if "owned_core" in metadata:
+                raise EvidenceError("evidence_deterministic_owned_core_invalid")
+            return
+        processing = metadata.get("processing_key")
+        reference = metadata.get("owned_core")
+        if (type(processing) is not str or re.fullmatch(r"[a-f0-9]{64}", processing) is None
+                or type(reference) is not dict
+                or set(reference) != {"profile", "id", "content_digest", "receipt_digest"}
+                or reference.get("profile") != "axiom-evidence-v1"
+                or type(reference.get("id")) is not str
+                or reference["id"] != self._deterministic_id(repo_id, "native-manual-record-v1", processing)
+                or type(reference.get("content_digest")) is not dict
+                or set(reference["content_digest"]) != {"algorithm", "value"}
+                or reference["content_digest"].get("algorithm") != "sha512"
+                or type(reference["content_digest"].get("value")) is not str
+                or re.fullmatch(r"[a-f0-9]{128}", reference["content_digest"]["value"]) is None
+                or type(reference.get("receipt_digest")) is not str
+                or re.fullmatch(r"[a-f0-9]{128}", reference["receipt_digest"]) is None):
+            raise EvidenceError("evidence_deterministic_owned_core_invalid")
+        expected = canonical_bytes(reference)
+        if reference["id"] in verified:
+            if verified[reference["id"]] != (expected, binding["profile"]):
+                raise EvidenceError("evidence_deterministic_owned_core_changed")
+            return
+        core_binding = {"version": 1, "purpose": "native-manual-record-v1", "key": processing,
+                        "repository_id": repo_id, "profile": binding["profile"]}
+        record, _, aliases = self._deterministic_existing(
+            receipts, blobs, repo_id, reference["id"], core_binding)
+        if record is None:
+            raise EvidenceError("evidence_deterministic_owned_core_missing")
+        # Unreconciled dependency aliases are preserved; only the selected
+        # object's fully authenticated alias reconciliation remains supported.
+        if aliases:
+            raise EvidenceError("evidence_deterministic_partial_present")
+        core_metadata = {"profile": binding["profile"], "classification": "recorded_manual_result",
+                         "processing_key": processing, self._DETERMINISTIC_FIELD: core_binding}
+        actual = {"profile": "axiom-evidence-v1", "id": record["id"],
+                  "content_digest": record["content_digest"],
+                  "receipt_digest": hash_bytes(canonical_bytes({k: v for k, v in record.items()
+                                                              if k != "verification"})).value}
+        if canonical_bytes(record["metadata"]) != canonical_bytes(core_metadata) or canonical_bytes(actual) != expected:
+            raise EvidenceError("evidence_deterministic_owned_core_changed")
+        verified[reference["id"]] = (expected, binding["profile"])
+
+    @staticmethod
+    def _deterministic_parallel_first(token, now, identifier, digest):
+        """Only this receipt/blob may have appeared since first preflight."""
+        receipt_name, blob_name = identifier + ".receipt", digest + ".blob"
+        old_receipts, old_blobs = map(dict, token)
+        new_receipts, new_blobs = map(dict, now)
+        if receipt_name in old_receipts or receipt_name not in new_receipts:
+            return False
+        del new_receipts[receipt_name]
+        if blob_name not in old_blobs:
+            if blob_name not in new_blobs:
+                return False
+            del new_blobs[blob_name]
+        return new_receipts == old_receipts and new_blobs == old_blobs
+
+    def _deterministic_quota(self, receipts, blobs, repo_id, identifier, binding, aliases, incoming):
+        inventory = self._deterministic_inventory(receipts, maximum=self.DETERMINISTIC_NAME_LIMIT)
+        blob_before = self._deterministic_inventory(blobs, maximum=10000)
+        known_receipt_temps = {alias[1] for directory, alias in aliases if directory == receipts}
+        known_blob_temps = {alias[1] for directory, alias in aliases if directory == blobs}
+        metadata_bytes = native_bytes = 0
+        ownership = []
+        for name, info in inventory:
+            if name == ".write.lock":
+                self._assert_private(os.stat(name, dir_fd=receipts, follow_symlinks=False))
+                continue
+            if name in known_receipt_temps:
+                continue
+            if re.fullmatch(r"[a-f0-9]{32}\.receipt", name) is None:
+                raise EvidenceError("evidence_deterministic_partial_present")
+            if name == identifier + ".receipt":
+                raw, _ = self._deterministic_read(receipts, name, 2 * 1024 * 1024)
+                plain = self._decrypt(raw, ("AXIOM-RECEIPT-v1:" + repo_id + ":" + name[:-8]).encode())
+                record = json.loads(plain)
+            else:
+                # Other receipts are bounded metadata only; no foreign bodies.
+                record = self._record(repo_id, name[:-8])
+                plain = canonical_bytes(record)
+            metadata_bytes += len(plain)
+            if metadata_bytes > self.DETERMINISTIC_METADATA_LIMIT:
+                raise EvidenceError("evidence_deterministic_metadata_limit")
+            saved = record["metadata"].get(self._DETERMINISTIC_FIELD)
+            if saved is not None:
+                if (type(saved) is not dict or type(saved.get("version")) is not int or saved.get("version") != 1
+                        or saved.get("purpose") not in self.DETERMINISTIC_CAPS
+                        or saved.get("repository_id") != repo_id
+                        or set(saved) != {"version", "purpose", "key", "repository_id", "profile"}
+                        or saved.get("profile") != record["metadata"].get("profile")
+                        or type(saved.get("key")) is not str
+                        or re.fullmatch(r"[a-f0-9]{64}", saved["key"]) is None
+                        or self._deterministic_id(repo_id, saved["purpose"], saved["key"]) != record["id"]
+                        or type(record["size_bytes"]) is not int or record["size_bytes"] < 0
+                        or record["size_bytes"] > self.DETERMINISTIC_CAPS[saved["purpose"]]):
+                    raise EvidenceError("evidence_deterministic_binding_mismatch")
+                native_bytes += record["size_bytes"]
+                ownership.append((saved, record["metadata"]))
+        if native_bytes > self.DETERMINISTIC_CONTENT_LIMIT:
+            raise EvidenceError("evidence_deterministic_content_limit")
+        # Authenticate all extant FINISHED ownership, including receipts from
+        # jobs which failed after publication. Dedup is operation-local only.
+        verified = {}
+        for saved_binding, metadata in ownership:
+            self._deterministic_owned_core(receipts, blobs, repo_id, saved_binding, metadata, verified)
+        self._deterministic_owned_core(receipts, blobs, repo_id, binding, incoming, verified)
+        blob_inventory = self._deterministic_inventory(blobs, maximum=10000)
+        if (blob_inventory != blob_before
+                or self._deterministic_inventory(receipts, maximum=self.DETERMINISTIC_NAME_LIMIT) != inventory):
+            raise EvidenceError("evidence_deterministic_state_changed")
+        for name, info in blob_inventory:
+            if name == ".write.lock" or name in known_blob_temps:
+                continue
+            if re.fullmatch(r"[a-f0-9]{128}\.blob", name) is None:
+                raise EvidenceError("evidence_deterministic_partial_present")
+            if (not stat.S_ISREG(info[6]) or info[7] != os.geteuid()
+                    or stat.S_IMODE(info[6]) & 0o077):
+                raise EvidenceError("evidence_deterministic_unsafe_object")
+            # Unexplained hardlinks/partials cannot be treated as free quota.
+            if info[5] != 1 and not any(directory == blobs and alias[0] == name for directory, alias in aliases):
+                raise EvidenceError("evidence_deterministic_partial_present")
+        return (inventory, blob_inventory), metadata_bytes, native_bytes
+
+    def _deterministic_unlink_alias(self, directory, alias):
+        final, temporary, expected = alias
+        a = os.stat(final, dir_fd=directory, follow_symlinks=False)
+        b = os.stat(temporary, dir_fd=directory, follow_symlinks=False)
+        if (self._deterministic_stat(a) != expected or self._deterministic_stat(b) != expected
+                or a.st_nlink != 2 or stat.S_IMODE(a.st_mode) != 0o600):
+            raise EvidenceError("evidence_deterministic_object_changed")
+        os.unlink(temporary, dir_fd=directory)
+        os.fsync(directory)
+        current = os.stat(final, dir_fd=directory, follow_symlinks=False)
+        self._assert_private(current)
+        if (current.st_dev, current.st_ino, current.st_size) != expected[:3]:
+            raise EvidenceError("evidence_deterministic_object_changed")
+
+    def put_deterministic(self, repo_id, *, purpose, key, content, metadata,
+                          check=lambda: None, publish_guard=None):
+        """Trusted native port; caller identity is not an HTTP receipt ID.
+
+        Preflight authenticates bounded metadata outside the DB claim fence.
+        Publication consistently acquires DB fence before filesystem locks.
+        Unknown partials are preserved and refused, never garbage-collected.
+        Well-formed v1 blobs belong to a shared cross-repository pool; absence
+        of a native receipt is not a global orphan/authority determination.
+        """
+        self._repo(repo_id)
+        if type(purpose) is not str or purpose not in self.DETERMINISTIC_CAPS:
+            raise EvidenceError("evidence_deterministic_invalid_purpose")
+        if (type(key) is not str or re.fullmatch(r"[a-f0-9]{64}", key) is None
+                or type(content) is not bytes or len(content) > min(self.max_bytes, self.DETERMINISTIC_CAPS[purpose])
+                or type(metadata) is not dict or self._DETERMINISTIC_FIELD in metadata):
+            raise EvidenceError("evidence_deterministic_invalid_input")
+        saved = json.loads(canonical_bytes(metadata))
+        if len(canonical_bytes(saved)) > 1024 * 1024:
+            raise EvidenceError("evidence_metadata_limit")
+        if type(saved.get("profile")) is not str or not saved["profile"]:
+            raise EvidenceError("evidence_deterministic_profile_required")
+        identifier = self._deterministic_id(repo_id, purpose, key)
+        binding = {"version": 1, "purpose": purpose, "key": key,
+                   "repository_id": repo_id, "profile": saved["profile"]}
+        saved[self._DETERMINISTIC_FIELD] = binding
+        digest = hash_bytes(content)
+        record = {"schema_version": 1, "id": identifier, "repository_id": repo_id,
+                  "content_digest": digest.as_dict(), "size_bytes": len(content),
+                  "metadata": saved, "signature": None,
+                  "verification": {"content": "sha512_verified", "signature": "unsigned", "provenance": "unverified"}}
+        raw_record = canonical_bytes(record)
+        check(); self._deterministic_root()
+        receipts = self._receipts(repo_id, create=True)
+        try:
+            blobs = self._storage("blobs")
+        except BaseException:
+            os.close(receipts)
+            raise
+        try:
+            with self._deterministic_lock(receipts), self._deterministic_lock(blobs):
+                existing, previous, aliases = self._deterministic_existing(receipts, blobs, repo_id, identifier, binding)
+                # A blob linked before its receipt is unauthoritative. Reuse it
+                # only after full hash/tag validation against this exact body.
+                if existing is None:
+                    name = digest.value + ".blob"
+                    raw, alias = self._deterministic_read(blobs, name, min(self.max_bytes, self.DETERMINISTIC_CAPS[purpose]) + 32)
+                    if raw is not None:
+                        retained = self._decrypt(raw, ("AXIOM-BLOB-v1:sha512:" + digest.value).encode())
+                        verify_digest(retained, digest)
+                        if alias: aliases.append((blobs, alias))
+                token, metadata_bytes, native_bytes = self._deterministic_quota(
+                    receipts, blobs, repo_id, identifier, binding, aliases, saved)
+                if existing is None:
+                    reserve = 4 if purpose == "native-manual-attempt-v1" and saved.get("phase") == "started" else 2
+                    if len(token[0]) + reserve > self.DETERMINISTIC_NAME_LIMIT:
+                        raise EvidenceError("evidence_deterministic_name_limit")
+                    if metadata_bytes + len(raw_record) > self.DETERMINISTIC_METADATA_LIMIT:
+                        raise EvidenceError("evidence_deterministic_metadata_limit")
+                    if native_bytes + len(content) > self.DETERMINISTIC_CONTENT_LIMIT:
+                        raise EvidenceError("evidence_deterministic_content_limit")
+            check(); self._deterministic_root()
+            guard = publish_guard() if publish_guard is not None else nullcontext()
+            with guard:
+                check(); self._deterministic_root()
+                with self._deterministic_lock(receipts), self._deterministic_lock(blobs):
+                    current, current_content, current_aliases = self._deterministic_existing(
+                        receipts, blobs, repo_id, identifier, binding)
+                    now = (self._deterministic_inventory(receipts, maximum=self.DETERMINISTIC_NAME_LIMIT),
+                           self._deterministic_inventory(blobs, maximum=10000))
+                    if now != token:
+                        # A competing exact first publication is the sole
+                        # exception. Unrelated new FINISHED witnesses/dependency
+                        # changes must never use an existing-current bypass.
+                        if (existing is not None or current is None or current_aliases
+                                or current_content != content
+                                or canonical_bytes(current["metadata"]) != canonical_bytes(saved)
+                                or not self._deterministic_parallel_first(token, now, identifier, digest.value)):
+                            raise EvidenceError("evidence_deterministic_state_changed")
+                    else:
+                        if current is None:
+                            current_aliases = aliases
+                        for directory, alias in current_aliases:
+                            self._deterministic_unlink_alias(directory, alias)
+                    if current is not None:
+                        outcome = "duplicate" if current_content == content and canonical_bytes(current["metadata"]) == canonical_bytes(saved) else "conflict"
+                        result = {"outcome": outcome, "receipt": current, "existing_receipt": current}
+                    else:
+                        # Both temporary+final names count; reserve4 never
+                        # exempts this actual link-boundary capacity check.
+                        if len(now[0]) + 2 > self.DETERMINISTIC_NAME_LIMIT:
+                            raise EvidenceError("evidence_deterministic_name_limit")
+                        self._atomic_write(blobs, digest.value + ".blob", self._encrypt(content,
+                            ("AXIOM-BLOB-v1:sha512:" + digest.value).encode()))
+                        retained, _ = self._deterministic_blob(blobs, digest.as_dict(), len(content), self.DETERMINISTIC_CAPS[purpose])
+                        if retained != content:
+                            raise EvidenceError("evidence_deterministic_content_mismatch")
+                        created = self._atomic_write(receipts, identifier + ".receipt", self._encrypt(
+                            raw_record, ("AXIOM-RECEIPT-v1:" + repo_id + ":" + identifier).encode()))
+                        if not created:
+                            raise EvidenceError("evidence_deterministic_state_changed")
+                        retained, retained_content, leftover = self._deterministic_existing(
+                            receipts, blobs, repo_id, identifier, binding)
+                        if retained_content != content or canonical_bytes(retained["metadata"]) != canonical_bytes(saved) or leftover:
+                            raise EvidenceError("evidence_deterministic_publication_failed")
+                        result = {"outcome": "created", "receipt": retained, "existing_receipt": None}
+                check(); self._deterministic_root()
+            check()
+            return result
+        finally:
+            os.close(blobs)
+            os.close(receipts)

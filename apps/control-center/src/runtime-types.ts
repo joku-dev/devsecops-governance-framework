@@ -42,7 +42,7 @@ export function hasNativeReport(job: RuntimeJob): boolean {
       || (value as Record<string, unknown>).profile === domainReportProfile);
 }
 
-export type RuntimeJobKind = 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci' | 'assess_evidence' | 'compare_sources' | 'record_source_review' | 'verify_evidence' | 'import_original' | 'capture_ci_facts' | 'capture_scm_source' | 'collect_ci_originals' | 'assess_measured' | 'assess_consolidated';
+export type RuntimeJobKind = 'intake_native_result' | 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci' | 'assess_evidence' | 'compare_sources' | 'record_source_review' | 'verify_evidence' | 'import_original' | 'capture_ci_facts' | 'capture_scm_source' | 'collect_ci_originals' | 'assess_measured' | 'assess_consolidated';
 
 export type ProposalReview = {
   version: 1;
@@ -123,6 +123,7 @@ export const runtimeJobLabels: Record<RuntimeJobKind, string> = {
   record_source_review: 'Quellenreview dokumentieren',
   intake_source: 'Governance-Quelle aufnehmen',
   intake_evidence: 'Evidenz aufnehmen',
+  intake_native_result: 'L1-Bewertungsbericht dauerhaft aufnehmen',
   evaluate: 'Pipeline-L1-Gates bewerten',
   prepare_proposal: 'Maßnahme vorschlagen',
   apply_proposal: 'Freigegebene Maßnahme beauftragen',

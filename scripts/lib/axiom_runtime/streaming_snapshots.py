@@ -326,6 +326,9 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                     if parent['repository_id']!=repo:_error('parent_job_mismatch')
                     from .snapshot_closure import validate_native_report
                     native_checked=validate_native_report(application,job)
+                elif kind=='intake_native_result':
+                    from .native_result_intake import validate_snapshot
+                    validate_snapshot(application,job,check=check);native_checked=True
                 elif kind=='intake_evidence' and job['state']=='succeeded':records.get(repo,result['id'])
                 elif kind=='collect_ci' and job['state']=='succeeded':
                     records.get(repo,result['archive_evidence_id'])
@@ -394,6 +397,8 @@ def _capture_payload(config,lease,output,limits,validate_closure,check,queue=Fal
     counts={table:0 for table in legacy.TABLES};count=0
     with legacy._source_database(config,lease) as (connection,_):
         if queue and connection.execute('SELECT COUNT(*) FROM axiom_runtime_jobs').fetchone()[0]>recovery.MAX_JOBS:_error('queue_job_inventory_limit')
+        if queue and connection.execute("SELECT COUNT(*) FROM axiom_runtime_jobs WHERE kind='intake_native_result' AND state NOT IN ('succeeded','failed','cancelled','outcome_unknown')").fetchone()[0]:
+            _error('native_manual_pending_checkpoint_unsupported')
         for table in legacy.TABLES:
             if table=='axiom_runtime_sessions':continue
             for raw in _rows(connection,table,limits,config['database']['driver'],queue):

@@ -609,3 +609,37 @@ Repository-Leserechte gelten bei jeder Seite und beim Öffnen. Weder Suche noch
 Anzeige erteilen eine Freigabe oder nehmen zurückgehaltene Arbeit wieder auf.
 [GCR-2026-208](../../governance/change-requests/GCR-2026-208-v2.1-retained-proposal-discovery.md)
 beschreibt Bindungen, Grenzen und getrennte Qualifikationsumfänge.
+
+
+## Record a manual native L1 result
+
+After a completed general native DevSecOps report for `released-l1`, use the
+Control Center operation **L1-Bewertungsbericht dauerhaft aufnehmen** with its
+report job ID. The worker records the exact16 decisions and original overall
+judgment. **Aufgenommene Bewertungen laden** reads the distinct authenticated
+manual candidate history. An overall policy finding may coexist with16 passing
+L1 controls. Working-model/architecture/measured/consolidated profiles are
+explicitly outside this initial manual-intake profile.
+
+```bash
+python scripts/axiom_runtime.py intake-native-result --config /absolute/operator/runtime.json \
+  --repository-id '<registered opaque repository ID>' --subject '<local operator>' \
+  --idempotency-key native-result-001 --report-job-id '<completed report job ID>'
+python scripts/axiom_runtime.py worker --config /absolute/operator/runtime.json --once
+```
+
+Exact redelivery preserves the original record and creates a separate real local
+attempt; a semantic conflict preserves the original and records disagreement.
+Local recording does not establish producer provenance, official/latest status,
+complete history, current freshness or governance approval. Use stream-v1 for
+terminal-state backup; legacy-v2 refuses these jobs. Nonterminal native intake is
+initially refused by queue-v1 and must finish or be resolved before that capture.
+Current signed SQLite/PostgreSQL qualification is required before claiming restore
+support for a delivered revision. See [GCR209](../../governance/change-requests/GCR-2026-209-v2.1-native-manual-result-intake.md).
+
+For the separate portable collector, the explicit operator flag
+`--installed-source-trust /absolute/operator/package-trust.json` selects verified
+installed-package identity. Publication compatibility additionally requires an
+actual data-only source checkout at the package revision and the full genuine Git
+dependency closure. It does not make a declared source revision content proof or
+configure a missing central integration. Default CLI/config behavior is retained.

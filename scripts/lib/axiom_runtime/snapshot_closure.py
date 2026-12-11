@@ -25,6 +25,9 @@ def validate_native_report(application, job, *, originals_allowed=True):
 
 
 def validate_closure(application, job):
+    if job['kind'] == 'intake_native_result':
+        from .native_result_intake import validate_snapshot
+        return validate_snapshot(application, job)
     if validate_native_report(application, job):
         return
     if job['kind'] == 'import_original':

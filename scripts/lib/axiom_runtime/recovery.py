@@ -468,6 +468,8 @@ def _inventory(app, *, verify_bodies=False):
     for selected in ids:
         app.assert_operating_lease()
         job = app.jobs.get(selected['id'])
+        if job['kind'] == 'intake_native_result' and job['state'] not in ('succeeded', 'failed', 'cancelled', 'outcome_unknown'):
+            fail('native_manual_pending_checkpoint_unsupported', 409)
         events = app.jobs.events(job['id'])
         rows.append({key: job[key] for key in ('id', 'kind', 'repository_id', 'actor', 'state', 'plan_digest', 'attempt')}
             | {'event_sequence': events[-1]['sequence'] if events else 0,
