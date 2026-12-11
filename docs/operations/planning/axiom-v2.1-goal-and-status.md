@@ -1,9 +1,33 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
 Stand: 11. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
-Status: **aktiv, in Entwicklung; Gesamtziel und Betriebsabnahme offen**.
+Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
-## Aktueller Anschluss: kontrollierter Paketwechsel mit erhaltener Arbeit
+## Aktueller Integrations- und Nachweisstand
+
+Einziger Integrationsbranch ist `feat/axiom-v2.1`, einziger Integrations-PR [Draft PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450). Basis dieses fachlichen Folgeschritts ist der signierte und gepushte Stand `767aa241`. Der PR und der private Goal-Checkpoint führen jeweils den neueren Commit und seine getrennten Nachweise. Separate Nutzerarbeit wird nicht übernommen.
+
+Das portable Runtime-Testpaket aus `70f3be6d` (Release `649ebef9`, Archiv-SHA256 `5451c459d987f9bb4b2ca7bcec20eaa83a99a3b957d1d0dd69e643931df657e4`) besteht je **95 Mac- und Linux-Fälle ohne Fehler oder Skips**. Auf der Nutzer-VM wurden dasselbe Mac-gebaute Archiv und das ursprüngliche kanonische A59 verwendet. Die Qualifikation gilt genau diesem Paket; spätere Installer- und CI-Dateien sind außerhalb seines 1704-Dateien-Payloads. Vertrauen bleibt `test-only`, ML-DSA-65 verified, `provenance not_established`. Geänderte Produkt- oder Dokumentationsbytes erhalten ihre eigene spätere Paketqualifikation.
+
+Der getrennte native 6db-Lauf verwendet einen eigenen CI-gebauten B (Release `0b0ee8f3`, Quell-Merge `fe003860`), getrennt vom portablen B70-Paket. Er belegt Installation A, Testdaten, erwarteten Teilabbruch 23, erhaltene A-Arbeit, B-Staging, Updateplanung und die erwartete Verweigerung des neuen Gates durch A. Er bleibt bei Capture mit Exit 2 fehlgeschlagen; der genaue Runtimegrund wurde nicht exportiert. Die statisch belegte Unverträglichkeit des frischen Root-owned Signierschlüssels mit dem unveränderten privaten CryptoReader ist im 767-Testaufbau korrigiert. Daraus wird rückwirkend keine tatsächliche Capture-Ursache abgeleitet. Der native 767-Gegenlauf belegt jetzt Capture, eine frische PostgreSQL-Wiederherstellung, die erwartete erzwungene Health-Verweigerung und die erneute B-Aktivierung. Danach endet er mit `TimeoutExpired`; Zulassung und Neuvorbereitung sind nicht erreicht. Die genaue folgende Aufrufstelle wird untersucht; eine Hang- oder Deadlockursache wird nicht behauptet. Der Lauf bleibt insgesamt fehlgeschlagen.
+
+Die 767-Quellprüfung besteht alle elf Pflichtschritte und **1255 Tests mit sechs bestehenden Skips**; 38 reine Installer- und Diagnosefälle bestehen ohne Skip. Der frühere tatsächliche 8b-Runtimelauf besteht alle acht Jobs: viermal 711 Runtimefälle mit 48 macOS- beziehungsweise 47 Linux-Skips, jeweils 168 API-Fälle ohne Skip und 15 PostgreSQL-Aufrufe ohne Skip. Ein Gitblob- und Modusvergleich bindet unveränderte Runtime-, API- und PG-Quellen; die seitdem geänderte Ansible-Role und neue CI-Controller behalten ihre eigenen Scopes. Keine 8b-Ausführung wird als neuer 767-Lauf ausgegeben.
+
+Bestehende Lifecycle-Operatoren sind mit installiertem Code an 16 echten CLI-Prozessen geprüft (13 erfolgreich, drei erwartete Verweigerungen). Separat bestehen acht Servicefälle aus dem byte- und modusgebundenen Quellstand. Zusammen belegen diese getrennten Scopes synthetisches Finding, Zustimmung, Aktionsbelege, Schließen, Wiederöffnen und Replay. Ein neuer Lifecyclekern ist daraus nicht als fehlend belegt. Der unveränderte installierte Dokumentexport erzeugt DOCX plus beide Markdownseiten und besteht strukturellen Readback; ungültige Tabellen und fehlende Eingaben verweigern. Er verwendet eine eigene optionale hashgebundene Authoringtoolchain. Das ist keine neue Runtimeabhängigkeit oder visuelle beziehungsweise menschliche Freigabe. Der vorhandene Demo- und Rendererlauf belegt 46 Kontrollzeilen: Green 30 pass/0 fail/16 NA, Red 2 pass/28 fail/16 NA sowie MD- und HTML-Ausgaben. DOCX- beziehungsweise Pandocverhalten ist daraus nicht separat belegt. Diese Autorentests verleihen keine Quellen-, Producer- oder Ergebnisautorität.
+
+## Fachlicher Folgeschritt: XLSX-Abschluss und engere Zuordnung
+
+Der XLSX-Konverter schrieb drei explizite externe Ausgabedateien, scheiterte danach aber an seiner relativen Erfolgsausgabe. Die Korrektur erhält interne relative Labels und zeigt externe Ausgaben absolut an. **Elf gezielte Fälle bestehen ohne Skip**, einschließlich echter Workbook-, Digest- und Kandidatenprüfung sowie unbekannter Aliase ohne Ausgaben. Formaler Quellenstatus, normative Ableitung und Freigaben bleiben getrennt.
+
+Der Funktionsnachweis führt nach diesem Folgeschritt **425 ausgewählte Definitionen und 210 Gegenstände: 180 partial, 30 pending, 0 accepted**. Neun echte bestehende Lifecycledefinitionen schließen acht eng belegte Zuordnungslücken; zwei neue XLSX-Definitionen ergänzen EP-072 und dessen aktualisierte Quellbindung. Definitionen sind keine Ausführungs- oder Fertigstellungsquote. Weitere Demo- und Authoringbelege werden mit ihren tatsächlichen Scopes beschrieben und nicht pauschal in Statuspromotion umgedeutet.
+
+Offen bleiben insbesondere die native Betriebsgegenprobe, benötigte reale SCM-, CI- und IdP-Profile, weitere wirkungsbezogene Nachweise und menschliche Entscheidungen. Ein verbundener GitLab-Lesezugriff bestätigt das vorhandene öffentliche Projekt, aber keine sichtbare Pipeline; er ersetzt keine Runtimekonfiguration oder GitLab-CI-Qualifikation. Schutz der 24 Pilotfingerprints, veröffentlichter Baselines und Tags, Quellenentscheidungen sowie Trust- und Report-only-Grenzen bleibt verbindlich. Produktions-OSCAL ist ein gesonderter Folgeauftrag.
+
+## Historische Zwischenstände und getrennte Anschlüsse
+
+Die folgenden Abschnitte behalten ihre damaligen Zahlen und Nachweisscopes. Ihr Präsens ist als Beschreibung des jeweiligen Zwischenstands zu lesen; für den aktuellen Branch-/Paket-/Abnahmestand gilt der vorstehende Überblick.
+
+## GCR211 — damaliger Anschluss: kontrollierter Paketwechsel mit erhaltener Arbeit
 
 Auf `feat/axiom-v2.1` beginnt [GCR-2026-211](../../governance/change-requests/GCR-2026-211-v2.1-controlled-package-updates.md)
 den nächsten fachlichen Anschluss. Das spezialisierte Team implementiert eine

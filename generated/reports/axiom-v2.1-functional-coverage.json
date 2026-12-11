@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "b6817139546ff66545bbb7b292a98b9f8495de157a44e3031a05d6ef2e6293d8",
+  "coverage_canonical_sha256": "564b4308a9a7e35122e0aacb542f72d0e74b015b43eab9cbacb123be4d24b99f",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -2905,6 +2905,83 @@
       "kind": "test_definition",
       "path": "tests/test_runtime_package_update_deployment.py",
       "symbol": "SafeOwnServiceJournalReasons.test_wrong_units_private_messages_and_nonstring_fields_are_never_exported"
+    },
+    {
+      "evidence_id": "TEST-8b7a4c3146c6de0d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_kernel.py",
+      "symbol": "LifecycleKernelTests.test_first_fail_opens_one_finding_and_pass_alone_does_not_close"
+    },
+    {
+      "evidence_id": "TEST-fb1ad6d87de54fe8",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_kernel.py",
+      "symbol": "LifecycleKernelTests.test_identical_redelivery_is_durable_noop_even_with_original_revision"
+    },
+    {
+      "evidence_id": "TEST-2f089611869f6633",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_kernel.py",
+      "symbol": "LifecycleKernelTests.test_same_producer_conflict_is_quarantined_idempotently"
+    },
+    {
+      "evidence_id": "TEST-5985100d7487b872",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_kernel.py",
+      "symbol": "LifecycleKernelTests.test_replay_detects_tampering_sequence_gaps_and_mutated_events"
+    },
+    {
+      "evidence_id": "TEST-f6ad55a4c08431da",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_decisions.py",
+      "symbol": "LifecycleDecisionTests.test_bound_approval_and_planned_remediation_are_separate_from_finding_state"
+    },
+    {
+      "evidence_id": "TEST-217bf419400e34dd",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_decisions.py",
+      "symbol": "LifecycleDecisionTests.test_role_assignment_and_human_claim_are_not_sufficient_without_binding"
+    },
+    {
+      "evidence_id": "TEST-ad4707ebc7fefbbd",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_decisions.py",
+      "symbol": "LifecycleDecisionTests.test_progress_requires_bound_proof_and_latest_predecessor"
+    },
+    {
+      "evidence_id": "TEST-b2d2a924efcef426",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_decisions.py",
+      "symbol": "LifecycleDecisionTests.test_withdrawal_disables_progress_and_retry_never_reactivates"
+    },
+    {
+      "evidence_id": "TEST-c5dfe67a22731735",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_closure.py",
+      "symbol": "LifecycleClosureTests.test_late_old_failure_preserves_closure_new_failure_reopens_same_finding"
+    },
+    {
+      "evidence_id": "TEST-008558e4b1cda0ba",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_harmonized_requirements.py",
+      "symbol": "HarmonizedWorkbookExternalOutputTests.test_valid_workbook_three_external_outputs_complete_with_candidate_semantics"
+    },
+    {
+      "evidence_id": "TEST-5da47298f2abeee3",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_harmonized_requirements.py",
+      "symbol": "HarmonizedWorkbookExternalOutputTests.test_unknown_workbook_alias_refuses_before_any_external_output"
     }
   ],
   "functional_acceptance": false,
@@ -3000,7 +3077,7 @@
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
-      "description": "Generic native jobs/proposals are not the business finding/action lifecycle. Keep accepted pilot files untouched and add a versioned native bridge/projection for finding, authority/consent, action evidence, close/reopen and recovery.",
+      "description": "Existing explicit-input observation/action/closure and replay/projection operators already provide bounded TEST-ONLY finding, scoped synthetic consent, action-evidence, close/reopen and recovery effects from immutable installed code with a private writable ledger. A separate native API/CLI clone or new lifecycle kernel is not required for that effect. Scoped live/consumer producer authentication, existing authority/consent/action resources, official eligibility and operating acceptance remain separate conditions; native declared-input records and synthetic fixture trust do not supply them. Accepted pilot files remain untouched; no blanket status promotion or mandatory new native bridge is inferred.",
       "gap_id": "GAP-lifecycle",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
@@ -3036,7 +3113,8 @@
     "Recorded native result-view definitions cover an explicit authenticated report ID and actual additive Control Center consumption, not durable intake, complete history, replay admission, official/latest selection, producer trust or functional acceptance. Existing210subjects and retained routes remain in scope.",
     "Current source-case support reuses real active GRQ and DCR kernels for explicitly bound original/comparison/review jobs, as ephemeral current-model decision support. Formal case creation, source adoption, owner approval, activation, policy derivation and full functional acceptance remain open. No retained analysis or clean Git context is invented.",
     "Retained proposal-reference definitions cover authenticated metadata browsing beyond generic last100 plus selection through existing strong readers. They do not assert native classification at list time, full history, official latest, governed intake, execution, test success or acceptance. Existing global recovery/event and metadata scan costs remain.",
-    "Native manual released-L1 intake definitions connect actual report/assessment/input commitments to deterministic encrypted business records, separate real local attempts/conflicts and bounded authenticated candidate history consumed by the installed Control Center. This is a fixed16-control manual profile; no official/latest index, producer promotion, complete history, cross-version pending recovery, execution, test success or functional acceptance is asserted. The optional installed-package source context requires a genuine complete Git dependency join before collector compatibility; source labels alone are not Git proof."
+    "Native manual released-L1 intake definitions connect actual report/assessment/input commitments to deterministic encrypted business records, separate real local attempts/conflicts and bounded authenticated candidate history consumed by the installed Control Center. This is a fixed16-control manual profile; no official/latest index, producer promotion, complete history, cross-version pending recovery, execution, test success or functional acceptance is asserted. The optional installed-package source context requires a genuine complete Git dependency join before collector compatibility; source labels alone are not Git proof.",
+    "Lifecycle partial mappings qualify only the explicitly synthetic existing operator/service effect with matching scoped positive and negative proof. They do not authenticate human consent, real producer facts, official state, accepted pilot expansion, live/consumer eligibility or whole-subject acceptance. Other lifecycle rows remain pending where this profile does not cover their required effect."
   ],
   "kind": "axiom_v2.1_functional_coverage_candidate",
   "product": "AXIOM V2.1",
@@ -3775,6 +3853,11 @@
         {
           "kind": "shared_service",
           "path": "apps/control-center/src/SourceCaseView.tsx"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/import_harmonized_requirements_workbook.py",
+          "symbol": "main"
         }
       ],
       "service_id": "SVC-requirements-dcr"
@@ -3797,6 +3880,46 @@
         {
           "kind": "shared_service",
           "path": "scripts/run_lifecycle_pilot_update.py"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/intake_governance_lifecycle_observation.py",
+          "symbol": "main"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/generate_governance_lifecycle_index.py",
+          "symbol": "main"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/governance_lifecycle/store.py",
+          "symbol": "append_observation"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/governance_lifecycle/store.py",
+          "symbol": "append_action"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/governance_lifecycle/store.py",
+          "symbol": "append_closure"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/governance_lifecycle/kernel.py",
+          "symbol": "project"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/governance_lifecycle/kernel.py",
+          "symbol": "replay"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/validate_governance_lifecycle_ledger.py",
+          "symbol": "validate_current"
         }
       ],
       "service_id": "SVC-lifecycle"
@@ -4860,16 +4983,23 @@
       ],
       "kind": "areas",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-217bf419400e34dd",
+        "TEST-ad4707ebc7fefbbd",
+        "TEST-5985100d7487b872",
+        "TEST-2f089611869f6633"
       ],
       "original_json_pointer": "/areas/20",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-8b7a4c3146c6de0d",
+        "TEST-f6ad55a4c08431da",
+        "TEST-b2d2a924efcef426",
+        "TEST-c5dfe67a22731735",
+        "TEST-fb1ad6d87de54fe8"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "FP-21",
       "title": "Findings, Entscheidungen und Maßnahmen im Lifecycle verfolgen"
     },
@@ -6337,19 +6467,20 @@
       "historical_byte_and_mode_equal": true,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-5985100d7487b872"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/39",
       "original_path": "scripts/generate_governance_lifecycle_index.py",
       "original_sha256": "59b3571afeac364764ee23d40399f388b940b2cc3f0d0a8c87751a366f0f22af",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-c5dfe67a22731735",
+        "TEST-fb1ad6d87de54fe8"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "EP-040"
     },
     {
@@ -7497,24 +7628,25 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "524c5cb67753b59e10890dc021d1f1625850ce5d7dd460323ffa0e2cdbc59a0f",
+      "current_sha256": "59b59a58682c5aa85419775db9cabac8df195c08b7374a0076d1b026e492fbe7",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "Intentional post-write success-display fix for external candidate workbook outputs; parsing, workbook digest, review-only candidate semantics and all authority boundaries remain unchanged.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "524c5cb67753b59e10890dc021d1f1625850ce5d7dd460323ffa0e2cdbc59a0f"
+        "sha256": "59b59a58682c5aa85419775db9cabac8df195c08b7374a0076d1b026e492fbe7"
       },
       "gap_ids": [
         "GAP-requirements-dcr"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
         "TEST-40bdaef62cfcbce7",
-        "TEST-8f7261ada377eec3"
+        "TEST-8f7261ada377eec3",
+        "TEST-5da47298f2abeee3"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/71",
@@ -7523,7 +7655,8 @@
       "positive_evidence_ids": [
         "TEST-3b8424e9ac0a008c",
         "TEST-3dc47a23be6638fb",
-        "TEST-ca01836b22a41f4c"
+        "TEST-ca01836b22a41f4c",
+        "TEST-008558e4b1cda0ba"
       ],
       "service_ids": [
         "SVC-requirements-dcr"
@@ -7801,19 +7934,21 @@
       "historical_byte_and_mode_equal": true,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-217bf419400e34dd",
+        "TEST-ad4707ebc7fefbbd"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/77",
       "original_path": "scripts/intake_governance_lifecycle_action.py",
       "original_sha256": "a30aaa66db15d88299b504bfe84db5bcd486db9d4396f6814907d368a92ef809",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-f6ad55a4c08431da",
+        "TEST-b2d2a924efcef426"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "EP-078"
     },
     {
@@ -7834,19 +7969,21 @@
       "historical_byte_and_mode_equal": true,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-2f089611869f6633",
+        "TEST-5985100d7487b872"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/78",
       "original_path": "scripts/intake_governance_lifecycle_observation.py",
       "original_sha256": "da88093568cdf645025860afb400668b9251646522c0956c6bccd5b4bcd7d1e7",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-8b7a4c3146c6de0d",
+        "TEST-fb1ad6d87de54fe8"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "EP-079"
     },
     {
@@ -9204,19 +9341,21 @@
       "historical_byte_and_mode_equal": true,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-217bf419400e34dd",
+        "TEST-ad4707ebc7fefbbd"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/115",
       "original_path": "scripts/run_governance_lifecycle_action_demo.py",
       "original_sha256": "822b485e3674aad6bcdb5df68a4b4cbb098d96e6fccbc06afd3f5946d77c1482",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-f6ad55a4c08431da",
+        "TEST-b2d2a924efcef426"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "EP-116"
     },
     {
@@ -9237,19 +9376,20 @@
       "historical_byte_and_mode_equal": true,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-c5dfe67a22731735",
+        "TEST-5985100d7487b872"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/116",
       "original_path": "scripts/run_governance_lifecycle_closure_demo.py",
       "original_sha256": "65b64153b4377e0720e06445b363dc4b5f96714d09e4616712a5c81ad68faf1a",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-c5dfe67a22731735"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "EP-117"
     },
     {
@@ -9303,19 +9443,21 @@
       "historical_byte_and_mode_equal": true,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-2f089611869f6633",
+        "TEST-5985100d7487b872"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/118",
       "original_path": "scripts/run_governance_lifecycle_synthetic_demo.py",
       "original_sha256": "18ff6213c8c4c05074105d2f8a93ac378e19f45cd9ce8665fea16ec3a3c2e037",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-8b7a4c3146c6de0d",
+        "TEST-fb1ad6d87de54fe8"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "EP-119"
     },
     {
@@ -12024,16 +12166,20 @@
       ],
       "kind": "operating_workflows",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-217bf419400e34dd",
+        "TEST-ad4707ebc7fefbbd",
+        "TEST-5985100d7487b872"
       ],
       "original_json_pointer": "/operating_workflows/15",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-f6ad55a4c08431da",
+        "TEST-b2d2a924efcef426",
+        "TEST-c5dfe67a22731735"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "OP-lifecycle-consent-action-close-reopen",
       "title": "lifecycle-consent-action-close-reopen"
     }
@@ -12043,8 +12189,8 @@
     "by_kind": {
       "areas": {
         "accepted": 0,
-        "partial": 20,
-        "pending": 2,
+        "partial": 21,
+        "pending": 1,
         "subjects": 22
       },
       "ci_workflows": {
@@ -12055,24 +12201,24 @@
       },
       "entrypoints": {
         "accepted": 0,
-        "partial": 103,
-        "pending": 32,
+        "partial": 109,
+        "pending": 26,
         "subjects": 135
       },
       "operating_workflows": {
         "accepted": 0,
-        "partial": 15,
-        "pending": 1,
+        "partial": 16,
+        "pending": 0,
         "subjects": 16
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 170,
-    "intentional_source_changes_qualification_pending": 2,
-    "partial": 172,
-    "pending": 38,
+    "historical_byte_and_mode_equal": 169,
+    "intentional_source_changes_qualification_pending": 3,
+    "partial": 180,
+    "pending": 30,
     "subjects": 210,
-    "test_definitions_referenced": 414,
+    "test_definitions_referenced": 425,
     "test_execution_claims": 0
   }
 }

@@ -8,13 +8,13 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 
 | Inventory | Subjects | Partial mapping | Pending mapping | Accepted |
 | --- | ---: | ---: | ---: | ---: |
-| areas | 22 | 20 | 2 | 0 |
-| entrypoints | 135 | 103 | 32 | 0 |
+| areas | 22 | 21 | 1 | 0 |
+| entrypoints | 135 | 109 | 26 | 0 |
 | ci_workflows | 37 | 34 | 3 | 0 |
-| operating_workflows | 16 | 15 | 1 | 0 |
+| operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **170**. Intentional changes with qualification pending: **2**.
-Referenced test definitions: **414**; this ledger makes **no test-execution claim**.
+Current source bindings checked: **172**. Historical byte/mode equality: **169**. Intentional changes with qualification pending: **3**.
+Referenced test definitions: **425**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -43,8 +43,8 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - **SVC-models-reports** — Retained model/report generation and source-bound model consumption: `model/controls/dscb-l1.yaml`, `architecture/arch-l1.yaml`, `scripts/generate_control_coverage_report.py`, `scripts/generate_document_control_matrix.py`, `scripts/generate_governance_graph.py`
 - **SVC-security** — Retained self-security/SBOM/operations analysis and native access controls: `scripts/assess_governance_repository_security.py`, `scripts/export_repository_sbom.py`, `scripts/generate_operations_report.py`, `scripts/lib/axiom_runtime/permissions.py`
 - **SVC-review** — Model-neutral revision-bound review/routing/receipt services: `scripts/lib/agent_review.py`, `scripts/lib/agent_routing.py`, `scripts/lib/agent_receipts.py`, `scripts/run_agent_reviews.py`, `.agents/review-protocol.yaml`
-- **SVC-requirements-dcr** — Retained requirement/DCR lifecycle and native current source-case decision support: `scripts/manage_requirement_lifecycle.py`, `scripts/validate_requirement_lifecycle.py`, `scripts/generate_document_consistency_review_manifest.py`, `scripts/lib/axiom_runtime/sources.py`, `scripts/lib/axiom_runtime/source_lifecycle.py:compare_sources`, `scripts/lib/axiom_runtime/source_lifecycle.py:record_source_review`, `scripts/lib/source_case_support.py:build`, `scripts/lib/axiom_runtime/source_case_context.py:GovernanceContextPort.load`, `scripts/lib/axiom_runtime/source_case_reads.py:read`, `services/control-center-api/axiom_control_center/runtime_api.py:create_runtime_api`, `apps/control-center/src/SourceCaseView.tsx`
-- **SVC-lifecycle** — Retained governed finding/decision/action/closure lifecycle: `scripts/lib/governance_lifecycle`, `scripts/run_consumer_lifecycle.py`, `scripts/intake_governance_lifecycle_action.py`, `scripts/run_lifecycle_pilot_update.py`
+- **SVC-requirements-dcr** — Retained requirement/DCR lifecycle and native current source-case decision support: `scripts/manage_requirement_lifecycle.py`, `scripts/validate_requirement_lifecycle.py`, `scripts/generate_document_consistency_review_manifest.py`, `scripts/lib/axiom_runtime/sources.py`, `scripts/lib/axiom_runtime/source_lifecycle.py:compare_sources`, `scripts/lib/axiom_runtime/source_lifecycle.py:record_source_review`, `scripts/lib/source_case_support.py:build`, `scripts/lib/axiom_runtime/source_case_context.py:GovernanceContextPort.load`, `scripts/lib/axiom_runtime/source_case_reads.py:read`, `services/control-center-api/axiom_control_center/runtime_api.py:create_runtime_api`, `apps/control-center/src/SourceCaseView.tsx`, `scripts/import_harmonized_requirements_workbook.py:main`
+- **SVC-lifecycle** — Retained governed finding/decision/action/closure lifecycle: `scripts/lib/governance_lifecycle`, `scripts/run_consumer_lifecycle.py`, `scripts/intake_governance_lifecycle_action.py`, `scripts/run_lifecycle_pilot_update.py`, `scripts/intake_governance_lifecycle_observation.py:main`, `scripts/generate_governance_lifecycle_index.py:main`, `scripts/lib/governance_lifecycle/store.py:append_observation`, `scripts/lib/governance_lifecycle/store.py:append_action`, `scripts/lib/governance_lifecycle/store.py:append_closure`, `scripts/lib/governance_lifecycle/kernel.py:project`, `scripts/lib/governance_lifecycle/kernel.py:replay`, `scripts/validate_governance_lifecycle_ledger.py:validate_current`
 - **SVC-viewer** — Retained viewer projection and installed protected Control Center consumer: `apps/control-center/src/RuntimeView.tsx`, `services/control-center-api/axiom_control_center/runtime_api.py`, `scripts/generate_status_viewer.py`, `services/control-center-api/axiom_control_center/runtime_api.py:create_runtime_api.report_artifact`, `scripts/lib/native_result_view.py:project_candidates`, `scripts/lib/viewer_app.py:project`, `apps/control-center/src/NativeResultView.tsx`, `apps/control-center/src/ProposalReferencesView.tsx`, `apps/control-center/src/NativeManualResultView.tsx`, `scripts/lib/portable_intake/candidate_index.py:project_native_manual_domain`, `services/control-center-api/axiom_control_center/runtime_api.py:create_runtime_api.native_manual_results`, `apps/control-center/src/native-manual-domain-result-types.ts`
 - **SVC-readiness-capacity** — Retained readiness/onboarding/capacity decision aids: `scripts/generate_blocking_readiness.py`, `scripts/generate_portfolio_onboarding_status.py`, `scripts/simulate_consumer_scale.py`
 - **SVC-documentation** — Retained documentation reconciliation and central V2.1 state: `scripts/reconcile_documentation_after_merge.py`, `docs/operations/planning/axiom-v2.1-goal-and-status.md`
@@ -74,7 +74,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-18` | `Einführung und Betriebsreife bewerten` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
 | `FP-19` | `Betrieb und eigene Sicherheit überwachen` | SVC-operations, SVC-security | partial | 13/27 | GAP-operations, GAP-security |
 | `FP-20` | `Reviews, Validierung und Kommunikation unterstützen` | SVC-review, SVC-opa-validation, SVC-authoring-communication | partial | 2/2 | GAP-review, GAP-opa-validation, GAP-authoring-communication |
-| `FP-21` | `Findings, Entscheidungen und Maßnahmen im Lifecycle verfolgen` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
+| `FP-21` | `Findings, Entscheidungen und Maßnahmen im Lifecycle verfolgen` | SVC-lifecycle | partial | 5/4 | GAP-lifecycle |
 | `FP-22` | `Dokumentation nach Implementierungs-Merges abgleichen` | SVC-documentation | pending | 1/0 | GAP-documentation |
 
 ## Entrypoints
@@ -120,7 +120,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-037` | `scripts/generate_governance_compliance_result.py` | SVC-controls | partial | 2/2 | GAP-controls |
 | `EP-038` | `scripts/generate_governance_graph.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
 | `EP-039` | `scripts/generate_governance_lifecycle_exceptions.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
-| `EP-040` | `scripts/generate_governance_lifecycle_index.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
+| `EP-040` | `scripts/generate_governance_lifecycle_index.py` | SVC-lifecycle | partial | 2/1 | GAP-lifecycle |
 | `EP-041` | `scripts/generate_governance_lifecycle_overview.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-042` | `scripts/generate_governance_lifecycle_pilot.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-043` | `scripts/generate_governance_lifecycle_viewer.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
@@ -152,14 +152,14 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-069` | `scripts/generate_traceability_csv.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
 | `EP-070` | `scripts/generate_typed_evidence_results_index.py` | SVC-results | partial | 2/22 | GAP-results |
 | `EP-071` | `scripts/governance_runtime.py` | SVC-ci-evidence | partial | 4/4 | GAP-ci-evidence |
-| `EP-072` | `scripts/import_harmonized_requirements_workbook.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
+| `EP-072` | `scripts/import_harmonized_requirements_workbook.py` | SVC-requirements-dcr | partial | 4/4 | GAP-requirements-dcr |
 | `EP-073` | `scripts/install_validation_opa.py` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `EP-074` | `scripts/intake_architecture_github_actions_run.py` | SVC-results | partial | 2/22 | GAP-results |
 | `EP-075` | `scripts/intake_ci_artifact_bundle.py` | SVC-results | partial | 2/22 | GAP-results |
 | `EP-076` | `scripts/intake_evidence_trust_github_actions_run.py` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
 | `EP-077` | `scripts/intake_github_actions_run.py` | SVC-results | partial | 2/22 | GAP-results |
-| `EP-078` | `scripts/intake_governance_lifecycle_action.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
-| `EP-079` | `scripts/intake_governance_lifecycle_observation.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
+| `EP-078` | `scripts/intake_governance_lifecycle_action.py` | SVC-lifecycle | partial | 2/2 | GAP-lifecycle |
+| `EP-079` | `scripts/intake_governance_lifecycle_observation.py` | SVC-lifecycle | partial | 2/2 | GAP-lifecycle |
 | `EP-080` | `scripts/intake_governance_result.py` | SVC-results | partial | 2/22 | GAP-results |
 | `EP-081` | `scripts/intake_ha_container_trust.py` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
 | `EP-082` | `scripts/intake_lifecycle_pilot_action.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
@@ -196,10 +196,10 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-113` | `scripts/run_agent_reviews.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-114` | `scripts/run_consumer_lifecycle.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-115` | `scripts/run_demo.py` | SVC-authoring-communication | pending | 0/0 | GAP-authoring-communication |
-| `EP-116` | `scripts/run_governance_lifecycle_action_demo.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
-| `EP-117` | `scripts/run_governance_lifecycle_closure_demo.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
+| `EP-116` | `scripts/run_governance_lifecycle_action_demo.py` | SVC-lifecycle | partial | 2/2 | GAP-lifecycle |
+| `EP-117` | `scripts/run_governance_lifecycle_closure_demo.py` | SVC-lifecycle | partial | 1/2 | GAP-lifecycle |
 | `EP-118` | `scripts/run_governance_lifecycle_exception_demo.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
-| `EP-119` | `scripts/run_governance_lifecycle_synthetic_demo.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
+| `EP-119` | `scripts/run_governance_lifecycle_synthetic_demo.py` | SVC-lifecycle | partial | 2/2 | GAP-lifecycle |
 | `EP-120` | `scripts/run_lifecycle_pilot_update.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-121` | `scripts/serve_governance_workbench.py` | SVC-source | partial | 3/3 | GAP-source |
 | `EP-122` | `scripts/simulate_consumer_scale.py` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
@@ -278,7 +278,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `OP-source-authoring-review` | `source-authoring-review` | SVC-requirements-dcr | partial | 10/20 | GAP-requirements-dcr |
 | `OP-release-candidate-publish` | `release-candidate-publish` | SVC-packaging | partial | 2/3 | GAP-packaging |
 | `OP-accepted-result-intake` | `accepted-result-intake` | SVC-results | partial | 5/26 | GAP-results |
-| `OP-lifecycle-consent-action-close-reopen` | `lifecycle-consent-action-close-reopen` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
+| `OP-lifecycle-consent-action-close-reopen` | `lifecycle-consent-action-close-reopen` | SVC-lifecycle | partial | 3/3 | GAP-lifecycle |
 
 ## Test-definition references
 
@@ -696,6 +696,17 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-fe23be9d7b8737fc`: `tests/test_runtime_package_update_deployment.py:SafeOwnServiceJournalReasons.test_output_cap_and_timeout_kill_and_reap_only_their_inspectors` — execution not claimed.
 - `TEST-7db8c8e6b0b50eda`: `tests/test_runtime_package_update_deployment.py:SafeOwnServiceJournalReasons.test_public_startup_literals_match_current_cli_and_parse_exactly` — execution not claimed.
 - `TEST-361d0932260de806`: `tests/test_runtime_package_update_deployment.py:SafeOwnServiceJournalReasons.test_wrong_units_private_messages_and_nonstring_fields_are_never_exported` — execution not claimed.
+- `TEST-8b7a4c3146c6de0d`: `tests/test_governance_lifecycle_kernel.py:LifecycleKernelTests.test_first_fail_opens_one_finding_and_pass_alone_does_not_close` — execution not claimed.
+- `TEST-fb1ad6d87de54fe8`: `tests/test_governance_lifecycle_kernel.py:LifecycleKernelTests.test_identical_redelivery_is_durable_noop_even_with_original_revision` — execution not claimed.
+- `TEST-2f089611869f6633`: `tests/test_governance_lifecycle_kernel.py:LifecycleKernelTests.test_same_producer_conflict_is_quarantined_idempotently` — execution not claimed.
+- `TEST-5985100d7487b872`: `tests/test_governance_lifecycle_kernel.py:LifecycleKernelTests.test_replay_detects_tampering_sequence_gaps_and_mutated_events` — execution not claimed.
+- `TEST-f6ad55a4c08431da`: `tests/test_governance_lifecycle_decisions.py:LifecycleDecisionTests.test_bound_approval_and_planned_remediation_are_separate_from_finding_state` — execution not claimed.
+- `TEST-217bf419400e34dd`: `tests/test_governance_lifecycle_decisions.py:LifecycleDecisionTests.test_role_assignment_and_human_claim_are_not_sufficient_without_binding` — execution not claimed.
+- `TEST-ad4707ebc7fefbbd`: `tests/test_governance_lifecycle_decisions.py:LifecycleDecisionTests.test_progress_requires_bound_proof_and_latest_predecessor` — execution not claimed.
+- `TEST-b2d2a924efcef426`: `tests/test_governance_lifecycle_decisions.py:LifecycleDecisionTests.test_withdrawal_disables_progress_and_retry_never_reactivates` — execution not claimed.
+- `TEST-c5dfe67a22731735`: `tests/test_governance_lifecycle_closure.py:LifecycleClosureTests.test_late_old_failure_preserves_closure_new_failure_reopens_same_finding` — execution not claimed.
+- `TEST-008558e4b1cda0ba`: `tests/test_harmonized_requirements.py:HarmonizedWorkbookExternalOutputTests.test_valid_workbook_three_external_outputs_complete_with_candidate_semantics` — execution not claimed.
+- `TEST-5da47298f2abeee3`: `tests/test_harmonized_requirements.py:HarmonizedWorkbookExternalOutputTests.test_unknown_workbook_alias_refuses_before_any_external_output` — execution not claimed.
 
 ## Open mapping questions
 
@@ -717,7 +728,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - **GAP-security**: Security/SBOM/operations sources and CI are retained; complete native operating assessment, scoped publication and actual post-install security results require current-source integration/evidence.
 - **GAP-review**: The coordinator uses current neutral review/receipt services; actual agent execution and human acceptance are separate. Existing source/operator CLI routes may satisfy effects without another runtime copy.
 - **GAP-requirements-dcr**: Real native source review closure now feeds ephemeral current GRQ advice and exact registered-version DCR eligibility. Formal governed source-case writing, human adoption/activation and source-to-effective-policy lineage remain separate; current structural/advisory output grants no authority or historical replay.
-- **GAP-lifecycle**: Generic native jobs/proposals are not the business finding/action lifecycle. Keep accepted pilot files untouched and add a versioned native bridge/projection for finding, authority/consent, action evidence, close/reopen and recovery.
+- **GAP-lifecycle**: Existing explicit-input observation/action/closure and replay/projection operators already provide bounded TEST-ONLY finding, scoped synthetic consent, action-evidence, close/reopen and recovery effects from immutable installed code with a private writable ledger. A separate native API/CLI clone or new lifecycle kernel is not required for that effect. Scoped live/consumer producer authentication, existing authority/consent/action resources, official eligibility and operating acceptance remain separate conditions; native declared-input records and synthetic fixture trust do not supply them. Accepted pilot files remain untouched; no blanket status promotion or mandatory new native bridge is inferred.
 - **GAP-viewer**: Existing default viewer selection is retained; the installed authenticated Control Center consumes complete recorded candidate rows and repository-scoped retained proposal references beyond generic last100. Discovery stays unclassified until selection through the existing strong reader; complete history, governed official/latest transitions and actual deployment acceptance remain separate. No static public result file is written by these read ports.
 - **GAP-readiness-capacity**: Retain source decision aids and measured historical profiles; qualify current target versions/editions, capacities and negative/stale/missing required-status behavior where scoped blocking is authorized.
 - **GAP-documentation**: Source reconciliation tools and central status exist; complete semantic reconciliation and required output publication remain explicit human/governed steps.
