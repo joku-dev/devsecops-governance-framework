@@ -13,6 +13,7 @@ import argparse
 import ast
 import base64
 from copy import deepcopy
+import contextlib
 import hashlib
 import http.server
 import json
@@ -384,9 +385,293 @@ def public_fixture_closure(installed, destination):
     return facts
 
 
+
+# Fixed after-failure probe, not an installer or a caller-selected command port.
+CONSTRUCTOR_PROFILE = 'axiom-failed-A-constructor-diagnostic-v1'
+CONSTRUCTOR_STAGES = frozenset(('context', 'entrypoint_read', 'product_import', 'load_config', 'create_runtime', 'create_api', 'close'))
+CONSTRUCTOR_TYPES = frozenset(('ValueError', 'OSError', 'PermissionError', 'FileNotFoundError',
+    'NotADirectoryError', 'IsADirectoryError', 'ImportError', 'ModuleNotFoundError', 'RuntimeError',
+    'RuntimeFault', 'TypeError', 'KeyError', 'AttributeError', 'AssertionError', 'SystemExit',
+    'OperationalError', 'IntegrityError', 'ProgrammingError', 'OtherException'))
+
+
+def _constructor_manifest(raw, release):
+    require(type(raw) is bytes and len(raw) <= 2 * 1024**2 and re.fullmatch('[a-f0-9]{128}', release or '')
+            and hashlib.sha512(raw).hexdigest() == release, 'diagnostic_manifest_invalid')
+    value = json.loads(raw); rows = value['files']; require(type(rows) is list and len(rows) <= 12000, 'diagnostic_manifest_invalid')
+    files = {}
+    for row in rows:
+        name = row['path']; path = Path(name)
+        require(type(name) is str and not path.is_absolute() and '..' not in path.parts and str(path) == name
+                and name not in files and type(row['size']) is int and 0 <= row['size'] <= 32*1024**2
+                and row['mode'] in (0o644, 0o755) and re.fullmatch('[a-f0-9]{128}', row['sha512']), 'diagnostic_manifest_invalid')
+        files[name] = row
+    return files
+
+
+
+def _read_constructor_manifest(path, release):
+    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+    with os.fdopen(fd,'rb') as stream:
+        info=os.fstat(stream.fileno());require(stat.S_ISREG(info.st_mode) and info.st_nlink==1 and info.st_size<=2*1024**2,'diagnostic_manifest_invalid')
+        raw=stream.read(2*1024**2+1)
+    return raw, _constructor_manifest(raw, release)
+
+def _constructor_frames(error, root, files):
+    """Never format a traceback, exception, source line, argument or local."""
+    frames = []; omitted = False; truncated = False; budget = 0; cache = {}; visited = 0
+    node = error.__traceback__
+    while node is not None:
+        visited += 1
+        if visited > 64: truncated = True; break
+        frame, number = node.tb_frame, node.tb_lineno; node = node.tb_next
+        try:
+            path = Path(frame.f_code.co_filename)
+            if not path.is_absolute(): omitted = True; continue
+            relative = path.relative_to(root).as_posix(); row = files.get(relative)
+            if (row is None or not relative.endswith('.py') or '..' in Path(relative).parts
+                    or frame.f_globals.get('__file__') != str(path)):
+                omitted = True; continue
+            if relative not in cache:
+                require(row['size'] <= 1024**2 and budget + row['size'] <= 4*1024**2, 'diagnostic_frame_budget')
+                require(not any((root / Path(*Path(relative).parts[:i])).is_symlink()
+                        for i in range(1, len(Path(relative).parts)+1)), 'diagnostic_frame_symlink')
+                fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                with os.fdopen(fd, 'rb') as stream:
+                    before = os.fstat(stream.fileno()); raw = stream.read(1024**2+1); after = os.fstat(stream.fileno())
+                fields = lambda value: (value.st_dev, value.st_ino, value.st_size, value.st_mode, value.st_mtime_ns, value.st_ctime_ns)
+                require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1 and len(raw) == row['size']
+                        and stat.S_IMODE(before.st_mode) == row['mode'] and hashlib.sha512(raw).hexdigest() == row['sha512']
+                        and fields(before) == fields(after) == fields(path.lstat()), 'diagnostic_frame_changed')
+                budget += len(raw); cache[relative] = raw.count(b'\n') + 1
+            require(type(number) is int and 0 < number <= cache[relative], 'diagnostic_frame_line')
+            if len(frames) == 8: truncated = True; break
+            frames.append({'file': relative, 'line': number})
+        except (OSError, ValueError, TypeError): omitted = True
+    return {'frames': frames, 'frames_truncated': truncated, 'frames_omitted': omitted}
+
+
+def _constructor_failure(error, stage, root, files, public_reason=None):
+    code = 'runtime_configuration_or_operation_failed'
+    early_errno = getattr(error,'errno',None) if isinstance(error,OSError) else None
+    if public_reason is None and type(early_errno) is int and 0 <= early_errno <= 4095:
+        code = 'runtime_os_error_' + str(early_errno)
+    if public_reason is not None:
+        try:
+            proposed = public_reason(error)
+            if _public_startup_reason(STARTUP_REASON_PREFIX + proposed + ']') is not None: code = proposed
+        except Exception: pass
+    errno = getattr(error, 'errno', None) if isinstance(error, OSError) else None
+    if type(errno) is not int or not 0 <= errno <= 4095 or code != 'runtime_os_error_' + str(errno): errno = None
+    name = type(error).__name__
+    return {'stage': stage, 'exception_type': name if name in CONSTRUCTOR_TYPES else 'OtherException',
+            'public_code': code, 'errno': errno, **_constructor_frames(error, root, files)}
+
+
+def _validate_constructor_result(value, release, files):
+    require(type(value) is dict and set(value) == {'profile', 'release_id', 'outcome', 'failure',
+        'close_failure', 'origins_verified', 'state_may_have_changed'} and value['profile'] == CONSTRUCTOR_PROFILE
+        and value['release_id'] == release and value['outcome'] in ('constructors_passed', 'constructor_failed', 'diagnostic_unavailable')
+        and type(value['origins_verified']) is bool and type(value['state_may_have_changed']) is bool, 'diagnostic_output_invalid')
+    for failure in (value['failure'], value['close_failure']):
+        if failure is None: continue
+        require(type(failure) is dict and set(failure) == {'stage','exception_type','public_code','errno','frames','frames_truncated','frames_omitted'}
+            and failure['stage'] in CONSTRUCTOR_STAGES and failure['exception_type'] in CONSTRUCTOR_TYPES
+            and _public_startup_reason(STARTUP_REASON_PREFIX + failure['public_code'] + ']') is not None
+            and type(failure['frames_truncated']) is bool and type(failure['frames_omitted']) is bool
+            and type(failure['frames']) is list and len(failure['frames']) <= 8, 'diagnostic_output_invalid')
+        errno = failure['errno']
+        require(errno is None or (type(errno) is int and 0 <= errno <= 4095 and failure['public_code'] == 'runtime_os_error_' + str(errno)), 'diagnostic_output_invalid')
+        for frame in failure['frames']:
+            require(type(frame) is dict and set(frame) == {'file','line'} and frame['file'] in files
+                    and frame['file'].endswith('.py') and type(frame['line']) is int and 0 < frame['line'] <= 1000000, 'diagnostic_output_invalid')
+    require(value['outcome'] != 'constructors_passed' or (value['failure'] is None and value['close_failure'] is None and value['origins_verified']), 'diagnostic_output_invalid')
+    return value
+
+
+def constructor_diagnostic(installed, release):
+    """Actual A constructors in a genuine own-unit credential context; no fixtures."""
+    result = {'profile': CONSTRUCTOR_PROFILE, 'release_id': release, 'outcome': 'diagnostic_unavailable',
+              'failure': None, 'close_failure': None, 'origins_verified': False, 'state_may_have_changed': False}
+    app = None; files = {}; public_reason = None; stage = 'context'; root = Path(installed)
+    def origins():
+        require('lib.axiom_runtime.bootstrap' in sys.modules,'diagnostic_origin_unavailable')
+        for name, module in tuple(sys.modules.items()):
+            if name == 'lib' or name.startswith(('lib.','axiom_control_center.')):
+                path = getattr(module,'__file__',None)
+                require(type(path) is str and Path(path).resolve().is_relative_to(root),'diagnostic_origin_invalid')
+    with open(os.devnull, 'w') as silent, contextlib.redirect_stdout(silent), contextlib.redirect_stderr(silent):
+        try:
+            credential_dir = os.environ.get('CREDENTIALS_DIRECTORY', '')
+            match = re.fullmatch(r'/run/credentials/(axiom-v21-update-[a-f0-9]{8})-diag\.service', credential_dir)
+            require(match is not None, 'diagnostic_context_invalid'); prefix = match.group(1)
+            user = pwd.getpwnam(prefix)
+            require(os.geteuid() == user.pw_uid and os.getegid() == user.pw_gid and root == Path('/opt')/prefix/'releases'/release, 'diagnostic_context_invalid')
+            config_path = credential_dir + '/runtime.json'
+            require(os.environ.get('AXIOM_RUNTIME_CONFIG') == config_path, 'diagnostic_context_invalid')
+            with Path('/proc/self/cgroup').open('rb') as stream: cgroup = stream.read(4097)
+            require(len(cgroup) <= 4096 and any(line.rsplit(b':',1)[-1].endswith(('/'+prefix+'-diag.service').encode()) for line in cgroup.splitlines()), 'diagnostic_context_invalid')
+            # Public manifest COPY authenticates frames even if the A manifest itself is unreadable to the service UID.
+            manifest = Path(__file__).with_name('constructor-A-manifest.json')
+            _, files = _read_constructor_manifest(manifest, release)
+            stage = 'entrypoint_read'
+            entry = root/'scripts/axiom_runtime.py'; row = files['scripts/axiom_runtime.py']
+            with entry.open('rb') as stream: body = stream.read(1024**2+1)
+            require(len(body) == row['size'] and hashlib.sha512(body).hexdigest() == row['sha512'], 'diagnostic_entrypoint_invalid')
+            stage = 'product_import'
+            import importlib.util
+            spec = importlib.util.spec_from_file_location('actual_A_diagnostic_cli', entry)
+            cli = importlib.util.module_from_spec(spec); spec.loader.exec_module(cli); public_reason = cli.public_failure_reason
+            from lib.axiom_runtime.bootstrap import load_config, create_runtime, create_api
+            origins(); result['origins_verified'] = True
+            stage = 'load_config'; config = load_config(config_path)
+            require(config['state_root'] == '/var/lib/'+prefix, 'diagnostic_context_invalid')
+            stage = 'create_runtime'; result['state_may_have_changed'] = True; app = create_runtime(config)
+            stage = 'create_api'; create_api(config, app)
+            origins(); result['outcome'] = 'constructors_passed'
+        except (Exception, SystemExit) as error:
+            result['failure'] = _constructor_failure(error, stage, root, files, public_reason)
+            result['outcome'] = 'constructor_failed' if result['origins_verified'] else 'diagnostic_unavailable'
+        finally:
+            if app is not None:
+                try: app.close()
+                except Exception as error:
+                    result['close_failure'] = _constructor_failure(error, 'close', root, files, public_reason)
+                    if result['outcome'] == 'constructors_passed': result['outcome'] = 'constructor_failed'
+            try: origins(); result['origins_verified'] = True
+            except Exception:
+                result['origins_verified'] = False; result['outcome'] = 'diagnostic_unavailable'
+    safe = _validate_constructor_result(result, release, files)
+    raw = json.dumps(safe, sort_keys=True); require(len(raw.encode()) <= 16384, 'diagnostic_output_limit')
+    print(raw, flush=True); return 0
+
+
+def _constructor_command(action, prefix, release):
+    require(type(prefix) is str and re.fullmatch(r'axiom-v21-update-[a-f0-9]{8}', prefix) is not None
+            and re.fullmatch('[a-f0-9]{128}', release or '') is not None, 'diagnostic_namespace_invalid')
+    unit = prefix+'-diag.service'; base = '/opt/'+prefix
+    if action == 'observe': return ['/usr/bin/systemctl','show',unit,'--property=ActiveState','--property=LoadState','--no-pager']
+    require(action == 'probe', 'diagnostic_action_invalid')
+    properties = {'User':prefix,'Group':prefix,'WorkingDirectory':base+'/current',
+        'LoadCredential':'runtime.json:/etc/'+prefix+'/runtime.json',
+        'Environment':'AXIOM_RUNTIME_CONFIG=%d/runtime.json PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH='+base+'/current/scripts:'+base+'/current/services/control-center-api',
+        'NoNewPrivileges':'true','PrivateTmp':'true','ProtectSystem':'strict','ProtectHome':'true',
+        'ReadWritePaths':'/var/lib/'+prefix,'UMask':'0077','Restart':'no','RuntimeMaxSec':'30','TimeoutStopSec':'5','KillMode':'control-group'}
+    return ['/usr/bin/systemd-run','--quiet','--wait','--pipe','--collect','--unit='+unit,
+        *('--property='+key+'='+value for key,value in properties.items()), base+'/current-env/bin/python',
+        base+'/operator/constructor-diagnostic.py','_scenario','diagnostic',base+'/releases/'+release,release,'@safe-json']
+
+
+def _capture_constructor_unit(action, prefix, release, *, env, deadline):
+    """Two fixed commands only; raw bytes never leave the after-failure wrapper."""
+    command = _constructor_command(action, prefix, release); limit = 32768 if action == 'probe' else 512
+    process = None; completed = False
+    try:
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, env=env, start_new_session=True)
+        raw = bytearray()
+        with selectors.DefaultSelector() as selector:
+            selector.register(process.stdout,selectors.EVENT_READ)
+            while selector.get_map():
+                remaining = deadline-time.monotonic(); require(remaining > 0, 'diagnostic_timeout')
+                for key,_ in selector.select(min(.1,remaining)):
+                    chunk = os.read(key.fd,min(8192,limit+1-len(raw)))
+                    if not chunk: selector.unregister(key.fileobj)
+                    else: raw.extend(chunk); require(len(raw) <= limit, 'diagnostic_output_limit')
+            code = process.wait(timeout=max(.01,deadline-time.monotonic())); completed = True
+        return code, bytes(raw)
+    finally:
+        if process is not None:
+            try:
+                if not completed:
+                    try: os.killpg(process.pid,9)
+                    except ProcessLookupError: pass
+                    process.wait(timeout=2)
+            finally: process.stdout.close()
+
+
+
+def _record_failed_A_diagnostic(check, diagnostic):
+    require(type(check.get('exit_code')) is int and check['exit_code'] != 0, 'genuine_failed_play_required')
+    require(type(diagnostic) is dict and diagnostic.get('qualification_remains_failed') is True, 'failed_qualification_must_remain_failed')
+    # Only add a separate action; never rewrite the genuine return code/log/hash.
+    check['constructor_diagnostic'] = diagnostic
+
+
+def failed_A_constructor_diagnostic(prefix, release, *, env, expected_helper_sha256):
+    """Only called by main after genuine install-A failure in its admitted disposable namespace."""
+    require(os.geteuid() == 0, 'diagnostic_root_controller_required')
+    unit = prefix+'-diag.service'; _constructor_command('probe',prefix,release)
+    base = Path('/opt')/prefix; root = base/'releases'/release
+    require((base/'current').resolve(strict=True) == root and (base/'current-env').resolve(strict=True) == base/'environments'/release, 'diagnostic_selected_A_required')
+    require(not (Path('/run/systemd/transient')/unit).exists(), 'diagnostic_fresh_unit_required')
+    raw, files = _read_constructor_manifest(root/'.axiom-package-manifest.json',release)
+    def package_facts():
+        current,_=_read_constructor_manifest(root/'.axiom-package-manifest.json',release)
+        actual=set()
+        for path in root.rglob('*'):
+            require(not path.is_symlink(),'diagnostic_package_changed')
+            if path.is_file(): actual.add(path.relative_to(root).as_posix())
+            require(len(actual)<=12002,'diagnostic_package_changed')
+        require(actual==set(files)|{'.axiom-package-manifest.json','.axiom-package-signature.json'},'diagnostic_package_changed')
+        value = {'manifest':hashlib.sha512(current).hexdigest(),'signature':digest(root/'.axiom-package-signature.json','sha512')};total=0
+        for name,row in files.items():
+            total+=row['size'];require(total<=256*1024**2,'diagnostic_package_changed')
+            path=root/name; require(not any((root/Path(*Path(name).parts[:i])).is_symlink() for i in range(1,len(Path(name).parts)+1)), 'diagnostic_package_changed')
+            info=path.lstat(); require(stat.S_ISREG(info.st_mode) and info.st_nlink==1 and info.st_size==row['size'] and stat.S_IMODE(info.st_mode)==row['mode'], 'diagnostic_package_changed')
+            value[name]=digest(path,'sha512'); require(value[name]==row['sha512'], 'diagnostic_package_changed')
+        return value
+    before=package_facts(); created=[]; deadline=time.monotonic()+45
+    with Path(__file__).open('rb') as stream: helper_body=stream.read(1024**2+1)
+    require(len(helper_body)<=1024**2 and hashlib.sha256(helper_body).hexdigest()==expected_helper_sha256,'diagnostic_helper_changed')
+    result={'inspection':'unavailable','qualification_remains_failed':True,'separate_after_failure_action':True,
+        'state_may_have_changed':True,'unit_inactive_confirmed':False,'public_operator_files_removed':False}
+    try:
+        for path,body in ((base/'operator/constructor-diagnostic.py',helper_body),
+                          (base/'operator/constructor-A-manifest.json',raw)):
+            fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o644)
+            with os.fdopen(fd,'wb') as stream: stream.write(body);os.fchmod(stream.fileno(),0o644)
+            info=path.lstat(); created.append((path,info.st_dev,info.st_ino,hashlib.sha256(body).hexdigest()))
+        code,output=_capture_constructor_unit('probe',prefix,release,env=env,deadline=min(deadline-8,time.monotonic()+35))
+        require(code==0 and len(output)<=16384, 'diagnostic_process_failed')
+        def unique(pairs):
+            value={}
+            for key,child in pairs:
+                require(key not in value,'diagnostic_output_invalid');value[key]=child
+            return value
+        result['constructor']=_validate_constructor_result(json.loads(output.decode('utf-8'),object_pairs_hook=unique),release,files)
+        result['inspection']='completed'
+    except (Exception, SystemExit): pass  # No exception args/text/raw output in the public record.
+    finally:
+        try:
+            subprocess.run(['/usr/bin/systemctl','stop',unit],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,env=env,timeout=max(.01,min(5,deadline-time.monotonic())))
+            _,state=_capture_constructor_unit('observe',prefix,release,env=env,deadline=min(deadline,time.monotonic()+3))
+            observed=safe_unit_status(state)
+            result['unit_inactive_confirmed']=observed['ActiveState'] in ('inactive','failed') or observed['LoadState']=='not-found'
+        except Exception: pass
+        removed=True
+        for path,device,inode,expected in created:
+            try:
+                info=path.lstat();require(stat.S_ISREG(info.st_mode) and info.st_nlink==1 and info.st_uid==0
+                    and (info.st_dev,info.st_ino)==(device,inode) and digest(path)==expected,'diagnostic_operator_file_changed');path.unlink()
+            except Exception: removed=False
+        result['public_operator_files_removed']=removed
+        try: result['A_package_unchanged']=package_facts()==before
+        except Exception: result['A_package_unchanged']=False
+        if not (result['unit_inactive_confirmed'] and removed and result['A_package_unchanged']): result['inspection']='cleanup_pending'
+    return result
+
+
 def scenario(argv):
     """Unprivileged test-data child. No installer/systemd/host administration."""
     mode, installed, config_file, output = argv
+    if mode == 'diagnostic':
+        require(all(type(value) is str for value in (installed, config_file, output)), 'fixed_diagnostic_strings_required')
+        require(output == '@safe-json', 'fixed_diagnostic_output_required')
+        installed = Path(installed).resolve()
+        require(not (installed / '.git').exists(), 'installed_product_must_be_noGit')
+        return constructor_diagnostic(installed, config_file)
     installed = Path(installed).resolve(); config_file = Path(config_file); output = Path(output)
     require(not (installed / '.git').exists(), 'installed_product_must_be_noGit')
     from test_axiom_runtime_native_domain_intake import NativeDomainIntakeFixture
@@ -545,6 +830,11 @@ def main(argv=None):
         if result.returncode != 0:
             safe={'ansible':failure_from_log(log,role_task_names()),'own_units_before_cleanup':own_unit_status(prefix,env=env),'own_service_public_reasons_before_cleanup':own_unit_public_reasons(prefix,since_usec=play_started_usec,env=env)}
             record['checks'][label]['failure_diagnostics']=safe;save()
+            if label == 'install-A' and package == 'A' and not any(value['reason_codes'] for value in safe['own_service_public_reasons_before_cleanup'].values()):
+                _record_failed_A_diagnostic(record['checks'][label],{'inspection':'started','qualification_remains_failed':True,'separate_after_failure_action':True});save()
+                try: diagnostic=failed_A_constructor_diagnostic(prefix,summaries['A']['release_id'],env=env,expected_helper_sha256=record['operator_scenario_helper_sha256'])
+                except Exception: diagnostic={'inspection':'unavailable','qualification_remains_failed':True,'separate_after_failure_action':True}
+                _record_failed_A_diagnostic(record['checks'][label],diagnostic);save()
             print(json.dumps({'native_update_step':label,'exit_code':result.returncode,'failure_diagnostics':safe}),flush=True)
         if success is True: require(result.returncode==0,label+'_failed')
         if success is False: require(result.returncode!=0,label+'_unexpectedly_accepted')

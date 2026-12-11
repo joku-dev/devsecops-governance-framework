@@ -388,4 +388,137 @@ class SafeOwnServiceJournalReasons(unittest.TestCase):
         self.assertTrue(all(v['inspection']=='cleanup_pending'and not v['inspection_child_reaped']and not v['reason_codes']for v in result.values()))
 
 
+class FailedAConstructorDiagnosticProposalTests(unittest.TestCase):
+    """Pure definitions: no product ROOT substitution or native service execution."""
+    def failure(self,folder,body=None):
+        path=folder/'public-failure.py';body=body or b"def fail():\n    private='PRIVATE_ARGUMENT_LOCAL'\n    raise PermissionError(13,private,'/PRIVATE_CONFIG_DSN_KEY')\nfail()\n"
+        path.write_bytes(body);path.chmod(0o644)
+        files={path.name:{'path':path.name,'size':len(body),'mode':0o644,'sha512':__import__('hashlib').sha512(body).hexdigest()}}
+        try:exec(compile(body,str(path),'exec'),{'__file__':str(path)})
+        except Exception as error:return error,path,files
+        raise AssertionError('Synthetic pure failure fixture did not fail')
+    def result(self,release):
+        return {'profile':update.CONSTRUCTOR_PROFILE,'release_id':release,'outcome':'constructors_passed',
+            'failure':None,'close_failure':None,'origins_verified':True,'state_may_have_changed':True}
+
+    def test_public_failure_projection_never_formats_arguments_locals_or_absolute_paths(self):
+        with tempfile.TemporaryDirectory()as tmp:
+            folder=Path(tmp);error,path,files=self.failure(folder)
+            result=update._constructor_failure(error,'load_config',folder,files,lambda e:'runtime_os_error_'+str(e.errno))
+            self.assertEqual(result['public_code'],'runtime_os_error_13');self.assertEqual(result['errno'],13)
+            early=update._constructor_failure(error,'entrypoint_read',folder,files)
+            self.assertEqual((early['public_code'],early['errno']),('runtime_os_error_13',13))
+            self.assertEqual(result['exception_type'],'PermissionError');self.assertTrue(result['frames'])
+            self.assertTrue(all(v['file']=='public-failure.py'and type(v['line'])is int for v in result['frames']))
+            for private in ('PRIVATE_ARGUMENT_LOCAL','PRIVATE_CONFIG_DSN_KEY',str(folder)):
+                self.assertNotIn(private,json.dumps(result))
+            unknown=update._constructor_failure(error,'load_config',folder,files,lambda e:'PRIVATE_CODE_NOT_PUBLIC')
+            self.assertEqual(unknown['public_code'],'runtime_configuration_or_operation_failed');self.assertIsNone(unknown['errno'])
+
+    def test_frame_body_mode_symlink_origin_and_walk_bounds_are_fail_closed(self):
+        for variant in ('body','mode','symlink'):
+            with self.subTest(variant=variant),tempfile.TemporaryDirectory()as tmp:
+                folder=Path(tmp);error,path,files=self.failure(folder)
+                if variant=='body':path.write_bytes(b'changed\n')
+                elif variant=='mode':path.chmod(0o600)
+                else:
+                    moved=folder/'moved.py';path.rename(moved);path.symlink_to(moved)
+                projected=update._constructor_frames(error,folder,files)
+                self.assertEqual(projected['frames'],[]);self.assertTrue(projected['frames_omitted'])
+        root=Path('/public-mechanical-root');node=None
+        for _ in range(65):
+            frame=SimpleNamespace(f_code=SimpleNamespace(co_filename='/PRIVATE_OUTSIDE_SOURCE.py'),f_globals={})
+            node=SimpleNamespace(tb_frame=frame,tb_lineno=1,tb_next=node)
+        projected=update._constructor_frames(SimpleNamespace(__traceback__=node),root,{})
+        self.assertTrue(projected['frames_truncated']);self.assertEqual(projected['frames'],[])
+        self.assertNotIn('PRIVATE_OUTSIDE_SOURCE',json.dumps(projected))
+
+    def test_safe_result_rejects_private_extensions_wrong_origin_or_forged_code(self):
+        release='a'*128;files={'public.py':{}};value=self.result(release)
+        self.assertEqual(update._validate_constructor_result(value,release,files),value)
+        failure={'stage':'load_config','exception_type':'ValueError','public_code':'runtime_configuration_incomplete','errno':None,
+                 'frames':[{'file':'public.py','line':1}],'frames_truncated':False,'frames_omitted':True}
+        value.update(outcome='constructor_failed',failure=failure)
+        self.assertEqual(update._validate_constructor_result(value,release,files),value)
+        for path,wrong in [(('unexpected',),'PRIVATE_RAW'),(('failure','public_code'),'PRIVATE_RAW'),
+                           (('failure','exception_type'),'PRIVATE_TYPE'),(('failure','errno'),13),
+                           (('failure','frames'),[{'file':'/PRIVATE_PATH','line':1}]),
+                           (('failure','frames'),[{'file':'public.py','line':True}])]:
+            with self.subTest(field=path):
+                changed=deepcopy(value);at=changed
+                for key in path[:-1]:at=at[key]
+                at[path[-1]]=wrong
+                with self.assertRaises((ValueError,TypeError)):update._validate_constructor_result(changed,release,files)
+        changed=self.result(release);changed['failure']=failure
+        with self.assertRaises(ValueError):update._validate_constructor_result(changed,release,files)
+
+    def test_fixed_mode_dispatch_precedes_any_fixture_import(self):
+        actual_import=__import__
+        def importing(name,*args,**kwargs):
+            if name.startswith('test_'):raise AssertionError('Fixture import before fixed diagnostic')
+            return actual_import(name,*args,**kwargs)
+        with tempfile.TemporaryDirectory()as tmp,patch.object(update,'constructor_diagnostic',return_value=0)as probe,\
+             patch('builtins.__import__',side_effect=importing):
+            self.assertEqual(update.scenario(['diagnostic',tmp,'a'*128,'@safe-json']),0)
+            probe.assert_called_once_with(Path(tmp).resolve(),'a'*128)
+            with self.assertRaises(ValueError):update.scenario(['diagnostic',tmp,'a'*128,'/unapproved-output'])
+
+    def test_only_exact_own_transient_context_and_two_fixed_commands_are_possible(self):
+        prefix='axiom-v21-update-1234abcd';release='a'*128
+        command=update._constructor_command('probe',prefix,release)
+        self.assertEqual(command[:5],['/usr/bin/systemd-run','--quiet','--wait','--pipe','--collect'])
+        for item in ('--unit='+prefix+'-diag.service','--property=User='+prefix,'--property=Group='+prefix,
+            '--property=WorkingDirectory=/opt/'+prefix+'/current','--property=LoadCredential=runtime.json:/etc/'+prefix+'/runtime.json',
+            '--property=ProtectSystem=strict','--property=PrivateTmp=true','--property=ProtectHome=true',
+            '--property=NoNewPrivileges=true','--property=ReadWritePaths=/var/lib/'+prefix,
+            '--property=RuntimeMaxSec=30','--property=Restart=no'):
+            self.assertIn(item,command)
+        self.assertEqual(command[-7:],['/opt/'+prefix+'/current-env/bin/python','/opt/'+prefix+'/operator/constructor-diagnostic.py',
+            '_scenario','diagnostic','/opt/'+prefix+'/releases/'+release,release,'@safe-json'])
+        self.assertEqual(update._constructor_command('observe',prefix,release)[0],'/usr/bin/systemctl')
+        for action,p,rev in [('curl',prefix,release),('probe','other.service',release),('probe',prefix,'../private')]:
+            with self.assertRaises(ValueError):update._constructor_command(action,p,rev)
+
+    def test_probe_timeout_and_output_cap_cleanup_only_its_created_launcher_group(self):
+        for expired,body in ((True,b''),(False,b'X'*32769)):
+            with self.subTest(expired=expired):
+                clock=[0.0];killed=[];processes=[]
+                class Selector:
+                    def __enter__(self):self.key=None;return self
+                    def __exit__(self,*args):pass
+                    def register(self,file,events):self.key=SimpleNamespace(fd=42,fileobj=file)
+                    def get_map(self):return {}if self.key is None else {42:self.key}
+                    def unregister(self,file):self.key=None
+                    def select(self,timeout):return [(self.key,1)]
+                class Process:
+                    pid=43210
+                    def __init__(self):
+                        self.offset=0;self.waited=False;self.stdout=SimpleNamespace(closed=False)
+                        self.stdout.close=lambda:setattr(self.stdout,'closed',True)
+                    def poll(self):return 0  # Leader may already have exited; unsuccessful capture must still kill ownedPGID.
+                    def wait(self,timeout=None):self.waited=True;return 0
+                def popen(command,**kwargs):
+                    self.assertTrue(kwargs['start_new_session']);self.assertIs(kwargs['stderr'],update.subprocess.DEVNULL)
+                    value=Process();processes.append(value)
+                    if expired:clock[0]=2.0
+                    return value
+                def read(fd,count):
+                    p=processes[-1];chunk=body[p.offset:p.offset+count];p.offset+=len(chunk);return chunk
+                with patch.object(update.subprocess,'Popen',side_effect=popen),patch.object(update.selectors,'DefaultSelector',Selector),\
+                     patch.object(update.time,'monotonic',side_effect=lambda:clock[0]),patch.object(update.os,'read',side_effect=read),\
+                     patch.object(update.os,'killpg',side_effect=lambda pid,sig:killed.append((pid,sig))):
+                    with self.assertRaises(ValueError):update._capture_constructor_unit('probe','axiom-v21-update-1234abcd','a'*128,env={},deadline=1)
+                self.assertEqual(killed,[(43210,9)]);self.assertTrue(processes[0].waited and processes[0].stdout.closed)
+
+    def test_constructor_success_is_only_a_supplement_to_an_immutable_genuine_failure(self):
+        check={'exit_code':2,'log':'original-private-log-reference','sha256':'b'*64,'failure_diagnostics':{'first':'liveness'}}
+        original=deepcopy(check);diagnostic={'inspection':'completed','qualification_remains_failed':True,'constructor':self.result('a'*128)}
+        update._record_failed_A_diagnostic(check,diagnostic)
+        self.assertEqual({k:v for k,v in check.items()if k!='constructor_diagnostic'},original)
+        self.assertEqual(check['exit_code'],2)
+        for changed in ({'exit_code':0},{'exit_code':True}):
+            with self.assertRaises(ValueError):update._record_failed_A_diagnostic(changed,diagnostic)
+        with self.assertRaises(ValueError):update._record_failed_A_diagnostic(original,{'qualification_remains_failed':False})
+
+
 if __name__=='__main__':unittest.main()
