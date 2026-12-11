@@ -1,3 +1,4 @@
+import { ProposalReferencesView } from './ProposalReferencesView.tsx';
 import { SourceCaseView } from './SourceCaseView.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
@@ -302,6 +303,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
             {job.result && <details><summary>Ergebnis und Nachweisbezüge</summary><pre>{JSON.stringify(job.result, null, 2)}</pre></details>}
           </article>)}</div>
         </section>
+        <ProposalReferencesView repository={selected} session={session} scope={scope} />
         <section><h3>Aufgenommene Evidenz</h3>{!evidence.length ? <p>Keine Evidenz erfasst.</p> : <ul>{evidence.map((item, index) => <li key={String(item.id || index)}><details><summary>{String(item.id || item.evidence_id || `Nachweis ${index + 1}`)}</summary><pre>{JSON.stringify(item, null, 2)}</pre></details></li>)}</ul>}</section>
         {events && <section><h3>Auftragsverlauf</h3><pre>{JSON.stringify(events, null, 2)}</pre></section>}
       </>}

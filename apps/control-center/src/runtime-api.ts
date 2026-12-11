@@ -1,3 +1,5 @@
+import { validateProposalReferencePage, validateProposalReferenceJob } from './proposal-reference-types.ts';
+import type { ProposalReference } from './proposal-reference-types.ts';
 import { validateSourceCase } from './source-case-types.ts';
 import type { RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession, RuntimeReportArtifact } from './runtime-types.ts';
 import { validateNativeResult, validateProposalReview } from './runtime-types.ts';
@@ -113,6 +115,33 @@ async function sourceCase(job: RuntimeJob, signal?: AbortSignal) {
   return validateSourceCase(value, job);
 }
 
+async function referenceJson(path: string, maximum: number, signal?: AbortSignal): Promise<unknown> {
+  const response = await fetch(root + path, { signal, credentials: 'same-origin', cache: 'no-store' });
+  if (!response.ok) await failedResponse(response);
+  const declared = response.headers.get('Content-Length');
+  if (!response.body || response.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json'
+      || declared !== null && !/^[0-9]+$/.test(declared)) {
+    await response.body?.cancel(); throw new RuntimeApiError(502, 'proposal_reference_response_invalid');
+  }
+  if (declared !== null && Number(declared) > maximum) {
+    await response.body.cancel(); throw new RuntimeApiError(413, 'proposal_reference_response_too_large');
+  }
+  const reader = response.body.getReader(), chunks: Uint8Array[] = []; let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      size += value.byteLength;
+      if (size > maximum) { await reader.cancel(); throw new RuntimeApiError(413, 'proposal_reference_response_too_large'); }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  if (!size || declared !== null && Number(declared) !== size) throw new RuntimeApiError(502, 'proposal_reference_response_invalid');
+  const raw = new Uint8Array(size); let offset = 0;
+  for (const chunk of chunks) { raw.set(chunk, offset); offset += chunk.byteLength; }
+  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); }
+  catch { throw new RuntimeApiError(502, 'proposal_reference_response_invalid'); }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(root + path, { ...options, credentials: 'same-origin', cache: 'no-store' });
   if (!response.ok) await failedResponse(response);
@@ -130,6 +159,12 @@ export const runtimeApi = {
   reportArtifact,
   nativeResult,
   sourceCase,
+  proposalReferences: async (repository: string, cursor: string | null = null, signal?: AbortSignal) => {
+    const query = '?limit=20' + (cursor === null ? '' : '&cursor=' + encodeURIComponent(cursor));
+    return validateProposalReferencePage(await referenceJson(`/repositories/${encodeURIComponent(repository)}/proposal-references` + query, 128 * 1024, signal), repository);
+  },
+  proposalReferenceJob: async (ref: ProposalReference, signal?: AbortSignal) => validateProposalReferenceJob(
+    await referenceJson(`/jobs/${encodeURIComponent(ref.job_id)}`, 17 * 1024 * 1024, signal), ref),
   stageOriginal: (repository: string, file: File, csrf: string, key: string) => request<{ staged_facts: Record<string, unknown> }>(`/repositories/${encodeURIComponent(repository)}/originals/stages`, {
     method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-AXIOM-CSRF': csrf, 'Idempotency-Key': key }, body: file,
   }),

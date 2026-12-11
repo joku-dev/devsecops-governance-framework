@@ -298,6 +298,17 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
         except Exception as exc:
             failure(exc)
 
+    @router.get("/repositories/{repository_id}/proposal-references")
+    def proposal_references(repository_id: str, request: Request, limit: int = 20, cursor: str | None = None):
+        """Authenticated stored proposal references; report bodies stay unread."""
+        user = principal(request)
+        allowed(user, repository_id)
+        try:
+            value = jobs.proposal_references(repository_id, limit=limit, cursor=cursor)
+        except Exception as exc:
+            failure(exc)
+        return JSONResponse(value, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
     @router.get("/jobs/{job_id}", response_model=JobResponse)
     def job(job_id: str, request: Request):
         return {"job": get_job(job_id, principal(request))}

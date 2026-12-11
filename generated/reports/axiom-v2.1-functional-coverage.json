@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "58adc772f7714ef8b133f72fb33b1a4c9d012e308f4527def7b28fab79566ae5",
+  "coverage_canonical_sha256": "e19a90627b26c973e234bd8ac186c7e8e62188fc4bd5b9c6a6a3479746bb98b8",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -1393,6 +1393,125 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_source_case_context.py",
       "symbol": "SourceCaseContextTests.test_model_root_python_shadows_never_replace_installed_dcr_or_startup_code"
+    },
+    {
+      "evidence_id": "TEST-32b99ea65fab5daf",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references.py",
+      "symbol": "ProposalReferenceTests.test_actual_native_report_older_than101_real_jobs_is_discovered_and_strongly_read"
+    },
+    {
+      "evidence_id": "TEST-90a6b63fcac96a3b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references.py",
+      "symbol": "ProposalReferenceTests.test_created_timestamp_ties_page20_21_and_last_returned_cursor_never_skip"
+    },
+    {
+      "evidence_id": "TEST-55f9fe6ba3d9a5e1",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references.py",
+      "symbol": "ProposalReferenceTests.test_lookahead_and_every_returned_candidate_authenticates_event_headers"
+    },
+    {
+      "evidence_id": "TEST-f15e7c2f4234837a",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references.py",
+      "symbol": "ProposalReferenceTests.test_limit_cursor_scope_tamper_and_unencrypted_store_fail_before_queries"
+    },
+    {
+      "evidence_id": "TEST-300720316fff0cbd",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references.py",
+      "symbol": "ProposalReferenceTests.test_repository_isolation_rename_and_legacy_metadata_are_not_native_outcomes"
+    },
+    {
+      "evidence_id": "TEST-c8cc3ae7956a8363",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references.py",
+      "symbol": "ProposalReferenceTests.test_actual_header_state_and_event_sql_changes_fail_closed"
+    },
+    {
+      "evidence_id": "TEST-96406c5a6acdcab4",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references.py",
+      "symbol": "ProposalReferenceTests.test_no_payload_result_or_receipt_graph_read_and_corrupt_body_fails_only_on_selection"
+    },
+    {
+      "evidence_id": "TEST-13302de717fa9569",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references.py",
+      "symbol": "ProposalReferenceTests.test_strict_page_schema_repository_flags_and_protocol_cap"
+    },
+    {
+      "evidence_id": "TEST-b6e872de77c897ea",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references_postgres.py",
+      "symbol": "ProposalReferencesPostgreSQLTests.test_real_native_report_older_than101_jobs_metadata_only_browse_and_strong_selection"
+    },
+    {
+      "evidence_id": "TEST-175f9f989893de69",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references_postgres.py",
+      "symbol": "ProposalReferencesPostgreSQLTests.test_page20_ties_submicrosecond_positions_and21lookahead_never_lose_rows"
+    },
+    {
+      "evidence_id": "TEST-27981662bc4c83e0",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references_postgres.py",
+      "symbol": "ProposalReferencesPostgreSQLTests.test_page_uses_same_actual_pg_snapshot_during_concurrent_identity_state_event_changes"
+    },
+    {
+      "evidence_id": "TEST-5956a4bc8bfed96b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references_postgres.py",
+      "symbol": "ProposalReferencesPostgreSQLTests.test_actual21st_lookahead_event_corruption_after_global_scan_fails_closed"
+    },
+    {
+      "evidence_id": "TEST-069bcb8ffcd990bc",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_proposal_references_postgres.py",
+      "symbol": "ProposalReferencesPostgreSQLTests.test_authentic_exclusive_operator_blocked_and_retired_guards_keep_read_scope"
+    },
+    {
+      "evidence_id": "TEST-8bda87f10d5b07ef",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_proposal_references_api.py",
+      "symbol": "ProposalReferenceAPITests.test_real_older_report_is_discovered_then_unchanged_selected_reader_returns_exact_saved_projection"
+    },
+    {
+      "evidence_id": "TEST-a3ac7526f1ae9ac8",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_proposal_references_api.py",
+      "symbol": "ProposalReferenceAPITests.test_anonymous_foreign_and_revoked_viewer_fail_before_page_query_or_cursor_decode"
+    },
+    {
+      "evidence_id": "TEST-dbba376fe96206e0",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_proposal_references_api.py",
+      "symbol": "ProposalReferenceAPITests.test_page_boundary_cursor_failures_and_safe_errors_have_no_native_fallback"
+    },
+    {
+      "evidence_id": "TEST-8322c2321fd8a6a4",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_proposal_references_api.py",
+      "symbol": "ProposalReferenceAPITests.test_actual_corrupt_stored_result_is_unread_by_page_and_rejected_on_selection"
     }
   ],
   "functional_acceptance": false,
@@ -1443,7 +1562,7 @@
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
-      "description": "Complete native private reports and redacted candidates now have an explicit protected recorded-result read adapter and actual Control Center consumer. Supplied candidates have no history-completeness or replay-admission claim; governed result-index/latest intake and actual required authority remain separate Goal work. Definitions assert neither execution nor acceptance.",
+      "description": "Complete native private reports and redacted candidates now have an explicit protected recorded-result read adapter and actual Control Center consumer. Supplied candidates have no history-completeness or replay-admission claim; governed result-index/latest intake and actual required authority remain separate Goal work. Definitions assert neither execution nor acceptance. Repository-scoped retained proposal-reference browsing now connects old proposals beyond last100 to those same selected readers; list-time native classification and complete-history guarantees remain explicitly absent.",
       "gap_id": "GAP-results",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
@@ -1493,7 +1612,7 @@
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
-      "description": "Existing default viewer selection is retained; an additive native candidate namespace is consumed by the installed authenticated Control Center with complete recorded rows. Native discovery/history, governed official/latest transitions and actual deployment acceptance remain separate; no static public result file is written by the read port.",
+      "description": "Existing default viewer selection is retained; the installed authenticated Control Center consumes complete recorded candidate rows and repository-scoped retained proposal references beyond generic last100. Discovery stays unclassified until selection through the existing strong reader; complete history, governed official/latest transitions and actual deployment acceptance remain separate. No static public result file is written by these read ports.",
       "gap_id": "GAP-viewer",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
@@ -1522,7 +1641,8 @@
     "Native report definitions cover complete recorded measured/consolidated reports and an explicitly redacted candidate, not source-lineage/architecture index compatibility or official accepted intake. Existing scoped routes and gaps remain; this mapping does not assert execution or acceptance.",
     "General-domain report definitions bind real assess_evidence/input/capture graphs, complete16/46 control or4gate private reports, bounded redacted reviewed candidates and signed historical recovery. These are candidate definition mappings, not executed results, official result/latest intake, lifecycle transitions or functional acceptance. Existing scoped gaps and all210subjects remain.",
     "Recorded native result-view definitions cover an explicit authenticated report ID and actual additive Control Center consumption, not durable intake, complete history, replay admission, official/latest selection, producer trust or functional acceptance. Existing210subjects and retained routes remain in scope.",
-    "Current source-case support reuses real active GRQ and DCR kernels for explicitly bound original/comparison/review jobs, as ephemeral current-model decision support. Formal case creation, source adoption, owner approval, activation, policy derivation and full functional acceptance remain open. No retained analysis or clean Git context is invented."
+    "Current source-case support reuses real active GRQ and DCR kernels for explicitly bound original/comparison/review jobs, as ephemeral current-model decision support. Formal case creation, source adoption, owner approval, activation, policy derivation and full functional acceptance remain open. No retained analysis or clean Git context is invented.",
+    "Retained proposal-reference definitions cover authenticated metadata browsing beyond generic last100 plus selection through existing strong readers. They do not assert native classification at list time, full history, official latest, governed intake, execution, test success or acceptance. Existing global recovery/event and metadata scan costs remain."
   ],
   "kind": "axiom_v2.1_functional_coverage_candidate",
   "product": "AXIOM V2.1",
@@ -1782,6 +1902,11 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/original_custody.py",
           "symbol": "retain_stream"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/jobs.py",
+          "symbol": "RuntimeJobs.proposal_references"
         }
       ],
       "service_id": "SVC-history"
@@ -1867,6 +1992,11 @@
           "kind": "shared_service",
           "path": "scripts/lib/native_result_view.py",
           "symbol": "validate"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/proposal_references.py",
+          "symbol": "project"
         }
       ],
       "service_id": "SVC-results"
@@ -2210,6 +2340,10 @@
         {
           "kind": "shared_service",
           "path": "apps/control-center/src/NativeResultView.tsx"
+        },
+        {
+          "kind": "shared_service",
+          "path": "apps/control-center/src/ProposalReferencesView.tsx"
         }
       ],
       "service_id": "SVC-viewer"
@@ -2883,7 +3017,19 @@
         "TEST-c363dd68dd7d84b8",
         "TEST-c48f78b6c8801fbf",
         "TEST-5d3acdd58765bfbe",
-        "TEST-ff5e026e9cc049a6"
+        "TEST-ff5e026e9cc049a6",
+        "TEST-55f9fe6ba3d9a5e1",
+        "TEST-f15e7c2f4234837a",
+        "TEST-c8cc3ae7956a8363",
+        "TEST-96406c5a6acdcab4",
+        "TEST-13302de717fa9569",
+        "TEST-27981662bc4c83e0",
+        "TEST-5956a4bc8bfed96b",
+        "TEST-069bcb8ffcd990bc",
+        "TEST-8bda87f10d5b07ef",
+        "TEST-a3ac7526f1ae9ac8",
+        "TEST-dbba376fe96206e0",
+        "TEST-8322c2321fd8a6a4"
       ],
       "original_json_pointer": "/areas/16",
       "positive_evidence_ids": [
@@ -2906,7 +3052,12 @@
         "TEST-d773d569277e85b8",
         "TEST-374f1417cd611a45",
         "TEST-ed9d341a69d51805",
-        "TEST-392ba9f9133dae53"
+        "TEST-392ba9f9133dae53",
+        "TEST-32b99ea65fab5daf",
+        "TEST-90a6b63fcac96a3b",
+        "TEST-300720316fff0cbd",
+        "TEST-b6e872de77c897ea",
+        "TEST-175f9f989893de69"
       ],
       "service_ids": [
         "SVC-viewer",
@@ -5375,7 +5526,19 @@
       "historical_byte_and_mode_equal": true,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-ef7e1762b1e3855a"
+        "TEST-ef7e1762b1e3855a",
+        "TEST-55f9fe6ba3d9a5e1",
+        "TEST-f15e7c2f4234837a",
+        "TEST-c8cc3ae7956a8363",
+        "TEST-96406c5a6acdcab4",
+        "TEST-13302de717fa9569",
+        "TEST-27981662bc4c83e0",
+        "TEST-5956a4bc8bfed96b",
+        "TEST-069bcb8ffcd990bc",
+        "TEST-8bda87f10d5b07ef",
+        "TEST-a3ac7526f1ae9ac8",
+        "TEST-dbba376fe96206e0",
+        "TEST-8322c2321fd8a6a4"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/67",
@@ -5384,7 +5547,12 @@
       "positive_evidence_ids": [
         "TEST-d73fab4999b40af6",
         "TEST-ed9d341a69d51805",
-        "TEST-392ba9f9133dae53"
+        "TEST-392ba9f9133dae53",
+        "TEST-32b99ea65fab5daf",
+        "TEST-90a6b63fcac96a3b",
+        "TEST-300720316fff0cbd",
+        "TEST-b6e872de77c897ea",
+        "TEST-175f9f989893de69"
       ],
       "service_ids": [
         "SVC-viewer"
@@ -9585,7 +9753,7 @@
     "partial": 172,
     "pending": 38,
     "subjects": 210,
-    "test_definitions_referenced": 198,
+    "test_definitions_referenced": 215,
     "test_execution_claims": 0
   }
 }

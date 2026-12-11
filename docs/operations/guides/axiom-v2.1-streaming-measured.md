@@ -585,3 +585,27 @@ Quellenfreigabe. Quellenentscheidung und semantische Prüfung bleiben offen;
 formaler Quellenfall und GRQ-Aktivierung werden nicht ausgeführt.
 [GCR-2026-207](../../governance/change-requests/GCR-2026-207-v2.1-source-case-support.md)
 beschreibt tatsächliche Bindungen, Ressourcenlimits und den aktuellen Umfang.
+
+
+## Ältere gespeicherte Vorschläge finden
+
+Die Liste **Letzte Aufträge** zeigt weiterhin die letzten100 Aufträge. Für ältere
+Berichte öffnen Sie im ausgewählten Repository **Gespeicherte Vorschläge suchen**.
+**Weitere Vorschläge laden** holt weitere Bezüge; **Vorschlagssuche aktualisieren**
+beginnt eine neue Suche und berücksichtigt inzwischen abgeschlossene Aufträge.
+Ein Repository- oder Sitzungswechsel verwirft die vorherige Suche und Auswahl.
+
+Die Treffer sind gespeicherte Vorschlagsbezüge mit noch ungeprüftem Berichtsinhalt.
+Öffnen Sie einen Treffer mit **Vorschlag öffnen** und anschließend
+**Bewertung ansehen**. Erst der bestehende Berichtsleser prüft den tatsächlich
+gespeicherten Vertrag und zeigt seine vollständigen aufgezeichneten Entscheidungen.
+Auch ältere allgemeine Vorschläge können gefunden werden; ein unpassender oder
+beschädigter Bericht liefert eine ausdrückliche Fehlermeldung. Die benannten
+Downloads prüfen ihre gespeicherten Berichtsbindungen ebenfalls.
+
+Die Suche ist eine laufende Sicht ohne Vollständigkeits-, Gesamtzahl- oder
+Latest-Zusage. Gespeicherte Zeiten erneuern keine Aktualität oder Herkunft.
+Repository-Leserechte gelten bei jeder Seite und beim Öffnen. Weder Suche noch
+Anzeige erteilen eine Freigabe oder nehmen zurückgehaltene Arbeit wieder auf.
+[GCR-2026-208](../../governance/change-requests/GCR-2026-208-v2.1-retained-proposal-discovery.md)
+beschreibt Bindungen, Grenzen und getrennte Qualifikationsumfänge.

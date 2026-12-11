@@ -287,6 +287,44 @@ class RuntimeJobs:
             rows = session.execute(query, (repository_id, limit)).fetchall()
             return [self._job(session, row) for row in rows]
 
+    def proposal_references(self, repository_id, *, limit=20, cursor=None):
+        """Authenticated metadata only; existing global recovery costs remain.
+
+        SQL columns only preselect candidates. Even lookahead is authenticated
+        against its same event view before returning any neutral reference.
+        """
+        from . import proposal_references as refs
+        position = refs.request(self.store, repository_id, limit, cursor)
+        with self.store.transaction(write=False) as session:
+            recovery.assert_anchor_closure(self, session)
+            if session.execute('SELECT id FROM axiom_runtime_repositories WHERE id=?', (repository_id,)).fetchone() is None:
+                raise RuntimeFault('repository_not_found', 404)
+            columns = ('id,kind,repository_id,actor,idempotency_key,request_digest,plan_digest,header,state_document,'
+                'state,created_at,updated_at,attempt,error,worker_id,lease_until,claim_token,cancellation_requested')
+            selected = self._snapshot_columns(headers_only=True) if session.dialect == 'postgresql' else columns
+            query = 'SELECT ' + selected + ' FROM axiom_runtime_jobs j WHERE j.repository_id=? AND j.kind=? AND j.state=?'
+            parameters = [repository_id, 'prepare_proposal', 'succeeded']
+            if position is not None:
+                query += ' AND (j.created_at,j.id)<(?,?)'
+                parameters.extend(position)
+            query += ' ORDER BY j.created_at DESC,j.id DESC LIMIT ?'
+            parameters.append(limit + 1)
+            rows = session.execute(query, tuple(parameters)).fetchall()
+            verified = []
+            for row in rows:
+                self._validate_identity_header(row)
+                self._validate_metadata_state(session, row)
+                self._event_headers(session, row)
+                if row['repository_id'] != repository_id or row['kind'] != 'prepare_proposal' or row['state'] != 'succeeded':
+                    refs.fail('metadata_invalid', 503)
+                state = self.store.decode_document(row['state_document'], table='jobs', column='state_document', record_id=row['id'])
+                verified.append(refs.reference(row, state['result_digest']))
+            next_cursor = None
+            if len(rows) > limit:
+                last = rows[limit - 1]
+                next_cursor = refs.cursor_for(self.store, repository_id, last['created_at'], last['id'])
+            return refs.project(repository_id, verified[:limit], next_cursor)
+
     def events(self, job_id):
         with self.store.transaction(write=False) as session:
             recovery.assert_anchor_closure(self, session)

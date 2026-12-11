@@ -3,7 +3,48 @@
 Stand: 11. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv, in Entwicklung; Gesamtziel und Betriebsabnahme offen**.
 
-## Aktueller Anschluss: Quellenreview mit tatsächlichem GRQ-/DCR-Kontext
+## Aktueller Anschluss: ältere gespeicherte Vorschläge auffinden
+
+Auf `feat/axiom-v2.1` ergänzt
+[GCR-2026-208](../../governance/change-requests/GCR-2026-208-v2.1-retained-proposal-discovery.md)
+eine repositorygebundene Suche über gespeicherte erfolgreiche Vorschlagsbezüge.
+Ein tatsächlicher nativer Bericht bleibt nach101 späteren echten Jobs auffindbar,
+obwohl die generische letzte100-Liste ihn nicht mehr enthält. Auswahl und Anzeige
+nutzen anschließend die bestehenden starken Job-/Berichtsleser. Metadaten allein
+klassifizieren keinen nativen Bericht und bestätigen weder vollständige Historie
+noch offiziellen Latest-Stand. Cursor, Lookahead und gleiche Zeitstempel werden
+authentifiziert; Body-/Receiptprüfungen erfolgen erst bei konkreter Auswahl.
+
+Der gemeinsame Leser, strikte DTO, geschützte API und tatsächliche RuntimeView
+sind implementiert. Acht SQLite-, vier API-, fünf echte PostgreSQL- und alle41 Frontendfälle sowie
+der Build bestehen ohne Skip. Die echte Python-zu-TypeScript/React-Kette besteht
+drei Positiv- und fünf Negativprüfungen und zeigt exakt16 gespeicherte Controls.
+Die fünf PostgreSQL-Fälle sind zusätzlich im bestehenden Hosted-Job angeschlossen.
+Die abschließende Pflichtsuite besteht1196 Fälle mit sechs bestehenden Skips
+in179,307 Sekunden; die vollständige API besteht144 Fälle ohne Skip in382,644
+Sekunden. Beide Quellenkarten blieben jeweils unverändert.24 reine erzeugte
+Metadatendeltas wurden frisch unabhängig geprüft und exakt zurückgelegt; der
+ursprüngliche Classifier-Exit2 bleibt erhalten. Danach ergänzte ausschließlich
+zwei Testdateien die vier gezielten OPA-Voraussetzungen: mit OPA laufen alle
+Berichtsfälle, ohne OPA bleiben nur diese explizit übersprungen. Produktcode und
+Fixtureklasse blieben dabei unverändert; aktuelle fokussierte und vollständige
+API-Nachläufe bestehen. Signatur, Push und installierte Lieferung bleiben eigene
+Liefernachweise. Ein real reproduzierter
+UI-Fehler beim Zurückwechseln in ein vorheriges Repository ist mit identischer
+Regression korrigiert. Alle210 Inventargegenstände bleiben unaccepted.
+
+Letzter signierter und gepushter Lieferstand ist `771e3adf` (GCR207). Dessen
+identisches signiertes Paket besteht25 installierte Mac- und25 Linux-VM-Fälle
+jeweils ohne Skip; diese Nachweise gelten ausschließlich für771. Alle elf
+eindeutigen Hosted-Workflowbereiche von771 sind inzwischen erfolgreich und ihre
+Originalnachweise dauerhaft getrennt archiviert. Den aktuellen
+revisionsgebundenen Stand und die Originalnachweise führt der eine
+[Draft-PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450).
+Neue GCR208-Arbeitsbytes übernehmen keine Qualifikation ihres Vorgängers.
+Gesamtgoal, erforderliche reale Integrationen, Betriebsabnahme und menschliche
+Freigaben bleiben offen. Produktions-OSCAL bleibt ein gesonderter Folgeauftrag.
+
+## Vorangegangener Anschluss: Quellenreview mit tatsächlichem GRQ-/DCR-Kontext
 
 Auf demselben Branch `feat/axiom-v2.1` entsteht die aktuelle lesende
 Entscheidungshilfe aus zwei tatsächlich aufgenommenen Originalen, ihrem Vergleich
@@ -34,8 +75,8 @@ Pflichtsuite besteht1196 Fälle mit sechs bestehenden Skips in169,674 Sekunden.
 zurückgelegt; alle2294 erfassten Dateien und Modi sind danach identisch mit dem
 unmittelbaren Vorlauf. Der ursprüngliche Classifier-Exit2 bleibt erhalten.
 Der abschließende Statusnachtrag verändert ausschließlich diesen Nachweis und
-die GCR-Beschreibung. Signatur, Push und installierte Mac-/Linux-Prüfung dieses
-neuen Anschlusses bleiben eigene noch offene Liefernachweise.
+die GCR-Beschreibung. Der spätere signierte und gepushte GCR207-Stand `771e3adf` besteht zudem
+25 installierte Mac- und25 Linux-Fälle; aktuelle Hosted-Ergebnisse führt der PR.
 
 Der signierte und gepushte Stand `7dc8193e` vor diesem Anschluss hat die lokale
 API-/Pflichtvalidierung und37 installierte Mac-Fälle bestanden. Seine identische
