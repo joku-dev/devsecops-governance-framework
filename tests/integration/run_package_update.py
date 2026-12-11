@@ -388,7 +388,8 @@ def public_fixture_closure(installed, destination):
 
 # Fixed after-failure probe, not an installer or a caller-selected command port.
 CONSTRUCTOR_PROFILE = 'axiom-failed-A-constructor-diagnostic-v1'
-CONSTRUCTOR_STAGES = frozenset(('context', 'entrypoint_read', 'product_import', 'load_config', 'create_runtime', 'create_api', 'close'))
+CONSTRUCTOR_STAGES = frozenset(('context', 'context_credential_directory', 'context_identity', 'context_config_environment',
+    'context_cgroup', 'context_public_manifest', 'entrypoint_read', 'product_import', 'load_config', 'create_runtime', 'create_api', 'close'))
 CONSTRUCTOR_TYPES = frozenset(('ValueError', 'OSError', 'PermissionError', 'FileNotFoundError',
     'NotADirectoryError', 'IsADirectoryError', 'ImportError', 'ModuleNotFoundError', 'RuntimeError',
     'RuntimeFault', 'TypeError', 'KeyError', 'AttributeError', 'AssertionError', 'SystemExit',
@@ -502,16 +503,19 @@ def constructor_diagnostic(installed, release):
                 require(type(path) is str and Path(path).resolve().is_relative_to(root),'diagnostic_origin_invalid')
     with open(os.devnull, 'w') as silent, contextlib.redirect_stdout(silent), contextlib.redirect_stderr(silent):
         try:
+            stage = 'context_credential_directory'
             credential_dir = os.environ.get('CREDENTIALS_DIRECTORY', '')
             match = re.fullmatch(r'/run/credentials/(axiom-v21-update-[a-f0-9]{8})-diag\.service', credential_dir)
             require(match is not None, 'diagnostic_context_invalid'); prefix = match.group(1)
-            user = pwd.getpwnam(prefix)
+            stage = 'context_identity'; user = pwd.getpwnam(prefix)
             require(os.geteuid() == user.pw_uid and os.getegid() == user.pw_gid and root == Path('/opt')/prefix/'releases'/release, 'diagnostic_context_invalid')
-            config_path = credential_dir + '/runtime.json'
+            stage = 'context_config_environment'; config_path = credential_dir + '/runtime.json'
             require(os.environ.get('AXIOM_RUNTIME_CONFIG') == config_path, 'diagnostic_context_invalid')
+            stage = 'context_cgroup'
             with Path('/proc/self/cgroup').open('rb') as stream: cgroup = stream.read(4097)
             require(len(cgroup) <= 4096 and any(line.rsplit(b':',1)[-1].endswith(('/'+prefix+'-diag.service').encode()) for line in cgroup.splitlines()), 'diagnostic_context_invalid')
             # Public manifest COPY authenticates frames even if the A manifest itself is unreadable to the service UID.
+            stage = 'context_public_manifest'
             manifest = Path(__file__).with_name('constructor-A-manifest.json')
             _, files = _read_constructor_manifest(manifest, release)
             stage = 'entrypoint_read'
@@ -554,7 +558,7 @@ def _constructor_command(action, prefix, release):
     require(action == 'probe', 'diagnostic_action_invalid')
     properties = {'User':prefix,'Group':prefix,'WorkingDirectory':base+'/current',
         'LoadCredential':'runtime.json:/etc/'+prefix+'/runtime.json',
-        'Environment':'AXIOM_RUNTIME_CONFIG=%d/runtime.json PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH='+base+'/current/scripts:'+base+'/current/services/control-center-api',
+        'Environment':'AXIOM_RUNTIME_CONFIG=/run/credentials/'+unit+'/runtime.json PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH='+base+'/current/scripts:'+base+'/current/services/control-center-api',
         'NoNewPrivileges':'true','PrivateTmp':'true','ProtectSystem':'strict','ProtectHome':'true',
         'ReadWritePaths':'/var/lib/'+prefix,'UMask':'0077','Restart':'no','RuntimeMaxSec':'30','TimeoutStopSec':'5','KillMode':'control-group'}
     return ['/usr/bin/systemd-run','--quiet','--wait','--pipe','--collect','--unit='+unit,

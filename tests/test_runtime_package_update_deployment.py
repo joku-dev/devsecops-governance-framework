@@ -521,4 +521,78 @@ class FailedAConstructorDiagnosticProposalTests(unittest.TestCase):
         with self.assertRaises(ValueError):update._record_failed_A_diagnostic(original,{'qualification_remains_failed':False})
 
 
+class ConstructorTransientContext(unittest.TestCase):
+    """Pure context/argv checks; service credentials, UID, cgroup and manifest IO are mocks."""
+    prefix = 'axiom-v21-update-1234abcd'
+    release = 'a' * 128
+
+    def invoke_context(self, *, config_value=None, credential_directory=None, actual_uid=12345, cgroup=None):
+        credential = '/run/credentials/' + self.prefix + '-diag.service'
+        selected = config_value if config_value is not None else credential + '/runtime.json'
+        environment = {'CREDENTIALS_DIRECTORY': credential if credential_directory is None else credential_directory,
+                       'AXIOM_RUNTIME_CONFIG': selected}
+        group = cgroup if cgroup is not None else ('0::/system.slice/' + self.prefix + '-diag.service\n').encode()
+        def opening(path, *args, **kwargs):
+            self.assertEqual(path, Path('/proc/self/cgroup'))
+            self.assertEqual(args, ('rb',))
+            return io.BytesIO(group)
+        captured = io.StringIO()
+        with patch.dict(os.environ, environment, clear=True), \
+             patch.object(update.pwd, 'getpwnam', return_value=SimpleNamespace(pw_uid=12345, pw_gid=12346)), \
+             patch.object(update.os, 'geteuid', return_value=actual_uid), \
+             patch.object(update.os, 'getegid', return_value=12346), \
+             patch.object(update.Path, 'open', opening), \
+             patch.object(update, '_read_constructor_manifest', side_effect=PermissionError(13, 'PRIVATE_CONTEXT_SECRET')) as manifest, \
+             contextlib.redirect_stdout(captured):
+            result = update.scenario(['diagnostic', '/opt/' + self.prefix + '/releases/' + self.release,
+                                      self.release, '@safe-json'])
+        self.assertEqual(result, 0)
+        value = json.loads(captured.getvalue())
+        self.assertNotIn('PRIVATE_CONTEXT_SECRET', captured.getvalue())
+        self.assertNotIn(credential, captured.getvalue())
+        self.assertFalse(value['origins_verified'])
+        self.assertFalse(value['state_may_have_changed'])
+        return value, manifest.call_count
+
+    def test_literal_transient_environment_refuses_and_fixed_own_path_passes_existing_context(self):
+        old, calls = self.invoke_context(config_value='%d/runtime.json')
+        self.assertEqual(old['failure']['stage'], 'context_config_environment')
+        self.assertEqual(calls, 0)
+        command = update._constructor_command('probe', self.prefix, self.release)
+        assignment = next(v for v in command if v.startswith('--property=Environment='))
+        config = assignment.removeprefix('--property=Environment=').split()[0].split('=', 1)[1]
+        self.assertEqual(config, '/run/credentials/' + self.prefix + '-diag.service/runtime.json')
+        self.assertNotIn('%d', assignment); self.assertNotIn('${', assignment)
+        self.assertIn('--property=LoadCredential=runtime.json:/etc/' + self.prefix + '/runtime.json', command)
+        fixed, calls = self.invoke_context(config_value=config)
+        # A controlled manifest refusal proves earlier strict context gates passed;
+        # no actual manifest/product constructor or systemd process is invoked.
+        self.assertEqual(fixed['failure']['stage'], 'context_public_manifest')
+        self.assertEqual(calls, 1)
+        original = {'exit_code': 2, 'sha256': 'b' * 64, 'log': 'original-failed-log'}
+        saved = deepcopy(original)
+        update._record_failed_A_diagnostic(saved, {'qualification_remains_failed': True, 'constructor': fixed})
+        self.assertEqual({k:v for k,v in saved.items() if k != 'constructor_diagnostic'}, original)
+
+    def test_context_substages_identify_fixed_rejections_without_exposing_values(self):
+        cases = [({'credential_directory': '/PRIVATE_WRONG_CREDENTIAL_ROOT'}, 'context_credential_directory'),
+                 ({'actual_uid': 12347}, 'context_identity'),
+                 ({'config_value': '/PRIVATE_WRONG_CONFIG'}, 'context_config_environment'),
+                 ({'cgroup': b'0::/PRIVATE_FOREIGN_UNIT\n'}, 'context_cgroup'),
+                 ({}, 'context_public_manifest')]
+        for kwargs, expected in cases:
+            with self.subTest(stage=expected):
+                value, calls = self.invoke_context(**kwargs)
+                self.assertEqual(value['failure']['stage'], expected)
+                self.assertEqual(calls, int(expected == 'context_public_manifest'))
+                self.assertNotIn('PRIVATE_', json.dumps(value))
+                update._validate_constructor_result(value, self.release, {})
+                altered = deepcopy(value); altered['failure']['stage'] = 'PRIVATE_UNBOUNDED_CONTEXT'
+                with self.assertRaises(ValueError):
+                    update._validate_constructor_result(altered, self.release, {})
+                altered = deepcopy(value); altered['failure']['raw_context'] = 'PRIVATE_UNBOUNDED_CONTEXT'
+                with self.assertRaises(ValueError):
+                    update._validate_constructor_result(altered, self.release, {})
+
+
 if __name__=='__main__':unittest.main()
