@@ -30,6 +30,9 @@ jobs:
       PYTHONPATH: scripts:services/control-center-api
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # Signed-pair tests archive the pinned A revision, not only PR HEAD.
+          fetch-depth: 0
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: ${{ matrix.python }}
@@ -57,6 +60,9 @@ jobs:
       AXIOM_RUNTIME_TEST_POSTGRES_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/axiom_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # Signed-pair tests archive the pinned A revision, not only PR HEAD.
+          fetch-depth: 0
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.13'

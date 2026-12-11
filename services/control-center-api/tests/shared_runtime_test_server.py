@@ -50,7 +50,11 @@ def create_app():
                 'ca_file':os.environ['AXIOM_OIDC_CA_FILE'],
                 'session_key_base64':base64.b64encode(secrets.token_bytes(32)).decode(),
                 'snapshot_policy':json.loads(Path(os.environ['AXIOM_AUTHORIZATION_FILE']).read_text())}}}
-    path=state/'runtime.json';path.write_text(json.dumps(config));path.chmod(0o600)
+    # Keep operator configuration separate from the durable state footprint.
+    # Fresh initialization must not mistake it for retained application work.
+    path=state.with_name(state.name+'-runtime.json')
+    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    with os.fdopen(fd,'w') as stream:json.dump(config,stream)
     admitted=load_config(path)
     application=create_runtime(admitted)
     app=create_api(admitted,application)

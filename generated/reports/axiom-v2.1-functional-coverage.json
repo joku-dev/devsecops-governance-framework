@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "c12cf61a58d229da6062bb5e307b04b67ccd7431780bb1d4fd054d9cc8960c93",
+  "coverage_canonical_sha256": "e6639ce50f98ec60c564cde4085a396239fe030b659492af31e20f2f530eb8c6",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -2807,6 +2807,55 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
       "symbol": "PackageUpdateTests.test_authentic_revoke_after_admission_preserves_status_and_fresh_independent_apply_preparation"
+    },
+    {
+      "evidence_id": "TEST-0b02c8915b46d8b7",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_exact_role_tasks_and_first_cause_survive_rescue_failure"
+    },
+    {
+      "evidence_id": "TEST-aa81daab807a67c7",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_loop_failure_item_does_not_escape_and_inspection_cleanup_race_does_not_mask_it"
+    },
+    {
+      "evidence_id": "TEST-790f54a3b23042bc",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_own_unit_inspection_is_exact_read_only_and_output_capped"
+    },
+    {
+      "evidence_id": "TEST-c5cd62e1d548fde9",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_secrets_unknown_tasks_codes_and_no_log_text_never_leave_projection"
+    },
+    {
+      "evidence_id": "TEST-805314e51b5a9127",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_synthetic_disk_token_uses_exact_ordinary_private_file_boundary"
+    },
+    {
+      "evidence_id": "TEST-8952b7cdf2c61085",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_systemctl_projection_rejects_private_unknown_duplicate_and_oversize_values"
+    },
+    {
+      "evidence_id": "TEST-b81ac465c028a450",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_tail_bounds_malformed_results_and_unknown_task_reset"
     }
   ],
   "functional_acceptance": false,
@@ -11354,7 +11403,11 @@
         "TEST-ff611994e3e19a1f",
         "TEST-a36b89f9abaf649c",
         "TEST-19c18a942d000492",
-        "TEST-30ebb81b7aa55ab1"
+        "TEST-30ebb81b7aa55ab1",
+        "TEST-aa81daab807a67c7",
+        "TEST-c5cd62e1d548fde9",
+        "TEST-8952b7cdf2c61085",
+        "TEST-b81ac465c028a450"
       ],
       "original_json_pointer": "/operating_workflows/5",
       "positive_evidence_ids": [
@@ -11390,7 +11443,10 @@
         "TEST-99bb1272e7a1456c",
         "TEST-9548f62ccb5ebe85",
         "TEST-19c18a942d000492",
-        "TEST-30ebb81b7aa55ab1"
+        "TEST-30ebb81b7aa55ab1",
+        "TEST-0b02c8915b46d8b7",
+        "TEST-790f54a3b23042bc",
+        "TEST-805314e51b5a9127"
       ],
       "service_ids": [
         "SVC-operations"
@@ -11960,7 +12016,7 @@
     "partial": 172,
     "pending": 38,
     "subjects": 210,
-    "test_definitions_referenced": 400,
+    "test_definitions_referenced": 407,
     "test_execution_claims": 0
   }
 }

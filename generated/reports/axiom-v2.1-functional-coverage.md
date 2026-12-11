@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 15 | 1 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **170**. Intentional changes with qualification pending: **2**.
-Referenced test definitions: **400**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **407**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -268,7 +268,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `OP-start-stop-restart` | `start-stop-restart` | SVC-operations | partial | 12/26 | GAP-operations |
 | `OP-paused-shadow-collect` | `paused-shadow-collect` | SVC-collector | partial | 2/3 | GAP-collector |
 | `OP-publication-reconcile` | `publication-reconcile` | SVC-scm-publication | partial | 6/8 | GAP-scm-publication |
-| `OP-update` | `update` | SVC-operations | partial | 33/79 | GAP-operations |
+| `OP-update` | `update` | SVC-operations | partial | 36/83 | GAP-operations |
 | `OP-failed-activation-recover` | `failed-activation-recover` | SVC-operations | partial | 4/21 | GAP-operations |
 | `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 28/48 | GAP-operations |
 | `OP-restore-inactive` | `restore-inactive` | SVC-operations | partial | 28/44 | GAP-operations |
@@ -682,6 +682,13 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-a36b89f9abaf649c`: `services/control-center-api/tests/test_package_update_api.py:PackageUpdateMarkerPortTests.test_target_identity_header_is_authenticated_before_any_marker_append` — execution not claimed.
 - `TEST-19c18a942d000492`: `tests/axiom_runtime/test_axiom_runtime_package_updates.py:PackageUpdateTests.test_authentic_cancel_of_retained_running_job_displays_current_state_and_never_replays` — execution not claimed.
 - `TEST-30ebb81b7aa55ab1`: `tests/axiom_runtime/test_axiom_runtime_package_updates.py:PackageUpdateTests.test_authentic_revoke_after_admission_preserves_status_and_fresh_independent_apply_preparation` — execution not claimed.
+- `TEST-0b02c8915b46d8b7`: `tests/test_runtime_package_update_deployment.py:SafeInstallationFailureDiagnostics.test_exact_role_tasks_and_first_cause_survive_rescue_failure` — execution not claimed.
+- `TEST-aa81daab807a67c7`: `tests/test_runtime_package_update_deployment.py:SafeInstallationFailureDiagnostics.test_loop_failure_item_does_not_escape_and_inspection_cleanup_race_does_not_mask_it` — execution not claimed.
+- `TEST-790f54a3b23042bc`: `tests/test_runtime_package_update_deployment.py:SafeInstallationFailureDiagnostics.test_own_unit_inspection_is_exact_read_only_and_output_capped` — execution not claimed.
+- `TEST-c5cd62e1d548fde9`: `tests/test_runtime_package_update_deployment.py:SafeInstallationFailureDiagnostics.test_secrets_unknown_tasks_codes_and_no_log_text_never_leave_projection` — execution not claimed.
+- `TEST-805314e51b5a9127`: `tests/test_runtime_package_update_deployment.py:SafeInstallationFailureDiagnostics.test_synthetic_disk_token_uses_exact_ordinary_private_file_boundary` — execution not claimed.
+- `TEST-8952b7cdf2c61085`: `tests/test_runtime_package_update_deployment.py:SafeInstallationFailureDiagnostics.test_systemctl_projection_rejects_private_unknown_duplicate_and_oversize_values` — execution not claimed.
+- `TEST-b81ac465c028a450`: `tests/test_runtime_package_update_deployment.py:SafeInstallationFailureDiagnostics.test_tail_bounds_malformed_results_and_unknown_task_reset` — execution not claimed.
 
 ## Open mapping questions
 

@@ -19,6 +19,8 @@ import json
 import os
 from pathlib import Path
 import platform
+import pwd
+import selectors
 import re
 import shutil
 import socket
@@ -51,6 +53,158 @@ def private_json(path, value):
     path = Path(path)
     with path.open('w') as stream: json.dump(value, stream, indent=2); stream.write('\n')
     path.chmod(0o600)
+
+
+
+# Diagnostics are public, deliberately much narrower than private process logs.
+DIAGNOSTIC_LOG_BYTES = 256 * 1024
+SYSTEMCTL_FIELDS = ('ActiveState', 'SubState', 'Result', 'ExecMainCode', 'ExecMainStatus', 'LoadState')
+RUNTIME_FAULT_CODES = frozenset((
+    'runtime_configuration_requires_private_regular_file', 'runtime_configuration_incomplete',
+    'runtime_configuration_types_invalid', 'database_driver_invalid', 'database_dsn_required',
+    'oidc_configuration_required', 'oidc_https_endpoint_required', 'identity_ca_unavailable',
+    'runtime_configuration_or_operation_failed', 'runtime_operation_failed',
+    'package_update_admission_required', 'package_update_configuration_changed',
+    'package_update_source_state_changed', 'package_update_installed_target_controller_required',
+    'package_update_operator_authority_required', 'package_update_restored_state_mismatch',
+    'provider_credential_unavailable',
+))
+
+
+def role_task_names():
+    """Only literal names in this exact checked-in playbook can leave its log."""
+    import yaml
+    raw = (ROOT / 'infra/ansible/runtime.yml').read_bytes()
+    require(len(raw) <= 256 * 1024, 'role_task_name_limit')
+    selected = {'Gathering Facts'}
+    def walk(tasks):
+        for task in tasks:
+            name = task.get('name')
+            if (type(name) is str and 0 < len(name) <= 256 and '{{' not in name
+                    and all(32 <= ord(char) < 127 for char in name)):
+                selected.add(name)
+            for key in ('block', 'rescue', 'always'): walk(task.get(key, []))
+    for play in yaml.safe_load(raw):
+        for key in ('pre_tasks', 'tasks', 'post_tasks'): walk(play.get(key, []))
+    return frozenset(selected)
+
+
+def safe_ansible_failure(raw, allowed_tasks):
+    """Bounded projection; never return stdout/stderr/msg, including no_log text."""
+    require(type(raw) is bytes, 'diagnostic_bytes_required')
+    truncated = len(raw) > DIAGNOSTIC_LOG_BYTES
+    raw = raw[-DIAGNOSTIC_LOG_BYTES:]
+    if truncated: raw = raw.partition(b'\n')[2]  # Do not parse a partial prefix.
+    text = re.sub(r'\x1b\[[0-9;]*m', '', raw.decode('utf-8', errors='replace'))
+    active = None; first = last = None
+    pattern = re.compile(r'^TASK \[(?P<task>[^\r\n]*)\] \*+[ \t]*$|^(?P<failure>fatal: \[localhost\]: (?:FAILED!|UNREACHABLE!)|failed: \[localhost\](?: \(item=[^\r\n]{0,512}\))?) => ', re.MULTILINE)
+    for match in pattern.finditer(text):
+        if match.group('task') is not None:
+            name = match.group('task'); active = name if name in allowed_tasks else None
+            continue
+        result = {}
+        try:
+            value, _ = json.JSONDecoder().raw_decode(text[match.end():].lstrip())
+            if type(value) is dict: result = value
+        except (ValueError, RecursionError): pass
+        censored = 'censored' in result or result.get('_ansible_no_log') is True
+        rc = result.get('rc')
+        if type(rc) is not int or not -(2**31) <= rc < 2**31: rc = None
+        codes = set()
+        if not censored:
+            # Accept exact typed CLI/exception lines, never arbitrary msg text.
+            stderr = result.get('stderr')
+            if type(stderr) is str and len(stderr) <= 16384:
+                for line in stderr.splitlines():
+                    code = re.fullmatch(r'(?:AXIOM package update failed\. \[reason=([a-z0-9_]+)\]|AXIOM runtime configuration or operation failed; inspect private operator configuration\. \[reason=([a-z0-9_]+)\]|(?:lib\.axiom_runtime\.contracts\.)?RuntimeFault: ([a-z0-9_]+))', line)
+                    if code:
+                        value = next(v for v in code.groups() if v is not None)
+                        if value in RUNTIME_FAULT_CODES: codes.add(value)
+        last = {'task': active, 'outcome': 'unreachable' if 'UNREACHABLE!' in match.group('failure') else 'failed',
+                'rc': rc, 'censored': censored, 'runtime_fault_codes': sorted(codes)[:8]}
+        if first is None: first = last
+    return {'log_tail_truncated': truncated, 'log_tail_limit_bytes': DIAGNOSTIC_LOG_BYTES,
+            'first_failure': first, 'last_failure': last}
+
+
+def failure_from_log(path, allowed_tasks):
+    with Path(path).open('rb') as stream:
+        stream.seek(0, os.SEEK_END); size = stream.tell()
+        stream.seek(max(0, size - DIAGNOSTIC_LOG_BYTES - 1))
+        return safe_ansible_failure(stream.read(DIAGNOSTIC_LOG_BYTES + 1), allowed_tasks)
+
+
+def safe_unit_status(raw):
+    """Only fixed enums/integers are exported; unknown or duplicate values vanish."""
+    require(type(raw) is bytes, 'diagnostic_bytes_required')
+    result = {key: None for key in SYSTEMCTL_FIELDS}
+    if len(raw) > 4096: return result
+    values = {
+        'ActiveState': {'active', 'reloading', 'inactive', 'failed', 'activating', 'deactivating', 'maintenance', 'refreshing'},
+        'SubState': {'running', 'exited', 'dead', 'failed', 'auto-restart', 'start', 'start-pre', 'start-post', 'stop', 'stop-sigterm', 'stop-sigkill', 'stop-post', 'final-sigterm', 'final-sigkill'},
+        'Result': {'success', 'protocol', 'timeout', 'exit-code', 'signal', 'core-dump', 'watchdog', 'start-limit-hit', 'resources', 'oom-kill', 'exec-condition'},
+        'LoadState': {'loaded', 'not-found', 'error', 'masked', 'stub', 'merged'},
+    }
+    seen = set()
+    for line in raw.decode('ascii', errors='replace').splitlines():
+        key, sep, value = line.partition('=')
+        if not sep or key not in result: continue
+        if key in seen: result[key] = None; continue
+        seen.add(key)
+        if key in ('ExecMainCode', 'ExecMainStatus'):
+            if re.fullmatch(r'[0-9]{1,3}', value) and int(value) <= 255: result[key] = int(value)
+        elif value in values[key]: result[key] = value
+    return result
+
+
+def own_unit_status(prefix, *, env=None):
+    """Read only two own unit properties, before any finally-stop; no journal."""
+    require(re.fullmatch(r'axiom-v21-update-[a-f0-9]{8}', prefix) is not None, 'own_unit_namespace_required')
+    result = {}
+    for kind in ('api', 'worker'):
+        command = ['/usr/bin/systemctl', 'show', prefix + '-' + kind + '.service', '--no-pager',
+                   *('--property=' + field for field in SYSTEMCTL_FIELDS)]
+        value = {'inspection': 'unavailable', 'properties': safe_unit_status(b'')}
+        process = None
+        try:
+            process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+            raw = bytearray(); deadline = time.monotonic() + 5
+            with selectors.DefaultSelector() as selector:
+                selector.register(process.stdout, selectors.EVENT_READ)
+                while selector.get_map():
+                    require(time.monotonic() < deadline, 'unit_inspection_timeout')
+                    for key, _ in selector.select(min(0.1, max(0, deadline - time.monotonic()))):
+                        chunk = os.read(key.fd, 4097 - len(raw))
+                        if not chunk: selector.unregister(key.fileobj)
+                        else:
+                            raw.extend(chunk); require(len(raw) <= 4096, 'unit_inspection_output_limit')
+                rc = process.wait(timeout=max(0.01, deadline - time.monotonic()))
+            value = {'inspection': 'completed', 'exit_code': rc, 'properties': safe_unit_status(bytes(raw))}
+        except (OSError, ValueError, subprocess.TimeoutExpired): pass
+        finally:
+            if process is not None:
+                try:
+                    if process.poll() is None:
+                        try: process.kill()
+                        except ProcessLookupError: pass
+                    process.wait(timeout=2)
+                except (OSError, subprocess.TimeoutExpired): value['inspection'] = 'cleanup_pending'
+                finally: process.stdout.close()
+        result[kind] = value
+    return result
+
+
+def own_synthetic_token(path, uid, gid):
+    """The synthetic disk token uses normal private ownership, not service ACLs."""
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        info = os.fstat(descriptor)
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size == len(b'SYNTHETIC-CI-TOKEN'), 'synthetic_token_required')
+        require(os.read(descriptor, 32) == b'SYNTHETIC-CI-TOKEN', 'synthetic_token_required')
+        os.fchown(descriptor, uid, gid); os.fchmod(descriptor, 0o600)
+        after = os.fstat(descriptor)
+        require(after.st_uid == uid and after.st_gid == gid and stat.S_IMODE(after.st_mode) == 0o600, 'private_service_token_required')
+    finally: os.close(descriptor)
 
 
 def validate_disposable_facts(facts):
@@ -275,7 +429,14 @@ def main(argv=None):
     def play(label,package='B',extra=None,success=True):
         a=args.source_archive if package=='A'else args.target_archive;h=args.source_archive_sha512 if package=='A'else args.target_archive_sha512
         varfile=work/(label+'.json');private_json(varfile,{**variables,'axiom_v2_archive':str(a),'axiom_v2_archive_sha512':h,**(extra or {})})
-        return run([args.ansible_playbook,'-i',inventory,ROOT/'infra/ansible/runtime.yml','-e','@'+str(varfile)],label,success=success,env=env)
+        result,log=run([args.ansible_playbook,'-i',inventory,ROOT/'infra/ansible/runtime.yml','-e','@'+str(varfile)],label,success=None,env=env)
+        if result.returncode != 0:
+            safe={'ansible':failure_from_log(log,role_task_names()),'own_units_before_cleanup':own_unit_status(prefix,env=env)}
+            record['checks'][label]['failure_diagnostics']=safe;save()
+            print(json.dumps({'native_update_step':label,'exit_code':result.returncode,'failure_diagnostics':safe}),flush=True)
+        if success is True: require(result.returncode==0,label+'_failed')
+        if success is False: require(result.returncode!=0,label+'_unexpectedly_accepted')
+        return result,log
     def service(action,label):return run(['systemctl',action,*units],label,env=env)
     def readonly_acl(path,directory=False):run(['setfacl','-m','u:'+prefix+(':r-x'if directory else ':r--'),path],'acl-'+uuid.uuid4().hex[:6],env=env)
     def child(mode,installed,label,*,success=True):
@@ -294,7 +455,9 @@ def main(argv=None):
         return json.loads(log.read_text())if success else None
     try:
         play('install-A',package='A');service('stop','stop-A-before-real-seed')
-        readonly_acl(work,True);readonly_acl(config);readonly_acl(token);readonly_acl(scenario_script)
+        readonly_acl(work,True);readonly_acl(config);readonly_acl(scenario_script)
+        service_user=pwd.getpwnam(prefix);own_synthetic_token(token,service_user.pw_uid,service_user.pw_gid)
+        record['synthetic_provider_token']={'owner_is_service':True,'mode':0o600};save()
         # A scenario only, with genuine installed A and external original A fixtures.
         seeded=child('seed',base/'releases'/summaries['A']['release_id'],'seed-A');child('partial',base/'releases'/summaries['A']['release_id'],'partial-A-crash')
         before=child('inspect',base/'releases'/summaries['A']['release_id'],'A-retained-before-update');record['seed_summary']=seeded

@@ -54,6 +54,38 @@ veröffentlichte Baselines/Tags, die24 geschützten Pilotdateien und die
 ursprüngliche Nutzerarbeit bleiben erhalten. Alle210 Inventargegenstände behalten
 ihren bisherigen Abnahmestatus. Gesamtgoal und Betriebsabnahme bleiben offen.
 
+## Aktueller CI-Nachlauf zum Paketwechsel
+
+Der kontrollierte Source-Commit `9b4703a7` ist signiert und gepusht. Seine lokalen
+Pflichtprüfungen,168 API-Fälle und Reviewperspektiven sind separat nachgewiesen;
+der neue installierte B-Stand ist dadurch noch nicht qualifiziert.
+Drei Hosted-Jobs schlugen fehl. Der Browser-Testserver
+legte seine private Konfiguration im frischen State-Verzeichnis ab. Die Prüfung
+gegen verlorenen Datenbankzustand verweigerte das korrekt. Der Test legt die
+Konfiguration nun außerhalb des State-Roots exklusiv mit0600 an; alle vier echten
+lokalen Chromium-Journeys bestehen, der Produktguard bleibt unverändert.
+
+Der neue native Pakettest scheiterte bei Installation A, bevor Daten gesetzt
+oder B aktiviert wurden. Das Artefakt enthält Exitcode2 und den Hash des inneren
+Ansible-Logs, aber keine Aufgabenmeldung; die ursprüngliche Ursache ist noch
+nicht belegt. Ein enger Nachlauf ergänzt deshalb begrenzte erlaubte Aufgaben- /
+Fehlercodes und feste Dienstzustände vor dem Aufräumen, ohne beliebige Logs,
+Konfigurationen, DSNs oder Schlüssel auszugeben.15 reine Installer-/Diagnosefälle
+bestehen ohne Skip. Ein getrennt belegter späterer Token-Dateimodus im Testaufbau
+ist auf Servicebesitz mit0600 korrigiert; das ist keine behauptete Startursache.
+
+Der PostgreSQL-Job verweigerte zusätzlich den neuen Pakettest bereits in
+setUpClass: Dem flachen Checkout fehlte der fest gepinnte A-Commit59c51c8b.
+Native-Matrix und PostgreSQL beziehen deshalb nun die vollständige Git-Historie.
+Der beobachtete Fehler war kein ausgeführter PG-Pakettest; seine eigentliche
+Prüfung bleibt erst nach der neuen CI-Ausführung belegt.
+
+Die CI prüft einen PR-Merge-Commit: dessen Baum entspricht exakt dem signierten
+Branchstand, seine Commitidentität bleibt getrennt. Der Folgelauf muss die
+ursprüngliche A-Installationsursache erst sichtbar machen und beheben, bevor
+native Betriebsqualifikation behauptet wird. Der Ledger führt jetzt407
+Definitionen; alle210 Gegenstände behalten ihren Abnahmestatus.
+
 ## Vorangegangener Anschluss: Arbeitsmodell- und Architekturergebnisse aufnehmen
 
 Der vor diesem Anschluss vollständig qualifizierte, signierte und gepushte

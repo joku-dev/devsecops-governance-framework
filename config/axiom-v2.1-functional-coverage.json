@@ -3684,6 +3684,55 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_package_updates.py",
       "symbol": "PackageUpdateTests.test_authentic_revoke_after_admission_preserves_status_and_fresh_independent_apply_preparation",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-0b02c8915b46d8b7",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_exact_role_tasks_and_first_cause_survive_rescue_failure",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-aa81daab807a67c7",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_loop_failure_item_does_not_escape_and_inspection_cleanup_race_does_not_mask_it",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-790f54a3b23042bc",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_own_unit_inspection_is_exact_read_only_and_output_capped",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c5cd62e1d548fde9",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_secrets_unknown_tasks_codes_and_no_log_text_never_leave_projection",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-805314e51b5a9127",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_synthetic_disk_token_uses_exact_ordinary_private_file_boundary",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-8952b7cdf2c61085",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_systemctl_projection_rejects_private_unknown_duplicate_and_oversize_values",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b81ac465c028a450",
+      "kind": "test_definition",
+      "path": "tests/test_runtime_package_update_deployment.py",
+      "symbol": "SafeInstallationFailureDiagnostics.test_tail_bounds_malformed_results_and_unknown_task_reset",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -9841,7 +9890,10 @@
         "TEST-99bb1272e7a1456c",
         "TEST-9548f62ccb5ebe85",
         "TEST-19c18a942d000492",
-        "TEST-30ebb81b7aa55ab1"
+        "TEST-30ebb81b7aa55ab1",
+        "TEST-0b02c8915b46d8b7",
+        "TEST-790f54a3b23042bc",
+        "TEST-805314e51b5a9127"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
@@ -9922,7 +9974,11 @@
         "TEST-ff611994e3e19a1f",
         "TEST-a36b89f9abaf649c",
         "TEST-19c18a942d000492",
-        "TEST-30ebb81b7aa55ab1"
+        "TEST-30ebb81b7aa55ab1",
+        "TEST-aa81daab807a67c7",
+        "TEST-c5cd62e1d548fde9",
+        "TEST-8952b7cdf2c61085",
+        "TEST-b81ac465c028a450"
       ],
       "gap_ids": [
         "GAP-operations"
