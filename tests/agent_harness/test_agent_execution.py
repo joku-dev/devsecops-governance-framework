@@ -111,6 +111,33 @@ class AgentExecutionTests(unittest.TestCase):
         self.assertFalse(manifest['completion']['eligible_for_human_review'])
         self.assertEqual(len(manifest['roles']),len(self.plan['reviews'])-1)
 
+    def test_received_usage_survives_every_process_and_response_failure_boundary(self):
+        # All data/commands are synthetic. No live Codex/LLM call is made.
+        for mode in ('nonzero','timeout','json','schema','scope','oversize','missing'):
+            with self.subTest(mode=mode):
+                target=self.output.parent/('SYNTHETIC-'+mode)
+                def provider(command,prompt,directory,timeout):
+                    self.provider(command,prompt,directory,timeout)
+                    response=directory/'response.json'
+                    if mode=='json':response.write_text('{broken')
+                    elif mode=='schema':response.write_text('{"role_id":"wrong-role"}')
+                    elif mode=='scope':
+                        value=json.loads(response.read_text());value['reviewed_paths']=[];response.write_text(json.dumps(value))
+                    elif mode=='oversize':response.write_text('x'*(1024*1024+1))
+                    elif mode=='missing':response.unlink()
+                    return (9,False) if mode=='nonzero' else ((-15,True) if mode=='timeout' else (0,False))
+                with patch.dict(os.environ,{'CI':'','AXIOM_MEASUREMENT_STORE':''}),patch.object(execution,'_execute_command',side_effect=provider):
+                    result=execution.run_reviews(self.root,self.plan,target,execute=True,validations=self.validations)
+                self.assertFalse(result['completion']['eligible_for_human_review'])
+                for trace in result['roles']:
+                    self.assertEqual(trace['usage'],{'input_tokens':10,'cached_input_tokens':2,'output_tokens':3})
+                    self.assertEqual(trace['usage_metadata']['aggregation_levels']['turn']['observations'],1)
+                    self.assertEqual(trace['usage_metadata']['open_execution_ids'],[])
+                    self.assertNotEqual(trace['result_validation_status'],'passed')
+                    from scripts.lib.axiom_measurements.core import Store
+                    terminal=Store(target/trace['role_id']/'usage.sqlite3').records('terminal')[0]
+                    self.assertEqual(terminal['process_status'],'failed' if mode in ('nonzero','timeout') else 'succeeded')
+
     def test_explicit_live_execution_is_refused_in_ci(self):
         with patch.dict(os.environ,{'CI':'true'}), patch.object(execution,'_execute_command') as provider:
             with self.assertRaisesRegex(ValueError,'not allowed in CI'):

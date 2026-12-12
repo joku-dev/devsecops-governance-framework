@@ -28,3 +28,6 @@ node_modules/
 
 # Checksum-verified local validation tool cache
 .local/tool-cache/
+
+# Private development measurements: metadata ledger, captured usage and exports.
+.axiom-measurements/

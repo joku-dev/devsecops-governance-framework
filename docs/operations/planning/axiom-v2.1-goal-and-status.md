@@ -3,6 +3,26 @@
 Stand: 11. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## Messinfrastruktur MC-01 bis MC-07
+
+Seit dem Auftrag vom 12. Dezember wird die unverändert importierte Messbaseline
+unter `measurements/axiom-v2.1/baseline/` über einen privaten lokalen Recorder,
+Kriterien-/Work-/Usage-IDs, getrennte lokale/vollständige Snapshots und explizite
+Prognosevoraussetzungen operationalisiert. Die 32 Outcome-IDs und 65 technischen
+Kriteriums-IDs ändern weder die 210 Inventargegenstände noch deren Abnahme.
+Der lokale Meilenstein erlaubt simulierte Anmeldung; die echte IdP-Entscheidung
+bleibt später beim vollständigen Goal. GCR-2026-212 und die
+[Alltagsanleitung](../agents/axiom-v2.1-measurement.md) beschreiben Einstiegspunkte,
+synthetische Prüfungen und Erfassungslücken.
+
+Der ursprüngliche Skill `measure-development-progress` und seine Originalskripte
+sind hier nicht verfügbar. Es wird keine ausgeführte Skill-Validierung behauptet.
+Die Projektimplementierung verwendet eigene versionierte Verträge und bewahrt
+fehlende externe Verweise. Historische CI-/Paketnachweise bleiben quell- und
+umgebungsgebunden; sie werden nicht zu aktuellen Pässen umgedeutet. Der bereits
+begonnene AXIOM-Rest erhält keine numerische v0.2-Tokenrestprognose. Diese
+Messinstallation ist keine Produkt-, Quellen- oder menschliche Gesamtannahme.
+
 ## Aktueller Integrations- und Nachweisstand
 
 Einziger Integrationsbranch ist `feat/axiom-v2.1`, einziger Integrations-PR [Draft PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450). Basis dieses fachlichen Folgeschritts ist der signierte und gepushte Stand `767aa241`. Der PR und der private Goal-Checkpoint führen jeweils den neueren Commit und seine getrennten Nachweise. Separate Nutzerarbeit wird nicht übernommen.

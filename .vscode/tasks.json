@@ -1,0 +1,45 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "AXIOM: Messung initialisieren",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "scripts/axiom_measurements.py",
+        "init",
+        "--boundary",
+        "measurements/axiom-v2.1/capture-boundary.json"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "AXIOM: Messstand lokal und voll",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "scripts/axiom_measurements.py",
+        "checkpoint"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "AXIOM: Messinfrastruktur prüfen (synthetisch)",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "scripts/qualify_axiom_measurements.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

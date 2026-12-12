@@ -169,6 +169,7 @@ nav:
       - Agent Review Tooling Reference: operations/agents/agent-review-tooling-reference.md
       - Agent Harness Usage: operations/agents/agent-harness-usage.md
       - Agent Usage Tracking: operations/agents/agent-usage-tracking.md
+      - V2.1 Development Measurement: operations/agents/axiom-v2.1-measurement.md
       - Agent Usage Snapshot Latest: operations/agents/agent-usage-snapshot-latest.md
       - Security:
           - GitHub Access And Token Maintenance: operations/security/github-access-and-token-maintenance.md
