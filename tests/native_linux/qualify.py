@@ -45,6 +45,8 @@ def require_security_probe_refusal(log: Path, reason: str) -> None:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--disposable-machine-id', required=True)
+    parser.add_argument('--expected-ubuntu-version', required=True, choices=('24.04', '26.04'))
+    parser.add_argument('--expected-architecture', required=True, choices=('x86_64', 'aarch64'))
     parser.add_argument('--ansible-playbook', required=True, type=Path)
     parser.add_argument('--web-dist', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
@@ -53,8 +55,10 @@ def main():
     assert Path('/proc/1/exe').resolve().name == 'systemd', 'real_systemd_required'
     machine_id = Path('/etc/machine-id').read_text().strip()
     assert machine_id and args.disposable_machine_id == machine_id, 'explicit_machine_identity_required'
-    os_release = Path('/etc/os-release').read_text()
-    assert 'ID=ubuntu' in os_release, 'ubuntu_guest_required'
+    os_release = platform.freedesktop_os_release()
+    assert os_release.get('ID') == 'ubuntu', 'ubuntu_guest_required'
+    assert os_release.get('VERSION_ID') == args.expected_ubuntu_version, 'expected_ubuntu_version_required'
+    assert platform.machine() == args.expected_architecture, 'expected_architecture_required'
     assert args.ansible_playbook.is_absolute() and args.ansible_playbook.is_file()
     assert args.web_dist.is_absolute() and (args.web_dist/'index.html').is_file()
     assert not args.output.exists(), 'new_evidence_output_required'
@@ -79,6 +83,9 @@ def main():
     git_config.write_text('[safe]\n\tdirectory = '+str(ROOT)+'\n')
     os.environ['GIT_CONFIG_GLOBAL'] = str(git_config)
     record = {'machine_id': machine_id, 'platform': platform.platform(), 'architecture': platform.machine(),
+              'ubuntu_version': os_release['VERSION_ID'], 'controller_python': platform.python_version(),
+              'expected_profile': {'ubuntu_version': args.expected_ubuntu_version,
+                                   'architecture': args.expected_architecture},
               'namespace': prefix, 'work_root': str(work), 'test_only_signer': True,
               'source_revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
               'source_delta': subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True),

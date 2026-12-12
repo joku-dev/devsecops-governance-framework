@@ -547,7 +547,12 @@ destructive test for a disposable Ubuntu/systemd machine with matching
 `--disposable-machine-id`, separate `--ansible-playbook`, built `--web-dist` and
 new `--output`. It refuses pre-existing AXIOM installations, uses a unique test
 namespace and test-only keys, and stops its services after the run. The native
-workflow runs it on separate Ubuntu 24.04 amd64/arm64 runners. It checks signed
+workflow selects separate Ubuntu 24.04 and 26.04 amd64/arm64 runners. The harness
+requires `--expected-ubuntu-version` and `--expected-architecture`; it compares
+both with the actual guest before creating a test namespace and retains them
+in its private receipt. A runner label alone is not target-profile evidence.
+Those matrix entries configure execution; until their source-bound jobs pass,
+they do not extend the qualified profiles below. The harness checks signed
 admission, private credentials, actual HTTPS JWKS, unauthorized/viewer rejection,
 API submission into the systemd worker and PostgreSQL, immutable integrity,
 restart/idempotence, conflicting-unit refusal and tamper rejection. Detailed

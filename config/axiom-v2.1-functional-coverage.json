@@ -10658,11 +10658,11 @@
         "GAP-packaging"
       ],
       "current_source_binding": {
-        "binding_revision": 3,
-        "sha256": "eb469be447b56bfddb223fffd97079a491c4012c892107f8e5dbbc497fc23a60",
+        "binding_revision": 4,
+        "sha256": "50cc176edaca7f4361e3e598b6a833466bf5587a05c28aab9458f92a270f3fb8",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
-        "change_note": "GCR-2026-211 connects the existing workflow to an explicit fresh-host two-signed-package native update qualification; original inventory identity is retained and semantic qualification remains pending.",
+        "change_note": "GCR-2026-228: retain active source-bound VM qualification and queue the latest pending revision in the same PR/ref group; jobs, timeouts, assertions and GCR211 signed-pair update remain unchanged. Actual cloud preservation and new profile execution require separate source-bound proof; no acceptance promotion.",
         "semantic_qualification": "pending"
       }
     },

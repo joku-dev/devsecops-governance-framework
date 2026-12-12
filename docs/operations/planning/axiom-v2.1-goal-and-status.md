@@ -5,6 +5,23 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
+[GCR-2026-228](../../governance/change-requests/GCR-2026-228-v2.1-preserve-running-vm-qualification.md)
+erhält laufende VM-Qualifikationen und stellt den jüngsten Folgestand in die
+Warteschlange. Die bestehende PR-/Ref-Gruppe bleibt serialisiert; Aufgaben,
+Zeitlimits und Assertions sind unverändert. Nach dem Push sind der frühere
+konkrete Lauf und der Folgelauf tatsächlich zu prüfen. Ausstehende oder ersetzte
+Läufe gelten nicht als ausgeführt oder bestanden. Die separate native Runtime-
+Matrix kann den neuen Stand unabhängig prüfen. Das Gesamtgoal bleibt offen.
+
+[GCR-2026-227](../../governance/change-requests/GCR-2026-227-v2.1-explicit-linux-target-matrix.md)
+ergänzt die bereits vom Deployment zugelassenen Ubuntu-26.04-Profile in der
+nativen Installationsmatrix. Der bestehende Harness prüft damit 24.04/26.04
+jeweils auf amd64/arm64 und verlangt erwartete Version sowie Architektur als
+explizite Eingaben. Tatsächlicher Gast und Profil müssen vor dem Anlegen des
+Testnamensraums übereinstimmen. Diese Konfiguration ist kein bestandener Lauf;
+jedes neue Profil und die Härtungs-Gegenproben benötigen ihre tatsächlichen,
+quellgebundenen Ergebnisse. Ganze Zielmatrix, O24 und Gesamtgoal bleiben offen.
+
 [GCR-2026-226](../../governance/change-requests/GCR-2026-226-v2.1-systemd-hardening-counterprobes.md)
 ergänzt vier gezielte Härtungs-Gegenproben im vorhandenen nativen Linux-Harness.
 Ein Drop-in schwächt jeweils nur den eigenen kurzlebigen Preflight-Dienst;

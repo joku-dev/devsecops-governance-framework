@@ -38,7 +38,8 @@ permissions:
 
 concurrency:
   group: vm-installation-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Retain active source-bound qualification; the latest pending revision waits.
+  cancel-in-progress: false
 
 jobs:
   consumer-service-smoke:

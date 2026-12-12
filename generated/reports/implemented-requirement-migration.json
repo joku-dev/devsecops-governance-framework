@@ -2211,7 +2211,7 @@
       "path": ".github/workflows/axiom-runtime.yml",
       "type": "workflows",
       "artifact_id": null,
-      "sha256": "71261a192d770d5d8afa086ce5883d5c1c92b81c8c94554eb71f2e257ab9492c",
+      "sha256": "56d81f943d4c72ac5c6ed133c2366cfb338b0f42326a4a8b35af77e757f9d581",
       "source_basis": null
     },
     {
@@ -2456,7 +2456,7 @@
       "path": ".github/workflows/vm-installation.yml",
       "type": "workflows",
       "artifact_id": null,
-      "sha256": "eb469be447b56bfddb223fffd97079a491c4012c892107f8e5dbbc497fc23a60",
+      "sha256": "50cc176edaca7f4361e3e598b6a833466bf5587a05c28aab9458f92a270f3fb8",
       "source_basis": null
     },
     {

@@ -113,7 +113,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          - os: ubuntu-24.04
+            ubuntu: '24.04'
+            architecture: x86_64
+          - os: ubuntu-24.04-arm
+            ubuntu: '24.04'
+            architecture: aarch64
+          - os: ubuntu-26.04
+            ubuntu: '26.04'
+            architecture: x86_64
+          - os: ubuntu-26.04-arm
+            ubuntu: '26.04'
+            architecture: aarch64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -143,6 +155,8 @@ jobs:
         run: |
           sudo "$RUNNER_TEMP/native-runtime/bin/python" tests/native_linux/qualify.py \
             --disposable-machine-id "$(cat /etc/machine-id)" \
+            --expected-ubuntu-version '${{ matrix.ubuntu }}' \
+            --expected-architecture '${{ matrix.architecture }}' \
             --ansible-playbook "$RUNNER_TEMP/native-ansible/bin/ansible-playbook" \
             --web-dist "$GITHUB_WORKSPACE/apps/control-center/dist" \
             --output "$RUNNER_TEMP/native-installation.json"
