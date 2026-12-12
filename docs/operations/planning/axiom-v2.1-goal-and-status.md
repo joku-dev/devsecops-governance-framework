@@ -5,6 +5,17 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
+[GCR-2026-221](../../governance/change-requests/GCR-2026-221-v2.1-complete-api-test-qualification.md)
+schließt das gepinnte OPA an die vollständige bestehende API-Testsuite des
+Control-Center-Workflows an. Leere, fehlgeschlagene oder übersprungene Suiten
+verweigern den Job; der Zeitrahmen umfasst nun die tatsächlichen OPA-Fälle.
+Der bisherige erfolgreiche Lauf mit 168 Tests und 20 OPA-Skips gilt weiter als
+Teilnachweis. Ein separater PostgreSQL-CI-Fall erreichte seine geplante
+Lease-Verlust-Einspeisung nicht; er besteht lokal unverändert, bleibt aber als
+CI-Befund offen. Präzisere technische Fehlerdaten ergänzen die vorhandene
+Assertion, ohne Runtimeverhalten oder Prüfbedingungen zu verändern.
+**Vollständige aktuelle Zielqualifikation und Gesamtgoal bleiben offen.**
+
 [GCR-2026-220](../../governance/change-requests/GCR-2026-220-v2.1-pdf-inline-path-wrapping.md)
 behebt den bei der Sichtprüfung des wirklichen Katalog-PDF belegten Pfadüberlauf
 auf Seite 3 im gemeinsamen Generator. Ein ausschließlich für PDF eingesetzter

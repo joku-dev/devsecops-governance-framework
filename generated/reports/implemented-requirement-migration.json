@@ -2239,7 +2239,7 @@
       "path": ".github/workflows/control-center.yml",
       "type": "workflows",
       "artifact_id": null,
-      "sha256": "39a05681837c903c90ea5a4a0e2a818ab83674460672fac2715079b79c07cda5",
+      "sha256": "5ea8d6b31a97e9315e52c664216efa6cfa21bbefe2b48c09ca170dd95a7b0b78",
       "source_basis": null
     },
     {

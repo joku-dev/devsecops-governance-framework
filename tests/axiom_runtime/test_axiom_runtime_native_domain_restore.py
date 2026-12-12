@@ -601,7 +601,14 @@ class NativeDomainPostgreSQLRestoreTests(NativeDomainRestoreFixture, unittest.Te
                 with patch.object(app.jobs,'_heartbeat',side_effect=failed_renewal):
                     lost = app.jobs.run_one(app.handlers,lease_seconds=3)
             finally: sys.setprofile(previous_profiler)
-            self.assertTrue(entered_loss); self.assertTrue(renewal_failed.is_set())
+            self.assertTrue(entered_loss, {
+                'phase': 'loss_injection_boundary_not_reached',
+                'claimed_expected_job': lost is not None and lost['id'] == lost_job['id'],
+                'state': lost.get('state') if lost is not None else None,
+                'error': lost.get('error') if lost is not None else None,
+                'injected_renewal_failure_seen': renewal_failed.is_set(),
+            })
+            self.assertTrue(renewal_failed.is_set(), 'real renewal thread did not reach the injected failure')
             self.assertEqual(lost['id'],lost_job['id']);self.assertEqual(lost['state'],'running')
             self.assertIsNone(lost['result'])
             app.jobs.cancel(lost['id'],actor=self.actor)

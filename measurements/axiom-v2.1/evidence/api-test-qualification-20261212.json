@@ -1,0 +1,143 @@
+{
+  "schema_version": "axiom-api-test-qualification/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-221",
+  "source_base_commit": "71c14bac7492a2ed212c55ced1d5b79833e7602f",
+  "working_candidate": true,
+  "observed_at": "2026-12-12T18:40:44.230635+00:00",
+  "outcome_ids": [
+    "AX21-O20",
+    "AX21-O26"
+  ],
+  "criterion_ids": [
+    "AX21-O20-C1",
+    "AX21-O20-C2",
+    "AX21-O26-C1",
+    "AX21-O26-C2"
+  ],
+  "candidate_source_sha256": {
+    ".github/workflows/control-center.yml": "5ea8d6b31a97e9315e52c664216efa6cfa21bbefe2b48c09ca170dd95a7b0b78",
+    "docs/governance/change-requests/GCR-2026-221-v2.1-complete-api-test-qualification.md": "582dca79ef0b133d3e93929a7521294bb02f96fd1d8c52b7dceac90e0b69d1e0",
+    "docs/operations/planning/axiom-v2.1-goal-and-status.md": "ed1431971784ebaebda2d956fc27727ac6a577db0ec289219a194737e01aa159",
+    "generated/reports/implemented-requirement-migration.json": "424e8569d4747113f2616ea8842fc5a5b58bda6a548015851e3b19f074e79aa5",
+    "tests/axiom_runtime/test_axiom_runtime_native_domain_restore.py": "68a697c756f28716af9b5723eea72f299ab3315575be39d3a206fdd0753ffa75"
+  },
+  "actual_macOS_API": {
+    "recipe_sha256": "d80be8c39d0b1a6c6b708c53ef4df3040529fe79afb08d3e184f7c4974db8089",
+    "workflow_sha256": "5ea8d6b31a97e9315e52c664216efa6cfa21bbefe2b48c09ca170dd95a7b0b78",
+    "platform": "macOS arm64",
+    "Python": "3.13 runtime environment",
+    "OPA": "pinned1.18.2",
+    "fixtures_synthetic": true,
+    "actual_HTTP_TLS_worker_OPA": true,
+    "terminal": true,
+    "pid": null,
+    "actual_exit": 0,
+    "seconds": 396.57,
+    "raw_log_sha256": "3e3db218ebe0c9cbe600264fe54e5c85bce8ecec49042a273942f56668663a1f",
+    "tests": 168,
+    "skips": 0,
+    "unit_seconds": 395.876,
+    "recipe_extracted_from_actual_workflow": true
+  },
+  "runtime_test_source_protection": {
+    "frozen_bytes_modes_identical_after_both_tests": 2398,
+    "source_writing_generators_excluded_during_tests": true
+  },
+  "synthetic_workflow_guard_probes": {
+    "actual_workflow_recipe_sha256": "d80be8c39d0b1a6c6b708c53ef4df3040529fe79afb08d3e184f7c4974db8089",
+    "actual_recipe_executed": true,
+    "unittest_result_only_synthetic": true,
+    "model_calls": 0,
+    "probes": [
+      {
+        "synthetic": true,
+        "case": "all_passed",
+        "expected_exit": 0,
+        "actual_exit": 0
+      },
+      {
+        "synthetic": true,
+        "case": "skipped",
+        "expected_exit": 1,
+        "actual_exit": 1
+      },
+      {
+        "synthetic": true,
+        "case": "failed",
+        "expected_exit": 1,
+        "actual_exit": 1
+      },
+      {
+        "synthetic": true,
+        "case": "empty",
+        "expected_exit": 1,
+        "actual_exit": 1
+      }
+    ]
+  },
+  "actual_fresh_PostgreSQL_callback_test": {
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 149.306,
+    "image": "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73",
+    "fixtures_synthetic": true,
+    "real_PG_signed_restore_worker_callbacks_history_cancellation_loss_deadline_recovery": true,
+    "owned_container_removed": true,
+    "log_sha256": "5906b6eded0a54700e5cbb43bd9070aff81965361b8902c2da8c5f8e412c28c0"
+  },
+  "unchanged_original_probe": {
+    "tests": 1,
+    "skips": 0,
+    "seconds": 142.92,
+    "exit": 0,
+    "log_sha256": "bca2cb1de2b1e0b4eff096f9408f267b057622d5622feabd88d59486fa6d76a9"
+  },
+  "original_hosted_PG_failure": {
+    "source": "30c8d7e152e74cc054bd606b07c711baaf71d1d6",
+    "run": 49003473910,
+    "job": 150725446579,
+    "url": "https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49003473910/job/150725446579",
+    "suite_tests": 14,
+    "failures": 1,
+    "suite_seconds": 662.178,
+    "failure": "Lease-loss injection boundary not reached; prior parallel-reader checks passed. Original log lacks technical job state at that boundary.",
+    "failure_excerpt_sha256": "7d07caf4fea99d3c4b7b75fa492f1effe860689321beebf0febf5924fc810d20",
+    "unresolved": true,
+    "local_pass_does_not_close_hosted_failure": true
+  },
+  "invalidated_attempts": {
+    "PG_source_changed": {
+      "actual_exit": 1,
+      "tests": 1,
+      "errors": 1,
+      "seconds": 64.285,
+      "reason": "Coordinator updated selected package docs/report during live recovery test; correctly refused recovery_package_changed. Not product-failure qualification.",
+      "log_sha256": "515bba2e08d573bb773ffe8244821cda22430468c9e613b13e3211e89c957f9a"
+    },
+    "API_source_changed_controlled_abort": {
+      "recipe_sha256": "d80be8c39d0b1a6c6b708c53ef4df3040529fe79afb08d3e184f7c4974db8089",
+      "workflow_sha256": "5ea8d6b31a97e9315e52c664216efa6cfa21bbefe2b48c09ca170dd95a7b0b78",
+      "platform": "macOS arm64",
+      "Python": "3.13 runtime environment",
+      "OPA": "pinned1.18.2",
+      "fixtures_synthetic": true,
+      "actual_HTTP_TLS_worker_OPA": true,
+      "terminal": true,
+      "pid": null,
+      "actual_exit": 130,
+      "seconds": 288.774,
+      "raw_log_sha256": "89120469cb6360e4ad9103f6eb784820dcb878348543cbc17338613e06f98b1a",
+      "reason": "Coordinator-induced source drift; deliberate own-process SIGINT, retained as invalidated attempt; not restarted for observation timeout."
+    }
+  },
+  "runtime_semantics_changed": false,
+  "original_three_second_test_lease_preserved": true,
+  "criterion_completion_credit": false,
+  "human_acceptance": false,
+  "whole_Goal_complete": false,
+  "original_measurement_skill_validation": "not_run_unavailable",
+  "model_usage": "Current IDE/Collaboration model Usage and historical/active effort unknown; not inferred from test counters."
+}
