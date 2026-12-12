@@ -20,6 +20,13 @@ Das ist noch kein erfolgreicher installierter Paketwechsel. Diagnosehärtung,
 weitere Regressionen, Pflichtvalidierung und der native A59→B-Gegenlauf erhalten
 eigene Nachweise; alte Fehlläufe werden nicht nachträglich geschlossen.
 
+Die erste native Gegenprobe von `3222ed8f` endet vor dem B-Inspect: Die neue
+Fehlerausgabe hatte den Rückgabecode der erwarteten A-Gateverweigerung von 1
+auf 2 geändert. Der Nachfolger erhält den ursprünglichen Code 1 mit redigierter
+öffentlicher Ausgabe; das Gate wird nicht gelockert. Die ursprüngliche Summary
+bleibt als fehlgeschlagener Nachweis erhalten. Native PostgreSQL-Version dort:
+16.16, getrennt von der lokalen 17.12-Fixture.
+
 ## Messinfrastruktur MC-01 bis MC-07
 
 Seit dem Auftrag vom 12. Dezember wird die unverändert importierte Messbaseline

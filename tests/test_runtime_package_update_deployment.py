@@ -1006,9 +1006,15 @@ class NativeInspectionProcessDiagnostics(unittest.TestCase):
             self.assertEqual(row['private_exception_sha256'],update.digest(private))
             safe=io.StringIO()
             with patch.object(update,'main',side_effect=subprocess.TimeoutExpired(['PRIVATE_ARGUMENT_DSN'],1800)), contextlib.redirect_stderr(safe):
-                self.assertEqual(update.entrypoint([]),2)
+                self.assertEqual(update.entrypoint([]),1)
             self.assertNotIn('PRIVATE_ARGUMENT_DSN',safe.getvalue())
             self.assertIn('[reason=qualification_failed]',safe.getvalue())
+            # Keep the original CLI status required by the A unknown-gate check.
+            actual=subprocess.run([sys.executable,'-B',str(ROOT/'tests/integration/run_package_update.py'),
+                '_scenario','PRIVATE_ARGUMENT_DSN'],capture_output=True,text=True,timeout=5)
+            self.assertEqual(actual.returncode,1)
+            self.assertEqual(actual.stderr,'AXIOM native qualification failed. [reason=qualification_failed]\n')
+            self.assertNotIn('PRIVATE_ARGUMENT_DSN',actual.stdout+actual.stderr)
 
     def test_actual_nonzero_and_spawn_failure_and_failed_persistence_remain_visible(self):
         import subprocess

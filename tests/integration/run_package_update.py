@@ -1301,7 +1301,7 @@ def entrypoint(argv=None):
         return 130
     except Exception:
         print('AXIOM native qualification failed. [reason=qualification_failed]',file=sys.stderr)
-        return 2
+        return 1
 
 
 if __name__ == '__main__':
