@@ -56,6 +56,19 @@ With pinned Pandoc on `PATH`, exercise the real filter and escaping independentl
 python3 doc-as-code/tests/check_pdf_inline_paths.py -v
 ```
 
+Word exports contain a generated contents list with links to the actual heading
+bookmarks. It is populated during the build and needs no desktop field refresh.
+It uses heading levels 1–3 and deliberately omits reader-dependent page numbers;
+rebuilding the document refreshes the links. Short tables stay together across
+page boundaries; larger tables keep Pandoc's pagination behavior. Source text and
+existing bookmarks remain intact. Provenance records this navigation profile,
+link/table counts and the implementation hash. The shared action also checks an
+actual Pandoc DOCX with synthetic headings and a table:
+
+```bash
+python3 doc-as-code/tests/check_docx_navigation.py
+```
+
 Install the Pandoc release listed in `toolchain.env` and the configured PDF
 engine/packages, then build the ordered publication:
 

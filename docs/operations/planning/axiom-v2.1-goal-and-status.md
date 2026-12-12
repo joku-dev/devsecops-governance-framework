@@ -5,6 +5,18 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
+[GCR-2026-222](../../governance/change-requests/GCR-2026-222-v2.1-populated-word-navigation.md)
+schließt das leere Inhaltsverzeichnis im generierten Word-Export: Der gemeinsame
+Publisher erzeugt verlinkte Einträge aus den tatsächlichen Überschriften und
+hält kurze Metadatentabellen zusammen. Die beim Build erzeugte Navigation
+benötigt kein Desktop-Feldupdate und enthält keine angenommenen Seitenzahlen.
+Katalog und Pilot wurden mit Pandoc 3.12 erzeugt; alle 16 beziehungsweise vier
+Seiten wurden über die gebündelte Render-Laufzeit geprüft. Im Katalog sind
+55 Inhaltslinks und 54 vollständige Metadatentabellen vorhanden; sämtliche
+ursprünglichen Anforderungstexte bleiben erhalten. Die früheren Word-Befunde
+bleiben als historische Nachweise erhalten. Die unvollständigen Quellklauseln
+GRQ-000043/046, die gesamte Ausgabematrix und das Gesamtgoal bleiben offen.
+
 [GCR-2026-221](../../governance/change-requests/GCR-2026-221-v2.1-complete-api-test-qualification.md)
 schließt das gepinnte OPA an die vollständige bestehende API-Testsuite des
 Control-Center-Workflows an. Leere, fehlgeschlagene oder übersprungene Suiten

@@ -39,6 +39,10 @@ runs:
       shell: bash
       run: python3 doc-as-code/tests/check_pdf_inline_paths.py -v
 
+    - name: Check generated Word navigation with verified Pandoc
+      shell: bash
+      run: python3 doc-as-code/tests/check_docx_navigation.py
+
     - name: Build exports and provenance
       shell: bash
       run: |
