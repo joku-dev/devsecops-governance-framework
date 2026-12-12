@@ -27,6 +27,13 @@ damit nicht behauptet. **AX21-O08 bleibt offen.** Reale Quellen, Entscheidungen,
 Kataloge und Policies werden durch diese Entwicklung nicht geändert; der
 installierte native Nachweis im nächsten Abschnitt bleibt an `21ee4056` gebunden.
 
+Der anschließende [Requirement-Lifecycle-Lauf 48984327834](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48984327834/job/150664186930)
+scheiterte am veralteten generierten Migrationsinventar. Der vorhandene Generator
+erfasst jetzt 541 statt 508 Artefaktrecords, darunter 153 Schemas und 39 Workflows.
+Die 867 Quellanforderungen, Kandidatenzuordnungen und 19 bestätigten Registereinträge
+bleiben unverändert. Der Bericht ist weiterhin beratend und `review_required`;
+seine Aktualisierung aktiviert weder Anforderungen noch neue Ableitungen.
+
 ## Nachgewiesener nativer Paketwechsel auf Linux
 
 Der signierte Quellstand `21ee4056` besteht die vollständige native A→B-Kette in
