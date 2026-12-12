@@ -5,6 +5,17 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
+[GCR-2026-223](../../governance/change-requests/GCR-2026-223-v2.1-measurement-fixture-boundaries.md)
+trennt synthetische Messproben von tatsächlich ausgeführten technischen Tests
+mit simulierten Eingaben. Kriterienreceipts führen Fixture-Dimensionen getrennt;
+Messstände zeigen die ausgewählte Evidenz samt Source, Versuch und Grenzen.
+Test-IdP, Providerfixtures oder synthetischer Consent erfüllen dadurch keine
+reale Identitäts-, Ziel- oder menschliche Freigabe. Frühere falsch klassifizierte
+Paketreceipts werden durch neue referenzierte Beobachtungen korrigiert, ohne
+Historie, Ausführung oder Implementierungsdurchsatz neu zu zählen. Ihre Bindung
+an den geprüften Stand `18e855de` bleibt erhalten. Der vollständige MC-Probelauf
+ist eine synthetische Infrastrukturprüfung; das Gesamtgoal bleibt offen.
+
 [GCR-2026-222](../../governance/change-requests/GCR-2026-222-v2.1-populated-word-navigation.md)
 schließt das leere Inhaltsverzeichnis im generierten Word-Export: Der gemeinsame
 Publisher erzeugt verlinkte Einträge aus den tatsächlichen Überschriften und

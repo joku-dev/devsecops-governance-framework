@@ -88,7 +88,107 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(result['workflow_runs'],{'success':13,'failure':1})
         self.assertEqual(result['checks'],{'success':24,'failure':2,'skipped':1})
         self.assertEqual(self.store.records('evidence'),[])
+
         self.assertEqual(export['head_tree'],export['tested_merge_tree'])
+
+    def clean_source(self):
+        """Private SYNTHETIC Git fixture; never changes the project branch."""
+        source=self.folder/'SYNTHETIC-source';source.mkdir()
+        def git(*args):
+            subprocess.run(['git','-c','commit.gpgsign=false','-c','core.hooksPath=/dev/null',
+                '-c','user.name=SYNTHETIC measurement fixture','-c','user.email=synthetic@example.invalid',*args],
+                cwd=source,env={**os.environ,'GIT_CONFIG_GLOBAL':'/dev/null','GIT_CONFIG_NOSYSTEM':'1'},
+                check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+        git('init','-q')
+        (source/'fixture.txt').write_text('SYNTHETIC scenario, not project acceptance\n')
+        git('add','fixture.txt');git('commit','-qm','SYNTHETIC fixture')
+        return source,git
+
+    def native_receipts(self, source):
+        # Model real-execution metadata in a separate SYNTHETIC unit store.
+        context=source_context(source)
+        environment={'platform':'macos','auth_mode':'test','test_scope':'isolated_native_package',
+            'installation_type':'native','fixture_usage':{'identity':True,'provider':True,'input_data':True,'signing_key':True},
+            'not_exported':'SYNTHETIC extra metadata'}
+        for c in (1,2):
+            self.store.evidence(self.receipt(c,evidence_id='SYNTHETIC-real-scenario-'+str(c),
+                outcome_id='AX21-O23',criterion_id='AX21-O23-C'+str(c),synthetic=False,
+                actual_tested_sha=context['revision'],tested_tree=context['tree'],applies_to_sha=context['revision'],
+                run_id=123,run_attempt=2,job_id=456,artifact_digest='SYNTHETIC-artifact',
+                environment=environment))
+        return context
+
+    def test_real_execution_with_fixture_data_is_distinct_from_measurement_probe(self):
+        source,_=self.clean_source();context=self.native_receipts(source)
+        report=self.store.snapshot(source,'local',now(),'SYNTHETIC-real-scenario')
+        self.assertEqual(report['current_verified_outcomes'],1)
+        self.assertFalse(report['milestone_ready'])
+        criterion=report['criterion_evidence']['AX21-O23-C1']
+        self.assertFalse(criterion['synthetic_measurement'])
+        self.assertTrue(criterion['environment']['fixture_usage']['identity'])
+        self.assertNotIn('not_exported',criterion['environment'])
+        self.assertEqual((criterion['run_id'],criterion['run_attempt'],criterion['job_id']), (123,2,456))
+        self.assertEqual(criterion['artifact_digest'],'SYNTHETIC-artifact')
+        probe=self.receipt(evidence_id='SYNTHETIC-measurement-probe',outcome_id='AX21-O23',
+            criterion_id='AX21-O23-C1',observed_at=now(),actual_tested_sha=context['revision'],
+            tested_tree=context['tree'],applies_to_sha=context['revision'],environment=criterion['environment'])
+        self.store.evidence(probe)
+        after=self.store.snapshot(source,'local',now(),'SYNTHETIC-probe-selected')
+        self.assertEqual(after['current_verified_outcomes'],0)
+        self.assertTrue(after['criterion_evidence']['AX21-O23-C1']['synthetic_measurement'])
+        self.assertEqual(len(self.store.records('evidence')),3)
+
+    def test_fixture_dimensions_cannot_promote_real_authority_profiles(self):
+        for outcome,criterion,fixtures in [
+                ('AX21-O30','AX21-O30-C1',{'provider':True}),
+                ('AX21-O31','AX21-O31-C1',{'provider':True}),
+                ('AX21-O32','AX21-O32-C1',{'identity':True}),
+                ('AX21-O19','AX21-O19-C3-FULL',{'consent':True}),
+                ('AX21-O19','AX21-O19-C3-FULL',{'provider':True}),
+                ('H01','H01-C1',{'identity':True}),('H01','H01-C1',{'consent':True})]:
+            with self.subTest(outcome=outcome,fixtures=fixtures):
+                reason=('human acceptance' if outcome=='H01' else 'controlled adapter'
+                        if outcome in ('AX21-O30','AX21-O31') else 'test IdP' if outcome=='AX21-O32' else 'full lifecycle')
+                with self.assertRaisesRegex(ValueError,reason):
+                    self.store.evidence(self.receipt(outcome_id=outcome,criterion_id=criterion,
+                        profile='full',synthetic=False,environment={'platform':'test','auth_mode':'real',
+                        'test_scope':'human_acceptance' if outcome=='H01' else 'real_target',
+                        'authority':'human' if outcome=='H01' else 'real','fixture_usage':fixtures}))
+        self.assertEqual(self.store.records('evidence'),[])
+
+        # A controlled local identity does not by itself turn a declared real
+        # provider exercise into a measurement self-test; O32 remains separate.
+        self.store.evidence(self.receipt(evidence_id='SYNTHETIC-real-provider-scenario',
+            outcome_id='AX21-O30',criterion_id='AX21-O30-C1',profile='full',synthetic=False,
+            environment={'platform':'test','auth_mode':'test','test_scope':'real_target',
+                'fixture_usage':{'provider':False,'identity':True,'input_data':True}}))
+        self.assertEqual(len(self.store.records('evidence')),1)
+
+    def test_fixture_metadata_requires_known_booleans_and_preserves_unknown(self):
+        for fixtures in ('yes',[],{'identity':'true'},{'identity':1},{'unknown_dimension':False}):
+            with self.subTest(fixtures=fixtures):
+                with self.assertRaisesRegex(ValueError,'fixture_usage'):
+                    self.store.evidence(self.receipt(environment={'platform':'test','auth_mode':'test',
+                        'test_scope':'controlled','fixture_usage':fixtures}))
+        self.store.evidence(self.receipt())
+        source,_=self.clean_source()
+        report=self.store.snapshot(source,'local',now(),'SYNTHETIC-unknown-fixtures')
+        criterion=report['criterion_evidence']['AX21-O01-C1']
+        self.assertIsNone(criterion['environment']['fixture_usage'])
+        self.assertFalse(criterion['applicable_now'])
+
+    def test_fixture_receipts_preserve_dirty_and_changed_source_guards(self):
+        source,git=self.clean_source();self.native_receipts(source)
+        self.assertEqual(self.store.snapshot(source,'local',now(),'SYNTHETIC-clean')['current_verified_outcomes'],1)
+        (source/'local-wip.txt').write_text('SYNTHETIC unverified change')
+        dirty=self.store.snapshot(source,'local',now(),'SYNTHETIC-dirty')
+        self.assertEqual(dirty['current_verified_outcomes'],0)
+        self.assertFalse(dirty['criterion_evidence']['AX21-O23-C1']['applicable_now'])
+        git('add','local-wip.txt');git('commit','-qm','SYNTHETIC new source')
+        changed=self.store.snapshot(source,'local',now(),'SYNTHETIC-new-revision')
+        self.assertFalse(changed['source']['dirty'])
+        self.assertEqual(changed['current_verified_outcomes'],0)
+        self.assertFalse(changed['criterion_evidence']['AX21-O23-C1']['applicable_now'])
 
     def test_work_block_resume_verify_reopen_unknown_age_and_strong_evidence(self):
         for i,k in enumerate(['started','blocked','unblocked','candidate']):

@@ -105,6 +105,29 @@ Quelle wird nicht als exakter früherer Pass behandelt. Ein Container-Pass erset
 kein natives Paketprofil, ein Test-IdP nicht O32 und synthetischer Consent nicht
 die volle reale Lifecycle-Autorität.
 
+`synthetic=true` bezeichnet erfundene Mess-/Usage-/Ergebnisrecords einer
+Einrichtungsprobe. Solche Records bleiben von Projektabschluss und Durchsatz
+ausgeschlossen. Ein tatsächlich ausgeführter Produkt-Test mit Testdaten ist
+ein realer Ausführungsnachweis (`synthetic=false`); seine Grenzen gehören separat
+in `environment.fixture_usage`. Dort benennen optionale boolesche Felder
+`identity`, `provider`, `input_data`, `consent` und `signing_key` die verwendeten
+Fixtures. Fehlende Angaben sind unbekannt, nicht automatisch `false`.
+Test-IdP und synthetische Eingaben dürfen die dafür zugelassenen lokalen
+technischen Kriterien belegen. Ein kontrollierter Provider belegt keine echte
+Zielmatrix, Testidentität keinen echten IdP und synthetischer Consent keine
+menschliche oder vollständige reale Lifecycle-Freigabe. Die Metadaten selbst
+authentifizieren weder einen Lauf noch eine Freigabe; Quelle, Verhalten und
+Anwendbarkeit müssen weiterhin geprüft werden.
+
+Snapshots zeigen unter `criterion_evidence` die jeweils ausgewählten Receipts
+mit Quellbindung, Ergebnis, Anwendbarkeit, Messprobenkennzeichnung und getrennten
+Fixtureangaben. So bleibt ein bestandener älterer Komponentenlauf sichtbar,
+auch wenn er den aktuellen Stand nicht schließt. Ein neuer Quellenstand oder
+ein schmutziger Arbeitsbaum wird dadurch nicht automatisch freigegeben.
+Eine korrigierte Klassifikation erhält eine neue Evidence-ID und eine erläuterte
+Bezugnahme auf den alten Record; bestehende Records werden nicht überschrieben.
+Das liefert keinen neuen Implementierungsdurchsatz und keine neue Ausführung.
+
 `collect-ci export.json --mappings mappings.json` importiert bereits ausgeführte
 GitHub-REST-Exporte und zugehörige inspizierte Kriterienzuordnungen. Es startet
 keine CI und benötigt selbst keine Tokens. Der versionierte
@@ -181,6 +204,20 @@ Es werden **keine echten Modellaufrufe** gestartet. Das ist Infrastrukturprüfun
 keine Produkt-, Quellen- oder menschliche Gesamtannahme.
 
 ## Verbleibende Erfassungslücken
+
+Der versionierte [Einrichtungsnachweis](https://github.com/joku-dev/devsecops-governance-framework/blob/feat/axiom-v2.1/measurements/axiom-v2.1/qualification-20261212.json)
+und die [Fixture-Qualifikation](https://github.com/joku-dev/devsecops-governance-framework/blob/feat/axiom-v2.1/measurements/axiom-v2.1/evidence/fixture-metadata-qualification-20261212.json)
+trennen Implementierung und tatsächlich ausgeführte Infrastrukturprüfungen:
+
+| MC | Eingerichteter Weg und gezielter Nachweis | Grenze |
+| --- | --- | --- |
+| MC-01 | Unveränderte Baseline, 32 Outcomes, 65 Kriterien, 210 Inventar-IDs; Referenzaudit und getrennte Profile | Original-Skill-Konsistenzprüfung fehlt |
+| MC-02 | Kriterienreceipts, CI-Export, Versuchs-/Source-Auswahl, getrennte Fixtureangaben und sichtbare ausgewählte Evidenz | Fachliche Zuordnung benötigt Prüfung; kein automatisches CI-Polling |
+| MC-03 | Start, Blockierung, Fortsetzung, Verifikation und verknüpftes Reopen; unbekannter Altstart bleibt unbekannt | Manuelle Arbeitsgrenzen brauchen Ereignisse |
+| MC-04 | Prozesswrapper und Reviewhook sichern empfangene Usage vor Antwortvalidierung; Fehler, Timeout, SIGINT und Recorderabbruch geprüft | Nicht gesendete Usage bleibt unbekannt |
+| MC-05 | Getrennte Turn-/Leaf-/kumulative Ebenen, Reimport und Konfliktprüfung, einmalige Overheadzuordnung | IDE-/Collaboration-Aufrufe außerhalb der Hooks fehlen |
+| MC-06 | Wiederholbare lokale/vollständige Snapshots, feste UTC-Nullperioden und Regime | Keine erfundenen historischen Aufwände oder Kalenderdauer aus Agentensummen |
+| MC-07 | Getrennte Readiness, unveränderliche Prognose und spätere offene/späte/geänderte Beobachtung | Keine numerische Prognose für den begonnenen AXIOM-Rest; Kalibrierung offen |
 
 - Diese bereits laufende IDE-/Chatunterhaltung und Collaboration-Tool-Subagenten
   werden von den lokalen Prozesshooks nicht automatisch beobachtet. Andere Web-,

@@ -293,15 +293,26 @@ class Store:
         environment = value['environment']
         if not isinstance(environment, dict) or not {'platform', 'auth_mode', 'test_scope'} <= set(environment):
             raise ValueError('structured environment with platform/auth_mode/test_scope required')
+        # `synthetic` marks a measurement self-test, not every real execution
+        # that uses fixture input or a permitted local test identity provider.
+        fixtures = environment.get('fixture_usage')
+        if fixtures is not None and (type(fixtures) is not dict
+                or set(fixtures) - {'identity', 'provider', 'input_data', 'consent', 'signing_key'}
+                or any(type(flag) is not bool for flag in fixtures.values())):
+            raise ValueError('fixture_usage must contain known boolean fixture dimensions')
+        fixtures = fixtures or {}
         if value['result'] == 'pass':
             if value['outcome_id'] == 'H01' and (value['synthetic'] or environment.get('authority') != 'human'
-                                                or environment['test_scope'] != 'human_acceptance'):
+                    or environment['test_scope'] != 'human_acceptance' or fixtures.get('identity') or fixtures.get('consent')):
                 raise ValueError('human acceptance gate requires separate actual human evidence')
-            if value['outcome_id'] in ('AX21-O30', 'AX21-O31') and (value['synthetic'] or environment['test_scope'] != 'real_target'):
+            if value['outcome_id'] in ('AX21-O30', 'AX21-O31') and (value['synthetic']
+                    or environment['test_scope'] != 'real_target' or fixtures.get('provider')):
                 raise ValueError('controlled adapter pass cannot qualify entire real target profile')
-            if value['outcome_id'] == 'AX21-O32' and (environment['auth_mode'] != 'real' or value['synthetic']):
+            if value['outcome_id'] == 'AX21-O32' and (environment['auth_mode'] != 'real'
+                    or value['synthetic'] or fixtures.get('identity')):
                 raise ValueError('test IdP cannot qualify actual IdP outcome')
-            if value['criterion_id'] == 'AX21-O19-C3-FULL' and environment.get('authority') != 'real':
+            if value['criterion_id'] == 'AX21-O19-C3-FULL' and (environment.get('authority') != 'real'
+                    or fixtures.get('consent') or fixtures.get('provider')):
                 raise ValueError('full lifecycle authority requires real scoped resources')
             if value['outcome_id'] in ('AX21-O23', 'AX21-O24'):
                 platform = 'macos' if value['outcome_id'] == 'AX21-O23' else 'linux'
@@ -466,6 +477,14 @@ class Store:
                   'historical_reference': baseline['profile_results'][profile],
                   'historical_results_are_current_execution': False,
                   'current_verified_outcomes': sum(r['fully_current_verified'] for r in current),
+                  'criterion_evidence': {key: {
+                      **{field: value.get(field) for field in ('evidence_id', 'result', 'actual_tested_sha', 'tested_tree',
+                          'applies_to_sha', 'execution_id', 'observed_at', 'source_ref', 'applicability_basis', 'limitations',
+                          'run_id', 'run_attempt', 'job_id', 'test_case_id', 'artifact_digest', 'change_kind')},
+                      'applicable_now': value['applicable_now'], 'synthetic_measurement': value['synthetic'],
+                      'environment': {field: value['environment'].get(field) for field in ('platform', 'runtime', 'provider',
+                          'auth_mode', 'test_scope', 'installation_type', 'authority', 'fixture_usage')},
+                  } for key, value in sorted(evidence.items())},
                   'gates': gates, 'milestone_ready': all(r['fully_current_verified'] for r in current) and all(g['pass'] for g in gates),
                   'milestone_reason': 'All required current criteria and separate mandatory gates must pass; historical declarations do not close current gates.',
                   'whole_goal_percent': None, 'usage': self.usage_summary(cutoff),
