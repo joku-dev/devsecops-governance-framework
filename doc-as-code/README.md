@@ -12,6 +12,7 @@ documents in this repository.
 | Individual requirements | `requirements/*.md` with validated YAML frontmatter |
 | Publication and requirement contracts | `doc-as-code/schemas/` |
 | Shared HTML styling | `doc-as-code/styles/` |
+| PDF-only inline path wrapping | `doc-as-code/filters/pdf-inline-paths.lua` |
 | Renderer | `doc-as-code/scripts/build_publication.py` |
 | Renderer and PDF toolchain pins | `doc-as-code/toolchain.env` |
 | Generated local output | `build/doc-as-code/` (ignored by Git) |
@@ -44,6 +45,16 @@ python3 doc-as-code/scripts/build_publication.py --validate-only
 
 The shared PDF packages include German Babel support for the governance
 requirement catalog's `de-DE` publication language.
+
+PDF exports allow invisible line breaks after separators in plain inline paths.
+The filter escapes LaTeX special characters and preserves the visible path;
+ordinary code, attributed code spans, source Markdown, HTML and Word are unchanged.
+Build provenance records the PDF filter path and SHA-256 alongside the stylesheet.
+With pinned Pandoc on `PATH`, exercise the real filter and escaping independently:
+
+```bash
+python3 doc-as-code/tests/check_pdf_inline_paths.py -v
+```
 
 Install the Pandoc release listed in `toolchain.env` and the configured PDF
 engine/packages, then build the ordered publication:

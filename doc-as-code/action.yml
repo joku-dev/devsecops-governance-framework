@@ -35,6 +35,10 @@ runs:
         sudo apt-get update
         sudo apt-get install --no-install-recommends -y "${pdf_packages[@]}"
 
+    - name: Check PDF inline paths with verified Pandoc
+      shell: bash
+      run: python3 doc-as-code/tests/check_pdf_inline_paths.py -v
+
     - name: Build exports and provenance
       shell: bash
       run: |

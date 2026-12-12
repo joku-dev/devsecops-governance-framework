@@ -5,6 +5,17 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
+[GCR-2026-220](../../governance/change-requests/GCR-2026-220-v2.1-pdf-inline-path-wrapping.md)
+behebt den bei der Sichtprüfung des wirklichen Katalog-PDF belegten Pfadüberlauf
+auf Seite 3 im gemeinsamen Generator. Ein ausschließlich für PDF eingesetzter
+Filter erlaubt unsichtbare Umbrüche und erhält die sichtbaren Pfadzeichen.
+Vier Prüfungen mit echtem gepinntem Pandoc prüfen auch TeX-Sonderzeichen,
+Windows-Pfade und unveränderte andere Writer. Die gemeinsame CI-Aktion führt
+diese Prüfungen vor dem Export aus; die Provenienz enthält den Filterhash.
+Aktuelle PDF-Sichtprüfung, Word-Sichtprüfung und die vollständige Ausgabematrix
+bleiben jeweils gesonderte Nachweise. Die bestehenden unvollständigen Klauseln
+GRQ-000043/046 bleiben für Ownerreview erhalten; **O29 und das Gesamtgoal sind offen**.
+
 [GCR-2026-219](../../governance/change-requests/GCR-2026-219-v2.1-signed-policy-derivation.md)
 schließt die konkrete signierte Policyableitung an den formalen Operator an.
 Jede betroffene alte/neue Owner-Gruppe bestätigt denselben vollständigen

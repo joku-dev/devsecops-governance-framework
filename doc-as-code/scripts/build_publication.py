@@ -27,6 +27,7 @@ DEFAULT_MANIFEST = ROOT / "docs/publishing/doc-as-code-pilot/publication.yaml"
 PUBLICATION_SCHEMA = COMPONENT / "schemas/publication.schema.json"
 REQUIREMENT_SCHEMA = COMPONENT / "schemas/requirement.schema.json"
 DEFAULT_CSS = COMPONENT / "styles/publication.css"
+PDF_PATH_FILTER = COMPONENT / "filters/pdf-inline-paths.lua"
 DEFAULT_OUTPUT = ROOT / "build/doc-as-code"
 
 
@@ -250,6 +251,7 @@ def build(manifest_path: Path, css: Path, output: Path, pandoc_archive: Path | N
         run(common + [f"--css={css_copy.name}", "--to=html5", "-o", str(html_path)])
         run(common + ["--to=docx", "-o", str(docx_path)])
         run(common + [
+            f"--lua-filter={PDF_PATH_FILTER}",
             f"--pdf-engine={toolchain['PDF_ENGINE']}",
             f"--variable=mainfont:{toolchain['PDF_MAIN_FONT']}",
             f"--variable=geometry:margin={toolchain['PDF_MARGIN']}",
@@ -299,6 +301,7 @@ def build(manifest_path: Path, css: Path, output: Path, pandoc_archive: Path | N
         "sources": source_records,
         "stylesheet_path": css.relative_to(ROOT).as_posix(),
         "stylesheet_sha256": sha256(css),
+        "pdf_filters": [{"path": PDF_PATH_FILTER.relative_to(ROOT).as_posix(), "sha256": sha256(PDF_PATH_FILTER)}],
         "git_revision": revision,
         "renderer": {
             "name": "Pandoc",
