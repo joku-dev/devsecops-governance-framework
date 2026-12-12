@@ -5,6 +5,21 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
+[GCR-2026-224](../../governance/change-requests/GCR-2026-224-v2.1-authoring-output-failures.md)
+behebt falsche Erfolgsmeldungen im Governance-Dokumentexport. Unbekannte IDs,
+Pandocfehler, Timeout und fehlerhafte DOCX-Dateien verweigern; die ausgewählte
+Ausgabegruppe wird vor dem Ersetzen vorhandener Dateien vorbereitet und gelesen.
+`--require-docx` verlangt die Word-Ausgabe ausdrücklich. Fehlende Absatzgrenzen
+zwischen Metadaten, Originalquelle und Schlusskapiteln sind korrigiert, sodass
+Pandoc Quell- und Schlussüberschriften als solche erhält. Originalquellen bleiben
+unverändert. Beide bestehenden Präsentationsbuilder wurden mit der echten
+optionalen Artefaktumgebung ausgeführt: 12 beziehungsweise 16 Folien mit Texten,
+editierbaren Tabellen, Notizen und Quellen sind erhalten und visuell geprüft.
+Das Whitepaper umfasst acht geprüfte Seiten. Diese redaktionellen Eingaben
+behalten ihren historischen Septemberstand; sie werden nicht zu aktuellen
+V2.1-Betriebsnachweisen umetikettiert. Die gesamte O29-Ausgabematrix und das
+vollständige Goal bleiben offen.
+
 [GCR-2026-223](../../governance/change-requests/GCR-2026-223-v2.1-measurement-fixture-boundaries.md)
 trennt synthetische Messproben von tatsächlich ausgeführten technischen Tests
 mit simulierten Eingaben. Kriterienreceipts führen Fixture-Dimensionen getrennt;

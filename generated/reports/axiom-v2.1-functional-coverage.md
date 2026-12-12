@@ -9,12 +9,12 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | Inventory | Subjects | Partial mapping | Pending mapping | Accepted |
 | --- | ---: | ---: | ---: | ---: |
 | areas | 22 | 21 | 1 | 0 |
-| entrypoints | 135 | 109 | 26 | 0 |
+| entrypoints | 135 | 110 | 25 | 0 |
 | ci_workflows | 37 | 34 | 3 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **165**. Intentional changes with qualification pending: **7**.
-Referenced test definitions: **478**; this ledger makes **no test-execution claim**.
+Current source bindings checked: **172**. Historical byte/mode equality: **164**. Intentional changes with qualification pending: **8**.
+Referenced test definitions: **487**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -73,7 +73,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-17` | `Status anzeigen und untersuchen` | SVC-viewer, SVC-results | partial | 32/66 | GAP-viewer, GAP-results |
 | `FP-18` | `Einführung und Betriebsreife bewerten` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
 | `FP-19` | `Betrieb und eigene Sicherheit überwachen` | SVC-operations, SVC-security | partial | 13/27 | GAP-operations, GAP-security |
-| `FP-20` | `Reviews, Validierung und Kommunikation unterstützen` | SVC-review, SVC-opa-validation, SVC-authoring-communication | partial | 2/2 | GAP-review, GAP-opa-validation, GAP-authoring-communication |
+| `FP-20` | `Reviews, Validierung und Kommunikation unterstützen` | SVC-review, SVC-opa-validation, SVC-authoring-communication | partial | 4/9 | GAP-review, GAP-opa-validation, GAP-authoring-communication |
 | `FP-21` | `Findings, Entscheidungen und Maßnahmen im Lifecycle verfolgen` | SVC-lifecycle | partial | 5/4 | GAP-lifecycle |
 | `FP-22` | `Dokumentation nach Implementierungs-Merges abgleichen` | SVC-documentation | pending | 1/0 | GAP-documentation |
 
@@ -191,7 +191,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-108` | `scripts/record_collection_attempt.py` | SVC-collector | partial | 2/3 | GAP-collector |
 | `EP-109` | `scripts/record_evidence_agent_provenance.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-110` | `scripts/record_intake_event.py` | SVC-collector | partial | 2/3 | GAP-collector |
-| `EP-111` | `scripts/render_governance_documents.py` | SVC-authoring-communication | pending | 0/0 | GAP-authoring-communication |
+| `EP-111` | `scripts/render_governance_documents.py` | SVC-authoring-communication | partial | 2/7 | GAP-authoring-communication |
 | `EP-112` | `scripts/report_agent_review_status.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-113` | `scripts/run_agent_reviews.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-114` | `scripts/run_consumer_lifecycle.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
@@ -760,6 +760,15 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-fd3ca5daaf3e02b0`: `tests/test_requirement_derivation.py:RequirementDerivationTests.test_signed_source_to_policy_effect_and_new_revision_corrective_rollback` — execution not claimed.
 - `TEST-e47adb0ba45041d3`: `tests/test_requirement_derivation.py:RequirementDerivationTests.test_missing_wrong_namespace_and_changed_inputs_refuse_without_publication` — execution not claimed.
 - `TEST-1c15345ff48a39aa`: `tests/test_requirement_derivation.py:RequirementDerivationTests.test_pending_publication_blocks_assessment_and_two_real_kills_recover` — execution not claimed.
+- `TEST-866356b018370b83`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_selected_sources_generate_readable_markdown_html_and_docx` — execution not claimed.
+- `TEST-3d7f345dfb460e0f`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_failed_second_conversion_preserves_entire_preceding_batch` — execution not claimed.
+- `TEST-7b3de9a2bd57f255`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_successful_exit_with_invalid_or_wrong_document_is_refused` — execution not claimed.
+- `TEST-f4c2a1f41e8412f8`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_missing_optional_pandoc_is_explicit_and_required_docx_refuses` — execution not claimed.
+- `TEST-e7ed00dbe109a894`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_missing_pandoc_does_not_mix_fresh_text_with_old_docx` — execution not claimed.
+- `TEST-9c431854800fed9c`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_unknown_selection_and_missing_source_refuse_without_outputs` — execution not claimed.
+- `TEST-b7b3a28d838eb3ff`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_actual_child_timeout_preserves_existing_outputs` — execution not claimed.
+- `TEST-0422069872168585`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_colliding_or_unsafe_identities_cannot_overwrite_other_outputs` — execution not claimed.
+- `TEST-6b35d2d96b531224`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_source_and_generated_heading_blocks_keep_markdown_boundaries` — execution not claimed.
 
 ## Open mapping questions
 

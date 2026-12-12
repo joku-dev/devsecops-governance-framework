@@ -1,0 +1,167 @@
+{
+  "schema_version": "axiom-authoring-output-qualification/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-224",
+  "source_base_commit": "c2f39a0ebe5159c9debe8f9194e05baa6cdf95dc",
+  "working_candidate": true,
+  "observed_at": "2026-12-12T20:41:12.341672+00:00",
+  "candidate_source_sha256": {
+    "config/axiom-v2.1-functional-coverage.json": "3629c53e86de5c3de70553d1b235011747c543aea8454428ffb63e6b58a8744e",
+    "docs/governance/change-requests/GCR-2026-224-v2.1-authoring-output-failures.md": "ebe318dbea6c29e0148ad6a2e028e814685a4d3262ba69a9c4d97a770b30c715",
+    "docs/operations/guides/how-to-use-this-repo.md": "a84dc8ecbb64b20e7315c496e77e8d40518ccea5f8ab0e40e6867ed7574b3045",
+    "docs/operations/planning/axiom-v2.1-goal-and-status.md": "52504c902fceac8b90beebec83ff7e802c3f6ca2add1cbb36fd48b44fe392589",
+    "generated/documents/devsecops-dir-001.rendered.md": "be8236b84e82f88e97c71aabea96b050b19a3119a4b6072218450b71c4320523",
+    "generated/documents/devsecops-pol-001.rendered.md": "c9cc55524b0ba30ffd240c0ed2b29f9a76dad6798ff1d4c745e57b06584e8262",
+    "generated/reports/axiom-v2.1-functional-coverage.json": "595e949ac5f0a8c3b278fff5efa678d7b029327c7d017ac8b02c78c85276e2a7",
+    "generated/reports/axiom-v2.1-functional-coverage.md": "1c43cb4448b1c0778d3bb246b80499bc6853818af9fe428e30902d1d473a1d50",
+    "scripts/render_governance_documents.py": "fefaf3b1728068b4b6dfced0eb96586b381061cc2dc90aa3e608f8f1d294cf37",
+    "tests/test_governance_document_rendering.py": "29734d627dc69a677fbfc013874c3dfa4740d19aa567893f1b60047c6b0b3835"
+  },
+  "outcome_id": "AX21-O29",
+  "criterion_ids": [
+    "AX21-O29-C1",
+    "AX21-O29-C2"
+  ],
+  "targeted_tests": 9,
+  "targeted_skips": 0,
+  "targeted_log_sha256": "893265e7ef743d85f93ddd2b5cbce1887b674d83f5ea54b994cee1b084ffe02d",
+  "initial_red_preserved": true,
+  "initial_red_log_sha256": "b85b7740508c21e038217441a3eb524a987678c92177ca4a81829ed7ce85755d",
+  "actual_presentations": [
+    {
+      "label": "executive",
+      "slides": 12,
+      "all_text_tables_notes_and_source_links_preserved": true,
+      "native_editable_table_slides": [
+        4,
+        5,
+        7,
+        10
+      ],
+      "all_final_PNGs_visually_inspected": true,
+      "native_OS_font_or_Office_GUI_verified": false,
+      "original_historical_source_commit": "4abe88294f299d7f801c74ff0161df234960c092",
+      "source_content_relabelled_current": false,
+      "finalizer_receipt_sha256": "bfe6a15b5e680f0978896de749b871ad3d5203d380eae4e4229aa0e546e52e37",
+      "actual_exit": 0,
+      "seconds": 2.465,
+      "builder_sha256": "81abd99e4efadab13e381a28cbcf5cbef71a062dd3ac1fec4aa568c4b68564fb",
+      "content_sha256": "135c335862908c2eb35896d599e986a0236a8accbbf337eb8ca414265c03271d",
+      "input_source_commit": "4abe88294f299d7f801c74ff0161df234960c092",
+      "output_exists": true,
+      "source_content_synthetic": false,
+      "qualification_output_name_only_synthetic": true,
+      "log_sha256": "09bd047d6969fa7b8464471dbcff96ba5075b8d55e157acb37857736f9c8299f",
+      "PPTX_sha256": "e06203e4f796b444e18d361e9cb073f47f9ac97d30066db8becf50c83e393f2c"
+    },
+    {
+      "label": "repository",
+      "slides": 16,
+      "all_text_tables_notes_and_source_links_preserved": true,
+      "native_editable_table_slides": [
+        4,
+        7,
+        13
+      ],
+      "all_final_PNGs_visually_inspected": true,
+      "native_OS_font_or_Office_GUI_verified": false,
+      "original_historical_source_commit": "4abe88294f299d7f801c74ff0161df234960c092",
+      "source_content_relabelled_current": false,
+      "finalizer_receipt_sha256": "acb8ecb67ba976e2c16ed5ae332f3be5390baf2a846cc6f498e4b3360e6657da",
+      "actual_exit": 0,
+      "seconds": 2.086,
+      "builder_sha256": "d9c58ddbf1310f268bb0ae8a2d1fb9b6601eca7f0679962326671ec3dc59b53e",
+      "content_sha256": "5a260a88d8c1cf93401fb922dd74268478f2bfdc9b814273e485d2344a126379",
+      "input_source_commit": "4abe88294f299d7f801c74ff0161df234960c092",
+      "output_exists": true,
+      "source_content_synthetic": false,
+      "qualification_output_name_only_synthetic": true,
+      "log_sha256": "7655138ca1ec2232d536dacebb31d1d25ab8ca0ffdee2c1fab40609faecdbbff",
+      "PPTX_sha256": "d954ee747db63abd2cffc9b2a52d267b0f0123b1b9143b0449fd1878f955c222"
+    }
+  ],
+  "actual_document_outputs": {
+    "whitepaper_pages": 8,
+    "policy_pages": 4,
+    "directive_pages": 6,
+    "all18final_pages_visually_inspected": true,
+    "all28final_slide_images_visually_inspected": true,
+    "current_policy_directive_source_AST_text_preserved": true,
+    "source_and_footer_headings_are_structured": true,
+    "prior_incorrect_heading_rendering_retained": true,
+    "corrected_readback_sha256": "9b99561a01636f8b24c0790936db927d7d89b452c9d36781878020e1479dd8c4",
+    "whitepaper_source_content_sha256": "135c335862908c2eb35896d599e986a0236a8accbbf337eb8ca414265c03271d",
+    "whitepaper_input_source_commit": "4abe88294f299d7f801c74ff0161df234960c092",
+    "whitepaper_DOCX_sha256": "c946d36f32cfaf2da1c597263a2aac48fc6d91043744ab6b00dea2a420ea442e",
+    "renderer": "genuine bundled Python/LibreOffice/Poppler",
+    "Office_GUI_or_native_PPT_font_rendering_claimed": false
+  },
+  "synthetic_negative_inputs": {
+    "synthetic_invalid_input_fixtures": true,
+    "actual_model_calls": 0,
+    "cases": [
+      {
+        "case": "executive-existing-final-refusal",
+        "actual_exit": 1,
+        "existing_target_unchanged": true
+      },
+      {
+        "case": "executive-unknown-source-refusal",
+        "actual_exit": 1,
+        "existing_target_unchanged": true
+      },
+      {
+        "case": "repository-existing-final-refusal",
+        "actual_exit": 1,
+        "existing_target_unchanged": true
+      },
+      {
+        "case": "repository-unknown-source-refusal",
+        "actual_exit": 1,
+        "existing_target_unchanged": true
+      },
+      {
+        "case": "whitepaper-ragged-table-refusal",
+        "actual_exit": 1,
+        "existing_target_unchanged": true
+      },
+      {
+        "case": "whitepaper-missing-input-refusal",
+        "actual_exit": 1,
+        "existing_target_unchanged": true
+      }
+    ]
+  },
+  "synthetic_documentation_reconciliation": {
+    "synthetic_fixture": true,
+    "actual_model_calls": 0,
+    "actual_CLI_executions": 4,
+    "functional_change_refreshes_three_views_and_audit": true,
+    "repeat_identical_bytes": true,
+    "unknown_revision_nonzero_and_outputs_unchanged": true,
+    "docs_only_no_refresh_or_output_changes": true,
+    "actual_remote_PR_or_merge_created": false,
+    "original_script_sha256": "35f3160271f000a2078d2f337ce0e2c2c61b11405b886e1d01a154bf059391d4"
+  },
+  "covered_inventory_entrypoints": [
+    "EP-103",
+    "EP-104",
+    "EP-105",
+    "EP-106",
+    "EP-111"
+  ],
+  "covered_effects": "Retained developer authoring and documentation reconciliation. run_demo is separately exercised by repository validation; no real post-merge publishing/PR action claimed here.",
+  "required_Word_option": "--require-docx",
+  "optional_DOCX_missing_policy": "Default Markdown/HTML only permitted with no existing DOCX to become stale. Available converter failures always refuse.",
+  "batch_limit": "All selected exports prepared and read back before promotion. Individual filesystem replaces are not a multi-file crash-atomic transaction.",
+  "actual_model_calls": 0,
+  "actual_normative_approvals": 0,
+  "historical_editorial_source_relabelled_current": false,
+  "published_Office_artifacts_modified": false,
+  "criterion_completion_credit": "unknown for whole output matrix; bounded component positive and negative evidence only",
+  "whole_O29_complete": false,
+  "human_acceptance": false,
+  "whole_Goal_complete": false,
+  "original_measurement_skill_validation": "not_run_unavailable",
+  "current_IDE_model_usage": "unknown_not_captured"
+}

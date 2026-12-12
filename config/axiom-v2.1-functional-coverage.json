@@ -4376,6 +4376,69 @@
       "path": "tests/test_requirement_derivation.py",
       "symbol": "RequirementDerivationTests.test_pending_publication_blocks_assessment_and_two_real_kills_recover",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-866356b018370b83",
+      "kind": "test_definition",
+      "path": "tests/test_governance_document_rendering.py",
+      "symbol": "GovernanceDocumentRenderingTests.test_selected_sources_generate_readable_markdown_html_and_docx",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-3d7f345dfb460e0f",
+      "kind": "test_definition",
+      "path": "tests/test_governance_document_rendering.py",
+      "symbol": "GovernanceDocumentRenderingTests.test_failed_second_conversion_preserves_entire_preceding_batch",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-7b3de9a2bd57f255",
+      "kind": "test_definition",
+      "path": "tests/test_governance_document_rendering.py",
+      "symbol": "GovernanceDocumentRenderingTests.test_successful_exit_with_invalid_or_wrong_document_is_refused",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-f4c2a1f41e8412f8",
+      "kind": "test_definition",
+      "path": "tests/test_governance_document_rendering.py",
+      "symbol": "GovernanceDocumentRenderingTests.test_missing_optional_pandoc_is_explicit_and_required_docx_refuses",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e7ed00dbe109a894",
+      "kind": "test_definition",
+      "path": "tests/test_governance_document_rendering.py",
+      "symbol": "GovernanceDocumentRenderingTests.test_missing_pandoc_does_not_mix_fresh_text_with_old_docx",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-9c431854800fed9c",
+      "kind": "test_definition",
+      "path": "tests/test_governance_document_rendering.py",
+      "symbol": "GovernanceDocumentRenderingTests.test_unknown_selection_and_missing_source_refuse_without_outputs",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b7b3a28d838eb3ff",
+      "kind": "test_definition",
+      "path": "tests/test_governance_document_rendering.py",
+      "symbol": "GovernanceDocumentRenderingTests.test_actual_child_timeout_preserves_existing_outputs",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-0422069872168585",
+      "kind": "test_definition",
+      "path": "tests/test_governance_document_rendering.py",
+      "symbol": "GovernanceDocumentRenderingTests.test_colliding_or_unsafe_identities_cannot_overwrite_other_outputs",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-6b35d2d96b531224",
+      "kind": "test_definition",
+      "path": "tests/test_governance_document_rendering.py",
+      "symbol": "GovernanceDocumentRenderingTests.test_source_and_generated_heading_blocks_keep_markdown_boundaries",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -5450,11 +5513,20 @@
       ],
       "positive_evidence_ids": [
         "TEST-18ba14c8b96c47b6",
-        "TEST-b88f066e2856e2da"
+        "TEST-b88f066e2856e2da",
+        "TEST-866356b018370b83",
+        "TEST-6b35d2d96b531224"
       ],
       "negative_evidence_ids": [
         "TEST-ae8335e103c31687",
-        "TEST-d0d64e236122d45b"
+        "TEST-d0d64e236122d45b",
+        "TEST-3d7f345dfb460e0f",
+        "TEST-7b3de9a2bd57f255",
+        "TEST-f4c2a1f41e8412f8",
+        "TEST-e7ed00dbe109a894",
+        "TEST-9c431854800fed9c",
+        "TEST-b7b3a28d838eb3ff",
+        "TEST-0422069872168585"
       ],
       "gap_ids": [
         "GAP-review",
@@ -8846,22 +8918,33 @@
     },
     {
       "subject_id": "EP-111",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
       "service_ids": [
         "SVC-authoring-communication"
       ],
-      "positive_evidence_ids": [],
-      "negative_evidence_ids": [],
+      "positive_evidence_ids": [
+        "TEST-866356b018370b83",
+        "TEST-6b35d2d96b531224"
+      ],
+      "negative_evidence_ids": [
+        "TEST-3d7f345dfb460e0f",
+        "TEST-7b3de9a2bd57f255",
+        "TEST-f4c2a1f41e8412f8",
+        "TEST-e7ed00dbe109a894",
+        "TEST-9c431854800fed9c",
+        "TEST-b7b3a28d838eb3ff",
+        "TEST-0422069872168585"
+      ],
       "gap_ids": [
         "GAP-authoring-communication"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "e98b4768f231788de391537237e1c43b35958731ce320bec461677c8b97f3df7",
+        "binding_revision": 2,
+        "sha256": "fefaf3b1728068b4b6dfced0eb96586b381061cc2dc90aa3e608f8f1d294cf37",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-224: refuse unknown IDs, failed/malformed/timeout DOCX and stale mixed output; stage and read back the selected batch before promotion, preserve Pandoc heading boundaries. Synthetic regression definitions and bounded real authoring qualification do not confer source/human/Goal acceptance.",
         "semantic_qualification": "pending"
       }
     },

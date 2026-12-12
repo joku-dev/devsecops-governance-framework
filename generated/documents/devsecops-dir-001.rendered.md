@@ -20,6 +20,7 @@ Document Number: `TBD`
 | 1.0 | Initial Version | 2024-12-10 |
 
 Purpose: Defines binding implementation rules for governance structure, platform ownership, adoption, control baseline management, waiver handling, and compliance reporting.
+
 # DevSecOps Directive
 
 ## Purpose
@@ -244,6 +245,7 @@ This Directive enters into force upon approval and remains valid until supersede
 ## Structured Mapping
 
 This directive is represented in `model/documents/governance-documents.yaml` and traced to controls in `model/traceability/document-to-control.yaml`.
+
 ## Entry Into Force
 
 Upon approval
