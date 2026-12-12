@@ -205,14 +205,28 @@ def reanalyze_all(_) -> None:
         (proposal["proposal_id"], proposal["statement"])
         for _, case in cases for proposal in case["proposals"]
     ]
+    analyzed, preserved = 0, 0
     for path, case in cases:
+        if any(item['activation'] is not None and item['decision'] is None for item in case['proposals']):
+            raise ValueError('activated proposal requires a recorded decision')
+        if any(item['decision'] is None for item in case['proposals']):
+            validate_case_source(case)
+        changed = False
         for proposal in case["proposals"]:
+            if proposal['decision'] is not None:
+                preserved += 1
+                continue
             candidates = shortlist_candidates(
                 proposal["statement"], [item for item in corpus if item[0] != proposal["proposal_id"]]
             )
-            proposal["analysis"] = analyze_statement(proposal["statement"], catalog, candidates)
-        write_json(path, case)
-    print(f"Reanalyzed {len(corpus)} proposals across {len(cases)} lifecycle cases")
+            analysis = analyze_statement(proposal['statement'], catalog, candidates)
+            changed |= proposal['analysis'] != analysis
+            proposal['analysis'] = analysis
+            analyzed += 1
+        if changed:
+            write_json(path, case)
+    print(f'Reanalyzed {analyzed} undecided proposals; preserved {preserved} decided proposals '
+          f'across {len(cases)} lifecycle cases')
 
 
 def activate(args) -> None:

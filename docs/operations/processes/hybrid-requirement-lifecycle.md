@@ -52,6 +52,13 @@ python3 scripts/validate_requirement_lifecycle.py
 
 - Analysis is advisory. A human decision is mandatory for every proposal.
 - Decisions and activated revisions are append-only evidence.
+- `reanalyze-all` recalculates only undecided proposals. Recorded decisions keep
+  their original analysis, including rejected and activated proposals. Fully
+  decided case files are not rewritten. Their historical source admission is
+  not reinterpreted as current approval.
+- Cases with undecided proposals must pass current source binding checks before
+  reanalysis. A source mismatch or malformed activation refuses the whole staged
+  command; no earlier case's newly computed analysis is published.
 - Prior revision bytes are immutable. `active_revision` identifies the current revision; a later revision does not rewrite the prior record.
 - `change` and `supersede` create a new revision and close the prior revision.
 - `extend` creates a separate requirement linked to its target.

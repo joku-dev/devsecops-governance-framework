@@ -5,6 +5,16 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
+[GCR-2026-216](../../governance/change-requests/GCR-2026-216-v2.1-immutable-decision-analysis.md)
+behebt den Widerspruch zwischen Reanalyse und unveränderlicher Entscheidungshistorie:
+`reanalyze-all` aktualisiert nur offene Proposals. Entschiedene Analysen bleiben
+erhalten; vollständig entschiedene Falldateien werden nicht neu geschrieben.
+Offene Fälle benötigen weiterhin eine aktuell passende Quellenbindung. Die
+Regressionsfälle laufen in ausdrücklich synthetischen Quellworkspaces.
+**O08 bleibt wegen der Owner-Autorisierung und des vollständigen wirksamen Wegs offen.**
+Der aktuelle beschreibende Nachweis führt 451 Testdefinitionen und unverändert
+210 Gegenstände: 180 partial, 30 pending, 0 accepted. Das ist keine Abschlussquote.
+
 [GCR-2026-215](../../governance/change-requests/GCR-2026-215-v2.1-recoverable-requirement-publication.md)
 ergänzt den bestehenden Operator um gesperrte, journalgestützte Veröffentlichung
 und explizite Wiederherstellung. Fall, Katalog, Ledger und Publikationsdateien
@@ -15,7 +25,7 @@ führen vor Recovery-Schreibzugriffen zur Verweigerung. Synthetische echte
 SIGKILL-Prozesse prüfen auch abgebrochene Recovery und anschließende erneute
 Aktivierung. Das ist keine gleichzeitige Mehrdateisicht für nicht kooperierende
 Leser und keine unabhängig authentifizierte Ownerentscheidung. **O08 bleibt offen.**
-Der beschreibende Funktionsnachweis führt jetzt 448 Definitionen; die weiterhin
+Der Nachweis zu GCR-215 führte 448 Definitionen; die weiterhin
 210 Gegenstände behalten 180 partial, 30 pending und 0 accepted.
 
 [GCR-2026-214](../../governance/change-requests/GCR-2026-214-v2.1-bound-requirement-activation.md)
@@ -26,7 +36,7 @@ aktive Revision; veraltete Bindungen werden bei Aktivierung verweigert. Eine
 abgelehnte Charge verändert die beiden Eingabeobjekte nicht mehr teilweise.
 33 gezielte Fälle, 15 bestehende Runtime-Source-Case-Fälle und drei bestehende
 authentifizierte Source-Case-API-Fälle bestehen ohne Skip. Der beschreibende
-Funktionsnachweis führt jetzt 438 ausgewählte Definitionen und weiterhin 210
+Nachweis zu GCR-214 führte 438 ausgewählte Definitionen und weiterhin 210
 Gegenstände: 180 partial, 30 pending, 0 accepted. Die Quellbindungen von EP-088
 und EP-133 sind ausdrücklich versionierte Änderungen mit offener fachlicher
 Qualifikation; diese Zähler sind keine Fortschrittsquote.

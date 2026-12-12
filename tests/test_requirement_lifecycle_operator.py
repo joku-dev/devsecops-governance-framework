@@ -183,6 +183,70 @@ class RequirementLifecycleOperatorTests(unittest.TestCase):
         self.activate(expected=1)
         self.assertEqual(self.state(), before)
 
+    def test_reanalysis_preserves_activated_decision_analysis_and_updates_pending_case(self):
+        self.decide(); self.activate()
+        frozen = (self.root / self.case).read_bytes()
+        source = 'docs/governance/requirements/native-sources/SYNTHETIC-pending.md'
+        self.write(source, '---\nid: NATIVE-REQ-PENDING\ntitle: SYNTHETIC pending\n'
+            'normative_strength: MUST\ndomain: devsecops\nowner: SYNTHETIC-owner\n'
+            'decision_ref: '+self.decision+'\n---\n\nProtected branches MUST require review.\n')
+        self.call('start-native','--case-id','RLC-PENDING','--source-path',source)
+        pending = 'model/requirements/lifecycle-cases/RLC-PENDING.json'
+        before = self.load(pending)['proposals'][0]['analysis']
+        catalog = self.load(self.catalog)
+        revision = deepcopy(catalog['requirements'][0]['revisions'][-1])
+        revision.update(revision=3,statement='SYNTHETIC unrelated database encryption mandate.')
+        catalog['requirements'][0]['revisions'].append(revision)
+        catalog['requirements'][0]['active_revision'] = 3
+        self.save(self.catalog,catalog)
+        self.call('reanalyze-all')
+        self.assertEqual((self.root/self.case).read_bytes(),frozen)
+        self.assertNotEqual(self.load(pending)['proposals'][0]['analysis'],before)
+
+    def test_reanalysis_preserves_decisions_in_mixed_case_and_refuses_source_drift(self):
+        # Rebuild an entirely synthetic intake with two actual source declarations.
+        (self.root/self.case).unlink()
+        self.save(self.ledger,{'schema_version':'1.0.0','sources':[]})
+        self.write(self.source,'[DSCB-L1-REQ-003] Protected branches MUST require two reviewers.\n'
+                   '[DSCB-L1-REQ-004] Administrators MUST document branch exemptions.\n')
+        self.call('import-source','--case-id','RLC-SYNTHETIC','--source-id','SYNTHETIC-REQ-001')
+        self.decide()
+        case = self.load(self.case)
+        frozen = deepcopy(case['proposals'][0])
+        pending_analysis = case['proposals'][1]['analysis']
+        catalog = self.load(self.catalog)
+        revision = deepcopy(catalog['requirements'][0]['revisions'][0])
+        revision.update(revision=2,statement='SYNTHETIC unrelated database encryption mandate.')
+        catalog['requirements'][0]['revisions'].append(revision)
+        catalog['requirements'][0]['active_revision'] = 2
+        self.save(self.catalog,catalog)
+        self.call('reanalyze-all')
+        after = self.load(self.case)
+        self.assertEqual(after['proposals'][0],frozen)
+        self.assertNotEqual(after['proposals'][1]['analysis'],pending_analysis)
+        self.write(self.source,'SYNTHETIC changed after intake\n')
+        before = self.state()
+        self.call('reanalyze-all',expected=1)
+        self.assertEqual(self.state(),before)
+
+    def test_reanalysis_keeps_rejected_history_even_after_source_is_no_longer_current(self):
+        self.call('decide','--case-id','RLC-SYNTHETIC','--proposal-id','RLC-SYNTHETIC-P0001',
+            '--disposition','reject','--classification','new','--decided-by','SYNTHETIC-owner',
+            '--decision-role','governance-owner','--rationale','SYNTHETIC rejection')
+        frozen = (self.root/self.case).read_bytes()
+        catalog = self.load(self.catalog)
+        catalog.update(requirements=[],next_sequence=1)
+        self.save(self.catalog,catalog)
+        register = self.load(self.register)
+        register['documents'][0]['status'] = 'candidate'
+        self.save(self.register,register)
+        self.write(self.source,'SYNTHETIC later unapproved source version\n')
+        before = self.state()
+        result = self.call('reanalyze-all')
+        self.assertIn('Reanalyzed 0 undecided proposals; preserved 1 decided proposals',result.stdout)
+        self.assertEqual((self.root/self.case).read_bytes(),frozen)
+        self.assertEqual(self.state(),before)
+
     def test_real_activation_kill_requires_explicit_recovery_before_reexecution(self):
         self.decide()
         before = self.state()

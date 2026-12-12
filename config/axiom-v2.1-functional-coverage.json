@@ -780,6 +780,11 @@
           "kind": "shared_service",
           "path": "scripts/lib/requirement_publication.py",
           "symbol": "Publication.recover"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/manage_requirement_lifecycle.py",
+          "symbol": "reanalyze_all"
         }
       ]
     },
@@ -4091,6 +4096,27 @@
       "path": "tests/test_requirement_publication.py",
       "symbol": "RequirementPublicationTests.test_shared_read_guards_exclude_writers_and_cannot_publish",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-15b0280c13c91c6f",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_lifecycle_operator.py",
+      "symbol": "RequirementLifecycleOperatorTests.test_reanalysis_preserves_activated_decision_analysis_and_updates_pending_case",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c2c5281fc76f6d2c",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_lifecycle_operator.py",
+      "symbol": "RequirementLifecycleOperatorTests.test_reanalysis_preserves_decisions_in_mixed_case_and_refuses_source_drift",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-7b016430b9feebfd",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_lifecycle_operator.py",
+      "symbol": "RequirementLifecycleOperatorTests.test_reanalysis_keeps_rejected_history_even_after_source_is_no_longer_current",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -4285,7 +4311,10 @@
         "TEST-789d01334bcc370e",
         "TEST-703301614fe8e1a1",
         "TEST-1dc1bfc7a5c910dc",
-        "TEST-0dbc29cf20adcef0"
+        "TEST-0dbc29cf20adcef0",
+        "TEST-15b0280c13c91c6f",
+        "TEST-c2c5281fc76f6d2c",
+        "TEST-7b016430b9feebfd"
       ],
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
@@ -4328,7 +4357,10 @@
         "TEST-6b50ad4e827da2f5",
         "TEST-eb1740f8213ed34f",
         "TEST-0dbc29cf20adcef0",
-        "TEST-3c3c8f55b241a945"
+        "TEST-3c3c8f55b241a945",
+        "TEST-15b0280c13c91c6f",
+        "TEST-c2c5281fc76f6d2c",
+        "TEST-7b016430b9feebfd"
       ],
       "gap_ids": [
         "GAP-requirements-dcr",
@@ -7817,7 +7849,10 @@
         "TEST-789d01334bcc370e",
         "TEST-703301614fe8e1a1",
         "TEST-1dc1bfc7a5c910dc",
-        "TEST-0dbc29cf20adcef0"
+        "TEST-0dbc29cf20adcef0",
+        "TEST-15b0280c13c91c6f",
+        "TEST-c2c5281fc76f6d2c",
+        "TEST-7b016430b9feebfd"
       ],
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
@@ -7841,17 +7876,20 @@
         "TEST-6b50ad4e827da2f5",
         "TEST-eb1740f8213ed34f",
         "TEST-0dbc29cf20adcef0",
-        "TEST-3c3c8f55b241a945"
+        "TEST-3c3c8f55b241a945",
+        "TEST-15b0280c13c91c6f",
+        "TEST-c2c5281fc76f6d2c",
+        "TEST-7b016430b9feebfd"
       ],
       "gap_ids": [
         "GAP-requirements-dcr"
       ],
       "current_source_binding": {
-        "binding_revision": 3,
-        "sha256": "efe295915ab0a233a208a1a71e6da0b780f7d46f04a9b6ea622289a12519b9c4",
+        "binding_revision": 4,
+        "sha256": "e422a6045106de6aff7204be89642f0963b4dae75117ca1ec3820032dd3156f9",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
-        "change_note": "GCR-2026-215: cooperative recoverable requirement publication and fail-closed validation; owner authorization and whole journey still open.",
+        "change_note": "GCR-2026-216: preserve decided analysis and validate open source bindings during reanalysis; prior source/publication guards retained. Full owner/effective journey still open.",
         "semantic_qualification": "pending"
       }
     },
@@ -10825,7 +10863,10 @@
         "TEST-789d01334bcc370e",
         "TEST-703301614fe8e1a1",
         "TEST-1dc1bfc7a5c910dc",
-        "TEST-0dbc29cf20adcef0"
+        "TEST-0dbc29cf20adcef0",
+        "TEST-15b0280c13c91c6f",
+        "TEST-c2c5281fc76f6d2c",
+        "TEST-7b016430b9feebfd"
       ],
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
@@ -10867,7 +10908,10 @@
         "TEST-6b50ad4e827da2f5",
         "TEST-eb1740f8213ed34f",
         "TEST-0dbc29cf20adcef0",
-        "TEST-3c3c8f55b241a945"
+        "TEST-3c3c8f55b241a945",
+        "TEST-15b0280c13c91c6f",
+        "TEST-c2c5281fc76f6d2c",
+        "TEST-7b016430b9feebfd"
       ],
       "gap_ids": [
         "GAP-requirements-dcr"

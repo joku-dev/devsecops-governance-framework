@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "0b90a9c00fd7f01e1d913fe34292f516dec2852ea38d4bff91193f6bc4267504",
+  "coverage_canonical_sha256": "e41496186b4d652f3bcc5b43717eaba8efec0e7d7bc037531763072d57840a24",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -3143,6 +3143,27 @@
       "kind": "test_definition",
       "path": "tests/test_requirement_publication.py",
       "symbol": "RequirementPublicationTests.test_shared_read_guards_exclude_writers_and_cannot_publish"
+    },
+    {
+      "evidence_id": "TEST-15b0280c13c91c6f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_lifecycle_operator.py",
+      "symbol": "RequirementLifecycleOperatorTests.test_reanalysis_preserves_activated_decision_analysis_and_updates_pending_case"
+    },
+    {
+      "evidence_id": "TEST-c2c5281fc76f6d2c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_lifecycle_operator.py",
+      "symbol": "RequirementLifecycleOperatorTests.test_reanalysis_preserves_decisions_in_mixed_case_and_refuses_source_drift"
+    },
+    {
+      "evidence_id": "TEST-7b016430b9feebfd",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_lifecycle_operator.py",
+      "symbol": "RequirementLifecycleOperatorTests.test_reanalysis_keeps_rejected_history_even_after_source_is_no_longer_current"
     }
   ],
   "functional_acceptance": false,
@@ -4044,6 +4065,11 @@
           "kind": "shared_service",
           "path": "scripts/lib/requirement_publication.py",
           "symbol": "Publication.recover"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/manage_requirement_lifecycle.py",
+          "symbol": "reanalyze_all"
         }
       ],
       "service_id": "SVC-requirements-dcr"
@@ -4322,7 +4348,10 @@
         "TEST-6b50ad4e827da2f5",
         "TEST-eb1740f8213ed34f",
         "TEST-0dbc29cf20adcef0",
-        "TEST-3c3c8f55b241a945"
+        "TEST-3c3c8f55b241a945",
+        "TEST-15b0280c13c91c6f",
+        "TEST-c2c5281fc76f6d2c",
+        "TEST-7b016430b9feebfd"
       ],
       "original_json_pointer": "/areas/1",
       "positive_evidence_ids": [
@@ -4342,7 +4371,10 @@
         "TEST-789d01334bcc370e",
         "TEST-703301614fe8e1a1",
         "TEST-1dc1bfc7a5c910dc",
-        "TEST-0dbc29cf20adcef0"
+        "TEST-0dbc29cf20adcef0",
+        "TEST-15b0280c13c91c6f",
+        "TEST-c2c5281fc76f6d2c",
+        "TEST-7b016430b9feebfd"
       ],
       "service_ids": [
         "SVC-requirements-dcr",
@@ -8577,14 +8609,14 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "efe295915ab0a233a208a1a71e6da0b780f7d46f04a9b6ea622289a12519b9c4",
+      "current_sha256": "e422a6045106de6aff7204be89642f0963b4dae75117ca1ec3820032dd3156f9",
       "current_source_binding": {
-        "binding_revision": 3,
-        "change_note": "GCR-2026-215: cooperative recoverable requirement publication and fail-closed validation; owner authorization and whole journey still open.",
+        "binding_revision": 4,
+        "change_note": "GCR-2026-216: preserve decided analysis and validate open source bindings during reanalysis; prior source/publication guards retained. Full owner/effective journey still open.",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "efe295915ab0a233a208a1a71e6da0b780f7d46f04a9b6ea622289a12519b9c4"
+        "sha256": "e422a6045106de6aff7204be89642f0963b4dae75117ca1ec3820032dd3156f9"
       },
       "gap_ids": [
         "GAP-requirements-dcr"
@@ -8613,7 +8645,10 @@
         "TEST-6b50ad4e827da2f5",
         "TEST-eb1740f8213ed34f",
         "TEST-0dbc29cf20adcef0",
-        "TEST-3c3c8f55b241a945"
+        "TEST-3c3c8f55b241a945",
+        "TEST-15b0280c13c91c6f",
+        "TEST-c2c5281fc76f6d2c",
+        "TEST-7b016430b9feebfd"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/87",
@@ -8628,7 +8663,10 @@
         "TEST-789d01334bcc370e",
         "TEST-703301614fe8e1a1",
         "TEST-1dc1bfc7a5c910dc",
-        "TEST-0dbc29cf20adcef0"
+        "TEST-0dbc29cf20adcef0",
+        "TEST-15b0280c13c91c6f",
+        "TEST-c2c5281fc76f6d2c",
+        "TEST-7b016430b9feebfd"
       ],
       "service_ids": [
         "SVC-requirements-dcr"
@@ -12337,7 +12375,10 @@
         "TEST-6b50ad4e827da2f5",
         "TEST-eb1740f8213ed34f",
         "TEST-0dbc29cf20adcef0",
-        "TEST-3c3c8f55b241a945"
+        "TEST-3c3c8f55b241a945",
+        "TEST-15b0280c13c91c6f",
+        "TEST-c2c5281fc76f6d2c",
+        "TEST-7b016430b9feebfd"
       ],
       "original_json_pointer": "/operating_workflows/12",
       "positive_evidence_ids": [
@@ -12356,7 +12397,10 @@
         "TEST-789d01334bcc370e",
         "TEST-703301614fe8e1a1",
         "TEST-1dc1bfc7a5c910dc",
-        "TEST-0dbc29cf20adcef0"
+        "TEST-0dbc29cf20adcef0",
+        "TEST-15b0280c13c91c6f",
+        "TEST-c2c5281fc76f6d2c",
+        "TEST-7b016430b9feebfd"
       ],
       "service_ids": [
         "SVC-requirements-dcr"
@@ -12496,7 +12540,7 @@
     "partial": 180,
     "pending": 30,
     "subjects": 210,
-    "test_definitions_referenced": 448,
+    "test_definitions_referenced": 451,
     "test_execution_claims": 0
   }
 }
