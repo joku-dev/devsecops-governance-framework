@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "e41496186b4d652f3bcc5b43717eaba8efec0e7d7bc037531763072d57840a24",
+  "coverage_canonical_sha256": "18137ec74eb4a854e4daf55bf171cba413760a9da0824f1f924e6577ca7a4681",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -3164,6 +3164,83 @@
       "kind": "test_definition",
       "path": "tests/test_requirement_lifecycle_operator.py",
       "symbol": "RequirementLifecycleOperatorTests.test_reanalysis_keeps_rejected_history_even_after_source_is_no_longer_current"
+    },
+    {
+      "evidence_id": "TEST-96a4a2bb5fa921ab",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_owner.py",
+      "symbol": "RequirementOwnerTests.test_missing_bad_wrong_key_and_git_namespace_signatures_refuse"
+    },
+    {
+      "evidence_id": "TEST-c35f4bdd9ed216c9",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_owner.py",
+      "symbol": "RequirementOwnerTests.test_signature_binds_request_source_analysis_target_reference_and_authority"
+    },
+    {
+      "evidence_id": "TEST-8ae13b959e44ceec",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_owner.py",
+      "symbol": "RequirementOwnerTests.test_declared_actor_and_group_grants_are_not_identity_proof"
+    },
+    {
+      "evidence_id": "TEST-509b2ddddea4b579",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_owner.py",
+      "symbol": "RequirementOwnerTests.test_decision_signature_does_not_authorize_activation_or_completion"
+    },
+    {
+      "evidence_id": "TEST-2170c243ad4a95d8",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_owner.py",
+      "symbol": "RequirementOwnerTests.test_actual_signed_decision_activation_completion_and_receipt_verification"
+    },
+    {
+      "evidence_id": "TEST-134f2e4a3e2974b6",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_owner.py",
+      "symbol": "RequirementOwnerTests.test_legacy_pending_decision_gets_fresh_activation_approval_without_rewriting_history"
+    },
+    {
+      "evidence_id": "TEST-06804c29ce71f352",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_owner.py",
+      "symbol": "RequirementOwnerTests.test_authority_rotation_preserves_history_but_invalidates_pending_approval"
+    },
+    {
+      "evidence_id": "TEST-888ba1dbaa5d7397",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_owner.py",
+      "symbol": "RequirementOwnerTests.test_tampered_receipt_refuses_and_duplicate_json_keys_are_rejected"
+    },
+    {
+      "evidence_id": "TEST-88800f7e37505217",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_owner.py",
+      "symbol": "RequirementOwnerTests.test_repository_validator_verifies_receipt_schema_signature_and_content_name"
+    },
+    {
+      "evidence_id": "TEST-0a0c6299b4feb554",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_owner.py",
+      "symbol": "RequirementOwnerTests.test_committed_authority_and_receipt_bytes_are_immutable_history"
+    },
+    {
+      "evidence_id": "TEST-a3f15f2839f84585",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_owner.py",
+      "symbol": "RequirementOwnerTests.test_cross_case_proposal_target_analysis_is_bound"
     }
   ],
   "functional_acceptance": false,
@@ -4070,6 +4147,41 @@
           "kind": "retained_operator_route",
           "path": "scripts/manage_requirement_lifecycle.py",
           "symbol": "reanalyze_all"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/requirement_owner.py",
+          "symbol": "authority"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/requirement_owner.py",
+          "symbol": "payload"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/requirement_owner.py",
+          "symbol": "verify"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/requirement_owner.py",
+          "symbol": "verify_receipt"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/manage_requirement_lifecycle.py",
+          "symbol": "prepare_decision"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/manage_requirement_lifecycle.py",
+          "symbol": "prepare_activation"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/manage_requirement_lifecycle.py",
+          "symbol": "prepare_completion"
         }
       ],
       "service_id": "SVC-requirements-dcr"
@@ -4351,7 +4463,18 @@
         "TEST-3c3c8f55b241a945",
         "TEST-15b0280c13c91c6f",
         "TEST-c2c5281fc76f6d2c",
-        "TEST-7b016430b9feebfd"
+        "TEST-7b016430b9feebfd",
+        "TEST-96a4a2bb5fa921ab",
+        "TEST-c35f4bdd9ed216c9",
+        "TEST-8ae13b959e44ceec",
+        "TEST-509b2ddddea4b579",
+        "TEST-2170c243ad4a95d8",
+        "TEST-134f2e4a3e2974b6",
+        "TEST-06804c29ce71f352",
+        "TEST-888ba1dbaa5d7397",
+        "TEST-88800f7e37505217",
+        "TEST-0a0c6299b4feb554",
+        "TEST-a3f15f2839f84585"
       ],
       "original_json_pointer": "/areas/1",
       "positive_evidence_ids": [
@@ -4374,7 +4497,12 @@
         "TEST-0dbc29cf20adcef0",
         "TEST-15b0280c13c91c6f",
         "TEST-c2c5281fc76f6d2c",
-        "TEST-7b016430b9feebfd"
+        "TEST-7b016430b9feebfd",
+        "TEST-2170c243ad4a95d8",
+        "TEST-134f2e4a3e2974b6",
+        "TEST-06804c29ce71f352",
+        "TEST-88800f7e37505217",
+        "TEST-0a0c6299b4feb554"
       ],
       "service_ids": [
         "SVC-requirements-dcr",
@@ -8609,14 +8737,14 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "e422a6045106de6aff7204be89642f0963b4dae75117ca1ec3820032dd3156f9",
+      "current_sha256": "830a5a22534b72c5b31c734824a7a8b66fee61a3223d1fcdd64b6798b2f0d7c8",
       "current_source_binding": {
-        "binding_revision": 4,
-        "change_note": "GCR-2026-216: preserve decided analysis and validate open source bindings during reanalysis; prior source/publication guards retained. Full owner/effective journey still open.",
+        "binding_revision": 5,
+        "change_note": "GCR-2026-217: signed exact owner actions through shared verification and existing formal operator; fresh approvals distinguish current from historical authority. Full owner/derivation journey and target acceptance still open.",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "e422a6045106de6aff7204be89642f0963b4dae75117ca1ec3820032dd3156f9"
+        "sha256": "830a5a22534b72c5b31c734824a7a8b66fee61a3223d1fcdd64b6798b2f0d7c8"
       },
       "gap_ids": [
         "GAP-requirements-dcr"
@@ -8648,7 +8776,18 @@
         "TEST-3c3c8f55b241a945",
         "TEST-15b0280c13c91c6f",
         "TEST-c2c5281fc76f6d2c",
-        "TEST-7b016430b9feebfd"
+        "TEST-7b016430b9feebfd",
+        "TEST-96a4a2bb5fa921ab",
+        "TEST-c35f4bdd9ed216c9",
+        "TEST-8ae13b959e44ceec",
+        "TEST-509b2ddddea4b579",
+        "TEST-2170c243ad4a95d8",
+        "TEST-134f2e4a3e2974b6",
+        "TEST-06804c29ce71f352",
+        "TEST-888ba1dbaa5d7397",
+        "TEST-88800f7e37505217",
+        "TEST-0a0c6299b4feb554",
+        "TEST-a3f15f2839f84585"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/87",
@@ -8666,7 +8805,12 @@
         "TEST-0dbc29cf20adcef0",
         "TEST-15b0280c13c91c6f",
         "TEST-c2c5281fc76f6d2c",
-        "TEST-7b016430b9feebfd"
+        "TEST-7b016430b9feebfd",
+        "TEST-2170c243ad4a95d8",
+        "TEST-134f2e4a3e2974b6",
+        "TEST-06804c29ce71f352",
+        "TEST-88800f7e37505217",
+        "TEST-0a0c6299b4feb554"
       ],
       "service_ids": [
         "SVC-requirements-dcr"
@@ -10209,14 +10353,14 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "22a41d98dab24d70228f12a9809bb94a2d9353b466bddcec74e1b9f657802c1f",
+      "current_sha256": "63dd51546454a67b2012890e2d86be7e80df015aa8d91274b8a55c6b51cee075",
       "current_source_binding": {
-        "binding_revision": 3,
-        "change_note": "GCR-2026-215: cooperative recoverable requirement publication and fail-closed validation; owner authorization and whole journey still open.",
+        "binding_revision": 4,
+        "change_note": "GCR-2026-217: signed exact owner actions through shared verification and existing formal operator; fresh approvals distinguish current from historical authority. Full owner/derivation journey and target acceptance still open.",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "22a41d98dab24d70228f12a9809bb94a2d9353b466bddcec74e1b9f657802c1f"
+        "sha256": "63dd51546454a67b2012890e2d86be7e80df015aa8d91274b8a55c6b51cee075"
       },
       "gap_ids": [
         "GAP-requirements-dcr"
@@ -10237,7 +10381,18 @@
         "TEST-6b50ad4e827da2f5",
         "TEST-eb1740f8213ed34f",
         "TEST-0dbc29cf20adcef0",
-        "TEST-3c3c8f55b241a945"
+        "TEST-3c3c8f55b241a945",
+        "TEST-96a4a2bb5fa921ab",
+        "TEST-c35f4bdd9ed216c9",
+        "TEST-8ae13b959e44ceec",
+        "TEST-509b2ddddea4b579",
+        "TEST-2170c243ad4a95d8",
+        "TEST-134f2e4a3e2974b6",
+        "TEST-06804c29ce71f352",
+        "TEST-888ba1dbaa5d7397",
+        "TEST-88800f7e37505217",
+        "TEST-0a0c6299b4feb554",
+        "TEST-a3f15f2839f84585"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/132",
@@ -10250,7 +10405,12 @@
         "TEST-d097c9ad188ff0e5",
         "TEST-703301614fe8e1a1",
         "TEST-1dc1bfc7a5c910dc",
-        "TEST-0dbc29cf20adcef0"
+        "TEST-0dbc29cf20adcef0",
+        "TEST-2170c243ad4a95d8",
+        "TEST-134f2e4a3e2974b6",
+        "TEST-06804c29ce71f352",
+        "TEST-88800f7e37505217",
+        "TEST-0a0c6299b4feb554"
       ],
       "service_ids": [
         "SVC-requirements-dcr"
@@ -11395,14 +11555,14 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "c5b4b54711a82e4a5c7e57c75240483dd3818dbcab543e5064ac825f85ffb693",
+      "current_sha256": "fb8d597e625ffdf4124d111c1819130de2ede001ab074eab8966dbc5a01d9b9a",
       "current_source_binding": {
-        "binding_revision": 2,
-        "change_note": "GCR-2026-215: cooperative recoverable requirement publication and fail-closed validation; owner authorization and whole journey still open.",
+        "binding_revision": 3,
+        "change_note": "GCR-2026-217: signed exact owner actions through shared verification and existing formal operator; fresh approvals distinguish current from historical authority. Full owner/derivation journey and target acceptance still open.",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "c5b4b54711a82e4a5c7e57c75240483dd3818dbcab543e5064ac825f85ffb693"
+        "sha256": "fb8d597e625ffdf4124d111c1819130de2ede001ab074eab8966dbc5a01d9b9a"
       },
       "gap_ids": [
         "GAP-lifecycle"
@@ -12378,7 +12538,18 @@
         "TEST-3c3c8f55b241a945",
         "TEST-15b0280c13c91c6f",
         "TEST-c2c5281fc76f6d2c",
-        "TEST-7b016430b9feebfd"
+        "TEST-7b016430b9feebfd",
+        "TEST-96a4a2bb5fa921ab",
+        "TEST-c35f4bdd9ed216c9",
+        "TEST-8ae13b959e44ceec",
+        "TEST-509b2ddddea4b579",
+        "TEST-2170c243ad4a95d8",
+        "TEST-134f2e4a3e2974b6",
+        "TEST-06804c29ce71f352",
+        "TEST-888ba1dbaa5d7397",
+        "TEST-88800f7e37505217",
+        "TEST-0a0c6299b4feb554",
+        "TEST-a3f15f2839f84585"
       ],
       "original_json_pointer": "/operating_workflows/12",
       "positive_evidence_ids": [
@@ -12400,7 +12571,12 @@
         "TEST-0dbc29cf20adcef0",
         "TEST-15b0280c13c91c6f",
         "TEST-c2c5281fc76f6d2c",
-        "TEST-7b016430b9feebfd"
+        "TEST-7b016430b9feebfd",
+        "TEST-2170c243ad4a95d8",
+        "TEST-134f2e4a3e2974b6",
+        "TEST-06804c29ce71f352",
+        "TEST-88800f7e37505217",
+        "TEST-0a0c6299b4feb554"
       ],
       "service_ids": [
         "SVC-requirements-dcr"
@@ -12540,7 +12716,7 @@
     "partial": 180,
     "pending": 30,
     "subjects": 210,
-    "test_definitions_referenced": 451,
+    "test_definitions_referenced": 462,
     "test_execution_claims": 0
   }
 }

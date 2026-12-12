@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "title": "Active Requirement Owner Authority",
+  "required": [
+    "schema_version",
+    "authority_ref"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "authority_ref": {
+      "type": "string",
+      "pattern": "^model/requirements/owner-authorities/[0-9]{8}\\.json$"
+    }
+  }
+}

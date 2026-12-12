@@ -1,0 +1,897 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "title": "Requirement Owner Approval Receipt",
+  "required": [
+    "schema_version",
+    "payload",
+    "signature"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "namespace",
+        "purpose",
+        "repository_id",
+        "authority_ref",
+        "authority_sha256",
+        "owner_group",
+        "principal_id",
+        "context",
+        "request",
+        "effect"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "namespace": {
+          "const": "axiom-requirement-owner-v1"
+        },
+        "purpose": {
+          "enum": [
+            "decide",
+            "activate",
+            "complete_migration"
+          ]
+        },
+        "repository_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authority_ref": {
+          "type": "string",
+          "pattern": "^model/requirements/owner-authorities/[0-9]{8}\\.json$"
+        },
+        "authority_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "owner_group": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+        },
+        "principal_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "case_id",
+            "case_sha256",
+            "source",
+            "admission",
+            "proposals",
+            "catalog",
+            "decision_refs",
+            "proposal_targets"
+          ],
+          "properties": {
+            "case_id": {
+              "type": "string",
+              "pattern": "^RLC-[A-Z0-9-]+$"
+            },
+            "case_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_id",
+                "source_path",
+                "source_sha256",
+                "owner",
+                "decision_ref"
+              ],
+              "properties": {
+                "source_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "owner": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "decision_ref": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "admission": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "proposals": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "proposal_id",
+                  "source_requirement_id",
+                  "title",
+                  "statement",
+                  "normative_strength",
+                  "domain",
+                  "analysis",
+                  "decision",
+                  "activation"
+                ],
+                "properties": {
+                  "proposal_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "source_requirement_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "statement": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "normative_strength": {
+                    "enum": [
+                      "MUST",
+                      "SHOULD",
+                      "MAY",
+                      "REQUIREMENT"
+                    ]
+                  },
+                  "domain": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "analysis": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "suggested_classification",
+                      "confidence",
+                      "candidate_matches",
+                      "method"
+                    ],
+                    "properties": {
+                      "suggested_classification": {
+                        "enum": [
+                          "duplicate",
+                          "new",
+                          "extend",
+                          "change",
+                          "supersede",
+                          "conflict"
+                        ]
+                      },
+                      "confidence": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "candidate_matches": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "requirement_id",
+                            "similarity"
+                          ],
+                          "properties": {
+                            "requirement_id": {
+                              "type": "string"
+                            },
+                            "similarity": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "method": {
+                        "enum": [
+                          "deterministic_exact",
+                          "deterministic_similarity",
+                          "no_catalog_match"
+                        ]
+                      }
+                    }
+                  },
+                  "decision": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "disposition",
+                          "classification",
+                          "target_requirement_id",
+                          "decided_by",
+                          "decision_role",
+                          "decided_at",
+                          "decision_ref",
+                          "rationale",
+                          "authorized_derivations",
+                          "runtime_enforcement"
+                        ],
+                        "properties": {
+                          "disposition": {
+                            "enum": [
+                              "approve",
+                              "reject"
+                            ]
+                          },
+                          "classification": {
+                            "enum": [
+                              "duplicate",
+                              "new",
+                              "extend",
+                              "change",
+                              "supersede",
+                              "conflict"
+                            ]
+                          },
+                          "target_requirement_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "target_requirement_revision": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "decided_by": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "decision_role": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "decided_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "decision_ref": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "rationale": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "authorized_derivations": {
+                            "type": "array",
+                            "uniqueItems": true,
+                            "items": {
+                              "enum": [
+                                "documentation",
+                                "controls",
+                                "platform",
+                                "architecture",
+                                "policies",
+                                "schemas",
+                                "workflows",
+                                "releases"
+                              ]
+                            }
+                          },
+                          "runtime_enforcement": {
+                            "enum": [
+                              "none",
+                              "report_only",
+                              "blocking"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "activation": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "requirement_id",
+                          "revision",
+                          "effective_from",
+                          "commit"
+                        ],
+                        "properties": {
+                          "requirement_id": {
+                            "type": "string",
+                            "pattern": "^GRQ-[0-9]{6}$"
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "effective_from": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "commit": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "catalog": {
+              "type": "object"
+            },
+            "decision_refs": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "proposal_targets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "case_id",
+                  "source",
+                  "proposal"
+                ],
+                "properties": {
+                  "case_id": {
+                    "type": "string",
+                    "pattern": "^RLC-[A-Z0-9-]+$"
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "source_id",
+                      "source_path",
+                      "source_sha256",
+                      "owner",
+                      "decision_ref"
+                    ],
+                    "properties": {
+                      "source_id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "source_path": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "source_sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "owner": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "decision_ref": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "proposal": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "proposal_id",
+                      "source_requirement_id",
+                      "title",
+                      "statement",
+                      "normative_strength",
+                      "domain",
+                      "analysis",
+                      "decision",
+                      "activation"
+                    ],
+                    "properties": {
+                      "proposal_id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "source_requirement_id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "statement": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "normative_strength": {
+                        "enum": [
+                          "MUST",
+                          "SHOULD",
+                          "MAY",
+                          "REQUIREMENT"
+                        ]
+                      },
+                      "domain": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "analysis": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "suggested_classification",
+                          "confidence",
+                          "candidate_matches",
+                          "method"
+                        ],
+                        "properties": {
+                          "suggested_classification": {
+                            "enum": [
+                              "duplicate",
+                              "new",
+                              "extend",
+                              "change",
+                              "supersede",
+                              "conflict"
+                            ]
+                          },
+                          "confidence": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "candidate_matches": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "requirement_id",
+                                "similarity"
+                              ],
+                              "properties": {
+                                "requirement_id": {
+                                  "type": "string"
+                                },
+                                "similarity": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "method": {
+                            "enum": [
+                              "deterministic_exact",
+                              "deterministic_similarity",
+                              "no_catalog_match"
+                            ]
+                          }
+                        }
+                      },
+                      "decision": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "disposition",
+                              "classification",
+                              "target_requirement_id",
+                              "decided_by",
+                              "decision_role",
+                              "decided_at",
+                              "decision_ref",
+                              "rationale",
+                              "authorized_derivations",
+                              "runtime_enforcement"
+                            ],
+                            "properties": {
+                              "disposition": {
+                                "enum": [
+                                  "approve",
+                                  "reject"
+                                ]
+                              },
+                              "classification": {
+                                "enum": [
+                                  "duplicate",
+                                  "new",
+                                  "extend",
+                                  "change",
+                                  "supersede",
+                                  "conflict"
+                                ]
+                              },
+                              "target_requirement_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "target_requirement_revision": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "decided_by": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "decision_role": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "decided_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "decision_ref": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "rationale": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "authorized_derivations": {
+                                "type": "array",
+                                "uniqueItems": true,
+                                "items": {
+                                  "enum": [
+                                    "documentation",
+                                    "controls",
+                                    "platform",
+                                    "architecture",
+                                    "policies",
+                                    "schemas",
+                                    "workflows",
+                                    "releases"
+                                  ]
+                                }
+                              },
+                              "runtime_enforcement": {
+                                "enum": [
+                                  "none",
+                                  "report_only",
+                                  "blocking"
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "activation": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "requirement_id",
+                              "revision",
+                              "effective_from",
+                              "commit"
+                            ],
+                            "properties": {
+                              "requirement_id": {
+                                "type": "string",
+                                "pattern": "^GRQ-[0-9]{6}$"
+                              },
+                              "revision": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "effective_from": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "commit": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "request": {
+          "type": "object"
+        },
+        "effect": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "purpose": {
+                "const": "decide"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "request": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "proposal_id",
+                  "decision"
+                ],
+                "properties": {
+                  "proposal_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "decision": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "disposition",
+                      "classification",
+                      "target_requirement_id",
+                      "decided_by",
+                      "decision_role",
+                      "decision_ref",
+                      "rationale",
+                      "authorized_derivations",
+                      "runtime_enforcement"
+                    ],
+                    "properties": {
+                      "disposition": {
+                        "enum": [
+                          "approve",
+                          "reject"
+                        ]
+                      },
+                      "classification": {
+                        "enum": [
+                          "duplicate",
+                          "new",
+                          "extend",
+                          "change",
+                          "supersede",
+                          "conflict"
+                        ]
+                      },
+                      "target_requirement_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "target_requirement_revision": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "decided_by": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "decision_role": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "decision_ref": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "rationale": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "authorized_derivations": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": {
+                          "enum": [
+                            "documentation",
+                            "controls",
+                            "platform",
+                            "architecture",
+                            "policies",
+                            "schemas",
+                            "workflows",
+                            "releases"
+                          ]
+                        }
+                      },
+                      "runtime_enforcement": {
+                        "enum": [
+                          "none",
+                          "report_only",
+                          "blocking"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "effect": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "purpose": {
+                "const": "activate"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "request": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "proposal_ids",
+                  "effective_from",
+                  "commit"
+                ],
+                "properties": {
+                  "proposal_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "effective_from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "effect": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "case_sha256",
+                  "catalog_sha256",
+                  "ledger_sha256"
+                ],
+                "properties": {
+                  "case_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "catalog_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "ledger_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "purpose": {
+                "const": "complete_migration"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "request": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "catalog_release",
+                  "effective_from",
+                  "decision_ref"
+                ],
+                "properties": {
+                  "catalog_release": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "effective_from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "decision_ref": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "effect": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ledger_sha256"
+                ],
+                "properties": {
+                  "ledger_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "signature": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 22000,
+      "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+    }
+  }
+}

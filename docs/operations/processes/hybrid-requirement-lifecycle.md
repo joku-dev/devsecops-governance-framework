@@ -40,9 +40,17 @@ python3 scripts/manage_requirement_lifecycle.py import-source --case-id RLC-EXAM
 python3 scripts/manage_requirement_lifecycle.py reanalyze-all
 python3 scripts/manage_requirement_lifecycle.py report
 python3 scripts/manage_requirement_lifecycle.py next-decision --case-id RLC-EXAMPLE-MIGRATION
-python3 scripts/manage_requirement_lifecycle.py decide --case-id RLC-EXAMPLE-MIGRATION --proposal-id RLC-EXAMPLE-MIGRATION-P0001 --disposition approve --classification new --decided-by jane.doe --decision-role governance-owner --rationale "Approved as a new requirement" --authorized-derivation documentation
-python3 scripts/manage_requirement_lifecycle.py activate --case-id RLC-EXAMPLE-MIGRATION --effective-from 2026-10-09 --commit <commit>
-python3 scripts/manage_requirement_lifecycle.py complete-migration --case-id RLC-EXAMPLE-MIGRATION --catalog-release requirement-catalog-v1 --effective-from 2026-10-09 --decision-ref docs/governance/change-requests/GCR-....md
+# Prepare and inspect the exact owner payload before recording a decision.
+python3 scripts/manage_requirement_lifecycle.py prepare-decision --case-id RLC-EXAMPLE-MIGRATION --proposal-id RLC-EXAMPLE-MIGRATION-P0001 --disposition approve --classification new --decided-by joku-dev --decision-role governance-owner --rationale "Concrete reviewed reason" --authorized-derivation documentation > /private/owner-plan.json
+# Only the owner, after concrete review, signs this file; see the procedure below.
+ssh-keygen -Y sign -f <owner-key> -n axiom-requirement-owner-v1 /private/owner-plan.json
+python3 scripts/manage_requirement_lifecycle.py decide --case-id RLC-EXAMPLE-MIGRATION --proposal-id RLC-EXAMPLE-MIGRATION-P0001 --disposition approve --classification new --decided-by joku-dev --decision-role governance-owner --rationale "Concrete reviewed reason" --authorized-derivation documentation --owner-signature /private/owner-plan.json.sig
+python3 scripts/manage_requirement_lifecycle.py prepare-activation --case-id RLC-EXAMPLE-MIGRATION --effective-from 2026-10-09 --commit <commit> --owner joku-dev > /private/activation-plan.json
+# Owner reviews/signs activation-plan.json using the same namespace.
+python3 scripts/manage_requirement_lifecycle.py activate --case-id RLC-EXAMPLE-MIGRATION --effective-from 2026-10-09 --commit <commit> --owner joku-dev --owner-signature /private/activation-plan.json.sig
+python3 scripts/manage_requirement_lifecycle.py prepare-completion --case-id RLC-EXAMPLE-MIGRATION --catalog-release requirement-catalog-v1 --effective-from 2026-10-09 --decision-ref docs/governance/change-requests/GCR-....md --owner joku-dev > /private/completion-plan.json
+# Owner reviews/signs completion-plan.json before the authority switch.
+python3 scripts/manage_requirement_lifecycle.py complete-migration --case-id RLC-EXAMPLE-MIGRATION --catalog-release requirement-catalog-v1 --effective-from 2026-10-09 --decision-ref docs/governance/change-requests/GCR-....md --owner joku-dev --owner-signature /private/completion-plan.json.sig
 python3 scripts/manage_requirement_lifecycle.py generate-publication
 python3 doc-as-code/scripts/build_publication.py --validate-only --manifest docs/publishing/governance-requirement-catalog/publication.yaml
 python3 scripts/validate_requirement_lifecycle.py
@@ -110,11 +118,45 @@ invalidates the check. Other consumers should use the reviewed Git revision or
 validate a quiescent workspace. The controlled Git/human owner review boundary
 and the separate authorization of derived artifacts remain required.
 
-The CLI records supplied human actor/role metadata; it does not authenticate
-those strings or grant source ownership. Advisory analysis and synthetic tests
-remain separate from actual source approval, owner decisions and confirmation
-of derived policy/model equivalence. See
-[GCR-2026-214](../../governance/change-requests/GCR-2026-214-v2.1-bound-requirement-activation.md).
+## Signed owner actions
+
+The actor/role strings alone grant no authority. The connected CLI now requires
+an exact owner signature for `decide`, `activate` and `complete-migration`.
+`prepare-decision`, `prepare-activation` and `prepare-completion` emit canonical
+JSON without applying decisions. Store plans in a private writable directory
+(the `/private/...` examples above are placeholders). Inspect the source, proposed
+decision, current catalog, references, owner group and expected output digests.
+Only then sign the exact file bytes with the assigned owner's key. Changing or
+reformatting the file changes what is signed. OpenSSH `ssh-keygen -Y verify` is
+required on the local authoring target; a missing verifier refuses without writes.
+
+`config/requirement-owner-authority.json` selects a reviewed immutable authority
+version under `model/requirements/owner-authorities/`. The initial version records
+the user's assignment of all four owner groups to `joku-dev` and the independently
+matched public signing key. Request data cannot select another authority or key.
+The separate SSHSIG namespace prevents reuse of an ordinary Git commit signature.
+Signatures bind the action purpose, source/proposal/analysis, catalog, decision
+reference bytes, owner group, authority version and effective result digests.
+Missing, wrong-key, wrong-namespace, unassigned-actor and stale bindings refuse.
+There is no background GitHub revocation feed: a reviewed new authority version
+and selector update revoke pending approvals. Previously executed receipts retain
+their historical authority version without granting current authority.
+
+Approval receipts are appended under `model/requirements/owner-approvals/` in
+the same recoverable publication as the approved state. Existing decision bytes
+are not enriched or rewritten. A legacy pending decision can instead receive a
+fresh signed activation approval under current ownership, including its original
+metadata in the exact payload. The validator checks receipt schema/signature/
+content identity and preserves authority/receipt bytes against the base revision.
+
+Control of trusted authority configuration and direct Git authoring remains the
+existing reviewed Git/OS boundary; this is not protection against a hostile actor
+with that access. This CLI does not create source approvals or confirm derived
+model/policy equivalence merely because a role is assigned. Human review of a
+concrete action remains required. Automated tests use SYNTHETIC keys only; access
+to the real signing agent for development commits does not authorize an agent to
+sign normative owner actions. The real IdP decision remains later. See
+[GCR-2026-217](../../governance/change-requests/GCR-2026-217-v2.1-source-owner-authorization.md).
 
 ## Initial migration
 

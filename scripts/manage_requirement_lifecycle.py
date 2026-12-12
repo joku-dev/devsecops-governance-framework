@@ -6,12 +6,16 @@ from __future__ import annotations
 import argparse
 from contextlib import redirect_stdout
 from io import StringIO
+from copy import deepcopy
 import json
+import os
 import re
+import stat
 import sys
 from pathlib import Path
 
 import yaml
+from jsonschema import Draft202012Validator, FormatChecker
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -21,6 +25,7 @@ from lib.requirement_lifecycle import (
     record_decision, render_requirement_markdown, load_yaml as _load_yaml,
 )
 from lib.requirement_publication import Publication
+from lib import requirement_owner as owner_approval
 
 CATALOG_PATH = ROOT / "model/requirements/governance-requirement-catalog.yaml"
 LEDGER_PATH = ROOT / "model/requirements/requirement-authority-ledger.yaml"
@@ -74,7 +79,10 @@ def decision_file(relative: str) -> Path:
 
 
 def load_case(case_id: str) -> dict:
-    return json.loads(case_path(case_id).read_text(encoding="utf-8"))
+    case = owner_approval.strict_json(case_path(case_id).read_bytes())
+    if type(case) is not dict or case.get('case_id') != case_id:
+        raise ValueError('lifecycle case filename and identity differ')
+    return case
 
 
 def source_entry(source_id: str) -> dict:
@@ -91,8 +99,8 @@ def source_entry(source_id: str) -> dict:
 def validate_case_source(case: dict) -> None:
     """Recheck current source admission before recording/activating decisions.
 
-    Git/OS access and human owner identity remain the operator's authority
-    boundary. This does not authenticate the CLI's actor/role strings.
+    Git/OS access protects the trusted configuration. Actor/role strings alone
+    prove no identity; mutating commands separately verify signed owner actions.
     """
     bound = case['source']
     source_path = checked_file(bound['source_path'])
@@ -171,25 +179,107 @@ def start_native(args) -> None:
     print(f"Created {case_path(args.case_id).relative_to(ROOT)}")
 
 
-def decide(args) -> None:
+def owner_read(path):
+    path = checked_file(Path(path).relative_to(ROOT).as_posix())
+    with path.open('rb') as stream:
+        raw = stream.read(owner_approval.MAX_PAYLOAD + 1)
+    if len(raw) > owner_approval.MAX_PAYLOAD:
+        raise ValueError('owner input exceeds 8 MiB')
+    return raw
+
+
+def action_plan(case, catalog, actor, purpose, request, effect, proposal_ids, extra_refs=()):
+    policy = owner_approval.authority(ROOT, owner_read)
+    decision_file(policy['profile']['assignment_ref'])
+    selected = [p for p in case['proposals'] if p['proposal_id'] in proposal_ids]
+    refs = {case['source']['decision_ref'], policy['profile']['assignment_ref'], *extra_refs}
+    refs.update(p['decision']['decision_ref'] for p in selected if p['decision'])
+    decisions = [p['decision'] for p in selected if p['decision']]
+    if purpose == 'decide':
+        decisions.append(request['decision'])
+    target_ids = {d['target_requirement_id'] for d in decisions if d['disposition'] == 'approve'
+                  and d['target_requirement_id'] and not d['target_requirement_id'].startswith('GRQ-')}
+    proposal_targets = []
+    for target_id in sorted(target_ids):
+        matches = []
+        for path in CASE_ROOT.glob('*.json'):
+            other = owner_approval.strict_json(owner_read(path))
+            matches.extend({'case_id': other['case_id'], 'source': other['source'], 'proposal': p}
+                           for p in other['proposals'] if p['proposal_id'] == target_id)
+        if len(matches) != 1:
+            raise ValueError('owner approval proposal target is missing or ambiguous')
+        proposal_targets.extend(matches)
+    admission = None
+    if case['intake_type'] == 'source_document':
+        admission = {'register': source_entry(case['source']['source_id']),
+            'ledger': next(r for r in load_yaml(LEDGER_PATH)['sources'] if r['source_id'] == case['source']['source_id'])}
+    context = {'case_id': case['case_id'], 'case_sha256': owner_approval.sha(case),
+        'source': case['source'], 'admission': admission, 'proposals': selected, 'proposal_targets': proposal_targets,
+        'catalog': catalog,
+        'decision_refs': {n: digest(decision_file(n)) for n in sorted(refs)}}
+    plan = owner_approval.payload(policy, case['source']['owner'], actor, purpose, context, request, effect)
+    schema = owner_approval.strict_json(owner_read(ROOT / 'schemas/requirement-owner-approval.schema.json'))
+    error = next(Draft202012Validator(schema['properties']['payload'], format_checker=FormatChecker()).iter_errors(plan), None)
+    if error is not None:
+        raise ValueError(f'owner action does not match approval schema at {error.json_path}')
+    return policy, plan
+
+
+def emit_plan(plan):
+    print(owner_approval.canonical(plan).decode(), end='')
+
+
+def authorize_action(args, policy, plan):
+    path = Path(args.owner_signature)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ValueError('owner signature must be a regular file')
+        signature = stream.read(owner_approval.MAX_SIGNATURE + 1)
+    receipt = owner_approval.verify(policy, plan, signature)
+    target = ROOT / owner_approval.receipt_name(receipt)
+    _publication.observe(target)
+    data = owner_approval.canonical(receipt)
+    if target.exists() and target.read_bytes() != data:
+        raise ValueError('immutable owner receipt differs')
+    _publication.put(target, data)
+
+
+def decision_state(args):
     case = load_case(args.case_id)
     validate_case_source(case)
     decision_file(args.decision_ref or case['source']['decision_ref'])
+    catalog = load_yaml(CATALOG_PATH)
     target_revision = None
     if args.disposition == 'approve' and (args.target or '').startswith('GRQ-'):
-        catalog = load_yaml(CATALOG_PATH)
         matches = [item for item in catalog['requirements'] if item['id'] == args.target]
         if len(matches) != 1 or matches[0]['active_revision'] is None:
             raise ValueError('canonical decision target is unknown or inactive')
         target_revision = matches[0]['active_revision']
+    staged = deepcopy(case)
     record_decision(
-        case, proposal_id=args.proposal_id, disposition=args.disposition,
+        staged, proposal_id=args.proposal_id, disposition=args.disposition,
         classification=args.classification, target_requirement_id=args.target,
         decided_by=args.decided_by, decision_role=args.decision_role,
         rationale=args.rationale, authorized_derivations=args.authorized_derivation,
         runtime_enforcement=args.runtime_enforcement, decision_ref=args.decision_ref,
         target_requirement_revision=target_revision,
     )
+    decision = next(p['decision'] for p in staged['proposals'] if p['proposal_id'] == args.proposal_id)
+    semantic = {k: v for k, v in decision.items() if k != 'decided_at'}
+    policy, plan = action_plan(case, catalog, args.decided_by, 'decide',
+        {'proposal_id': args.proposal_id, 'decision': semantic}, {}, [args.proposal_id], [decision['decision_ref']])
+    return staged, policy, plan
+
+
+def prepare_decision(args):
+    _, _, plan = decision_state(args)
+    emit_plan(plan)
+
+
+def decide(args) -> None:
+    case, policy, plan = decision_state(args)
+    authorize_action(args, policy, plan)
     write_json(case_path(args.case_id), case)
     refresh_ledger(case)
     print(f"Recorded decision for {args.proposal_id}")
@@ -229,20 +319,39 @@ def reanalyze_all(_) -> None:
           f'across {len(cases)} lifecycle cases')
 
 
-def activate(args) -> None:
+def activation_state(args):
     case = load_case(args.case_id)
     validate_case_source(case)
     for proposal in case['proposals']:
         if (not args.proposal_id or proposal['proposal_id'] in args.proposal_id) and proposal['decision']:
             decision_file(proposal['decision']['decision_ref'])
     catalog = load_yaml(CATALOG_PATH)
+    staged, staged_catalog = deepcopy(case), deepcopy(catalog)
     activate_case(
-        case, catalog, effective_from=args.effective_from, commit=args.commit,
+        staged, staged_catalog, effective_from=args.effective_from, commit=args.commit,
         proposal_ids=args.proposal_id or None,
     )
+    selected = sorted(set(args.proposal_id or [p['proposal_id'] for p in case['proposals']]))
+    ledger = refresh_ledger(staged, persist=False)
+    policy, plan = action_plan(case, catalog, args.owner, 'activate',
+        {'proposal_ids': selected, 'effective_from': args.effective_from, 'commit': args.commit},
+        {'case_sha256': owner_approval.sha(staged), 'catalog_sha256': owner_approval.sha(staged_catalog),
+         'ledger_sha256': owner_approval.sha(ledger)}, selected)
+    return staged, staged_catalog, ledger, policy, plan
+
+
+def prepare_activation(args):
+    *_, plan = activation_state(args)
+    emit_plan(plan)
+
+
+def activate(args) -> None:
+    case, catalog, ledger, policy, plan = activation_state(args)
+    authorize_action(args, policy, plan)
     write_json(case_path(args.case_id), case)
     write_yaml(CATALOG_PATH, catalog)
-    refresh_ledger(case)
+    if ledger is not None:
+        write_yaml(LEDGER_PATH, ledger)
     sync_publication(catalog)
     scope = ", ".join(args.proposal_id) if args.proposal_id else "complete case"
     print(f"Activated {args.case_id}: {scope}")
@@ -335,7 +444,7 @@ def refresh_ledger(case: dict, *, persist=True) -> dict | None:
     return ledger
 
 
-def complete_migration(args) -> None:
+def completion_state(args):
     case = load_case(args.case_id)
     validate_case_source(case)
     if case['intake_type'] != 'source_document':
@@ -347,15 +456,30 @@ def complete_migration(args) -> None:
         raise ValueError("migration can complete only after all decisions and activation")
     if entry["coverage"]["effective"] != entry["coverage"]["total"]:
         raise ValueError("migration coverage is incomplete")
-    expected_release = f"requirement-catalog-v{load_yaml(CATALOG_PATH)['version']}"
+    catalog = load_yaml(CATALOG_PATH)
+    expected_release = f"requirement-catalog-v{catalog['version']}"
     if args.catalog_release != expected_release:
         raise ValueError(f"catalog release must be {expected_release}")
     entry["authority_mode"] = "git_authoritative"
     entry["catalog_release"] = args.catalog_release
     entry["effective_from"] = args.effective_from
     entry["decision_ref"] = args.decision_ref
+    policy, plan = action_plan(case, catalog, args.owner, 'complete_migration',
+        {'catalog_release': args.catalog_release, 'effective_from': args.effective_from, 'decision_ref': args.decision_ref},
+        {'ledger_sha256': owner_approval.sha(ledger)}, [p['proposal_id'] for p in case['proposals']], [args.decision_ref])
+    return ledger, policy, plan
+
+
+def prepare_completion(args):
+    _, _, plan = completion_state(args)
+    emit_plan(plan)
+
+
+def complete_migration(args) -> None:
+    ledger, policy, plan = completion_state(args)
+    authorize_action(args, policy, plan)
     write_yaml(LEDGER_PATH, ledger)
-    print(f"Completed migration for {entry['source_id']}")
+    print(f"Completed migration for {plan['context']['source']['source_id']}")
 
 
 def report(_) -> None:
@@ -411,29 +535,37 @@ def parser() -> argparse.ArgumentParser:
     native.add_argument("--case-id", required=True)
     native.add_argument("--source-path", required=True)
     native.set_defaults(handler=start_native)
-    decision = commands.add_parser("decide")
-    for name in ("case-id", "proposal-id", "decided-by", "decision-role", "rationale"):
-        decision.add_argument(f"--{name}", required=True)
-    decision.add_argument("--disposition", choices=["approve", "reject"], required=True)
-    decision.add_argument("--classification", choices=["duplicate", "new", "extend", "change", "supersede", "conflict"], required=True)
-    decision.add_argument("--target")
-    decision.add_argument("--decision-ref", help="Versioned decision record; defaults to the lifecycle case reference")
-    decision.add_argument("--authorized-derivation", action="append", default=[])
-    decision.add_argument("--runtime-enforcement", choices=["none", "report_only", "blocking"], default="none")
-    decision.set_defaults(handler=decide)
+    for action, handler in (('prepare-decision', prepare_decision), ('decide', decide)):
+        decision = commands.add_parser(action)
+        for name in ("case-id", "proposal-id", "decided-by", "decision-role", "rationale"):
+            decision.add_argument(f"--{name}", required=True)
+        decision.add_argument("--disposition", choices=["approve", "reject"], required=True)
+        decision.add_argument("--classification", choices=["duplicate", "new", "extend", "change", "supersede", "conflict"], required=True)
+        decision.add_argument("--target")
+        decision.add_argument("--decision-ref", help="Versioned decision record; defaults to the lifecycle case reference")
+        decision.add_argument("--authorized-derivation", action="append", default=[])
+        decision.add_argument("--runtime-enforcement", choices=["none", "report_only", "blocking"], default="none")
+        if action == 'decide':
+            decision.add_argument('--owner-signature', required=True)
+        decision.set_defaults(handler=handler)
     reanalyze = commands.add_parser("reanalyze-all")
     reanalyze.set_defaults(handler=reanalyze_all)
-    activation = commands.add_parser("activate")
-    activation.add_argument("--case-id", required=True)
-    activation.add_argument("--effective-from", required=True)
-    activation.add_argument("--commit", required=True)
-    activation.add_argument("--proposal-id", action="append", default=[],
-                            help="Activate only the named approved proposal; repeat for a batch")
-    activation.set_defaults(handler=activate)
-    completion = commands.add_parser("complete-migration")
-    for name in ("case-id", "catalog-release", "effective-from", "decision-ref"):
-        completion.add_argument(f"--{name}", required=True)
-    completion.set_defaults(handler=complete_migration)
+    for action, handler in (('prepare-activation', prepare_activation), ('activate', activate)):
+        activation = commands.add_parser(action)
+        for name in ('case-id', 'effective-from', 'commit', 'owner'):
+            activation.add_argument('--' + name, required=True)
+        activation.add_argument("--proposal-id", action="append", default=[],
+                                help="Activate only the named approved proposal; repeat for a batch")
+        if action == 'activate':
+            activation.add_argument('--owner-signature', required=True)
+        activation.set_defaults(handler=handler)
+    for action, handler in (('prepare-completion', prepare_completion), ('complete-migration', complete_migration)):
+        completion = commands.add_parser(action)
+        for name in ("case-id", "catalog-release", "effective-from", "decision-ref", 'owner'):
+            completion.add_argument(f"--{name}", required=True)
+        if action == 'complete-migration':
+            completion.add_argument('--owner-signature', required=True)
+        completion.set_defaults(handler=handler)
     status = commands.add_parser("report")
     status.set_defaults(handler=report)
     next_item = commands.add_parser("next-decision")

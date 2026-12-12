@@ -15,6 +15,7 @@ import yaml
 
 from lib.requirement_lifecycle import parse_native_requirement
 from lib.requirement_publication import Publication
+from lib import requirement_owner as owner_approval
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,6 +90,43 @@ def validate_immutable_history(base_ref: str, catalog: dict, case_paths: list[Pa
                 errors.append(f"analysis changed after decision: {before['proposal_id']}")
             if before["activation"] is not None and before["activation"] != after["activation"]:
                 errors.append(f"recorded activation changed: {before['proposal_id']}")
+    for prefix in ('model/requirements/owner-authorities', 'model/requirements/owner-approvals'):
+        previous = subprocess.run(['git', 'ls-tree', '-r', '--name-only', base_ref, '--', prefix],
+                                  cwd=ROOT, capture_output=True, text=True)
+        for name in previous.stdout.splitlines():
+            old = subprocess.run(['git', 'show', base_ref + ':' + name], cwd=ROOT, capture_output=True)
+            path = ROOT / name
+            if old.returncode or not path.is_file() or path.is_symlink() or path.read_bytes() != old.stdout:
+                errors.append(f'immutable owner authority/receipt changed: {name}')
+
+
+def validate_owner_records(errors):
+    guard = Publication(ROOT, read_only=True)
+    def owner_read(path):
+        path = guard.path(path)
+        with path.open('rb') as stream:
+            raw = stream.read(owner_approval.MAX_PAYLOAD + 1)
+        if len(raw) > owner_approval.MAX_PAYLOAD:
+            raise ValueError('owner input exceeds 8 MiB')
+        return raw
+    try:
+        validate_schema(ROOT / owner_approval.AUTHORITY_CONFIG, 'requirement-owner-config.schema.json', errors)
+        owner_approval.authority(ROOT, owner_read)
+        for path in (ROOT / 'model/requirements/owner-authorities').glob('*.json'):
+            validate_schema(path, 'requirement-owner-authority.schema.json', errors)
+            profile = owner_approval.authority(ROOT, owner_read, reference=path.relative_to(ROOT).as_posix())
+            reference = profile['profile']['assignment_ref']
+            if not guard.path(reference).is_relative_to(ROOT / 'docs/governance/change-requests'):
+                raise ValueError('owner assignment reference outside governance decisions')
+            owner_read(ROOT / reference)
+        for path in (ROOT / owner_approval.RECEIPT_ROOT).glob('*.json'):
+            validate_schema(path, 'requirement-owner-approval.schema.json', errors)
+            receipt = owner_approval.strict_json(owner_read(path))
+            name = owner_approval.verify_receipt(ROOT, owner_read, receipt)
+            if path != ROOT / name:
+                raise ValueError('owner receipt filename/content identity mismatch')
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        errors.append(f'owner authority/approval invalid: {exc}')
 
 
 def changed_paths(base_ref: str) -> set[str]:
@@ -252,12 +290,15 @@ def _main() -> int:
     parser.add_argument("--base-ref")
     args = parser.parse_args()
     errors: list[str] = []
+    validate_owner_records(errors)
     validate_schema(CATALOG, "governance-requirement-catalog.schema.json", errors)
     validate_schema(LEDGER, "requirement-authority-ledger.schema.json", errors)
     validate_schema(ARTIFACT_REGISTER, "requirement-artifact-register.schema.json", errors)
     case_paths = sorted(CASES.glob("*.json")) if CASES.exists() else []
     for path in case_paths:
         validate_schema(path, "requirement-lifecycle-case.schema.json", errors)
+        if read(path).get('case_id') != path.stem:
+            errors.append(f'lifecycle case filename and identity differ: {path.name}')
 
     catalog = read(CATALOG)
     ledger = read(LEDGER)

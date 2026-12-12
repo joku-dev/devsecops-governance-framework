@@ -27,7 +27,7 @@ class RequirementLifecycleOperatorTests(unittest.TestCase):
         for name in ('scripts/manage_requirement_lifecycle.py', 'scripts/control_evaluation.py',
                      'scripts/validate_requirement_lifecycle.py', 'scripts/lib/requirement_lifecycle.py',
                      'scripts/lib/explicit_requirements.py', 'scripts/lib/source_document_text.py',
-                     'scripts/lib/requirement_publication.py'):
+                     'scripts/lib/requirement_publication.py', 'scripts/lib/requirement_owner.py'):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
@@ -39,6 +39,24 @@ class RequirementLifecycleOperatorTests(unittest.TestCase):
         self.case = 'model/requirements/lifecycle-cases/RLC-SYNTHETIC.json'
         self.write(self.source, '[DSCB-L1-REQ-003] Protected branches MUST require two reviewers.\n')
         self.write(self.decision, '# SYNTHETIC fixture owner decision; no live authority\n')
+        self.write('schemas/requirement-owner-approval.schema.json',
+                   (ROOT/'schemas/requirement-owner-approval.schema.json').read_text())
+        proofs = tempfile.TemporaryDirectory(prefix='axiom-SYNTHETIC-owner-key-')
+        self.addCleanup(proofs.cleanup)
+        self.proofs = Path(proofs.name)
+        self.key = self.proofs/'SYNTHETIC-key'
+        subprocess.run(['ssh-keygen','-q','-t','ed25519','-N','','-f',str(self.key)],check=True)
+        public = (self.proofs/'SYNTHETIC-key.pub').read_text().split()
+        key_value = ' '.join(public[:2])
+        import base64
+        fingerprint = 'SHA256:'+base64.b64encode(hashlib.sha256(base64.b64decode(public[1])).digest()).decode().rstrip('=')
+        self.write('config/requirement-owner-authority.json',json.dumps({'schema_version':1,
+            'authority_ref':'model/requirements/owner-authorities/00000001.json'}))
+        self.write('model/requirements/owner-authorities/00000001.json',json.dumps({'schema_version':1,
+            'authority_id':'SYNTHETIC-OWNERS-1','repository_id':'SYNTHETIC/workspace','assignment_ref':self.decision,
+            'principals':[{'subject_id':'test-owner:SYNTHETIC','login':'SYNTHETIC-owner',
+                'groups':['SYNTHETIC-owner'],'public_key':key_value,'fingerprint':fingerprint,
+                'identity_source':'SYNTHETIC fixture key, not a real account'}]}))
         self.write('docs/governance/change-requests/GCR-2026-143-hybrid-requirement-lifecycle.md',
                    '# SYNTHETIC existing process reference\n')
         self.save(self.catalog, {'schema_version':'1.0.0', 'catalog_id':'GOVERNANCE-REQUIREMENT-CATALOG',
@@ -70,11 +88,33 @@ class RequirementLifecycleOperatorTests(unittest.TestCase):
         return {p.relative_to(self.root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in self.root.rglob('*') if p.is_file()}
 
-    def call(self, *args, expected=0):
+    def raw_call(self, args):
         env = {**os.environ, 'PYTHONDONTWRITEBYTECODE':'1', 'PYTHONNOUSERSITE':'1'}
         env.pop('PYTHONPATH', None)
-        result = subprocess.run([sys.executable,'-B',str(self.root/'scripts/manage_requirement_lifecycle.py'),
+        return subprocess.run([sys.executable,'-B',str(self.root/'scripts/manage_requirement_lifecycle.py'),
             *args], cwd=self.root, env=env, capture_output=True, text=True, timeout=20)
+
+    def signed_arguments(self, args):
+        args = list(args)
+        actions={'decide':'prepare-decision','activate':'prepare-activation','complete-migration':'prepare-completion'}
+        if args[0] not in actions or '--owner-signature' in args:
+            return args
+        if args[0]!='decide' and '--owner' not in args:
+            args+=['--owner','SYNTHETIC-owner']
+        preview = self.raw_call([actions[args[0]],*args[1:]])
+        path=self.proofs/'current-plan.json'
+        signature=self.proofs/'current-plan.json.sig'
+        signature.unlink(missing_ok=True)
+        if preview.returncode==0:
+            path.write_text(preview.stdout)
+            subprocess.run(['ssh-keygen','-Y','sign','-f',str(self.key),'-n','axiom-requirement-owner-v1',str(path)],
+                           check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        else:
+            signature.write_text('SYNTHETIC invalid proof; command must refuse its preflight')
+        return [*args,'--owner-signature',str(signature)]
+
+    def call(self, *args, expected=0):
+        result = self.raw_call(self.signed_arguments(args))
         self.assertEqual(result.returncode, expected, result.stderr)
         return result
 
@@ -251,7 +291,7 @@ class RequirementLifecycleOperatorTests(unittest.TestCase):
         self.decide()
         before = self.state()
         script = '''
-import os,signal,sys
+import os,signal,sys,json
 sys.path.insert(0,sys.argv[1])
 import manage_requirement_lifecycle as cli
 original=cli.Publication._replace
@@ -261,11 +301,12 @@ def interrupted(self,path,image):
  original(self,path,image);count+=1
  if count==3:os.kill(os.getpid(),signal.SIGKILL)
 cli.Publication._replace=interrupted
-sys.argv=['manage_requirement_lifecycle.py','activate','--case-id','RLC-SYNTHETIC',
- '--effective-from','2026-12-12','--commit','a'*40]
+sys.argv=['manage_requirement_lifecycle.py',*json.loads(sys.argv[2])]
 raise SystemExit(cli.main())
 '''
-        child = subprocess.run([sys.executable,'-B','-c',script,str(self.root/'scripts')],
+        arguments=self.signed_arguments(['activate','--case-id','RLC-SYNTHETIC',
+            '--effective-from','2026-12-12','--commit','a'*40])
+        child = subprocess.run([sys.executable,'-B','-c',script,str(self.root/'scripts'),json.dumps(arguments)],
                                capture_output=True,timeout=20)
         import signal
         self.assertEqual(child.returncode,-signal.SIGKILL,child.stderr)
