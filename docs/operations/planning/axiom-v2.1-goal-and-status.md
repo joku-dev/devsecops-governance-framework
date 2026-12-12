@@ -5,6 +5,24 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
+[GCR-2026-219](../../governance/change-requests/GCR-2026-219-v2.1-signed-policy-derivation.md)
+schließt die konkrete signierte Policyableitung an den formalen Operator an.
+Jede betroffene alte/neue Owner-Gruppe bestätigt denselben vollständigen
+Änderungssatz mit eigener zweckgebundener Signatur. Policy-Dateien, neue
+Nachfolgerzuordnungen, Review und alle Receipts werden gemeinsam über das
+bestehende Wiederherstellungsjournal veröffentlicht. Der wirkliche Validator
+prüft den vorbereiteten Export; bei Anwendung sind sämtliche Signaturen nötig.
+Der gemeinsame Policy-Bewerter verweigert aktive oder unvollständige
+Authoring-Veröffentlichungen. Der synthetische Quellen-/CLI-/OPA-Probelauf
+weist pass → fail → pass über neue freigegebene Revisionen sowie zwei echte
+Abbrüche und anschließende Recovery nach. Mehrere Owner-Schlüssel und mehrere
+Policies pro Anforderung sind angeschlossen. Der beschreibende Nachweis führt
+478 Definitionen und weiterhin 210 Gegenstände/0 accepted.
+Die echte unsignierte Vorschau verändert keinen normativen Zustand. Reale
+konkrete Ownerfreigaben, weitere Modellableitungsarten und die vollständige
+aktuelle Ziel-/Paket-/IdP-/Ausgabequalifikation bleiben offen. **O08 und das
+Gesamtgoal sind nicht allein durch diese Fixture-Nachweise abgeschlossen**.
+
 [GCR-2026-218](../../governance/change-requests/GCR-2026-218-v2.1-artifact-mapping-history.md)
 ergänzt explizite Ablösung von Artefaktzuordnungen. Neue wirksame gleichwertige
 Ableitungen können frühere Zuordnungen desselben Artefakts über `supersedes`
@@ -16,7 +34,7 @@ und Digests. Zyklen, Verzweigungen und nicht wirksame Ablösung verweigern.
 Bestehende Registereinträge dürfen gegenüber der Basisrevision nicht verändert
 oder gelöscht werden. Der synthetische CLI-/OPA-Probelauf erhält nun auch die
 vorherige Zuordnung beim Wechsel von pass zu fail. Der beschreibende Nachweis
-führt 468 Definitionen und unverändert 210 Gegenstände/0 accepted.
+führte 468 Definitionen und unverändert 210 Gegenstände/0 accepted.
 Die authentifizierte konkrete Ableitungsaktion und vollständige Qualifikation
 bleiben offen; **O08 und das Gesamtgoal sind nicht abgeschlossen**.
 

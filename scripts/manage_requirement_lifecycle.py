@@ -11,6 +11,7 @@ import json
 import os
 import re
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from lib.requirement_lifecycle import (
 )
 from lib.requirement_publication import Publication
 from lib import requirement_owner as owner_approval
+from lib.requirement_derivation import Derivation
 
 CATALOG_PATH = ROOT / "model/requirements/governance-requirement-catalog.yaml"
 LEDGER_PATH = ROOT / "model/requirements/requirement-authority-ledger.yaml"
@@ -524,6 +526,18 @@ def next_decision(args) -> None:
     print("Human decision required: duplicate | new | extend | change | supersede | conflict")
 
 
+def policy_derivation(args):
+    prepared = Derivation(ROOT, _publication, validate_case_source)
+    plans = prepared.prepare(args.manifest, args.owner)
+    if args.command == 'prepare-policy-derivation':
+        if args.group not in plans:
+            raise ValueError('choose one affected owner group: ' + ', '.join(sorted(plans)))
+        emit_plan(plans[args.group])
+    else:
+        prepared.apply(args.owner_signature)
+        print('Published signed policy derivation ' + prepared.bundle['manifest']['review_id'])
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
@@ -573,6 +587,15 @@ def parser() -> argparse.ArgumentParser:
     next_item.set_defaults(handler=next_decision)
     publication = commands.add_parser("generate-publication")
     publication.set_defaults(handler=generate_publication)
+    for action in ('prepare-policy-derivation', 'derive-policies'):
+        derivation = commands.add_parser(action)
+        derivation.add_argument('--manifest', required=True)
+        derivation.add_argument('--owner', action='append', required=True, help='Repeat group=assigned-actor for every affected owner group')
+        if action == 'prepare-policy-derivation':
+            derivation.add_argument('--group', required=True)
+        else:
+            derivation.add_argument('--owner-signature', action='append', required=True, help='Repeat group=signature-file for every affected group')
+        derivation.set_defaults(handler=policy_derivation)
     commands.add_parser('recover-publication', help='Restore a prepared publication or verify a committed one')
     return root
 
@@ -592,7 +615,7 @@ def main() -> int:
                     args.handler(args)
                 publication.commit()
                 print(buffered.getvalue(), end='')
-    except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, KeyError, json.JSONDecodeError, subprocess.TimeoutExpired) as exc:
         print(f"Requirement lifecycle failed: {exc}", file=sys.stderr)
         return 1
     finally:

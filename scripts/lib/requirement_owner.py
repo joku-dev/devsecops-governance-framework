@@ -143,6 +143,21 @@ def verify(policy, plan, signature):
     source = plan['context'].get('source')
     if type(source) is not dict or source.get('owner') != plan['owner_group']:
         raise ValueError('owner approval source group mismatch')
+    return signed_receipt(policy, plan, signature, NAMESPACE)
+
+
+def signed_receipt(policy, plan, signature, namespace):
+    """Shared SSHSIG primitive; callers must validate/reconstruct their domain plan.
+
+    This verifies a signature and pinned grant, not current action freshness.
+    Domain-specific action and historical-record checks remain with the caller.
+    """
+    if (namespace not in {NAMESPACE, 'axiom-requirement-derivation-v1'}
+            or plan.get('namespace') != namespace
+            or plan.get('repository_id') != policy['profile']['repository_id']
+            or plan.get('authority_ref') != policy['reference']
+            or plan.get('authority_sha256') != policy['sha256']):
+        raise ValueError('owner signature authority/namespace mismatch')
     owner = principal(policy, plan['owner_group'], plan['principal_id'])
     if type(signature) is not bytes or not 1 <= len(signature) <= MAX_SIGNATURE:
         raise ValueError('owner signature missing or exceeds 16 KiB')
@@ -150,11 +165,11 @@ def verify(policy, plan, signature):
         directory = Path(name)
         allowed = directory / 'allowed-signers'
         proof = directory / 'approval.sig'
-        allowed.write_text(owner['subject_id'] + ' namespaces="' + NAMESPACE + '" ' + owner['public_key'] + '\n')
+        allowed.write_text(owner['subject_id'] + ' namespaces="' + namespace + '" ' + owner['public_key'] + '\n')
         proof.write_bytes(signature)
         try:
             result = subprocess.run(['ssh-keygen', '-Y', 'verify', '-f', str(allowed), '-I', owner['subject_id'],
-                '-n', NAMESPACE, '-s', str(proof)], input=canonical(plan), stdout=subprocess.DEVNULL,
+                '-n', namespace, '-s', str(proof)], input=canonical(plan), stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL, timeout=10)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise ValueError('owner signature verifier unavailable') from exc

@@ -17,6 +17,7 @@ from lib.requirement_lifecycle import parse_native_requirement
 from lib.requirement_publication import Publication
 from lib import requirement_owner as owner_approval
 from lib.requirement_artifacts import superseded_entries
+from lib import requirement_derivation as derivation
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -109,7 +110,7 @@ def validate_immutable_history(base_ref: str, catalog: dict, case_paths: list[Pa
         if old and old['status'] == 'decided' and old.get('decision') is not None:
             if not path.is_file() or path.is_symlink() or read(path) != old:
                 errors.append(f'immutable decided policy review changed or deleted: {name}')
-    for prefix in ('model/requirements/owner-authorities', 'model/requirements/owner-approvals'):
+    for prefix in ('model/requirements/owner-authorities', 'model/requirements/owner-approvals', derivation.RECEIPTS):
         previous = subprocess.run(['git', 'ls-tree', '-r', '--name-only', base_ref, '--', prefix],
                                   cwd=ROOT, capture_output=True, text=True)
         for name in previous.stdout.splitlines():
@@ -144,6 +145,11 @@ def validate_owner_records(errors):
             name = owner_approval.verify_receipt(ROOT, owner_read, receipt)
             if path != ROOT / name:
                 raise ValueError('owner receipt filename/content identity mismatch')
+        for path in (ROOT / derivation.RECEIPTS).glob('*.json'):
+            receipt = owner_approval.strict_json(owner_read(path))
+            name = derivation.verify_receipt(ROOT, owner_read, receipt)
+            if path != ROOT / name:
+                raise ValueError('derivation receipt filename/content identity mismatch')
     except (OSError, ValueError, KeyError, TypeError) as exc:
         errors.append(f'owner authority/approval invalid: {exc}')
 
@@ -235,7 +241,7 @@ def validate_artifact_register(register: dict, catalog: dict, ledger: dict, base
                 errors.append(f"new or changed normative artifact requires an effective GRQ mapping: {path}")
 
 
-def validate_policy_reviews(catalog: dict, artifact_register: dict, errors: list[str]) -> None:
+def validate_policy_reviews(catalog: dict, artifact_register: dict, errors: list[str], *, pending_derivation=()) -> None:
     retired = superseded_entries(artifact_register['entries'], errors)
     recorded = {f"{r['id']}@rev{v['revision']}": v
                 for r in catalog['requirements'] for v in r['revisions']}
@@ -248,6 +254,18 @@ def validate_policy_reviews(catalog: dict, artifact_register: dict, errors: list
     for path in sorted(POLICY_REVIEW_ROOT.glob("OPA-*/review.json")):
         validate_schema(path, "requirement-policy-equivalence-review.schema.json", errors)
         review = read(path)
+        if review.get('owner_approval_required', False) and review['review_id'] not in pending_derivation:
+            try:
+                guard = Publication(ROOT, read_only=True)
+                def approval_read(p):
+                    p = guard.path(p)
+                    if not p.is_file() or p.stat().st_size > owner_approval.MAX_PAYLOAD:
+                        raise ValueError('derivation evidence file invalid or too large')
+                    return p.read_bytes()
+                errors.extend(derivation.authorization_errors(ROOT,path.relative_to(ROOT).as_posix(),
+                    review,artifact_register,catalog,approval_read))
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                errors.append(f"{review['review_id']} derivation approval invalid: {exc}")
         decision = review.get('decision')
         decided = review['status'] == 'decided' and decision is not None
         mappings = review.get("mappings", [])
@@ -298,13 +316,13 @@ def validate_policy_reviews(catalog: dict, artifact_register: dict, errors: list
             assessment = {item["requirement_ref"]: item["assessment"] for item in mappings}
             if any(assessment.get(ref) != "equivalent" for ref in decision["approved"]):
                 errors.append(f"{review['review_id']} approves a mapping not assessed equivalent")
-            effective = {
-                entry["requirement_ref"] for entry in artifact_register["entries"]
+            effective_rows = [entry for entry in artifact_register["entries"]
                 if entry["decision"]["status"] == "effective"
                 and entry["artifact"]["type"] == "policies"
                 and entry["decision"]["decision_ref"] == decision["decision_ref"]
-            }
-            if effective != set(decision["approved"]) or summary["effective_register_entries"] != len(effective):
+            ]
+            effective = {entry['requirement_ref'] for entry in effective_rows}
+            if effective != set(decision["approved"]) or summary["effective_register_entries"] != len(effective_rows):
                 errors.append(f"{review['review_id']} effective register entries do not match its approvals")
 
 
@@ -327,7 +345,7 @@ def validate_pra_reviews(errors: list[str]) -> None:
             errors.append(f"{review['review_id']} records decisions while review is still required")
 
 
-def _main() -> int:
+def _main(*, pending_derivation=()) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-ref")
     args = parser.parse_args()
@@ -345,7 +363,7 @@ def _main() -> int:
     catalog = read(CATALOG)
     ledger = read(LEDGER)
     artifact_register = read(ARTIFACT_REGISTER)
-    validate_policy_reviews(catalog, artifact_register, errors)
+    validate_policy_reviews(catalog, artifact_register, errors, pending_derivation=pending_derivation)
     validate_pra_reviews(errors)
     ids = [item["id"] for item in catalog["requirements"]]
     if len(ids) != len(set(ids)):

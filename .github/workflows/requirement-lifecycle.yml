@@ -14,9 +14,12 @@ on:
       - "scripts/lib/requirement_publication.py"
       - "scripts/lib/requirement_owner.py"
       - "scripts/lib/requirement_artifacts.py"
+      - "scripts/lib/requirement_derivation.py"
+      - "scripts/control_evaluation.py"
       - "config/requirement-owner-authority.json"
       - "tests/test_requirement_owner.py"
       - "tests/test_requirement_artifact_history.py"
+      - "tests/test_requirement_derivation.py"
       - "tests/test_requirement_lifecycle_operator.py"
       - "tests/test_requirement_publication.py"
       - "docs/governance/requirements/**"
@@ -38,9 +41,12 @@ on:
       - "scripts/lib/requirement_publication.py"
       - "scripts/lib/requirement_owner.py"
       - "scripts/lib/requirement_artifacts.py"
+      - "scripts/lib/requirement_derivation.py"
+      - "scripts/control_evaluation.py"
       - "config/requirement-owner-authority.json"
       - "tests/test_requirement_owner.py"
       - "tests/test_requirement_artifact_history.py"
+      - "tests/test_requirement_derivation.py"
       - "tests/test_requirement_lifecycle_operator.py"
       - "tests/test_requirement_publication.py"
       - "docs/governance/requirements/**"
@@ -63,7 +69,10 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.11"
-      - run: python -m pip install -r requirements-validation.txt
+      - name: Prepare pinned validation and OPA toolchain
+        run: |
+          ./scripts/bootstrap_validation_env.sh
+          echo "$GITHUB_WORKSPACE/.venv-validation/bin" >> "$GITHUB_PATH"
       - name: Validate requirement lifecycle
         env:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -81,7 +90,7 @@ jobs:
           fi
           python doc-as-code/scripts/build_publication.py --validate-only --manifest docs/publishing/governance-requirement-catalog/publication.yaml
       - name: Run requirement lifecycle and publication recovery tests
-        run: python -m unittest tests.test_requirement_lifecycle tests.test_requirement_artifact_register tests.test_requirement_lifecycle_operator tests.test_requirement_publication tests.test_requirement_owner tests.test_requirement_artifact_history
+        run: python -m unittest tests.test_requirement_lifecycle tests.test_requirement_artifact_register tests.test_requirement_lifecycle_operator tests.test_requirement_publication tests.test_requirement_owner tests.test_requirement_artifact_history tests.test_requirement_derivation
       - name: Summarize review state
         run: python scripts/manage_requirement_lifecycle.py report >> "$GITHUB_STEP_SUMMARY"
       - name: Build catalog HTML, Word, and PDF preview

@@ -158,6 +158,53 @@ to the real signing agent for development commits does not authorize an agent to
 sign normative owner actions. The real IdP decision remains later. See
 [GCR-2026-217](../../governance/change-requests/GCR-2026-217-v2.1-source-owner-authorization.md).
 
+## Signed policy derivation
+
+Use the existing operator after the intended canonical revisions are effective.
+Prepare a unique `docs/governance/review-packets/OPA-.../` packet containing a
+manifest matching `schemas/requirement-policy-derivation.schema.json`, bounded
+UTF-8 candidate policies under its `candidates/` directory, evidence files and
+an existing concrete governance decision reference. Every current mapping on
+each changed policy must be covered by an intended current canonical revision;
+the operator refuses omitted obligations. It infers every affected old/new owner
+group from the actual catalog and register, rather than accepting a caller's
+claim that another owner is unnecessary.
+
+For each affected group, prepare and inspect a separate canonical plan for the
+same complete transaction. Supply all group/assigned-principal pairs on every
+call. Each owner signs only after concrete review:
+
+```bash
+python3 scripts/manage_requirement_lifecycle.py prepare-policy-derivation --manifest docs/governance/review-packets/OPA-EXAMPLE/manifest.json --owner devsecops-owners=joku-dev --group devsecops-owners > /private/derivation-plan.json
+ssh-keygen -Y sign -f <owner-key> -n axiom-requirement-derivation-v1 /private/derivation-plan.json
+python3 scripts/manage_requirement_lifecycle.py derive-policies --manifest docs/governance/review-packets/OPA-EXAMPLE/manifest.json --owner devsecops-owners=joku-dev --owner-signature devsecops-owners=/private/derivation-plan.json.sig
+```
+
+The private path is a placeholder for an existing private writable directory.
+Repeat `--owner` and `--owner-signature` for every required group. Reusing the
+same assigned person across groups still requires each group's distinct exact
+plan. Ordinary Git or source-action signatures cannot be substituted. A changed
+source, profile, catalog, mapping, candidate, evidence, reference or bundle
+invalidates pending signatures. A new review ID is required for a later action.
+
+Preparation checks a hypothetical proposed state without publishing it. Apply
+verifies all groups, validates the complete signed post-state using the existing
+lifecycle validator and pinned OPA, then publishes policies/register/review/
+receipts through the same recovery journal. Receipts under
+`model/requirements/derivation-approvals/` are immutable historical evidence;
+they grant no new permission. Tagged reviews require a complete matching bundle.
+The validator has no CLI approval-waiver option. Untagged historical reviews
+retain their original controlled Git review boundary.
+
+The shared policy evaluator refuses active/incomplete authoring publications.
+After interruption, inspect and use `recover-publication` before reassessment.
+Rollback requires a newly approved effective revision and fresh signed derivation;
+do not reset old pointers or rewrite old approvals. OPA syntax checks are not a
+proof of semantic equivalence; the owner reviews the concrete content and evidence.
+Autonomous tests use SYNTHETIC keys only. Real signing-agent access for development
+commits is not authorization to sign normative derivations. See
+[GCR-2026-219](../../governance/change-requests/GCR-2026-219-v2.1-signed-policy-derivation.md).
+
 ## Artifact mapping history
 
 When a reviewed derivation replaces an effective mapping, append a new register

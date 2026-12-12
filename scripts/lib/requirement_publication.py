@@ -15,7 +15,8 @@ import stat
 
 
 WRITE_ROOTS = ('model/requirements/', 'docs/governance/requirements/',
-               'docs/publishing/governance-requirement-catalog/')
+               'docs/publishing/governance-requirement-catalog/',
+               'docs/governance/review-packets/OPA-', 'policies/opa/')
 MAX_JOURNAL = 128 * 1024 * 1024
 
 

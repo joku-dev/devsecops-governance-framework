@@ -4,7 +4,7 @@
   "status": "review_required",
   "summary": {
     "source_requirements": 867,
-    "artifact_records": 544,
+    "artifact_records": 546,
     "requirements_with_candidates": 824,
     "requirements_without_candidates": 43,
     "confirmed_register_entries": 19,
@@ -14,7 +14,7 @@
       "platform": 74,
       "policies": 14,
       "releases": 201,
-      "schemas": 156,
+      "schemas": 158,
       "workflows": 39
     }
   },
@@ -2075,6 +2075,13 @@
       "source_basis": null
     },
     {
+      "path": "schemas/requirement-derivation-approval.schema.json",
+      "type": "schemas",
+      "artifact_id": null,
+      "sha256": "4cd8fe878c9206e40445e12534e8a378ecbdd65cf9d09ddc17e204946920e058",
+      "source_basis": null
+    },
+    {
       "path": "schemas/requirement-lifecycle-case.schema.json",
       "type": "schemas",
       "artifact_id": null,
@@ -2103,10 +2110,17 @@
       "source_basis": null
     },
     {
+      "path": "schemas/requirement-policy-derivation.schema.json",
+      "type": "schemas",
+      "artifact_id": null,
+      "sha256": "feabf414b34b9c0712040e1f8ebf51a297843f235ec7bc1fe5f0a96bb1c0715f",
+      "source_basis": null
+    },
+    {
       "path": "schemas/requirement-policy-equivalence-review.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "5e58318a1c43019d3c17e484b0a76329c3d9d12c09a8287765eb980b411968b2",
+      "sha256": "c999ae8560f9f9230b990e9a03e59a62dfadff9184e62eda60668f2f01e1f995",
       "source_basis": null
     },
     {
@@ -2407,7 +2421,7 @@
       "path": ".github/workflows/requirement-lifecycle.yml",
       "type": "workflows",
       "artifact_id": null,
-      "sha256": "c6cea27748b72c6b270d2150641fc824dc763f1b5956d92197d8dd2012d41702",
+      "sha256": "5ba0588f0e09b675674c243a9a481f56a60758c7395c3a7f26b336541e7935c9",
       "source_basis": null
     },
     {

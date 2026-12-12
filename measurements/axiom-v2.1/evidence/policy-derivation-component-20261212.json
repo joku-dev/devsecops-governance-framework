@@ -1,0 +1,90 @@
+{
+  "schema_version": "axiom-signed-policy-derivation-component/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-219",
+  "source_base_commit": "07d35d21263b3f5cb86de7bd04cb9a64a968e075",
+  "observed_at": "2026-12-12T17:01:50.217327+00:00",
+  "working_candidate": true,
+  "candidate_source_sha256": {
+    "docs/governance/change-requests/GCR-2026-219-v2.1-signed-policy-derivation.md": "51f8f2bf40ba4177c9dc9412df5a993edd78dded878bcff5161bb3231d7ffd01",
+    "schemas/requirement-policy-derivation.schema.json": "feabf414b34b9c0712040e1f8ebf51a297843f235ec7bc1fe5f0a96bb1c0715f",
+    "schemas/requirement-derivation-approval.schema.json": "4cd8fe878c9206e40445e12534e8a378ecbdd65cf9d09ddc17e204946920e058",
+    "scripts/lib/requirement_derivation.py": "221a941c4e08bbc08954c2a16fc638a7b319c30ff58f14af90bd9c0d518e35e7",
+    "tests/test_requirement_derivation.py": "fb34e06555ed75bbe0a086b6c92e000ea3777f9ceccdb7080c7c3f0600a7126a",
+    "scripts/manage_requirement_lifecycle.py": "e15fca650a5565f11c915e61d7315a67224b4a7870f4e8512e2bc1bc94525b6d",
+    "scripts/validate_requirement_lifecycle.py": "d4f8a7aeceaf60774fada1925576e5d1709f74e29429510258368e968d4fd923",
+    "scripts/control_evaluation.py": "f9305fb0d23d95abaa1cd7b21f212d3b938d6354c0d20776739fee85a34d2cbe",
+    "scripts/lib/requirement_owner.py": "43d559bf50e65f1a3b50243a3a9bd520025c3ca5f110d636abe6d989704b9f31",
+    "scripts/lib/requirement_publication.py": "84bf48ca435000fea52db3503bc410a254f4db6e5c180a353112e28c1f58f778",
+    "tests/test_requirement_lifecycle_operator.py": "207858ba08078a8c1c2686fe60791201b70ce73e67892389e5b37d825a9cffdc",
+    "schemas/requirement-policy-equivalence-review.schema.json": "c999ae8560f9f9230b990e9a03e59a62dfadff9184e62eda60668f2f01e1f995",
+    ".github/workflows/requirement-lifecycle.yml": "5ba0588f0e09b675674c243a9a481f56a60758c7395c3a7f26b336541e7935c9"
+  },
+  "targeted": {
+    "tests": 73,
+    "seconds": 28.679,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "log_sha256": "b591d0f91a3f70fb7b8e9e62d06d6d0a9b9bc825494f4ff0daf76ba602038497"
+  },
+  "new_derivation_test_definitions": 10,
+  "synthetic_fixture": true,
+  "actual_source_owner_and_derivation_SSHSIG": true,
+  "actual_shared_CLI_and_OPA_effect": [
+    "pass",
+    "fail",
+    "pass"
+  ],
+  "corrective_rollback_new_canonical_revisions": [
+    1,
+    2,
+    3
+  ],
+  "actual_SIGKILL_seams": [
+    "first replacement",
+    "policy replacement"
+  ],
+  "assessment_and_validator_refuse_prepared_publication": true,
+  "distinct_owner_key_joint_approval_tested": true,
+  "multiple_policies_per_requirement_tested": true,
+  "wrong_namespace_missing_wrong_group_stale_inputs_and_incomplete_receipts_refused": true,
+  "historical_receipts_preserved_after_authority_rotation": true,
+  "real_unsigned_repository_preview": {
+    "actual_exit": 0,
+    "seconds": 0.474,
+    "real_source_owner_profile": "joku-dev / github-user:81616324",
+    "real_normative_signatures_created": 0,
+    "normative_decisions_applied": 0,
+    "existing_source_catalog_register_ledger_policy_bytes_unchanged": true,
+    "hypothetical_only": true,
+    "draft_inputs_archived_and_only_own_files_removed": true,
+    "stdout_sha256": "8c25ec561d1d939f18744e7140f9efc14314f43ea1f8c49ff56fae40fe3bcbcd",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "real_owner_namespace_signatures_created": 0,
+  "real_normative_decisions_applied": 0,
+  "first_implementation_probe": {
+    "tests": 3,
+    "failures": 2,
+    "reason": "Review content was serialized with insertion order but receipts canonicalized keys; corrected deterministic review rendering. Real kill fixture also corrected its argument capture.",
+    "log_sha256": "588a59ed7ec93c84fefb9857f5cb1947e47a3834aabb9d57ffeb66a03944dc2e"
+  },
+  "human_acceptance": false,
+  "criterion_completion_credit": false,
+  "whole_O08_complete": false,
+  "whole_Goal_complete": false,
+  "original_measurement_skill_validation": "not_run_unavailable",
+  "model_usage": "Current IDE/Collaboration model Usage and historical active effort unknown; not inferred from subprocesses/test counts",
+  "descriptive_definitions": 478,
+  "inventory_subjects": 210,
+  "accepted_subjects": 0,
+  "limits": [
+    "Only the connected formal policy derivation route gains exact multi-owner signatures; direct trusted Git/OS authoring retains its reviewed boundary.",
+    "Signature possession/bytes do not prove human comprehension, independent review, signature time, producer provenance or semantic equivalence by themselves.",
+    "OPA syntax and structural preflight do not replace concrete owner review of semantic equivalence and supplied evidence.",
+    "Cooperative POSIX publication/read guards; not simultaneous multi-file visibility for non-cooperating filesystem readers.",
+    "Other model derivation types, real source/human approvals and full current native package/provider/IdP/output target matrix remain open.",
+    "No real normative signing by the agent; simulated local auth remains distinct from the later real IdP decision."
+  ]
+}

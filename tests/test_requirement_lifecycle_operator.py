@@ -28,7 +28,7 @@ class RequirementLifecycleOperatorTests(unittest.TestCase):
                      'scripts/validate_requirement_lifecycle.py', 'scripts/lib/requirement_lifecycle.py',
                      'scripts/lib/explicit_requirements.py', 'scripts/lib/source_document_text.py',
                      'scripts/lib/requirement_publication.py', 'scripts/lib/requirement_owner.py',
-                     'scripts/lib/requirement_artifacts.py'):
+                     'scripts/lib/requirement_artifacts.py', 'scripts/lib/requirement_derivation.py'):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
