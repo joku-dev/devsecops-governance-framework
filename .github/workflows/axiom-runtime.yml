@@ -1,0 +1,165 @@
+name: AXIOM runtime portability
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/lib/axiom_runtime/**
+      - scripts/axiom_runtime.py
+      - scripts/validate_axiom_runtime.sh
+      - services/control-center-api/**
+      - tests/axiom_runtime/**
+      - tests/native_linux/**
+      - tests/ci_artifacts/**
+      - requirements-deployment.lock
+      - apps/control-center/**
+      - .node-version
+      - infra/ansible/runtime.yml
+      - infra/ansible/templates/runtime.service.j2
+      - .github/workflows/axiom-runtime.yml
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+        python: ['3.12', '3.13']
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONPATH: scripts:services/control-center-api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # Signed-pair tests archive the pinned A revision, not only PR HEAD.
+          fetch-depth: 0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
+      - name: Prepare the checksum-pinned OPA toolchain
+        run: PYTHON_BIN=python VALIDATION_VENV="$RUNNER_TEMP/axiom-validation" ./scripts/bootstrap_validation_env.sh
+      - run: python -m unittest discover -s tests/axiom_runtime
+        env:
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+      - run: python -m unittest discover -s services/control-center-api/tests
+        env:
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+        env:
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: axiom_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PYTHONPATH: scripts:services/control-center-api
+      AXIOM_RUNTIME_TEST_POSTGRES_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/axiom_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # Signed-pair tests archive the pinned A revision, not only PR HEAD.
+          fetch-depth: 0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - run: python -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
+      - name: Prepare checksum-pinned OPA for actual general-domain PostgreSQL reports
+        run: PYTHON_BIN=python VALIDATION_VENV="$RUNNER_TEMP/axiom-validation" ./scripts/bootstrap_validation_env.sh
+      - run: python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_jobs.py
+      - run: python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_sessions.py
+      - name: Prepare disposable snapshot source and target databases
+        run: |
+          python - <<'PYDB'
+          import json, os
+          from pathlib import Path
+          import psycopg
+          from psycopg.conninfo import make_conninfo
+          base = os.environ['AXIOM_RUNTIME_TEST_POSTGRES_DSN']
+          with psycopg.connect(base, autocommit=True) as db:
+              db.execute('CREATE DATABASE snapshot_source')
+              db.execute('CREATE DATABASE snapshot_target')
+              db.execute('CREATE DATABASE runtime_test')
+          settings = {key: make_conninfo(base, dbname=name) for key, name in (
+              ('source_dsn', 'snapshot_source'), ('target_dsn', 'snapshot_target'), ('runtime_dsn', 'runtime_test'))}
+          path = Path(os.environ['RUNNER_TEMP']) / 'axiom-streaming-test.json'
+          path.write_text(json.dumps(settings)); path.chmod(0o600)
+          PYDB
+      - name: Qualify real PostgreSQL capture, restore and transaction fencing
+        run: |
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_snapshots.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_operating_lease.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_streaming_snapshots.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_original_operator.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_ci_original_capacity.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_recovery.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_consolidated_postgresql.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_native_report_postgresql.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_domain_report_postgresql.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_proposal_references_postgres.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_native_result_restore.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_native_domain_restore.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_package_update_postgresql.py
+        env:
+          AXIOM_SNAPSHOT_TEST_POSTGRES_SOURCE_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_source
+          AXIOM_SNAPSHOT_TEST_POSTGRES_TARGET_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_target
+          AXIOM_STREAM_SNAPSHOT_TEST_CONFIG: ${{ runner.temp }}/axiom-streaming-test.json
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+
+  native-installation:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: Separate hash-locked runtime and Ansible controllers
+        run: |
+          python -m venv "$RUNNER_TEMP/native-runtime"
+          "$RUNNER_TEMP/native-runtime/bin/pip" install --require-hashes -r services/control-center-api/requirements-runtime.lock
+          python -m venv "$RUNNER_TEMP/native-ansible"
+          "$RUNNER_TEMP/native-ansible/bin/pip" install --require-hashes -r requirements-deployment.lock
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+          cache-dependency-path: apps/control-center/package-lock.json
+      - name: Build the packaged Control Center
+        working-directory: apps/control-center
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+      - name: Qualify signed installation and real systemd API/worker operation
+        run: |
+          sudo "$RUNNER_TEMP/native-runtime/bin/python" tests/native_linux/qualify.py \
+            --disposable-machine-id "$(cat /etc/machine-id)" \
+            --ansible-playbook "$RUNNER_TEMP/native-ansible/bin/ansible-playbook" \
+            --web-dist "$GITHUB_WORKSPACE/apps/control-center/dist" \
+            --output "$RUNNER_TEMP/native-installation.json"
+
+  github-artifact-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - run: python -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
+      - name: Read existing public review metadata through the actual CI adapter
+        run: python tests/ci_artifacts/qualify_github.py
+        env:
+          AXIOM_TEST_GITHUB_TOKEN: ${{ github.token }}

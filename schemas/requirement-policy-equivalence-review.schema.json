@@ -24,6 +24,7 @@
       }
     },
     "runtime_change_authorized": {"type": "boolean"},
+    "owner_approval_required": {"type": "boolean", "const": true},
     "decision": {
       "oneOf": [
         {"type": "null"},

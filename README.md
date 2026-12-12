@@ -11,6 +11,9 @@ AXIOM is an engineering governance runtime that connects governance rules,
 architecture checks, document consistency review and traceable evidence through
 controlled feedback. DevSecOps is a core application area of this runtime.
 
+**AXIOM V2.1 in Entwicklung:** [Verbindliches Goal, gemeinsamer Branch und aktueller Status](docs/operations/planning/axiom-v2.1-goal-and-status.md).
+Der [Streaming-/Measured-Leitfaden](docs/operations/guides/axiom-v2.1-streaming-measured.md) beschreibt Originalaufnahme, vollständige Messbewertung und kontrollierte Wiederherstellung des Entwicklungskandidaten.
+
 Aktueller Funktionsumfang: [detaillierter Katalog mit 22 Bereichen](docs/operations/guides/repository-function-catalog.md)
 und [vollständige technische Funktionsliste](docs/operations/guides/repository-technical-function-inventory.md).
 <!-- DOCS_REFRESH_LATEST:start -->

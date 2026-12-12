@@ -37,8 +37,11 @@ CHECK_IDS = [
 
 
 def compute_sha256(path: Path) -> str:
+    # Real bounded reads: large originals must not be copied into memory.
     digest = hashlib.sha256()
-    digest.update(path.read_bytes())
+    with path.open("rb") as stream:
+        while chunk := stream.read(1024 * 1024):
+            digest.update(chunk)
     return digest.hexdigest()
 
 

@@ -1,0 +1,13 @@
+{
+  "regime_id": "AX21-local-initial",
+  "effective_at": "at_registration",
+  "reason": "First observed setup; unknown model/context/capacity stay unknown and block forecasts",
+  "model": null,
+  "context": null,
+  "reasoning": null,
+  "review": "actual role reviews must be declared; selection is not execution",
+  "tools": "local CLI + optional read-only review runner",
+  "allowed_agent_parallelism": 1,
+  "available_human_capacity": null,
+  "unit_class": null
+}

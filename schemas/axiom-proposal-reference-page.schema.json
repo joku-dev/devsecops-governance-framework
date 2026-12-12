@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "axiom-proposal-reference-page.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile",
+    "classification",
+    "repository_id",
+    "references",
+    "next_cursor",
+    "scope",
+    "history_completeness",
+    "official_latest",
+    "governance_acceptance",
+    "blocking_authorized",
+    "freshness_renewed"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "profile": {
+      "const": "axiom-proposal-reference-page-v1"
+    },
+    "classification": {
+      "const": "retained_proposal_references"
+    },
+    "repository_id": {
+      "type": "string",
+      "pattern": "^repo_[a-f0-9]{128}$"
+    },
+    "references": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "job_id",
+          "repository_id",
+          "kind",
+          "state",
+          "recorded_created_at",
+          "recorded_updated_at",
+          "job_metadata_binding",
+          "native_classification",
+          "report_body_verification",
+          "recorded_result_ciphertext_digest"
+        ],
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "pattern": "^job_[a-f0-9]{32}$"
+          },
+          "repository_id": {
+            "type": "string",
+            "pattern": "^repo_[a-f0-9]{128}$"
+          },
+          "kind": {
+            "const": "prepare_proposal"
+          },
+          "state": {
+            "const": "succeeded"
+          },
+          "recorded_created_at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 64
+          },
+          "recorded_updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 64
+          },
+          "job_metadata_binding": {
+            "const": "authenticated_header_state_events"
+          },
+          "native_classification": {
+            "const": "not_classified"
+          },
+          "report_body_verification": {
+            "const": "not_performed"
+          },
+          "recorded_result_ciphertext_digest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{128}$"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "next_cursor": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      ]
+    },
+    "scope": {
+      "const": "retained_live_browse"
+    },
+    "history_completeness": {
+      "const": "not_established"
+    },
+    "official_latest": {
+      "const": false
+    },
+    "governance_acceptance": {
+      "const": false
+    },
+    "blocking_authorized": {
+      "const": false
+    },
+    "freshness_renewed": {
+      "const": false
+    }
+  }
+}

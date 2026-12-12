@@ -17,11 +17,12 @@ Use it as the first navigation point after `AGENTS.md`.
 
 | Need | Read first |
 |---|---|
+| Continue AXIOM V2.1 on its single integration branch | `docs/operations/planning/axiom-v2.1-goal-and-status.md`, `docs/operations/guides/axiom-v2.1-streaming-measured.md` (shared protected runtime, scoped originals/provider capture, 94/105-role measured assessment and controlled recovery; complete Goal and real operating acceptance remain open) |
 | Find detailed repository functions and implementation boundaries | `docs/operations/guides/repository-function-catalog.md` |
 | Operate Mac and VM independently; inspect installed versus merged source | `docs/operations/guides/linux-vm-installation.md`, `docs/operations/status/current-governance-platform-state.md` |
 | Inspect merged portability and remaining live acceptance | `docs/operations/planning/platform-portability-acceptance.md`, `docs/operations/status/repository-documentation-reconciliation-2026-11-15.md` |
 | Understand the repository | `README.md`, `docs/official-entrypoints.md` |
-| Develop the separate read-only Control Center | `docs/operations/guides/control-center.md`, `docs/operations/planning/control-center-foundation-adr.md`, `docs/operations/planning/control-center-source-inventory.md` (public-snapshot pilot; persistent audits and protected shared access remain later increments) |
+| Develop the separate read-only Control Center | `docs/operations/guides/control-center.md`, `docs/operations/guides/control-center-identity.md`, `docs/operations/guides/control-center-internal-https.md`, `docs/operations/planning/control-center-foundation-adr.md`, `docs/operations/planning/control-center-identity-adr.md`, `docs/operations/planning/control-center-source-inventory.md` (public-snapshot data, explicit public/OIDC access, repository grants and optional internal HTTPS/local CA; actual enterprise acceptance and persistent audits remain follow-up) |
 | Understand the current technical system architecture (arc42: context, components, runtime, deployment, quality and risks) | `docs/governance/architecture/governance-as-code-system-architecture.md` |
 | Trace a source document through canonical requirements to executable OPA policy | `docs/governance/architecture/document-intake-to-opa-rulebook.md` |
 | Understand foundation, direction, and architectural guardrails | `docs/foundation/01_VISION.md`, `docs/foundation/02_CONSTITUTION.md`, `docs/foundation/03_ARCHITECTURE_PRINCIPLES.md`, `docs/foundation/05_CURRENT_DIRECTION.md` |

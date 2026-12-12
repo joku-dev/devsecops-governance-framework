@@ -1,0 +1,718 @@
+---
+# Native Linux installation. ML-DSA verification runs with trusted controller code.
+- name: Install a signed AXIOM runtime beside existing AXIOM installations
+  hosts: axiom
+  become: true
+  gather_facts: true
+  vars:
+    axiom_v2_base: /opt/axiom-v2
+    axiom_v2_state: /var/lib/axiom-v2
+    axiom_v2_user: axiom-v2
+    axiom_v2_port: 8768
+    axiom_v2_unit_prefix: axiom-v2
+    axiom_v2_config_dir: '/etc/{{ axiom_v2_unit_prefix }}'
+    axiom_v2_database_name: axiom_v2
+    axiom_v2_owner_marker: '# AXIOM-INSTALLATION base={{ axiom_v2_base }} state={{ axiom_v2_state }} config={{ axiom_v2_config_dir }} user={{ axiom_v2_user }} units={{ axiom_v2_unit_prefix }} database={{ axiom_v2_database_name }}'
+    axiom_v2_min_free_bytes: 9663676416
+    axiom_v2_local_postgres: true
+    axiom_v2_controller_python: '{{ ansible_playbook_python }}'
+    axiom_v2_verifier: '{{ playbook_dir }}/../../scripts/package_axiom_runtime.py'
+    # Staging verifies B and prepares its environment without touching A services.
+    axiom_v2_stage_only: false
+    axiom_v2_update_proof_check: |
+      import json,re,sys
+      raw=sys.stdin.buffer.read(1048577)
+      if len(raw)>1048576: raise ValueError('package_update_proof_limit')
+      value=json.loads(raw)
+      update_id,source,target,phases=sys.argv[1:]
+      fields={'profile','update_id','phase','pair','s0_digest','s1_digest','checkpoint','restore','rollback_allowed','admitted'}
+      # Status may additionally contain the bounded public work listing. Those
+      # presentation rows never substitute for the authenticated kernel facts.
+      if type(value) is not dict or not fields<=set(value): raise ValueError('package_update_proof_shape')
+      if value['profile']!='axiom-runtime-package-update-v1' or value['update_id']!=update_id:
+          raise ValueError('package_update_proof_identity')
+      if value['phase'] not in phases.split(','): raise ValueError('package_update_proof_phase')
+      pair=value['pair']
+      if type(pair) is not dict or set(pair)!={'source','target'}: raise ValueError('package_update_pair')
+      for name,expected in (('source',source),('target',target)):
+          if type(pair[name]) is not dict or pair[name].get('release_id')!=expected:
+              raise ValueError('package_update_pair')
+      for name in ('s0_digest','s1_digest'):
+          if type(value[name]) is not str or re.fullmatch('[a-f0-9]{128}',value[name]) is None:
+              raise ValueError('package_update_inventory')
+      checkpoint,restore=value['checkpoint'],value['restore']
+      if (type(checkpoint) is not dict or set(checkpoint)!={'content_digest','context_digest','size_bytes'}
+          or type(checkpoint['size_bytes']) is not int or checkpoint['size_bytes']<=0):
+          raise ValueError('package_update_checkpoint')
+      if (type(restore) is not dict or set(restore)!={'checkpoint_digest','s1_digest','closure_digest'}
+          or restore['checkpoint_digest']!=checkpoint['content_digest'] or restore['s1_digest']!=value['s1_digest']):
+          raise ValueError('package_update_restore')
+      for digest in (checkpoint['content_digest'],checkpoint['context_digest'],restore['closure_digest']):
+          if type(digest) is not str or re.fullmatch('[a-f0-9]{128}',digest) is None:
+              raise ValueError('package_update_digest')
+      if value['rollback_allowed'] is not False or value['admitted'] is not (value['phase']=='admitted'):
+          raise ValueError('package_update_authority')
+      print(json.dumps({'profile':value['profile'],'update_id':update_id,'phase':value['phase'],
+          'source_release_id':source,'target_release_id':target,'rollback_allowed':False}))
+    axiom_v2_schema_probe: |
+      import json,sys
+      import psycopg
+      config=json.load(open(sys.argv[1]))
+      assert config['database']['driver']=='postgresql'
+      with psycopg.connect(config['database']['dsn']) as db:
+          exists=db.execute("SELECT to_regclass('axiom_runtime_schema')").fetchone()[0]
+          row=db.execute('SELECT version FROM axiom_runtime_schema WHERE singleton=1').fetchone() if exists else None
+          print(row[0] if row else 0)
+  pre_tasks:
+    - name: Require explicit package inputs and a single supported target
+      ansible.builtin.assert:
+        that:
+          - groups['axiom'] | length == 1
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.distribution_version in ['24.04', '26.04']
+          - ansible_facts.architecture in ['x86_64', 'aarch64']
+          - axiom_v2_archive is defined
+          - axiom_v2_archive_sha512 is defined
+          - axiom_v2_archive_sha512 is match('^[a-f0-9]{128}$')
+          - axiom_v2_trust_registry is defined
+          - axiom_v2_runtime_config is defined
+          - axiom_v2_port | int >= 1024
+          - axiom_v2_port | int <= 65535
+          - axiom_v2_unit_prefix is match('^[a-z][a-z0-9_-]{0,30}$')
+          - axiom_v2_database_name is match('^[a-z][a-z0-9_]{0,30}$')
+          - axiom_v2_config_dir is match('^/etc/[a-zA-Z0-9_-]+$')
+          - axiom_v2_user is match('^[a-z][a-z0-9_-]{0,30}$')
+          - axiom_v2_base is match('^/opt/[a-zA-Z0-9_-]+$')
+          - axiom_v2_state is match('^/var/lib/[a-zA-Z0-9_-]+$')
+        fail_msg: Supply a signed package, its SHA512, external pinned trust registry and private configuration.
+    - name: Verify signature and every archived file using the checked-in controller verifier
+      ansible.builtin.command:
+        argv: ['{{ axiom_v2_controller_python }}', '{{ axiom_v2_verifier }}', verify, --archive, '{{ axiom_v2_archive }}', --trust-registry, '{{ axiom_v2_trust_registry }}']
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+      register: axiom_v2_verified_package
+    - name: Bind deployment to verified archive and content identities
+      ansible.builtin.set_fact:
+        axiom_v2_package: '{{ axiom_v2_verified_package.stdout | from_json }}'
+    - name: Require the operator-selected archive digest
+      ansible.builtin.assert:
+        that:
+          - axiom_v2_package.archive_sha512 == axiom_v2_archive_sha512
+          - axiom_v2_package.release_id is match('^[a-f0-9]{128}$')
+    - name: Check deployment-specific private configuration on the controller
+      ansible.builtin.command:
+        argv:
+          - '{{ axiom_v2_controller_python }}'
+          - -I
+          - -c
+          - |
+            import json,pathlib,stat,sys
+            path=pathlib.Path(sys.argv[1]); info=path.lstat()
+            assert stat.S_ISREG(info.st_mode) and not stat.S_IMODE(info.st_mode)&0o077
+            config=json.loads(path.read_text())
+            assert config['state_root']==sys.argv[2]
+            assert config['database']['driver']=='postgresql'
+            assert config.get('web_root') in (None,'web')
+          - '{{ axiom_v2_runtime_config }}'
+          - '{{ axiom_v2_state }}'
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+      no_log: true
+    - name: Explain check mode boundary
+      ansible.builtin.debug:
+        msg: Signature and archived content verified; check mode does not install, migrate, activate or test service health.
+      when: ansible_check_mode
+    - name: End read-only package preflight in check mode
+      ansible.builtin.meta: end_play
+      when: ansible_check_mode
+    - name: Check capacity without changing existing installations
+      ansible.builtin.command:
+        argv: [/usr/bin/python3, -c, 'import shutil,sys; assert shutil.disk_usage("/var/lib").free >= int(sys.argv[1]), "insufficient_capacity"', '{{ axiom_v2_min_free_bytes }}']
+      changed_when: false
+    - name: Observe the current immutable release
+      ansible.builtin.stat:
+        path: '{{ axiom_v2_base }}/current'
+        follow: false
+      register: axiom_v2_current
+    - name: Reject an unmanaged current path
+      ansible.builtin.assert:
+        that:
+          - not axiom_v2_current.stat.exists or axiom_v2_current.stat.islnk | default(false)
+    - name: Remember previous release and selected candidate
+      ansible.builtin.set_fact:
+        axiom_v2_previous: '{{ axiom_v2_current.stat.lnk_source | default("") }}'
+        axiom_v2_release: '{{ axiom_v2_base }}/releases/{{ axiom_v2_package.release_id }}'
+    - name: Require a managed previous release
+      ansible.builtin.assert:
+        that:
+          - axiom_v2_previous == '' or axiom_v2_previous is match('^' + axiom_v2_base + '/releases/[a-f0-9]{128}$')
+    - name: Inspect potentially conflicting service units
+      ansible.builtin.stat:
+        path: '/etc/systemd/system/{{ axiom_v2_unit_prefix }}-{{ item }}.service'
+        follow: false
+      loop: [api, worker]
+      register: axiom_v2_existing_units
+    - name: Read existing regular service unit ownership markers
+      ansible.builtin.slurp:
+        src: '{{ item.stat.path }}'
+      loop: '{{ axiom_v2_existing_units.results }}'
+      when: item.stat.exists and item.stat.isreg | default(false)
+      register: axiom_v2_existing_unit_contents
+    - name: Preserve unmanaged existing units
+      ansible.builtin.assert:
+        that:
+          - not item.stat.exists or item.stat.isreg | default(false)
+      loop: '{{ axiom_v2_existing_units.results }}'
+    - name: Reject conflicting unit names not owned by this runtime role
+      ansible.builtin.assert:
+        that:
+          - (item.content | b64decode).startswith('# AXIOM-V2-SIGNED-RUNTIME-MANAGED-v1\n')
+          - >-
+            axiom_v2_owner_marker in (item.content | b64decode).splitlines() or
+            ('# AXIOM-INSTALLATION ' not in (item.content | b64decode) and
+             axiom_v2_base == '/opt/axiom-v2' and axiom_v2_state == '/var/lib/axiom-v2' and
+             axiom_v2_config_dir == '/etc/axiom-v2' and axiom_v2_unit_prefix == 'axiom-v2' and
+             axiom_v2_user == 'axiom-v2' and axiom_v2_database_name == 'axiom_v2' and
+             'WorkingDirectory=/opt/axiom-v2/current' in (item.content | b64decode).splitlines() and
+             'User=axiom-v2' in (item.content | b64decode).splitlines() and
+             'Group=axiom-v2' in (item.content | b64decode).splitlines() and
+             'ReadWritePaths=/var/lib/axiom-v2' in (item.content | b64decode).splitlines() and
+             'LoadCredential=runtime.json:/etc/axiom-v2/runtime.json' in (item.content | b64decode).splitlines())
+        fail_msg: Existing units belong to another or unmanaged installation and were preserved. Select a distinct unit prefix, paths, account and database or perform an explicit reviewed migration.
+      loop: '{{ axiom_v2_existing_unit_contents.results }}'
+      when: item.content is defined
+    - name: Require a concrete controlled update reference before changing a managed release
+      ansible.builtin.assert:
+        that:
+          - axiom_v2_package_update_id is defined
+          - axiom_v2_package_update_id is match('^[a-f0-9]{32}$')
+          - axiom_v2_package_update_subject is defined
+          - axiom_v2_package_update_subject is string
+          - axiom_v2_package_update_subject | length > 0
+          - axiom_v2_package_update_subject | length <= 1024
+          - axiom_v2_package_update_source_release_id is defined
+          - axiom_v2_package_update_source_release_id is match('^[a-f0-9]{128}$')
+          - axiom_v2_package_update_source_release_id == axiom_v2_previous | basename
+        fail_msg: Stage B first, then supply the real kernel update ID, source identity and current operator. Compatibility or backup booleans are not update evidence.
+      when: not axiom_v2_stage_only | bool and axiom_v2_previous != '' and axiom_v2_previous != axiom_v2_release
+    - name: Validate explicit update references for interrupted same-target retry
+      ansible.builtin.assert:
+        that:
+          - axiom_v2_previous != ''
+          - axiom_v2_package_update_id is match('^[a-f0-9]{32}$')
+          - axiom_v2_package_update_source_release_id is defined
+          - axiom_v2_package_update_source_release_id is match('^[a-f0-9]{128}$')
+          - axiom_v2_package_update_source_release_id != axiom_v2_package.release_id
+          - axiom_v2_package_update_subject is defined
+          - axiom_v2_package_update_subject is string
+          - 0 < axiom_v2_package_update_subject | length <= 1024
+      when: not axiom_v2_stage_only | bool and axiom_v2_package_update_id is defined
+    - name: Verify the target actually enforces required systemd isolation and credentials
+      block:
+        - name: Create a disposable private-tmp visibility probe
+          ansible.builtin.tempfile:
+            state: file
+            prefix: axiom-systemd-preflight-
+          register: axiom_v2_systemd_probe
+        - name: Execute required security controls in a real transient service
+          ansible.builtin.command:
+            argv:
+              - systemd-run
+              - --quiet
+              - --wait
+              - --pipe
+              - --collect
+              - '--unit={{ axiom_v2_unit_prefix }}-preflight'
+              - --property=LoadCredential=axiom-probe:/etc/os-release
+              - --property=NoNewPrivileges=true
+              - --property=ProtectSystem=strict
+              - --property=ProtectHome=true
+              - --property=PrivateTmp=true
+              - /usr/bin/python3
+              - -I
+              - -c
+              - |
+                import errno,os,pathlib,sys
+                credentials=os.environ.get('CREDENTIALS_DIRECTORY')
+                assert credentials and (pathlib.Path(credentials)/'axiom-probe').is_file(), 'systemd_credentials_unavailable'
+                status=pathlib.Path('/proc/self/status').read_text().splitlines()
+                assert any(line.split()==['NoNewPrivs:', '1'] for line in status), 'no_new_privileges_not_enforced'
+                assert not pathlib.Path(sys.argv[1]).exists(), 'private_tmp_not_enforced'
+                try:
+                    fd=os.open('/etc/'+sys.argv[2]+'-readonly-probe', os.O_WRONLY|os.O_CREAT|os.O_EXCL, 0o600)
+                except OSError as error:
+                    assert error.errno==errno.EROFS, 'protect_system_not_enforced'
+                else:
+                    os.close(fd); os.unlink('/etc/'+sys.argv[2]+'-readonly-probe')
+                    raise AssertionError('protect_system_not_enforced')
+                print('required_systemd_security_controls_verified')
+              - '{{ axiom_v2_systemd_probe.path }}'
+              - '{{ axiom_v2_unit_prefix }}'
+          changed_when: false
+      always:
+        - name: Remove only this disposable systemd preflight file
+          ansible.builtin.file:
+            path: '{{ axiom_v2_systemd_probe.path }}'
+            state: absent
+          when: axiom_v2_systemd_probe.path is defined
+  tasks:
+    - name: Install native Python and optional database prerequisites
+      ansible.builtin.apt:
+        name: '{{ ["python3-venv", "ca-certificates", "openssl", "acl"] + (["postgresql"] if axiom_v2_local_postgres | bool else []) }}'
+        state: present
+        update_cache: true
+        cache_valid_time: 86400
+    - name: Create the isolated service account
+      ansible.builtin.user:
+        name: '{{ axiom_v2_user }}'
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+    - name: Start local PostgreSQL when selected
+      ansible.builtin.systemd_service:
+        name: postgresql
+        enabled: true
+        state: started
+      when: axiom_v2_local_postgres | bool
+    - name: Inspect the dedicated database role
+      ansible.builtin.command:
+        argv: [psql, -Atqc, "SELECT 1 FROM pg_roles WHERE rolname='{{ axiom_v2_user }}'"]
+      become_user: postgres
+      register: axiom_v2_pg_role
+      changed_when: false
+      when: axiom_v2_local_postgres | bool
+    - name: Create the unprivileged database role
+      ansible.builtin.command:
+        argv: [createuser, --no-superuser, --no-createdb, --no-createrole, '{{ axiom_v2_user }}']
+      become_user: postgres
+      when: axiom_v2_local_postgres | bool and axiom_v2_pg_role.stdout == ''
+    - name: Inspect the dedicated database
+      ansible.builtin.command:
+        argv: [psql, -Atqc, "SELECT 1 FROM pg_database WHERE datname='{{ axiom_v2_database_name }}'"]
+      become_user: postgres
+      register: axiom_v2_pg_database
+      changed_when: false
+      when: axiom_v2_local_postgres | bool
+    - name: Check existing database role privilege boundaries
+      ansible.builtin.command:
+        argv: [psql, -Atqc, "SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls FROM pg_roles WHERE rolname='{{ axiom_v2_user }}'"]
+      become_user: postgres
+      changed_when: false
+      register: axiom_v2_pg_privileges
+      failed_when: axiom_v2_pg_privileges.stdout != 'f'
+      when: axiom_v2_local_postgres | bool
+    - name: Check existing database is owned by this installation account
+      ansible.builtin.command:
+        argv: [psql, -Atqc, "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='{{ axiom_v2_database_name }}'"]
+      become_user: postgres
+      changed_when: false
+      register: axiom_v2_pg_owner
+      failed_when: axiom_v2_pg_owner.stdout != axiom_v2_user
+      when: axiom_v2_local_postgres | bool and axiom_v2_pg_database.stdout != ''
+    - name: Create the dedicated database
+      ansible.builtin.command:
+        argv: [createdb, --owner, '{{ axiom_v2_user }}', '{{ axiom_v2_database_name }}']
+      become_user: postgres
+      when: axiom_v2_local_postgres | bool and axiom_v2_pg_database.stdout == ''
+    - name: Inspect the public installation base without following links
+      ansible.builtin.stat:
+        path: '{{ axiom_v2_base }}'
+        follow: false
+      register: axiom_v2_base_identity
+    - name: Preserve linked private or foreign-owned installation bases
+      ansible.builtin.assert:
+        that:
+          - not axiom_v2_base_identity.stat.exists or (axiom_v2_base_identity.stat.isdir | default(false) and not (axiom_v2_base_identity.stat.islnk | default(false)))
+          - not axiom_v2_base_identity.stat.exists or (axiom_v2_base_identity.stat.uid | default(-1) == 0 and axiom_v2_base_identity.stat.mode | default('') == '0755')
+        fail_msg: Installation base must be absent or a root-owned public directory. Linked, private and foreign-owned bases were preserved.
+    - name: Create separate code, environments, configuration and state directories
+      ansible.builtin.file:
+        path: '{{ item.path }}'
+        state: directory
+        owner: '{{ item.owner }}'
+        group: '{{ item.owner }}'
+        mode: '{{ item.mode }}'
+      when: item.path != axiom_v2_base or not axiom_v2_base_identity.stat.exists
+      loop:
+        - {path: '{{ axiom_v2_base }}', owner: root, mode: '0755'}
+        - {path: '{{ axiom_v2_base }}/releases', owner: root, mode: '0755'}
+        - {path: '{{ axiom_v2_base }}/environments', owner: root, mode: '0755'}
+        - {path: '{{ axiom_v2_base }}/archives', owner: root, mode: '0755'}
+        - {path: '{{ axiom_v2_config_dir }}', owner: root, mode: '0700'}
+        - {path: '{{ axiom_v2_state }}', owner: '{{ axiom_v2_user }}', mode: '0700'}
+    - name: Extract verified package on controller and transfer immutable payload
+      block:
+        - name: Create a private controller staging directory
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: axiom-verified-release-
+          delegate_to: localhost
+          become: false
+          register: axiom_v2_stage
+          changed_when: false
+        - name: Reverify and safely extract using the checked-in controller verifier
+          ansible.builtin.command:
+            argv: ['{{ axiom_v2_controller_python }}', '{{ axiom_v2_verifier }}', extract, --archive, '{{ axiom_v2_archive }}', --trust-registry, '{{ axiom_v2_trust_registry }}', --destination, '{{ axiom_v2_stage.path }}/release']
+          delegate_to: localhost
+          become: false
+          changed_when: false
+        - name: Retain the signed archive on the target
+          ansible.builtin.copy:
+            src: '{{ axiom_v2_archive }}'
+            dest: '{{ axiom_v2_base }}/archives/{{ axiom_v2_archive_sha512 }}.tar.gz'
+            owner: root
+            group: root
+            mode: '0644'
+        - name: Verify retained remote archive bytes
+          ansible.builtin.stat:
+            path: '{{ axiom_v2_base }}/archives/{{ axiom_v2_archive_sha512 }}.tar.gz'
+            checksum_algorithm: sha512
+          register: axiom_v2_remote_archive
+        - name: Require the same signed archive on the target
+          ansible.builtin.assert:
+            that:
+              - axiom_v2_remote_archive.stat.checksum == axiom_v2_archive_sha512
+        - name: Inspect immutable release destination
+          ansible.builtin.stat:
+            path: '{{ axiom_v2_release }}'
+            follow: false
+          register: axiom_v2_existing_release
+        - name: Reject linked release destinations
+          ansible.builtin.assert:
+            that:
+              - not (axiom_v2_existing_release.stat.islnk | default(false))
+              - not axiom_v2_existing_release.stat.exists or axiom_v2_existing_release.stat.isdir | default(false)
+        - name: Create a private remote candidate staging directory
+          ansible.builtin.tempfile:
+            state: directory
+            path: '{{ axiom_v2_base }}/releases'
+            prefix: .candidate-
+          register: axiom_v2_remote_stage
+          when: not axiom_v2_existing_release.stat.exists
+        - name: Assemble a transport archive from controller-verified regular files
+          ansible.builtin.command:
+            argv:
+              - '{{ axiom_v2_controller_python }}'
+              - -I
+              - -c
+              - |
+                import pathlib,sys,tarfile
+                root=pathlib.Path(sys.argv[1])
+                with tarfile.open(sys.argv[2], 'w') as archive:
+                    for path in sorted(root.rglob('*')):
+                        assert not path.is_symlink() and (path.is_dir() or path.is_file())
+                        if path.is_file(): archive.add(path, arcname=path.relative_to(root).as_posix(), recursive=False)
+              - '{{ axiom_v2_stage.path }}/release'
+              - '{{ axiom_v2_stage.path }}/transport.tar'
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          when: not axiom_v2_existing_release.stat.exists
+        - name: Transfer and extract verified payload once into private unpublished staging
+          ansible.builtin.unarchive:
+            src: '{{ axiom_v2_stage.path }}/transport.tar'
+            dest: '{{ axiom_v2_remote_stage.path }}/'
+            owner: root
+            group: root
+          when: not axiom_v2_existing_release.stat.exists
+        - name: Select existing immutable release or unpublished candidate for verification
+          ansible.builtin.set_fact:
+            axiom_v2_verify_root: '{{ axiom_v2_release if axiom_v2_existing_release.stat.exists else axiom_v2_remote_stage.path }}'
+        - name: Check target files against the controller-authenticated manifest
+          ansible.builtin.command:
+            argv:
+              - /usr/bin/python3
+              - -I
+              - -c
+              - |
+                import hashlib,json,os,pathlib,stat,sys
+                root=pathlib.Path(sys.argv[1]); expected=sys.argv[2]; fresh=sys.argv[3]=='fresh'
+                assert sys.argv[3] in ('fresh','existing')
+                owner=os.geteuid(); info=root.lstat()
+                assert stat.S_ISDIR(info.st_mode) and not root.is_symlink() and info.st_uid==owner
+                manifest=root/'.axiom-package-manifest.json'
+                assert manifest.is_file() and not manifest.is_symlink()
+                raw=manifest.read_bytes()
+                assert hashlib.sha512(raw).hexdigest()==expected
+                data=json.loads(raw); directories={root}
+                for f in data['files']:
+                    name=pathlib.PurePosixPath(f['path'])
+                    assert not name.is_absolute() and '..' not in name.parts
+                    for parent in name.parents: directories.add(root/parent)
+                def facts():
+                    actual=set(); result={}
+                    for p in root.rglob('*'):
+                        assert not p.is_symlink() and (p.is_dir() or p.is_file())
+                        if p.is_file(): actual.add(p.relative_to(root).as_posix())
+                    assert actual=={f['path'] for f in data['files']}|{'.axiom-package-manifest.json','.axiom-package-signature.json'}
+                    for f in data['files']:
+                        p=root/f['path']; info=p.lstat()
+                        assert stat.S_ISREG(info.st_mode) and info.st_nlink==1 and info.st_uid==owner
+                        assert info.st_size==f['size'] and stat.S_IMODE(info.st_mode)==f['mode']
+                        body=hashlib.sha512(p.read_bytes()).hexdigest(); assert body==f['sha512']
+                        result[f['path']]=(body,info.st_size,stat.S_IMODE(info.st_mode),info.st_uid,info.st_nlink)
+                    for name in ('.axiom-package-manifest.json','.axiom-package-signature.json'):
+                        p=root/name; info=p.lstat()
+                        assert stat.S_ISREG(info.st_mode) and info.st_nlink==1 and info.st_uid==owner
+                        assert stat.S_IMODE(info.st_mode)==0o644 and info.st_size<=8*1024**2
+                        result[name]=(hashlib.sha512(p.read_bytes()).hexdigest(),info.st_size,stat.S_IMODE(info.st_mode),info.st_uid,info.st_nlink)
+                    return result
+                before=facts()
+                for p in directories:
+                    info=p.lstat()
+                    assert stat.S_ISDIR(info.st_mode) and not p.is_symlink() and info.st_uid==owner
+                if fresh:
+                    for p in sorted(directories,key=lambda value:len(value.parts)): p.chmod(0o755)
+                assert facts()==before
+              - '{{ axiom_v2_verify_root }}'
+              - '{{ axiom_v2_package.release_id }}'
+              - '{{ "existing" if axiom_v2_existing_release.stat.exists else "fresh" }}'
+          changed_when: false
+        - name: Make the verified candidate readable by the service account
+          ansible.builtin.file:
+            path: '{{ axiom_v2_remote_stage.path }}'
+            mode: '0755'
+          when: not axiom_v2_existing_release.stat.exists
+        - name: Publish the verified candidate atomically without replacing a release
+          ansible.builtin.command:
+            argv: [/usr/bin/python3, -I, -c, 'import os,pathlib,sys; source,target=sys.argv[1:]; assert not pathlib.Path(target).exists(); os.rename(source,target)', '{{ axiom_v2_remote_stage.path }}', '{{ axiom_v2_release }}']
+          when: not axiom_v2_existing_release.stat.exists
+      always:
+        - name: Remove only this unpublished remote staging directory
+          ansible.builtin.file:
+            path: '{{ axiom_v2_remote_stage.path }}'
+            state: absent
+          when: axiom_v2_remote_stage.path is defined
+        - name: Remove only this controller staging directory
+          ansible.builtin.file:
+            path: '{{ axiom_v2_stage.path }}'
+            state: absent
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          when: axiom_v2_stage.path is defined
+    - name: Install hash-locked dependencies outside the immutable code tree
+      ansible.builtin.pip:
+        requirements: '{{ axiom_v2_release }}/services/control-center-api/requirements-runtime.lock'
+        virtualenv: '{{ axiom_v2_base }}/environments/{{ axiom_v2_package.release_id }}'
+        virtualenv_command: /usr/bin/python3 -m venv
+        extra_args: --require-hashes --disable-pip-version-check
+        umask: '0022'
+    - name: Stage private candidate configuration
+      ansible.builtin.copy:
+        src: '{{ axiom_v2_runtime_config }}'
+        dest: '{{ axiom_v2_config_dir }}/runtime.candidate.json'
+        owner: root
+        group: root
+        mode: '0600'
+      no_log: true
+    - name: Validate configuration before any service switch
+      ansible.builtin.command:
+        argv: ['{{ axiom_v2_base }}/environments/{{ axiom_v2_package.release_id }}/bin/python', '{{ axiom_v2_release }}/scripts/axiom_runtime.py', check-config, --config, '{{ axiom_v2_config_dir }}/runtime.candidate.json']
+      environment:
+        PYTHONDONTWRITEBYTECODE: '1'
+      changed_when: false
+      no_log: true
+    - name: Finish verified staging without switching or starting services
+      ansible.builtin.debug:
+        msg: Candidate bytes and environment are staged. No update plan, backup, restore, activation or admission is inferred.
+      when: axiom_v2_stage_only | bool
+    - name: End explicit stage-only operation
+      ansible.builtin.meta: end_play
+      when: axiom_v2_stage_only | bool
+    - name: Inspect previously active private configuration
+      ansible.builtin.stat:
+        path: '{{ axiom_v2_config_dir }}/runtime.json'
+      register: axiom_v2_previous_config
+    - name: Preserve previous configuration for service rollback
+      ansible.builtin.copy:
+        src: '{{ axiom_v2_config_dir }}/runtime.json'
+        dest: '{{ axiom_v2_config_dir }}/runtime.previous.json'
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0600'
+      no_log: true
+      when: axiom_v2_previous_config.stat.exists
+    - name: Read candidate configuration for private schema preflight
+      ansible.builtin.slurp:
+        src: '{{ axiom_v2_config_dir }}/runtime.candidate.json'
+      register: axiom_v2_candidate_config
+      no_log: true
+    - name: Capture current schema version with service database identity
+      ansible.builtin.command:
+        argv: ['{{ axiom_v2_base }}/environments/{{ axiom_v2_package.release_id }}/bin/python', -I, -c, '{{ axiom_v2_schema_probe | replace("open(sys.argv[1])", "sys.stdin") }}']
+        stdin: '{{ axiom_v2_candidate_config.content | b64decode }}'
+      become_user: '{{ axiom_v2_user }}'
+      changed_when: false
+      no_log: true
+      register: axiom_v2_schema_before
+    - name: Activate candidate and recover compatible prior services on failure
+      block:
+        - name: Stop existing services before switching paired code and environment
+          ansible.builtin.systemd_service:
+            name: '{{ axiom_v2_unit_prefix }}-{{ item }}'
+            state: stopped
+          loop: [api, worker]
+          when: axiom_v2_previous != '' and (axiom_v2_previous != axiom_v2_release or axiom_v2_package_update_id is defined)
+        - name: Allocate private controller credentials outside retained runtime state
+          ansible.builtin.tempfile:
+            state: directory
+            path: /run
+            prefix: '{{ axiom_v2_unit_prefix }}-update-'
+          register: axiom_v2_update_credentials
+          when: axiom_v2_package_update_id is defined
+        - name: Keep transient controller credentials root owned
+          ansible.builtin.file:
+            path: '{{ axiom_v2_update_credentials.path }}'
+            owner: root
+            group: root
+            mode: '0700'
+          when: axiom_v2_package_update_id is defined
+        - name: Supply a private current configuration to the exclusive controller
+          ansible.builtin.copy:
+            src: '{{ axiom_v2_config_dir }}/runtime.candidate.json'
+            dest: '{{ axiom_v2_update_credentials.path }}/runtime.json'
+            remote_src: true
+            owner: root
+            group: root
+            mode: '0600'
+          no_log: true
+          when: axiom_v2_package_update_id is defined
+        - name: Supply only the opaque update ID to the controller request
+          ansible.builtin.copy:
+            content: '{{ {"update_id": axiom_v2_package_update_id} | to_json }}'
+            dest: '{{ axiom_v2_update_credentials.path }}/request.json'
+            owner: root
+            group: root
+            mode: '0600'
+          no_log: true
+          when: axiom_v2_package_update_id is defined
+        - name: Allow only runtime identity to traverse the private controller directory
+          ansible.builtin.command:
+            argv: [setfacl, -m, 'u:{{ axiom_v2_user }}:r-x', '{{ axiom_v2_update_credentials.path }}']
+          when: axiom_v2_package_update_id is defined
+        - name: Grant read only credentials without runtime ownership or write access
+          ansible.builtin.command:
+            argv: [setfacl, -m, 'u:{{ axiom_v2_user }}:r--', '{{ axiom_v2_update_credentials.path }}/runtime.json', '{{ axiom_v2_update_credentials.path }}/request.json']
+          no_log: true
+          when: axiom_v2_package_update_id is defined
+        - name: Read genuine staged B update and fresh restore facts
+          ansible.builtin.command:
+            argv: ['{{ axiom_v2_base }}/environments/{{ axiom_v2_package.release_id }}/bin/python', '{{ axiom_v2_release }}/scripts/axiom_runtime.py', package-update-status, --config, '{{ axiom_v2_update_credentials.path }}/runtime.json', --subject, '{{ axiom_v2_package_update_subject }}', --request-file, '{{ axiom_v2_update_credentials.path }}/request.json']
+          become_user: '{{ axiom_v2_user }}'
+          environment:
+            PYTHONDONTWRITEBYTECODE: '1'
+          register: axiom_v2_update_status
+          changed_when: false
+          no_log: true
+          when: axiom_v2_package_update_id is defined
+        - name: Bind activation to the exact kernel pair and verified checkpoint restore
+          ansible.builtin.command:
+            argv: [/usr/bin/python3, -I, -c, '{{ axiom_v2_update_proof_check }}', '{{ axiom_v2_package_update_id }}', '{{ axiom_v2_package_update_source_release_id }}', '{{ axiom_v2_package.release_id }}', 'restore_verified,activated,admitted']
+            stdin: '{{ axiom_v2_update_status.stdout }}'
+          changed_when: false
+          register: axiom_v2_update_admission_before
+          when: axiom_v2_package_update_id is defined
+        - name: Activate validated private configuration
+          ansible.builtin.copy:
+            src: '{{ axiom_v2_config_dir }}/runtime.candidate.json'
+            dest: '{{ axiom_v2_config_dir }}/runtime.json'
+            remote_src: true
+            owner: root
+            group: root
+            mode: '0600'
+          no_log: true
+          register: axiom_v2_config_changed
+        - name: Select verified code and Python environment atomically per link
+          ansible.builtin.command:
+            argv:
+              - /usr/bin/python3
+              - -I
+              - -c
+              - |
+                import os,sys,uuid
+                for target,link in zip(sys.argv[1::2],sys.argv[2::2]):
+                    temporary=link+'.'+uuid.uuid4().hex
+                    os.symlink(target,temporary); os.replace(temporary,link)
+              - '{{ axiom_v2_release }}'
+              - '{{ axiom_v2_base }}/current'
+              - '{{ axiom_v2_base }}/environments/{{ axiom_v2_package.release_id }}'
+              - '{{ axiom_v2_base }}/current-env'
+          when: axiom_v2_previous != axiom_v2_release
+        - name: Record actual B activation after switching and before starting services
+          ansible.builtin.command:
+            argv: ['{{ axiom_v2_base }}/current-env/bin/python', '{{ axiom_v2_base }}/current/scripts/axiom_runtime.py', package-update-activate, --config, '{{ axiom_v2_update_credentials.path }}/runtime.json', --subject, '{{ axiom_v2_package_update_subject }}', --request-file, '{{ axiom_v2_update_credentials.path }}/request.json']
+            chdir: '{{ axiom_v2_base }}/current'
+          become_user: '{{ axiom_v2_user }}'
+          environment:
+            PYTHONDONTWRITEBYTECODE: '1'
+          register: axiom_v2_update_activated
+          no_log: true
+          when: axiom_v2_package_update_id is defined and (axiom_v2_update_admission_before.stdout | from_json).phase == 'restore_verified'
+        - name: Verify the actual activation marker before service start
+          ansible.builtin.command:
+            argv: [/usr/bin/python3, -I, -c, '{{ axiom_v2_update_proof_check }}', '{{ axiom_v2_package_update_id }}', '{{ axiom_v2_package_update_source_release_id }}', '{{ axiom_v2_package.release_id }}', 'activated,admitted']
+            stdin: '{{ axiom_v2_update_activated.stdout if axiom_v2_update_activated is not skipped else axiom_v2_update_status.stdout }}'
+          changed_when: false
+          when: axiom_v2_package_update_id is defined
+        - name: Install stable API and worker systemd units
+          ansible.builtin.template:
+            src: runtime.service.j2
+            dest: '/etc/systemd/system/{{ axiom_v2_unit_prefix }}-{{ item }}.service'
+            owner: root
+            group: root
+            mode: '0644'
+          loop: [api, worker]
+          register: axiom_v2_units_changed
+        - name: Start or restart services when release or configuration changed
+          ansible.builtin.systemd_service:
+            name: '{{ axiom_v2_unit_prefix }}-{{ item }}'
+            enabled: true
+            state: '{{ "restarted" if axiom_v2_previous != axiom_v2_release or axiom_v2_config_changed.changed or axiom_v2_units_changed.changed else "started" }}'
+            daemon_reload: true
+          loop: [api, worker]
+        - name: Check actual API liveness
+          ansible.builtin.uri:
+            url: 'http://127.0.0.1:{{ axiom_v2_port }}/api/runtime/v1/health'
+            status_code: 200
+            return_content: true
+          register: axiom_v2_health
+          until: axiom_v2_health.status == 200 and axiom_v2_health.json.status | default('') == 'ok'
+          retries: 12
+          delay: 5
+        - name: Confirm both systemd units remain active
+          ansible.builtin.command:
+            argv: [systemctl, is-active, '{{ axiom_v2_unit_prefix }}-{{ item }}.service']
+          loop: [api, worker]
+          changed_when: false
+      rescue:
+        - name: Stop failed candidate units
+          ansible.builtin.systemd_service:
+            name: '{{ axiom_v2_unit_prefix }}-{{ item }}'
+            state: stopped
+          loop: [api, worker]
+          failed_when: false
+        - name: Inspect database version after failed activation
+          ansible.builtin.command:
+            argv: ['{{ axiom_v2_base }}/environments/{{ axiom_v2_package.release_id }}/bin/python', -I, -c, '{{ axiom_v2_schema_probe | replace("open(sys.argv[1])", "sys.stdin") }}']
+            stdin: '{{ axiom_v2_candidate_config.content | b64decode }}'
+          become_user: '{{ axiom_v2_user }}'
+          changed_when: false
+          no_log: true
+          failed_when: false
+          register: axiom_v2_schema_after
+        - name: Refuse implicit rollback of gated retained state
+          ansible.builtin.fail:
+            msg: Candidate activation failed. Managed services remain stopped. Schema equality and liveness do not authorize old A to read the update gate. Retain the verified B controller, private configuration and state for explicit recovery; database/history were not restored or downgraded.
+      always:
+        - name: Remove only this invocation transient controller credentials
+          ansible.builtin.file:
+            path: '{{ axiom_v2_update_credentials.path }}'
+            state: absent
+          no_log: true
+          when: axiom_v2_update_credentials is defined and axiom_v2_update_credentials.path is defined

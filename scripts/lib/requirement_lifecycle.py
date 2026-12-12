@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from copy import deepcopy
 from difflib import SequenceMatcher
 from hashlib import sha256
 import json
@@ -16,6 +17,8 @@ from .source_document_text import extract_source_document
 
 
 CLASSIFICATIONS = {"duplicate", "new", "extend", "change", "supersede", "conflict"}
+DERIVATION_AREAS = frozenset(('documentation', 'controls', 'platform', 'architecture',
+                              'policies', 'schemas', 'workflows', 'releases'))
 RELATIONSHIP_BY_CLASSIFICATION = {
     "duplicate": "duplicates",
     "extend": "extends",
@@ -207,7 +210,7 @@ def build_native_case(*, case_id: str, source_id: str, source_path: Path, owner:
 def record_decision(case: dict, *, proposal_id: str, disposition: str, classification: str,
                     target_requirement_id: str | None, decided_by: str, decision_role: str,
                     rationale: str, authorized_derivations: list[str], runtime_enforcement: str,
-                    decision_ref: str | None = None) -> None:
+                    decision_ref: str | None = None, target_requirement_revision: int | None = None) -> None:
     if classification not in CLASSIFICATIONS:
         raise ValueError(f"unsupported classification: {classification}")
     if disposition not in {"approve", "reject"}:
@@ -218,6 +221,21 @@ def record_decision(case: dict, *, proposal_id: str, disposition: str, classific
         raise ValueError("new classification must not have a target requirement")
     if runtime_enforcement == "blocking":
         raise ValueError("blocking enforcement requires a separate enforcement authorization")
+    if runtime_enforcement not in {'none', 'report_only'}:
+        raise ValueError('unsupported runtime enforcement')
+    if (type(authorized_derivations) is not list
+            or any(type(value) is not str or value not in DERIVATION_AREAS for value in authorized_derivations)
+            or len(set(authorized_derivations)) != len(authorized_derivations)):
+        raise ValueError('authorized derivations must use the declared artifact types exactly once')
+    if any(type(value) is not str or not value.strip() for value in
+           (decided_by, decision_role, rationale, decision_ref or case['source']['decision_ref'])):
+        raise ValueError('named decision metadata and reference required; identity is operator supplied')
+    if target_requirement_revision is not None and (
+        type(target_requirement_revision) is not int or target_requirement_revision < 1
+        or disposition != 'approve' or not (target_requirement_id or '').startswith('GRQ-')
+        or classification == 'new'
+    ):
+        raise ValueError('target revision must bind an approved canonical target')
     proposal = next((item for item in case["proposals"] if item["proposal_id"] == proposal_id), None)
     if proposal is None:
         raise ValueError(f"unknown proposal: {proposal_id}")
@@ -235,6 +253,8 @@ def record_decision(case: dict, *, proposal_id: str, disposition: str, classific
         "authorized_derivations": authorized_derivations,
         "runtime_enforcement": runtime_enforcement,
     }
+    if target_requirement_revision is not None:
+        proposal['decision']['target_requirement_revision'] = target_requirement_revision
     case["status"] = "approved" if all(item["decision"] is not None for item in case["proposals"]) else "decision_required"
 
 
@@ -258,7 +278,20 @@ def _update_case_status(case: dict) -> None:
 
 def activate_case(case: dict, catalog: dict, *, effective_from: str, commit: str,
                   proposal_ids: list[str] | None = None) -> None:
-    """Activate approved proposals, optionally as an explicit partial batch."""
+    """Stage a whole approved batch; a refusal leaves both input records intact.
+
+    This is in-memory atomicity. The calling operator retains responsibility for
+    source/decision authority and durable publication of its resulting files.
+    """
+    staged_case, staged_catalog = deepcopy(case), deepcopy(catalog)
+    _activate_case(staged_case, staged_catalog, effective_from=effective_from,
+                   commit=commit, proposal_ids=proposal_ids)
+    case.clear(); case.update(staged_case)
+    catalog.clear(); catalog.update(staged_catalog)
+
+
+def _activate_case(case: dict, catalog: dict, *, effective_from: str, commit: str,
+                   proposal_ids: list[str] | None = None) -> None:
     selected = set(proposal_ids or [item["proposal_id"] for item in case["proposals"]])
     known_proposals = {item["proposal_id"] for item in case["proposals"]}
     unknown = selected - known_proposals
@@ -275,11 +308,21 @@ def activate_case(case: dict, catalog: dict, *, effective_from: str, commit: str
         decision = proposal["decision"]
         if decision is None:
             raise ValueError(f"proposal requires an explicit decision: {proposal['proposal_id']}")
+        target_id = decision['target_requirement_id']
+        bound_revision = decision.get('target_requirement_revision')
+        if bound_revision is not None:
+            if (type(bound_revision) is not int or bound_revision < 1 or target_id not in known
+                    or known[target_id]['active_revision'] != bound_revision):
+                raise ValueError(f'target revision changed since decision: {target_id}')
         if decision["disposition"] == "reject" or decision["classification"] == "duplicate":
             continue
         if decision["classification"] == "conflict":
             raise ValueError("an approved conflict must be resolved by a later change or supersede decision before activation")
-        target_id = decision["target_requirement_id"]
+        if target_id and decision['classification'] in {'extend', 'change', 'supersede'}:
+            if target_id not in known:
+                raise ValueError(f'unknown target requirement: {target_id}')
+            if known[target_id]['active_revision'] is None:
+                raise ValueError(f'inactive target requirement: {target_id}')
         if decision["classification"] == "new" or decision["classification"] == "extend":
             requirement_id = f"GRQ-{catalog['next_sequence']:06d}"
             catalog["next_sequence"] += 1
@@ -292,12 +335,13 @@ def activate_case(case: dict, catalog: dict, *, effective_from: str, commit: str
             requirement_id = target_id
             requirement = known[target_id]
         revision_number = len(requirement["revisions"]) + 1
+        previous_active_revision = requirement['active_revision']
         relationships = [{"type": "derived_from", "target": proposal["source_requirement_id"]}]
         relationship = RELATIONSHIP_BY_CLASSIFICATION.get(decision["classification"])
         if relationship and target_id:
             relation_target = target_id
             if decision["classification"] in {"change", "supersede"}:
-                relation_target = f"{target_id}@rev{revision_number - 1}"
+                relation_target = f"{target_id}@rev{previous_active_revision}"
             relationships.append({"type": relationship, "target": relation_target})
         requirement["revisions"].append({
             "revision": revision_number,

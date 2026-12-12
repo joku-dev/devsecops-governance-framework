@@ -1,0 +1,587 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AXIOM V2.1 descriptive inventory and unaccepted functional coverage",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/reference"
+    },
+    {
+      "$ref": "#/$defs/coverage"
+    }
+  ],
+  "$defs": {
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "document_kind": {
+          "const": "functional_inventory_reference"
+        },
+        "reference_id": {
+          "const": "AXIOM-V2.1-FUNCTIONAL-INVENTORY-001"
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "const": "joku-dev/devsecops-governance-framework"
+            },
+            "v1_reference": {
+              "const": "6b557fefe295b58272d2271326576ca3a3687197"
+            },
+            "original_inventory_path": {
+              "const": "config/axiom-v2-functional-parity.json"
+            },
+            "original_inventory_sha256": {
+              "const": "0cdbce2d88f6756b57a9e8d04eac0918478b7ad2f1746e40d80075eeaf5d7128"
+            },
+            "archive_context_head": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            "inventory_git_membership_verified": {
+              "const": false
+            },
+            "lineage_statement": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "classification": {
+              "const": "descriptive_migration_inventory_not_normative_source"
+            },
+            "source_approval": {
+              "const": false
+            }
+          },
+          "required": [
+            "repository",
+            "v1_reference",
+            "original_inventory_path",
+            "original_inventory_sha256",
+            "archive_context_head",
+            "inventory_git_membership_verified",
+            "lineage_statement",
+            "classification",
+            "source_approval"
+          ]
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "areas": {
+              "const": 22
+            },
+            "entrypoints": {
+              "const": 135
+            },
+            "ci_workflows": {
+              "const": 37
+            },
+            "operating_workflows": {
+              "const": 16
+            }
+          },
+          "required": [
+            "areas",
+            "entrypoints",
+            "ci_workflows",
+            "operating_workflows"
+          ]
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/subject"
+          },
+          "minItems": 210,
+          "maxItems": 210,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schema_version",
+        "document_kind",
+        "reference_id",
+        "provenance",
+        "counts",
+        "subjects"
+      ]
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "document_kind": {
+          "const": "functional_coverage_candidate"
+        },
+        "product": {
+          "const": "AXIOM V2.1"
+        },
+        "reference": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "const": "config/axiom-v2.1-functional-inventory.reference.json"
+            },
+            "canonical_sha256": {
+              "const": "9c074f1474a6203bf45939c08e65099fd657bb6e143b1beea0003cba5517c102"
+            }
+          },
+          "required": [
+            "path",
+            "canonical_sha256"
+          ]
+        },
+        "authority": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "accepted": {
+              "const": false
+            },
+            "official_latest_update": {
+              "const": false
+            },
+            "trust_promotion": {
+              "const": false
+            },
+            "source_approval": {
+              "const": false
+            },
+            "does_not_override_pilot_or_release_protection": {
+              "const": true
+            }
+          },
+          "required": [
+            "accepted",
+            "official_latest_update",
+            "trust_promotion",
+            "source_approval",
+            "does_not_override_pilot_or_release_protection"
+          ]
+        },
+        "interpretation": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/service"
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gap"
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mapping"
+          },
+          "minItems": 210,
+          "maxItems": 210,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schema_version",
+        "document_kind",
+        "product",
+        "reference",
+        "authority",
+        "interpretation",
+        "services",
+        "evidence",
+        "gaps",
+        "mappings"
+      ]
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subject_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+        },
+        "kind": {
+          "enum": [
+            "areas",
+            "entrypoints",
+            "ci_workflows",
+            "operating_workflows"
+          ]
+        },
+        "original_json_pointer": {
+          "type": "string",
+          "pattern": "^/(areas|entrypoints|ci_workflows|operating_workflows)/[0-9]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "original_path": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(?:\\.agents|\\.github|apps|architecture|config|docs|generated|infra|model|pipeline-baseline|policies|releases|schemas|scripts|services|tests)/[A-Za-z0-9_./-]+$"
+        },
+        "original_git_blob": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "original_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "original_git_mode": {
+          "enum": [
+            "100644",
+            "100755"
+          ]
+        }
+      },
+      "required": [
+        "subject_id",
+        "kind",
+        "original_json_pointer"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "entrypoints",
+                  "ci_workflows"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "original_path",
+              "original_git_blob",
+              "original_sha256",
+              "original_git_mode"
+            ],
+            "not": {
+              "required": [
+                "title"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "title"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "original_path"
+                  ]
+                },
+                {
+                  "required": [
+                    "original_git_blob"
+                  ]
+                },
+                {
+                  "required": [
+                    "original_sha256"
+                  ]
+                },
+                {
+                  "required": [
+                    "original_git_mode"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "shared_service",
+            "shared_package",
+            "retained_operator_route",
+            "retained_ci_adapter"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(?:\\.agents|\\.github|apps|architecture|config|docs|generated|infra|model|pipeline-baseline|policies|releases|schemas|scripts|services|tests)/[A-Za-z0-9_./-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "pattern": "^[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*$"
+        }
+      },
+      "required": [
+        "kind",
+        "path"
+      ]
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "service_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/route"
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "service_id",
+        "name",
+        "routes"
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+        },
+        "kind": {
+          "const": "test_definition"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(?:\\.agents|\\.github|apps|architecture|config|docs|generated|infra|model|pipeline-baseline|policies|releases|schemas|scripts|services|tests)/[A-Za-z0-9_./-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "pattern": "^[A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*$"
+        },
+        "execution": {
+          "const": "not_claimed"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "kind",
+        "path",
+        "symbol",
+        "execution"
+      ]
+    },
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gap_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "interpretation": {
+          "const": "candidate_mapping_question_not_accepted_nonconformance"
+        }
+      },
+      "required": [
+        "gap_id",
+        "description",
+        "interpretation"
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "binding_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "git_mode": {
+          "enum": [
+            "100644",
+            "100755"
+          ]
+        },
+        "historical_relation": {
+          "enum": [
+            "unchanged",
+            "intentional_change"
+          ]
+        },
+        "change_note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "semantic_qualification": {
+          "const": "pending"
+        }
+      },
+      "required": [
+        "binding_revision",
+        "sha256",
+        "git_mode",
+        "historical_relation",
+        "change_note",
+        "semantic_qualification"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "historical_relation": {
+                "const": "intentional_change"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "binding_revision": {
+                "minimum": 2
+              },
+              "change_note": {
+                "minLength": 20
+              }
+            }
+          }
+        }
+      ]
+    },
+    "mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subject_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "partial"
+          ]
+        },
+        "accepted": {
+          "const": false
+        },
+        "service_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "positive_evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "negative_evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "gap_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "current_source_binding": {
+          "$ref": "#/$defs/binding"
+        }
+      },
+      "required": [
+        "subject_id",
+        "status",
+        "accepted",
+        "service_ids",
+        "positive_evidence_ids",
+        "negative_evidence_ids",
+        "gap_ids"
+      ]
+    }
+  }
+}

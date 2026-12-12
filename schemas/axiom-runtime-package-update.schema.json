@@ -1,0 +1,626 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "axiom-runtime-package-update.schema.json",
+  "title": "AXIOM V2.1 package update protocol; no execution authority",
+  "$ref": "#/$defs/record",
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "type": "integer"
+        },
+        "profile": {
+          "const": "axiom-runtime-package-update-v1"
+        },
+        "record_type": {
+          "enum": [
+            "intent",
+            "transition"
+          ]
+        },
+        "update_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "phase": {
+          "enum": [
+            null,
+            "blocked",
+            "captured",
+            "restore_verified",
+            "activated",
+            "admitted",
+            "held",
+            "aborted"
+          ]
+        },
+        "actor": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "subject": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            }
+          },
+          "required": [
+            "issuer",
+            "subject"
+          ]
+        },
+        "operation_key_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "deployment_identity": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "pair": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "release_id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                }
+              },
+              "required": [
+                "release_id"
+              ]
+            },
+            "target": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "release_id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                }
+              },
+              "required": [
+                "release_id"
+              ]
+            }
+          },
+          "required": [
+            "source",
+            "target"
+          ]
+        },
+        "s0_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "s1_digest": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{128}$"
+            }
+          ]
+        },
+        "intent_reference": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "profile": {
+                  "const": "axiom-evidence-v1"
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "content_digest": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "algorithm": {
+                      "const": "sha512"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{128}$"
+                    }
+                  },
+                  "required": [
+                    "algorithm",
+                    "value"
+                  ]
+                },
+                "receipt_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                }
+              },
+              "required": [
+                "profile",
+                "id",
+                "content_digest",
+                "receipt_digest"
+              ]
+            }
+          ]
+        },
+        "previous_reference": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "profile": {
+                  "const": "axiom-evidence-v1"
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "content_digest": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "algorithm": {
+                      "const": "sha512"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{128}$"
+                    }
+                  },
+                  "required": [
+                    "algorithm",
+                    "value"
+                  ]
+                },
+                "receipt_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                }
+              },
+              "required": [
+                "profile",
+                "id",
+                "content_digest",
+                "receipt_digest"
+              ]
+            }
+          ]
+        },
+        "checkpoint": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "content_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                },
+                "context_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 68719476704
+                }
+              },
+              "required": [
+                "content_digest",
+                "context_digest",
+                "size_bytes"
+              ]
+            }
+          ]
+        },
+        "restore": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "checkpoint_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                },
+                "s1_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                },
+                "closure_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                }
+              },
+              "required": [
+                "checkpoint_digest",
+                "s1_digest",
+                "closure_digest"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "profile",
+        "record_type",
+        "update_id",
+        "phase",
+        "actor",
+        "operation_key_digest",
+        "deployment_identity",
+        "pair",
+        "s0_digest",
+        "s1_digest",
+        "intent_reference",
+        "previous_reference",
+        "checkpoint",
+        "restore"
+      ]
+    },
+    "evidence_reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "const": "axiom-evidence-v1"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "content_digest": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "algorithm": {
+              "const": "sha512"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{128}$"
+            }
+          },
+          "required": [
+            "algorithm",
+            "value"
+          ]
+        },
+        "receipt_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        }
+      },
+      "required": [
+        "profile",
+        "id",
+        "content_digest",
+        "receipt_digest"
+      ]
+    },
+    "work": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "pattern": "^job_[a-f0-9]{32}$"
+        },
+        "kind": {
+          "enum": [
+            "intake_native_result",
+            "intake_source",
+            "intake_evidence",
+            "evaluate",
+            "prepare_proposal",
+            "apply_proposal",
+            "inspect_ci",
+            "catalog_ci",
+            "collect_ci",
+            "assess_evidence",
+            "compare_sources",
+            "record_source_review",
+            "verify_evidence",
+            "import_original",
+            "capture_ci_facts",
+            "capture_scm_source",
+            "collect_ci_originals",
+            "assess_measured",
+            "assess_consolidated"
+          ]
+        },
+        "state": {
+          "enum": [
+            "queued",
+            "awaiting_approval",
+            "running",
+            "cancellation_requested",
+            "succeeded",
+            "failed",
+            "cancelled",
+            "outcome_unknown"
+          ]
+        },
+        "disposition": {
+          "enum": [
+            "retained_history",
+            "held_unknown",
+            "reprepare",
+            "fresh_capture",
+            "input_revision",
+            "restage_required",
+            "refused"
+          ]
+        },
+        "reason_code": {
+          "enum": [
+            "terminal_record",
+            "uncertain_outcome",
+            "active_claim",
+            "requires_current_context",
+            "requires_fresh_capture",
+            "requires_owned_stage",
+            "public_request_ready"
+          ]
+        },
+        "dependencies": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "job",
+                  "evidence",
+                  "original",
+                  "stage"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^(job_)?[a-f0-9]{32}$"
+              },
+              "profile": {
+                "enum": [
+                  "axiom-evidence-v1",
+                  "axiom-original-stream-v1"
+                ]
+              },
+              "field": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2,
+                "items": {
+                  "type": "string",
+                  "maxLength": 512
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "field"
+            ]
+          }
+        },
+        "new_job_id": {
+          "type": "string",
+          "pattern": "^job_[a-f0-9]{32}$"
+        },
+        "repository_id": {
+          "type": "string",
+          "pattern": "^repo_[a-f0-9]{128}$"
+        },
+        "source_payload_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "public_request": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "intake_native_result",
+                    "intake_source",
+                    "intake_evidence",
+                    "evaluate",
+                    "prepare_proposal",
+                    "apply_proposal",
+                    "inspect_ci",
+                    "catalog_ci",
+                    "collect_ci",
+                    "assess_evidence",
+                    "compare_sources",
+                    "record_source_review",
+                    "verify_evidence",
+                    "import_original",
+                    "capture_ci_facts",
+                    "capture_scm_source",
+                    "collect_ci_originals",
+                    "assess_measured",
+                    "assess_consolidated"
+                  ]
+                },
+                "payload": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "kind",
+                "payload"
+              ]
+            }
+          ]
+        },
+        "source_state": {
+          "enum": [
+            "queued",
+            "awaiting_approval"
+          ]
+        }
+      },
+      "required": [
+        "job_id",
+        "kind",
+        "state",
+        "disposition",
+        "reason_code",
+        "dependencies",
+        "repository_id",
+        "source_payload_digest",
+        "public_request"
+      ]
+    },
+    "public_work": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "pattern": "^job_[a-f0-9]{32}$"
+        },
+        "kind": {
+          "enum": [
+            "intake_native_result",
+            "intake_source",
+            "intake_evidence",
+            "evaluate",
+            "prepare_proposal",
+            "apply_proposal",
+            "inspect_ci",
+            "catalog_ci",
+            "collect_ci",
+            "assess_evidence",
+            "compare_sources",
+            "record_source_review",
+            "verify_evidence",
+            "import_original",
+            "capture_ci_facts",
+            "capture_scm_source",
+            "collect_ci_originals",
+            "assess_measured",
+            "assess_consolidated"
+          ]
+        },
+        "state": {
+          "enum": [
+            "queued",
+            "awaiting_approval",
+            "running",
+            "cancellation_requested",
+            "succeeded",
+            "failed",
+            "cancelled",
+            "outcome_unknown"
+          ]
+        },
+        "disposition": {
+          "enum": [
+            "retained_history",
+            "held_unknown",
+            "reprepare",
+            "fresh_capture",
+            "input_revision",
+            "restage_required",
+            "refused"
+          ]
+        },
+        "reason_code": {
+          "enum": [
+            "terminal_record",
+            "uncertain_outcome",
+            "active_claim",
+            "requires_current_context",
+            "requires_fresh_capture",
+            "requires_owned_stage",
+            "public_request_ready"
+          ]
+        },
+        "dependencies": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "job",
+                  "evidence",
+                  "original",
+                  "stage"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^(job_)?[a-f0-9]{32}$"
+              },
+              "profile": {
+                "enum": [
+                  "axiom-evidence-v1",
+                  "axiom-original-stream-v1"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ]
+          }
+        },
+        "new_job_id": {
+          "type": "string",
+          "pattern": "^job_[a-f0-9]{32}$"
+        }
+      },
+      "required": [
+        "job_id",
+        "kind",
+        "state",
+        "disposition",
+        "reason_code",
+        "dependencies"
+      ]
+    }
+  }
+}

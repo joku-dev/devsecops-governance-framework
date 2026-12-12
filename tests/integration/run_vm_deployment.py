@@ -8,6 +8,7 @@ import argparse
 import contextlib
 import functools
 import http.server
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -29,6 +30,32 @@ def run(args, **kwargs):
         print(result.stdout[-4000:]);print(result.stderr[-4000:],file=sys.stderr)
         raise subprocess.CalledProcessError(result.returncode,args,result.stdout,result.stderr)
     return result.stdout.strip()
+
+
+def rebind_fixture_coverage(fixture, changed_paths, validation_python):
+    """Version intentional disposable mutations; preserve original V1 anchors."""
+    reference_path = fixture / 'config/axiom-v2.1-functional-inventory.reference.json'
+    current_path = fixture / 'config/axiom-v2.1-functional-coverage.json'
+    reference = json.loads(reference_path.read_text())
+    current = json.loads(current_path.read_text())
+    for name in changed_paths:
+        subjects = [row for row in reference['subjects'] if row.get('original_path') == name]
+        if len(subjects) != 1:
+            raise AssertionError('Disposable fixture mutation requires one explicit historical subject')
+        subject = subjects[0]
+        mapping = next(row for row in current['mappings'] if row['subject_id'] == subject['subject_id'])
+        binding = mapping['current_source_binding']
+        path = fixture / name
+        sha = hashlib.sha256(path.read_bytes()).hexdigest()
+        mode = '100755' if path.stat().st_mode & 0o111 else '100644'
+        if sha == binding['sha256'] and mode == binding['git_mode']:
+            continue
+        binding.update(binding_revision=binding['binding_revision'] + 1, sha256=sha, git_mode=mode,
+            historical_relation='intentional_change', semantic_qualification='pending',
+            change_note='Disposable activation-failure fixture only; no functional acceptance or V1 reference change.')
+    current_path.write_text(json.dumps(current, ensure_ascii=False, indent=2) + '\n')
+    run([str(validation_python), str(ROOT / 'scripts/generate_axiom_functional_coverage.py'),
+         '--root', str(fixture)], cwd=fixture)
 
 
 def main():
@@ -66,6 +93,13 @@ def main():
     server = fixture / 'scripts/serve_governance_workbench.py'
     server.write_text(server.read_text().replace('def main():\n',
         'def main():\n    if str(ROOT) == "/srv/axiom/repository":\n        raise SystemExit("Synthetic activation failure")\n', 1))
+    # The failure must reach service activation, not fail candidate validation
+    # merely because the fixture deliberately changed a referenced V1 helper.
+    fixture_validation = temporary / 'fixture-validation'
+    run([str(ROOT / 'scripts/bootstrap_validation_env.sh')], cwd=ROOT,
+        env=dict(os.environ, VALIDATION_VENV=str(fixture_validation)))
+    rebind_fixture_coverage(fixture, ['scripts/serve_governance_workbench.py'],
+                            fixture_validation / 'bin/python')
     run(['git', 'commit', '-am', 'Disposable activation-failure fixture'], cwd=fixture)
     broken = run(['git', 'rev-parse', 'HEAD'], cwd=fixture)
     origin = temporary / 'origin.git'

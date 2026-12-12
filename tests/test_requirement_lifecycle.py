@@ -159,6 +159,98 @@ class RequirementLifecycleTests(unittest.TestCase):
         self.assertEqual(case["status"], "activated")
         self.assertEqual(len(catalog["requirements"]), 1)
 
+    def test_failed_activation_batch_preserves_both_inputs(self):
+        case = lifecycle_case()
+        other = deepcopy(case['proposals'][0])
+        other['proposal_id'] = 'RLC-TEST-P0002'
+        case['proposals'].append(other)
+        for proposal, classification, target in [(case['proposals'][0], 'new', None),
+                                                   (other, 'conflict', 'GRQ-000001')]:
+            record_decision(case, proposal_id=proposal['proposal_id'], disposition='approve',
+                classification=classification, target_requirement_id=target, decided_by='owner',
+                decision_role='governance-owner', rationale='SYNTHETIC fixture',
+                authorized_derivations=[], runtime_enforcement='none')
+        catalog = catalog_with()
+        before_case, before_catalog = deepcopy(case), deepcopy(catalog)
+        with self.assertRaisesRegex(ValueError, 'conflict'):
+            activate_case(case, catalog, effective_from='2026-12-12', commit='synthetic')
+        self.assertEqual(case, before_case)
+        self.assertEqual(catalog, before_catalog)
+
+    def test_bound_target_revision_cannot_follow_a_later_revision(self):
+        case, catalog = lifecycle_case('Changed requirement'), catalog_with()
+        record_decision(case, proposal_id='RLC-TEST-P0001', disposition='approve',
+            classification='change', target_requirement_id='GRQ-000001', decided_by='owner',
+            decision_role='governance-owner', rationale='SYNTHETIC exact revision',
+            authorized_derivations=['policies'], runtime_enforcement='none', target_requirement_revision=1)
+        newer = deepcopy(catalog['requirements'][0]['revisions'][0])
+        newer.update(revision=2, statement='A different intervening decision')
+        catalog['requirements'][0]['revisions'].append(newer)
+        catalog['requirements'][0]['active_revision'] = 2
+        before_case, before_catalog = deepcopy(case), deepcopy(catalog)
+        with self.assertRaisesRegex(ValueError, 'target revision changed'):
+            activate_case(case, catalog, effective_from='2026-12-12', commit='synthetic')
+        self.assertEqual(case, before_case)
+        self.assertEqual(catalog, before_catalog)
+
+    def test_extension_cannot_activate_an_unknown_target(self):
+        case, catalog = lifecycle_case(), catalog_with()
+        record_decision(case, proposal_id='RLC-TEST-P0001', disposition='approve',
+            classification='extend', target_requirement_id='GRQ-999999', decided_by='owner',
+            decision_role='governance-owner', rationale='SYNTHETIC missing target',
+            authorized_derivations=[], runtime_enforcement='none')
+        before_case, before_catalog = deepcopy(case), deepcopy(catalog)
+        with self.assertRaisesRegex(ValueError, 'unknown target'):
+            activate_case(case, catalog, effective_from='2026-12-12', commit='synthetic')
+        self.assertEqual(case, before_case)
+        self.assertEqual(catalog, before_catalog)
+
+    def test_exact_duplicate_target_cannot_silently_follow_a_newer_revision(self):
+        case, catalog = lifecycle_case(), catalog_with()
+        record_decision(case, proposal_id='RLC-TEST-P0001', disposition='approve',
+            classification='duplicate', target_requirement_id='GRQ-000001', decided_by='owner',
+            decision_role='governance-owner', rationale='SYNTHETIC duplicate of revision1',
+            authorized_derivations=[], runtime_enforcement='none', target_requirement_revision=1)
+        newer = deepcopy(catalog['requirements'][0]['revisions'][0])
+        newer.update(revision=2,statement='Different semantics')
+        catalog['requirements'][0]['revisions'].append(newer)
+        catalog['requirements'][0]['active_revision'] = 2
+        before_case, before_catalog = deepcopy(case), deepcopy(catalog)
+        with self.assertRaisesRegex(ValueError, 'target revision changed'):
+            activate_case(case,catalog,effective_from='2026-12-12',commit='synthetic')
+        self.assertEqual(case,before_case)
+        self.assertEqual(catalog,before_catalog)
+
+    def test_invalid_new_decision_metadata_is_refused_before_recording(self):
+        fields = dict(proposal_id='RLC-TEST-P0001',disposition='approve',classification='new',
+            target_requirement_id=None,decided_by='SYNTHETIC-owner',decision_role='governance-owner',
+            rationale='SYNTHETIC decision',authorized_derivations=['policies'],runtime_enforcement='none')
+        for change in ({'authorized_derivations':['not-an-artifact-type']},
+                       {'authorized_derivations':['policies','policies']},
+                       {'decided_by':' '},{'decision_role':''},{'runtime_enforcement':'unknown'}):
+            with self.subTest(change=change):
+                case = lifecycle_case()
+                before = deepcopy(case)
+                with self.assertRaises(ValueError):
+                    record_decision(case,**{**fields,**change})
+                self.assertEqual(case,before)
+
+    def test_change_links_exact_active_revision_even_when_newer_history_exists(self):
+        case, catalog = lifecycle_case('Based on the selected active revision'), catalog_with()
+        newer = deepcopy(catalog['requirements'][0]['revisions'][0])
+        newer.update(revision=2,statement='Preserved inactive historical revision')
+        catalog['requirements'][0]['revisions'].append(newer)
+        before = deepcopy(catalog['requirements'][0]['revisions'])
+        record_decision(case,proposal_id='RLC-TEST-P0001',disposition='approve',classification='change',
+            target_requirement_id='GRQ-000001',target_requirement_revision=1,decided_by='SYNTHETIC-owner',
+            decision_role='governance-owner',rationale='SYNTHETIC explicit active target',
+            authorized_derivations=[],runtime_enforcement='none')
+        activate_case(case,catalog,effective_from='2026-12-12',commit='synthetic')
+        requirement = catalog['requirements'][0]
+        self.assertEqual(requirement['active_revision'],3)
+        self.assertEqual(requirement['revisions'][:2],before)
+        self.assertIn({'type':'revises','target':'GRQ-000001@rev1'},requirement['revisions'][2]['relationships'])
+
 
 if __name__ == "__main__":
     unittest.main()

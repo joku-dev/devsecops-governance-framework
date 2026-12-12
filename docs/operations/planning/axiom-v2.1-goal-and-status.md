@@ -1,0 +1,1069 @@
+# AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
+
+Stand: 12. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
+Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
+
+## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
+
+[GCR-2026-219](../../governance/change-requests/GCR-2026-219-v2.1-signed-policy-derivation.md)
+schließt die konkrete signierte Policyableitung an den formalen Operator an.
+Jede betroffene alte/neue Owner-Gruppe bestätigt denselben vollständigen
+Änderungssatz mit eigener zweckgebundener Signatur. Policy-Dateien, neue
+Nachfolgerzuordnungen, Review und alle Receipts werden gemeinsam über das
+bestehende Wiederherstellungsjournal veröffentlicht. Der wirkliche Validator
+prüft den vorbereiteten Export; bei Anwendung sind sämtliche Signaturen nötig.
+Der gemeinsame Policy-Bewerter verweigert aktive oder unvollständige
+Authoring-Veröffentlichungen. Der synthetische Quellen-/CLI-/OPA-Probelauf
+weist pass → fail → pass über neue freigegebene Revisionen sowie zwei echte
+Abbrüche und anschließende Recovery nach. Mehrere Owner-Schlüssel und mehrere
+Policies pro Anforderung sind angeschlossen. Der beschreibende Nachweis führt
+478 Definitionen und weiterhin 210 Gegenstände/0 accepted.
+Die echte unsignierte Vorschau verändert keinen normativen Zustand. Reale
+konkrete Ownerfreigaben, weitere Modellableitungsarten und die vollständige
+aktuelle Ziel-/Paket-/IdP-/Ausgabequalifikation bleiben offen. **O08 und das
+Gesamtgoal sind nicht allein durch diese Fixture-Nachweise abgeschlossen**.
+
+[GCR-2026-218](../../governance/change-requests/GCR-2026-218-v2.1-artifact-mapping-history.md)
+ergänzt explizite Ablösung von Artefaktzuordnungen. Neue wirksame gleichwertige
+Ableitungen können frühere Zuordnungen desselben Artefakts über `supersedes`
+ablösen; die alten Entscheidungen und Digests bleiben erhalten. Nur aktuelle
+Endpunkte des widerspruchsfreien Graphen decken aktuelle normative Artefakte ab.
+Aufgezeichnete Policyreviews bleiben als historische Aussagen erhalten;
+aktuelle Freigaben und offene Reviews benötigen weiterhin aktuelle Revisionen
+und Digests. Zyklen, Verzweigungen und nicht wirksame Ablösung verweigern.
+Bestehende Registereinträge dürfen gegenüber der Basisrevision nicht verändert
+oder gelöscht werden. Der synthetische CLI-/OPA-Probelauf erhält nun auch die
+vorherige Zuordnung beim Wechsel von pass zu fail. Der beschreibende Nachweis
+führte 468 Definitionen und unverändert 210 Gegenstände/0 accepted.
+Die authentifizierte konkrete Ableitungsaktion und vollständige Qualifikation
+bleiben offen; **O08 und das Gesamtgoal sind nicht abgeschlossen**.
+
+[GCR-2026-217](../../governance/change-requests/GCR-2026-217-v2.1-source-owner-authorization.md)
+schließt die ausdrückliche Zuordnung aller vier Owner-Gruppen zu `joku-dev`
+(GitHub-ID `81616324`, geprüfter öffentlicher Signierschlüssel `984596`) an den
+vorhandenen Operator an. Entscheidungen, Aktivierungen und Migrationsabschluss
+benötigen je einen exakt gebundenen Owner-Signaturnachweis in eigener Namespace.
+Caller-Strings und normale Git-Signaturen reichen nicht. Historische Entscheidungen
+bleiben unverändert; aktuelle Bestätigung und historische Receipts bleiben getrennt.
+Tests verwenden ausschließlich synthetische Schlüssel. Sechs unsignierte Vorschauen
+an den tatsächlichen bestehenden Quellfällen bestehen ohne normative Änderungen.
+Der Nachweis zu GCR-217 führt 462 Definitionen und weiterhin 210 Gegenstände
+(180 partial, 30 pending, 0 accepted); dies ist keine Abschlussquote.
+Konkrete reale Ownerfreigaben, der vollständige Anschluss bis zur wirksamen
+Ableitung/Bewertung und Ziel-/Paketqualifikation bleiben offen; **O08 ist nicht abgeschlossen**.
+
+[GCR-2026-216](../../governance/change-requests/GCR-2026-216-v2.1-immutable-decision-analysis.md)
+behebt den Widerspruch zwischen Reanalyse und unveränderlicher Entscheidungshistorie:
+`reanalyze-all` aktualisiert nur offene Proposals. Entschiedene Analysen bleiben
+erhalten; vollständig entschiedene Falldateien werden nicht neu geschrieben.
+Offene Fälle benötigen weiterhin eine aktuell passende Quellenbindung. Die
+Regressionsfälle laufen in ausdrücklich synthetischen Quellworkspaces.
+Zum Stand von GCR-216 blieben Owner-Anschluss und vollständiger wirksamer Weg offen.
+Der Nachweis zu GCR-216 führte 451 Testdefinitionen und unverändert
+210 Gegenstände: 180 partial, 30 pending, 0 accepted. Das ist keine Abschlussquote.
+
+[GCR-2026-215](../../governance/change-requests/GCR-2026-215-v2.1-recoverable-requirement-publication.md)
+ergänzt den bestehenden Operator um gesperrte, journalgestützte Veröffentlichung
+und explizite Wiederherstellung. Fall, Katalog, Ledger und Publikationsdateien
+werden vor dem Schreiben vorbereitet. Nach einem Abbruch verweigern Operator und
+Validator den unvollständigen Stand; `recover-publication` stellt vorbereitete
+Änderungen zurück oder prüft eine bereits committed Generation. Fremde Änderungen
+führen vor Recovery-Schreibzugriffen zur Verweigerung. Synthetische echte
+SIGKILL-Prozesse prüfen auch abgebrochene Recovery und anschließende erneute
+Aktivierung. Das ist keine gleichzeitige Mehrdateisicht für nicht kooperierende
+Leser und keine unabhängig authentifizierte Ownerentscheidung. **O08 bleibt offen.**
+Der Nachweis zu GCR-215 führte 448 Definitionen; die weiterhin
+210 Gegenstände behalten 180 partial, 30 pending und 0 accepted.
+
+[GCR-2026-214](../../governance/change-requests/GCR-2026-214-v2.1-bound-requirement-activation.md)
+ergänzt den vorhandenen formalen Operator: Quellenhash, aktuelle Freigabe,
+Owner-/Pfad-/Versionsbindung und Authority Ledger werden vor den geprüften
+Schreibschritten erneut geprüft. Neue kanonische Zielentscheidungen binden die
+aktive Revision; veraltete Bindungen werden bei Aktivierung verweigert. Eine
+abgelehnte Charge verändert die beiden Eingabeobjekte nicht mehr teilweise.
+33 gezielte Fälle, 15 bestehende Runtime-Source-Case-Fälle und drei bestehende
+authentifizierte Source-Case-API-Fälle bestehen ohne Skip. Der beschreibende
+Nachweis zu GCR-214 führte 438 ausgewählte Definitionen und weiterhin 210
+Gegenstände: 180 partial, 30 pending, 0 accepted. Die Quellbindungen von EP-088
+und EP-133 sind ausdrücklich versionierte Änderungen mit offener fachlicher
+Qualifikation; diese Zähler sind keine Fortschrittsquote.
+
+Der isolierte synthetische Probelauf verbindet echten CLI-Lifecycle, bestätigte
+Fixture-Policyzuordnung, tatsächliches OPA und den gemeinsamen Kontrollbewerter;
+derselbe Input wechselt bei der ausdrücklich geänderten Testpolicy von pass zu
+fail. Actor-/Rollenstrings bleiben deklarierte Operator-Metadaten. Eine unabhängig
+authentifizierte Ownerentscheidung oder eine atomare Mehrdateipublikation wird
+damit nicht behauptet. **AX21-O08 bleibt offen.** Reale Quellen, Entscheidungen,
+Kataloge und Policies werden durch diese Entwicklung nicht geändert; der
+installierte native Nachweis im nächsten Abschnitt bleibt an `21ee4056` gebunden.
+
+Der anschließende [Requirement-Lifecycle-Lauf 48984327834](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48984327834/job/150664186930)
+scheiterte am veralteten generierten Migrationsinventar. Der vorhandene Generator
+erfasst jetzt 541 statt 508 Artefaktrecords, darunter 153 Schemas und 39 Workflows.
+Die 867 Quellanforderungen, Kandidatenzuordnungen und 19 bestätigten Registereinträge
+bleiben unverändert. Der Bericht ist weiterhin beratend und `review_required`;
+seine Aktualisierung aktiviert weder Anforderungen noch neue Ableitungen.
+
+## Nachgewiesener nativer Paketwechsel auf Linux
+
+Der signierte Quellstand `21ee4056` besteht die vollständige native A→B-Kette in
+[Run 48978438377, Job 150645333724](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48978438377/job/150645333724).
+Der Test-Merge `c611118e` hat denselben Tree `406e23c0`. Das heruntergeladene
+Originalartefakt und die Paketidentitäten sind im
+[versionierten Nachweis](https://github.com/joku-dev/devsecops-governance-framework/blob/feat/axiom-v2.1/measurements/axiom-v2.1/evidence/native-package-update-21ee4056.json)
+gebunden. Capture, frische PostgreSQL-Wiederherstellung, Health-Verweigerung,
+B-Aktivierung, Erhaltungsvergleich, ausdrückliche Zulassung, frische Neuvorbereitung,
+tatsächlicher B-Workerabschluss, verweigerter A-Rollback und B-Recovery bestehen.
+Unbekannte alte Arbeit bleibt unbekannt. Alle acht Inspect-Prozesse bleiben unter
+30 Sekunden; B vor Zulassung benötigt 3,073 Sekunden, das Maximum ist 13,451.
+Fünf getrennte aktuelle Prozessabbruch-/Wiederaufnahmefälle bestehen in 25,584
+Sekunden ohne Skip auf SQLite; sie ersetzen keinen nativen Betriebslauf.
+
+Die Qualifikation gilt dem identifizierten testsignierten Linux-Paar mit
+synthetischem Provider und simulierter Anmeldung. A59-Quellcode und Release-ID
+bleiben gleich, das frisch testsignierte CI-Archiv hat andere Bytes als frühere
+Archive. Das kanonische lokale Original-A wurde separat unverändert verifiziert,
+war aber kein Eingang dieses CI-Laufs. Die echte IdP-Entscheidung erfolgt später.
+Aktuelle Mac-Paketqualifikation, vollständige reale Zielmatrix, weitere fachliche
+Wirkungsnachweise und menschliche Annahme bleiben offen. Nachfolgende reine
+Dokumentationsänderungen sind nicht Bestandteil des installierten B-Pakets.
+
+## Historische Korrektur- und Diagnosefolge bis `21ee4056`
+
+[GCR-2026-213](../../governance/change-requests/GCR-2026-213-v2.1-native-history-transactions.md)
+korrigiert verschachtelte Anchor-Transaktionen in History und Ownership-Suche.
+Zwei SQLite-Regressionen bestehen nach vorherigem Fehlschlag. Zwei echte
+PostgreSQL-Fälle belegen vier Profile über signierten Queuecheckpoint/Fresh-Restore
+sowie explizite Recovery-Zulassung, echte Duplicate-Ausführung, Heartbeat,
+parallele Leser, Originalprüfung und Cancellation. Historische Arbeit bleibt
+gesperrt. Die Native-Familie besteht 87 Fälle ohne Skip; der anschließend
+erweiterte PG-Fall besteht zusätzlich Erneuerungsverlust und injizierte Deadline
+mit echtem Callback. Unsichere Arbeit bleibt `outcome_unknown/held`. Elf HTTP-
+Readerfälle und die 42 Deploymentfälle sind getrennte lokale Nachweise.
+
+Dieser damalige Komponentenstand war noch kein erfolgreicher installierter Paketwechsel. Diagnosehärtung,
+weitere Regressionen, Pflichtvalidierung und der native A59→B-Gegenlauf erhalten
+eigene Nachweise; alte Fehlläufe werden nicht nachträglich geschlossen.
+
+Die erste native Gegenprobe von `3222ed8f` endet vor dem B-Inspect: Die neue
+Fehlerausgabe hatte den Rückgabecode der erwarteten A-Gateverweigerung von 1
+auf 2 geändert. Der Nachfolger erhält den ursprünglichen Code 1 mit redigierter
+öffentlicher Ausgabe; das Gate wird nicht gelockert. Die ursprüngliche Summary
+bleibt als fehlgeschlagener Nachweis erhalten. Native PostgreSQL-Version dort:
+16.16, getrennt von der lokalen 17.12-Fixture.
+
+Der folgende native Lauf `48977138205` von `11a5195b` bleibt ebenfalls vor B
+fehlgeschlagen: A liefert Exit 1, aber die generische Redigierung verdeckt den
+bisher geprüften öffentlichen Code `recovery_anchor_integrity_failed`. Der neue
+Kandidat erhält genau diesen Code für die echte geladene RuntimeFault-Klasse;
+private Exceptionargumente und fremde Codes bleiben verborgen. Der neue echte
+CLI-Prozesstest ist vorher rot und danach grün; alle 43 Deploymentfälle bestehen.
+Die A-Verweigerung wird weiter unverändert geprüft. Kein B-Paketpass wird daraus
+abgeleitet; das ursprüngliche Summary-Artefakt bleibt erhalten.
+
+## Messinfrastruktur MC-01 bis MC-07
+
+Seit dem Auftrag vom 12. Dezember wird die unverändert importierte Messbaseline
+unter `measurements/axiom-v2.1/baseline/` über einen privaten lokalen Recorder,
+Kriterien-/Work-/Usage-IDs, getrennte lokale/vollständige Snapshots und explizite
+Prognosevoraussetzungen operationalisiert. Die 32 Outcome-IDs und 65 technischen
+Kriteriums-IDs ändern weder die 210 Inventargegenstände noch deren Abnahme.
+Der lokale Meilenstein erlaubt simulierte Anmeldung; die echte IdP-Entscheidung
+bleibt später beim vollständigen Goal. GCR-2026-212 und die
+[Alltagsanleitung](../agents/axiom-v2.1-measurement.md) beschreiben Einstiegspunkte,
+synthetische Prüfungen und Erfassungslücken.
+
+Der ursprüngliche Skill `measure-development-progress` und seine Originalskripte
+sind hier nicht verfügbar. Es wird keine ausgeführte Skill-Validierung behauptet.
+Die Projektimplementierung verwendet eigene versionierte Verträge und bewahrt
+fehlende externe Verweise. Historische CI-/Paketnachweise bleiben quell- und
+umgebungsgebunden; sie werden nicht zu aktuellen Pässen umgedeutet. Der bereits
+begonnene AXIOM-Rest erhält keine numerische v0.2-Tokenrestprognose. Diese
+Messinstallation ist keine Produkt-, Quellen- oder menschliche Gesamtannahme.
+
+## Früherer Integrations- und Nachweisstand
+
+Einziger Integrationsbranch ist `feat/axiom-v2.1`, einziger Integrations-PR [Draft PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450). Basis dieses fachlichen Folgeschritts ist der signierte und gepushte Stand `767aa241`. Der PR und der private Goal-Checkpoint führen jeweils den neueren Commit und seine getrennten Nachweise. Separate Nutzerarbeit wird nicht übernommen.
+
+Das portable Runtime-Testpaket aus `70f3be6d` (Release `649ebef9`, Archiv-SHA256 `5451c459d987f9bb4b2ca7bcec20eaa83a99a3b957d1d0dd69e643931df657e4`) besteht je **95 Mac- und Linux-Fälle ohne Fehler oder Skips**. Auf der Nutzer-VM wurden dasselbe Mac-gebaute Archiv und das ursprüngliche kanonische A59 verwendet. Die Qualifikation gilt genau diesem Paket; spätere Installer- und CI-Dateien sind außerhalb seines 1704-Dateien-Payloads. Vertrauen bleibt `test-only`, ML-DSA-65 verified, `provenance not_established`. Geänderte Produkt- oder Dokumentationsbytes erhalten ihre eigene spätere Paketqualifikation.
+
+Der getrennte native 6db-Lauf verwendet einen eigenen CI-gebauten B (Release `0b0ee8f3`, Quell-Merge `fe003860`), getrennt vom portablen B70-Paket. Er belegt Installation A, Testdaten, erwarteten Teilabbruch 23, erhaltene A-Arbeit, B-Staging, Updateplanung und die erwartete Verweigerung des neuen Gates durch A. Er bleibt bei Capture mit Exit 2 fehlgeschlagen; der genaue Runtimegrund wurde nicht exportiert. Die statisch belegte Unverträglichkeit des frischen Root-owned Signierschlüssels mit dem unveränderten privaten CryptoReader ist im 767-Testaufbau korrigiert. Daraus wird rückwirkend keine tatsächliche Capture-Ursache abgeleitet. Der native 767-Gegenlauf belegt jetzt Capture, eine frische PostgreSQL-Wiederherstellung, die erwartete erzwungene Health-Verweigerung und die erneute B-Aktivierung. Danach endet er mit `TimeoutExpired`; Zulassung und Neuvorbereitung sind nicht erreicht. Die genaue folgende Aufrufstelle wird untersucht; eine Hang- oder Deadlockursache wird nicht behauptet. Der Lauf bleibt insgesamt fehlgeschlagen.
+
+Die 767-Quellprüfung besteht alle elf Pflichtschritte und **1255 Tests mit sechs bestehenden Skips**; 38 reine Installer- und Diagnosefälle bestehen ohne Skip. Der frühere tatsächliche 8b-Runtimelauf besteht alle acht Jobs: viermal 711 Runtimefälle mit 48 macOS- beziehungsweise 47 Linux-Skips, jeweils 168 API-Fälle ohne Skip und 15 PostgreSQL-Aufrufe ohne Skip. Ein Gitblob- und Modusvergleich bindet unveränderte Runtime-, API- und PG-Quellen; die seitdem geänderte Ansible-Role und neue CI-Controller behalten ihre eigenen Scopes. Keine 8b-Ausführung wird als neuer 767-Lauf ausgegeben.
+
+Bestehende Lifecycle-Operatoren sind mit installiertem Code an 16 echten CLI-Prozessen geprüft (13 erfolgreich, drei erwartete Verweigerungen). Separat bestehen acht Servicefälle aus dem byte- und modusgebundenen Quellstand. Zusammen belegen diese getrennten Scopes synthetisches Finding, Zustimmung, Aktionsbelege, Schließen, Wiederöffnen und Replay. Ein neuer Lifecyclekern ist daraus nicht als fehlend belegt. Der unveränderte installierte Dokumentexport erzeugt DOCX plus beide Markdownseiten und besteht strukturellen Readback; ungültige Tabellen und fehlende Eingaben verweigern. Er verwendet eine eigene optionale hashgebundene Authoringtoolchain. Das ist keine neue Runtimeabhängigkeit oder visuelle beziehungsweise menschliche Freigabe. Der vorhandene Demo- und Rendererlauf belegt 46 Kontrollzeilen: Green 30 pass/0 fail/16 NA, Red 2 pass/28 fail/16 NA sowie MD- und HTML-Ausgaben. DOCX- beziehungsweise Pandocverhalten ist daraus nicht separat belegt. Diese Autorentests verleihen keine Quellen-, Producer- oder Ergebnisautorität.
+
+## Fachlicher Folgeschritt: XLSX-Abschluss und engere Zuordnung
+
+Der XLSX-Konverter schrieb drei explizite externe Ausgabedateien, scheiterte danach aber an seiner relativen Erfolgsausgabe. Die Korrektur erhält interne relative Labels und zeigt externe Ausgaben absolut an. **Elf gezielte Fälle bestehen ohne Skip**, einschließlich echter Workbook-, Digest- und Kandidatenprüfung sowie unbekannter Aliase ohne Ausgaben. Formaler Quellenstatus, normative Ableitung und Freigaben bleiben getrennt.
+
+Der Funktionsnachweis führt nach diesem Folgeschritt **425 ausgewählte Definitionen und 210 Gegenstände: 180 partial, 30 pending, 0 accepted**. Neun echte bestehende Lifecycledefinitionen schließen acht eng belegte Zuordnungslücken; zwei neue XLSX-Definitionen ergänzen EP-072 und dessen aktualisierte Quellbindung. Definitionen sind keine Ausführungs- oder Fertigstellungsquote. Weitere Demo- und Authoringbelege werden mit ihren tatsächlichen Scopes beschrieben und nicht pauschal in Statuspromotion umgedeutet.
+
+Offen bleiben insbesondere die vollständige erforderliche Betriebs- und Zielmatrix, benötigte reale SCM-, CI- und IdP-Profile, weitere wirkungsbezogene Nachweise und menschliche Entscheidungen. Ein verbundener GitLab-Lesezugriff bestätigt das vorhandene öffentliche Projekt, aber keine sichtbare Pipeline; er ersetzt keine Runtimekonfiguration oder GitLab-CI-Qualifikation. Schutz der 24 Pilotfingerprints, veröffentlichter Baselines und Tags, Quellenentscheidungen sowie Trust- und Report-only-Grenzen bleibt verbindlich. Produktions-OSCAL ist ein gesonderter Folgeauftrag.
+
+## Historische Zwischenstände und getrennte Anschlüsse
+
+Die folgenden Abschnitte behalten ihre damaligen Zahlen und Nachweisscopes. Ihr Präsens ist als Beschreibung des jeweiligen Zwischenstands zu lesen; für den aktuellen Branch-/Paket-/Abnahmestand gilt der vorstehende Überblick.
+
+## GCR211 — damaliger Anschluss: kontrollierter Paketwechsel mit erhaltener Arbeit
+
+Auf `feat/axiom-v2.1` beginnt [GCR-2026-211](../../governance/change-requests/GCR-2026-211-v2.1-controlled-package-updates.md)
+den nächsten fachlichen Anschluss. Das spezialisierte Team implementiert eine
+versionsgebundene Updatezulassung, einen ausdrücklich neuen Checkpoint und
+kontrollierte Neuvorbereitung mit den vorhandenen Runtime-, Speicher-, Evidenz-
+und Installationsdiensten. Die 19 Auftragsarten und acht gespeicherten Zustände
+bleiben nachvollziehbar. Historien, Originale, lokale Versuche und Konflikte
+werden bewahrt; alte Freigaben werden nicht auf neue Paketbytes übertragen.
+Ein nicht vollständig authentifizierter Stage bleibt als solcher erhalten.
+
+Dieser Anschluss ist als Kandidat implementiert; **Gesamtziel und Betriebsabnahme
+bleiben offen**. Die aktuelle Korrekturfassung besteht30 SQLite-Updatefälle
+und den neuen PostgreSQL-Fall ohne Skip, einschließlich echter A→B→C-Kette,
+Wiederherstellung, Worker und fünf echter Crashausgänge. Die13 unveränderten
+PostgreSQL-Recoveryfälle bestehen in ihrem getrennten vorangegangenen Lauf.
+Fachlich bestehen14 aktuelle Auftragsfälle; sieben reine und neun Stage-Fälle
+bleiben getrennte Nachweise desselben unveränderten Fachcodes. Der ursprüngliche
+Lauf mit27 bestandenen und drei am Testinventar gestoppten Fällen bleibt erhalten.
+
+Ein tatsächlicher Freigabewiderruf nach Updatezulassung blockierte zunächst
+Status und Neuvorbereitung. Der identische Gegenversuch und zwei echte Regressionen
+bestehen nach enger Korrektur: Neue Arbeit wartet auf neue unabhängige Freigabe;
+alte Freigaben und alte laufende Aufträge erlangen keine Ausführungsrechte.
+16 aktuelle API-/CLI-Grenzfälle bestehen ebenfalls.53 Frontendfälle mit Typprüfung/
+Build und acht reine Installerfälle sind getrennte unveränderte Komponentenbelege.
+Die aktuelle gemeinsame Probe besteht34 echte ASGI-Antworten, sechs tatsächliche
+TypeScript-Phasenseiten, neun synthetische Negativfälle und React-/Sitzungswechsel-
+prüfungen. Ihr ursprünglicher OPA-Prüfskriptfehler bleibt separat erhalten.
+
+Der Ledger führt400 Definitionen ohne Ausführungs- oder Abnahmebehauptung.
+Pflichtvalidierung, revisionsgebundene Reviews und signierte Mac-/Linux-/Hosted-
+Lieferung werden als eigene Nachweise für den jeweiligen Stand in PR450 geführt.
+Ein Komponentenpass oder ein historisch qualifiziertes Paket erfüllt das Goal nicht.
+Für den historischen signierten und gepushten GCR210-Stand `59c51c8b` gilt:
+Dasselbe signierte Testpaket besteht je91 Mac-/Linux-VM-Fälle ohne Fehler oder Skips;
+der unabhängige Vergleich, Nachweise und das kanonische Testartefakt sind
+getrennt dauerhaft gesichert. Diese Qualifikation gilt für59 und nicht für den
+neuen Arbeitsbaum. Die Hosted-Qualifikation von59 ist jetzt abgeschlossen:
+alle13 unterschiedlichen Workflowpfade sind erfolgreich, einschließlich aller
+acht Runtimejobs und des einmal gezielt wiederholten VM-Installationsjobs mit
+allen drei tatsächlichen Qualifiern. Originalabbruch und neue Ausführung bleiben
+getrennt nachweisbar; wiederverwendete Consumer-Jobmetadaten zählen nicht als
+zweite Ausführung. Matrix- und andere Umgebungs-Skips bleiben je Lauf ausgewiesen.
+
+[Draft PR450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt der einzige Integrations-PR. Den jeweils aktuellen Commit und seine getrennten Liefernachweise führt der PR. Main,
+veröffentlichte Baselines/Tags, die24 geschützten Pilotdateien und die
+ursprüngliche Nutzerarbeit bleiben erhalten. Alle210 Inventargegenstände behalten
+ihren bisherigen Abnahmestatus. Gesamtgoal und Betriebsabnahme bleiben offen.
+
+## Ergänzung der nativen Startdiagnose
+
+Der signierte Folgecommit `cc887030` korrigierte Browser-Testkonfiguration und
+Git-Historienvoraussetzung. Sein Browser-Workflow besteht tatsächlich. Der native
+Pakettest erreicht nun als ersten Fehler `Check actual API liveness`; API und
+Worker beenden sich mit Exitcode2, noch vor Testdaten und Paketwechsel. Die innere
+Startursache ist weiterhin offen. Der Lauf verwendet einen neu gebauten A59 und
+B aus einem PR-Merge-Commit mit demselben Baum wiecc; diese Identitäten bleiben
+vom kanonischen A-Paket388d und vom signierten Branch-Commit getrennt.
+
+Die nächste Diagnose liest vor dem Aufräumen begrenzt das Journal exakt der
+beiden eigenen Testdienste, aus dem aktuellen Boot und seit Beginn des Plays.
+Nur vollständige öffentliche CLI-Fehlermeldungen mit bekannten Fehlercodes oder
+kanonischer begrenzter errno-Nummer werden als Codes ausgegeben. Beliebige
+Journalnachrichten, Pfade, Konfigurationen und Geheimnisse bleiben ausgeschlossen;
+Laufzeit und Datenmenge sind begrenzt, eigene Abfrageprozesse werden beendet und
+abgewartet.22 reine Diagnose-/Installerfälle bestehen ohne Skip. Das sind keine
+Dienststarts oder nativen Paketwechselnachweise. Der Ledger enthält414
+Definitionen; alle210 Gegenstände behalten ihren Abnahmestatus.
+
+## Aktueller CI-Nachlauf zum Paketwechsel
+
+Der kontrollierte Source-Commit `9b4703a7` ist signiert und gepusht. Seine lokalen
+Pflichtprüfungen,168 API-Fälle und Reviewperspektiven sind separat nachgewiesen;
+der neue installierte B-Stand ist dadurch noch nicht qualifiziert.
+Drei Hosted-Jobs schlugen fehl. Der Browser-Testserver
+legte seine private Konfiguration im frischen State-Verzeichnis ab. Die Prüfung
+gegen verlorenen Datenbankzustand verweigerte das korrekt. Der Test legt die
+Konfiguration nun außerhalb des State-Roots exklusiv mit0600 an; alle vier echten
+lokalen Chromium-Journeys bestehen, der Produktguard bleibt unverändert.
+
+Der neue native Pakettest scheiterte bei Installation A, bevor Daten gesetzt
+oder B aktiviert wurden. Das Artefakt enthält Exitcode2 und den Hash des inneren
+Ansible-Logs, aber keine Aufgabenmeldung; die ursprüngliche Ursache ist noch
+nicht belegt. Ein enger Nachlauf ergänzt deshalb begrenzte erlaubte Aufgaben- /
+Fehlercodes und feste Dienstzustände vor dem Aufräumen, ohne beliebige Logs,
+Konfigurationen, DSNs oder Schlüssel auszugeben.15 reine Installer-/Diagnosefälle
+bestehen ohne Skip. Ein getrennt belegter späterer Token-Dateimodus im Testaufbau
+ist auf Servicebesitz mit0600 korrigiert; das ist keine behauptete Startursache.
+
+Der PostgreSQL-Job verweigerte zusätzlich den neuen Pakettest bereits in
+setUpClass: Dem flachen Checkout fehlte der fest gepinnte A-Commit59c51c8b.
+Native-Matrix und PostgreSQL beziehen deshalb nun die vollständige Git-Historie.
+Der beobachtete Fehler war kein ausgeführter PG-Pakettest; seine eigentliche
+Prüfung bleibt erst nach der neuen CI-Ausführung belegt.
+
+Die CI prüft einen PR-Merge-Commit: dessen Baum entspricht exakt dem signierten
+Branchstand, seine Commitidentität bleibt getrennt. Der Folgelauf muss die
+ursprüngliche A-Installationsursache erst sichtbar machen und beheben, bevor
+native Betriebsqualifikation behauptet wird. Der Ledger führt jetzt407
+Definitionen; alle210 Gegenstände behalten ihren Abnahmestatus.
+
+## Vorangegangener Anschluss: Arbeitsmodell- und Architekturergebnisse aufnehmen
+
+Der vor diesem Anschluss vollständig qualifizierte, signierte und gepushte
+Lieferstand war `235cf930` (GCR209): identisches signiertes Testpaket mit59 Mac- und59 Linux-VM-
+Fällen ohne Fehler oder Skips, alle elf angefragten Hosted-Workflowbereiche und
+zwei zusätzliche Workflows erfolgreich. Originalnachweise sind getrennt dauerhaft
+gesichert. Das ist eine abgegrenzte Testqualifikation; Gesamtgoal und Betriebs-
+abnahme bleiben offen. [Draft PR450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+führt den aktuellen revisionsgebundenen Liefernachweis.
+
+Auf demselben Branch `feat/axiom-v2.1` erweitert
+[GCR-2026-210](../../governance/change-requests/GCR-2026-210-v2.1-manual-domain-result-intake.md)
+jetzt den gemeinsamen manuellen Aufnahmedienst um46 Arbeitskontrollen sowie
+vier Architekturgates mit vier beziehungsweise elf Anforderungsmarkern.
+Die Aufträge, Quittungen, Konflikte, Historie und Wiederherstellung nutzen
+dieselben Dienste. Das alte16-Profil bleibt erhalten; Marker werden weiterhin
+nicht individuell bewertet. Es entstehen keine neue Trust-Stufe, offizielle
+Latest-Auswahl, Quellenfreigabe, Datenbankmigration oder Blocking-Regel.
+
+Die Quellqualifikation dieses Anschlusses ist getrennt von der signierten
+Paketlieferung dokumentiert. Neue reine8 und Runtime12 sowie alte6/16 Fälle bestehen ohne Skip;
+Frontend49 mit Typprüfung/Build sowie signierte SQLite7/PG1 ebenfalls. Die
+vollständige API besteht152 Fälle ohne Skip in390,195 Sekunden bei identischen
+2324 Quellen und Modi. Echte ASGI-Daten aller drei neuen Profile, eines zusätzlichen
+Policy-only-Falls und des alten16-Profils bestehen den tatsächlichen TypeScript-
+Leser und die React-Ansicht:92 Kontrollzeilen, acht Gates und15 unbewertete Marker
+sowie separat16 alte Kontrollzeilen; acht Negativprüfungen. Auch die tatsächliche
+CLI und ein separater Worker bewahren das Original bei erneuter Aufnahme. Jeder
+Nachweis behält seinen Umfang; Browser-Unternehmens-OIDC ist damit nicht belegt.
+Ursprüngliche Fixture-/Setupfehler bleiben separat erhalten. Der Funktionsnachweis
+führt315 Definitionen ohne Ausführungs- oder Abnahmebehauptung. Alle elf Schritte
+der Pflichtfolge bestehen;1210 Fälle mit sechs bestehenden Skips in186,942 Sekunden.
+24 erzeugte Metadatendeltas sind frisch unabhängig geprüft und nach expliziter
+Koordinatorentscheidung exakt zurückgelegt; alle2325 Dateien und Modi stimmen
+mit dem erfassten Vorzustand überein. Classifier-Exit2 und Rohdaten bleiben erhalten.
+Drei echte Paket-/Quellidentitäts-/Prozessprüfungen bestehen ohne Skip.
+Abschlussreview, Signatur/Push und neue Mac-/Linux-/Hosted-Paketqualifikation werden
+im Integrations-PR als eigene revisionsgebundene Liefernachweise geführt.
+Alle210 Inventargegenstände behalten ihren bisherigen Abnahmestatus. Produktions-OSCAL bleibt getrennt.
+
+## Vorangegangener Anschluss: native manuelle Bewertung dauerhaft aufnehmen
+
+[GCR-2026-209](../../governance/change-requests/GCR-2026-209-v2.1-native-manual-result-intake.md)
+verbindet den tatsächlichen nativen DevSecOps-Bericht der freigegebenen L1-Baseline
+mit einem verschlüsselten fachlichen Datensatz, getrennten lokalen Versuchen und
+Konflikten sowie einem geschützten Verlauf im Control Center. Das zunächst feste
+manuelle Profil bewahrt alle16 Ergebnisse und das ursprüngliche Gesamturteil.
+Es bestätigt weder Producerherkunft noch offiziellen Latest-Stand oder Freigabe.
+Andere native Profile und die noch fehlenden fachlichen Übergänge bleiben offen.
+
+Die spezialisierte Mannschaft implementiert auf demselben Integrationsbranch.
+Aktuell bestehen16 Laufzeitfälle,31 Belegspeicherfälle, sieben signierte
+SQLite-Restorefälle, ein echter PostgreSQL-Restore und drei Paket-/Git-/Collector-/
+Prozessprüfungen ohne Skip. Alle44 Frontendtests und der Build bestehen. Die
+vollständige aktuelle API besteht148 Fälle ohne Skip in394,793 Sekunden;
+alle2316 erfassten Quelldateien und Modi bleiben unverändert. Echte OPA-/Berichts-/
+Aufnahme-/Redelivery-/HTTP-Daten bestehen anschließend im tatsächlichen
+TypeScript-Leser und der montierten React-Ansicht drei Positiv- und fünf
+Negativprüfungen mit16 exakten Ergebniszeilen. Dieser Transportfixture-Nachweis
+ist weder ein realer Unternehmens-IdP noch eine Linux-Installationsabnahme.
+
+Drei echte fachliche Fehler sind mit identischen Gegenversuchen korrigiert:
+Policybefunde trotz16 bestandenen Kontrollen, Verlust einer bereits zugesicherten
+Datensatzquittung und ein vollständiger FINISHED-Speicherzustand vor anschließendem
+Jobfehler. Eine verlorene zugesicherte Quittung wird nicht still neu angelegt.
+FINISHED bindet jetzt ausdrücklich den tatsächlichen Originaldatensatz; ein
+fehlgeschlagener Job bleibt fehlgeschlagen und außerhalb erfolgreicher Historie.
+Die ursprünglichen Fehlerläufe bleiben erhalten. Die erste Pflichtfolge bestand
+alle elf Schritte und1202 Tests mit sechs bestehenden Skips;24 reine erzeugte
+Metadatendeltas wurden frisch unabhängig geprüft und exakt zurückgelegt.
+Die spätere abschließende Pflichtfolge besteht1202 Fälle mit sechs bestehenden
+Skips. Der signierte und gepushte Stand235cf930 besteht59 Mac- und59 Linux-VM-
+Fälle ohne Skip sowie alle13 Hosted-Workflowbereiche; der revisionsgebundene
+Abschlussreview ist vollständig. Diese Nachweise gelten für235. Ein laufender neuer
+Intakeauftrag bleibt zunächst ausdrücklich von Queue-Backup/Wiederaufnahme ausgeschlossen.
+
+Der vollständig qualifizierte, signierte und gepushte Vorgänger von235 ist
+`9002d0fe` (GCR208): identisches signiertes Paket mit13 Mac- und13 Linux-VM-Fällen
+jeweils ohne Skip sowie alle elf Hosted-Workflowbereiche erfolgreich. Die
+Originalnachweise sind getrennt dauerhaft gesichert. Diese Qualifikation gilt
+für9002 und wird nicht auf die aktuellen Arbeitsbytes übertragen. Alle210
+Inventargegenstände bleiben ohne funktionale Gesamtannahme. Reale benötigte
+Integrationen, vollständige fachliche Parität, Betriebsabnahme und menschliche
+Freigaben bleiben Teil des aktiven Gesamtgoals; Produktions-OSCAL ist getrennt.
+
+## Vorangegangener Anschluss: ältere gespeicherte Vorschläge auffinden
+
+Auf `feat/axiom-v2.1` ergänzt
+[GCR-2026-208](../../governance/change-requests/GCR-2026-208-v2.1-retained-proposal-discovery.md)
+eine repositorygebundene Suche über gespeicherte erfolgreiche Vorschlagsbezüge.
+Ein tatsächlicher nativer Bericht bleibt nach101 späteren echten Jobs auffindbar,
+obwohl die generische letzte100-Liste ihn nicht mehr enthält. Auswahl und Anzeige
+nutzen anschließend die bestehenden starken Job-/Berichtsleser. Metadaten allein
+klassifizieren keinen nativen Bericht und bestätigen weder vollständige Historie
+noch offiziellen Latest-Stand. Cursor, Lookahead und gleiche Zeitstempel werden
+authentifiziert; Body-/Receiptprüfungen erfolgen erst bei konkreter Auswahl.
+
+Der gemeinsame Leser, strikte DTO, geschützte API und tatsächliche RuntimeView
+sind implementiert. Acht SQLite-, vier API-, fünf echte PostgreSQL- und alle41 Frontendfälle sowie
+der Build bestehen ohne Skip. Die echte Python-zu-TypeScript/React-Kette besteht
+drei Positiv- und fünf Negativprüfungen und zeigt exakt16 gespeicherte Controls.
+Die fünf PostgreSQL-Fälle sind zusätzlich im bestehenden Hosted-Job angeschlossen.
+Die abschließende Pflichtsuite besteht1196 Fälle mit sechs bestehenden Skips
+in179,307 Sekunden; die vollständige API besteht144 Fälle ohne Skip in382,644
+Sekunden. Beide Quellenkarten blieben jeweils unverändert.24 reine erzeugte
+Metadatendeltas wurden frisch unabhängig geprüft und exakt zurückgelegt; der
+ursprüngliche Classifier-Exit2 bleibt erhalten. Danach ergänzten ausschließlich
+zwei Testdateien die vier gezielten OPA-Voraussetzungen: mit OPA laufen alle
+Berichtsfälle, ohne OPA bleiben nur diese explizit übersprungen. Produktcode und
+Fixtureklasse blieben dabei unverändert; aktuelle fokussierte und vollständige
+API-Nachläufe bestehen. Signatur, Push und installierte Lieferung bleiben eigene
+Liefernachweise. Ein real reproduzierter
+UI-Fehler beim Zurückwechseln in ein vorheriges Repository ist mit identischer
+Regression korrigiert. Alle210 Inventargegenstände bleiben unaccepted.
+
+Der spätere signierte und gepushte GCR208-Stand `9002d0fe` besteht13 installierte
+Mac- und13 Linux-VM-Fälle ohne Skip und alle elf Hosted-Workflowbereiche.
+Die getrennten dauerhaften Originalnachweise und aktuellen Revisionsbezüge führt
+[Draft-PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450).
+Diese Nachweise gelten ausschließlich für9002. Die GCR209-Arbeitsbytes übernehmen
+keine Qualifikation ihres Vorgängers. Gesamtgoal und Betriebsabnahme bleiben offen.
+
+## Vorangegangener Anschluss: Quellenreview mit tatsächlichem GRQ-/DCR-Kontext
+
+Auf demselben Branch `feat/axiom-v2.1` entsteht die aktuelle lesende
+Entscheidungshilfe aus zwei tatsächlich aufgenommenen Originalen, ihrem Vergleich
+und dem getrennten Review.
+[GCR-2026-207](../../governance/change-requests/GCR-2026-207-v2.1-source-case-support.md)
+verbindet echte aktive GRQ-Klassifizierungen und die exakte registrierte
+Versions-/Bytezuordnung mit den vorhandenen DCR-Kernen. Die tatsächliche
+Control-Center-Ansicht zeigt beide Versionen, alle analysierten Deltaseiten und
+ausgeführte DCR-Regeln oder einen ausdrücklichen Nichtausführungsgrund.
+
+Der Kontext wird aktuell beobachtet und erneut geprüft; es entsteht kein
+historisch eingefrorenes Dossier. Quellenfreigabe, formaler GRQ-Fall und Aktivierung
+werden nicht ausgeführt. Eine fehlende saubere Git-Revision bleibt null und kann
+nicht durch Paketmetadaten ersetzt werden. Die bestehende formal geregelte
+Operatorstrecke bleibt verfügbar. Implementierung, fokussierte Nachweise und
+vollständige revisionsgebundene Lieferqualifikation bleiben getrennt.
+
+Sechs reine, zehn Kontext-, fünf Reader- und drei authentifizierte API-Fälle
+bestehen ohne Skip; Frontend38 und Build ebenfalls. Sechs reale Pythonketten
+werden vom tatsächlichen TypeScript-Validator mit34 Negativabweisungen geprüft.
+Vier unabhängig gefundene Fehler sind mit tatsächlichen Vorher-/Nachherbelegen
+korrigiert. Der beschreibende Funktionsnachweis führt198 Testdefinitionen für
+dieselben210 Gegenstände, weiterhin ohne funktionale Abnahmeerhöhung.
+Die endgültige aktuelle API besteht140 Fälle ohne Skip in376,011 Sekunden.
+Alle elf Bootstrap-/Generator-/Demo-/Validierungsschritte bestehen; die
+Pflichtsuite besteht1196 Fälle mit sechs bestehenden Skips in169,674 Sekunden.
+24 reine Metadatenänderungen wurden frisch unabhängig geprüft und exakt
+zurückgelegt; alle2294 erfassten Dateien und Modi sind danach identisch mit dem
+unmittelbaren Vorlauf. Der ursprüngliche Classifier-Exit2 bleibt erhalten.
+Der abschließende Statusnachtrag verändert ausschließlich diesen Nachweis und
+die GCR-Beschreibung. Der spätere signierte und gepushte GCR207-Stand `771e3adf` besteht zudem
+25 installierte Mac- und25 Linux-Fälle; aktuelle Hosted-Ergebnisse führt der PR.
+
+Der signierte und gepushte Stand `7dc8193e` vor diesem Anschluss hat die lokale
+API-/Pflichtvalidierung und37 installierte Mac-Fälle bestanden. Seine identische
+Linux-Paketprüfung besteht ebenfalls37 Fälle ohne Skip; alle elf eindeutigen
+Hosted-Workflowbereiche sind erfolgreich. Diese Nachweise gehören ausschließlich
+zu7dc. Ihre revisionsgebundenen Originalbelege führt weiterhin der eine
+[Draft-PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450).
+Der Vorgänger `2aa7201a` hat Mac34, Linux34 und alle zehn damaligen Hostedbereiche
+bestanden. Kein Ergebnis wird auf die neuen Arbeitsdateien übertragen. Das
+Gesamtgoal und die fachliche Betriebsabnahme bleiben offen.
+
+## Vorangegangener Anschluss: gespeicherte native Ergebnisse im Control Center
+
+Auf demselben Branch `feat/axiom-v2.1` entsteht jetzt die geschützte lesende
+Ergebnisansicht aus tatsächlich abgeschlossenen nativen Berichten.
+[GCR-2026-206](../../governance/change-requests/GCR-2026-206-v2.1-native-result-view-consumer.md)
+verbindet den gemeinsamen Ergebnisprojektor und einen expliziten Report-ID-Leseport
+mit dem vorhandenen installierten Control Center. Angezeigt werden alle16/46
+Controlentscheidungen, vier Architekturgates mit Maßnahmen und Hinweisen oder16
+technische und16 Assurancezeilen. Quellen, Ergebniswahl und Trust behalten ihren
+aufgezeichneten Umfang. Keine neue Ergebnisfreigabe wird verlangt.
+
+Die gespeicherten Berichtjobs bleiben die dauerhafte Quelle. Dieser Anschluss
+benötigt keine neue Ergebnistabelle oder Zustandsmigration und erzeugt keine
+vollständige Historie, Replayaufnahme oder offizielle Latest-Aussage. Es gibt
+keinen100-Job-Bodyscan und keine öffentliche Statusdatei. Native opaque
+Repositoryidentität bleibt von einem Anzeigenamen oder Pfad getrennt.
+
+Der Frontendbuild,35 Fälle und beide bestehenden DOM-Integrationen bestehen,
+einschließlich tatsächlicher Darstellung aller Fachprofile und Schutz vor alten
+Sitzungsantworten. Sechs DTO-, sechs Reader-,17 Viewer- und drei authentifizierte
+API-Fälle bestehen ebenfalls ohne Skip. Der ursprüngliche DOM-Fixturefehler bleibt
+dokumentiert. Ein unabhängig gefundener UI-Bindungsfehler ist mit echtem
+Vorher-Fehlversuch und identischer bestandener Regression korrigiert: Inhalt,
+Repositoryidentität und echte Prüfsummen werden mit dem ausgewählten gespeicherten
+Bericht abgeglichen. Der Funktionsnachweis enthält174 Definitionen für dieselben
+210 Gegenstände, ohne Abnahmeerhöhung. Die vollständige API besteht137 Fälle ohne
+Skip; die gepinnte Pflichtvalidierung besteht1190 Fälle mit sechs bestehenden
+Skips. Alle elf Bootstrap-/Generator-/Demo-/Validierungsschritte waren erfolgreich.
+24 reine Metadatenänderungen wurden frisch unabhängig geprüft und exakt
+zurückgesetzt; der ursprüngliche Klassifikator-Exit2 bleibt erhalten. Zur Lieferung
+gehören außerdem Abschlussreview, Signatur und revisionsgebundene installierte
+Mac-/Linux-Prüfung. Deren aktuellen Stand führt der Integrations-PR.
+
+Der signierte und gepushte Vorgänger `2aa7201a` ist lokal und mit34 installierten
+Mac-Fällen geprüft. Dessen getrennte identische Linux-Paketprüfung und neue
+Hosted-CI liefen beim Beginn dieses Anschlusses noch; ihre späteren Ergebnisse
+gehören ausschließlich zum Vorgänger. Aktuelle revisionsgebundene Lieferbelege
+führt weiterhin der eine
+[Draft-PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450).
+Das Gesamtgoal bleibt aktiv und unvollständig.
+
+## Vorangegangener Anschluss: allgemeine DevSecOps-/Architekturberichte
+
+Alle Produkt- und Featurearbeiten werden auf `feat/axiom-v2.1` als AXIOM V2.1
+zusammengeführt. Signierter, gepushter und vollständig paketqualifizierter
+Vorgänger dieses Berichtsanschlusses ist
+`20434a5990c5c8fa2aa0e25cfd0bf1d05154c735`.
+[Draft-PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+führt die revisionsgebundenen Liefer- und Reviewnachweise. Der neue Anschluss
+allgemeiner Berichte ist implementiert und lokal geprüft. Zur Lieferabnahme
+gehören außerdem Pflichtvalidierung, Signatur und exakte Mac-/Linux-Paketprüfung;
+deren aktuelle revisionsgebundene Ergebnisse führt der PR.
+
+Die vollständige fachliche Bestandsprüfung erfasst weiterhin alle210
+Inventargegenstände:22 Funktionsbereiche,135 Einstiegspunkte,37 CI-Definitionen
+und16 Betriebsabläufe. Drei getrennte Agentenprüfungen deckten zusammen diese
+210 Gegenstände ab; sechs Funktionsbereiche überlappen zwischen den Perspektiven.
+Retainierte V1-Operatorwege zählen dort, wo sie die erforderliche Wirkung erfüllen.
+Ein zusätzlicher Runtime-Endpunkt oder eine CLI-Kopie ist kein Selbstzweck.
+
+Der nächste echte Anschluss ergänzt vollständige interne Berichte und redigierte
+öffentliche Vorschlagsdateien für die bereits laufende allgemeine
+`assess_evidence`-Bewertung. Das ausgewählte freigegebene L1- oder aktuelle
+Repository-Modell behält seine16/46 Controlentscheidungen beziehungsweise vier
+Architekturgates mit Remediation und Hinweisen. Der Bericht erteilt keine neue
+Vertrauensstufe oder fachliche Abnahme.
+[GCR-2026-205](../../governance/change-requests/GCR-2026-205-v2.1-general-domain-report-delivery.md)
+beschreibt Profil, echte Parent-/Eingangsbelegbindung und Grenzen.
+
+Weitere offene Anschlüsse sind die berechtigungsgebundene native Ergebnisaufnahme,
+die versionierte Quellen-/GRQ-/DCR-/Finding-Brücke, der Collector-Lebenszyklus,
+kontrollierte kompatible Paket-/Zustandsübergänge und unabhängig gebundene
+Attestation-/Replaybelege. Reale benötigte Integrationen und menschliche
+Quellen-, Betriebs- und Releaseentscheidungen bleiben getrennte Abnahmebedingungen.
+Produktions-OSCAL bleibt ein Folgeauftrag. Kein Abnahmestatus wird erhöht.
+
+## Lokale Prüfung des allgemeinen Berichtsanschlusses
+
+| Prüfung | Aktueller tatsächlicher Umfang |
+| --- | --- |
+| Vollständige native Runtime |546 Fälle, ein Plattformskip; echte PostgreSQL-Fälle konfiguriert und ausgeführt |
+| Vollständige Control-Center-API |134 Fälle, keine Skips; gepinntes OPA konfiguriert |
+| Frontend |32 Fälle, Build und beide DOM-Integrationen |
+| Allgemeine Fachprofile |Alle vier Domain-/Modellkombinationen; vollständige16/46 Controlzeilen beziehungsweise vier Gates mit privaten Details und redigierten öffentlichen Dateien |
+| Neuer SQLite-/PostgreSQL-Rundlauf |Neun SQLitefälle und ein tatsächlicher PostgreSQL-Matrixfall für alle vier Profile, Original-/Archivbezug, unabhängige Freigabe und signierter Fresh-Restore |
+| Historische Repository-Umbenennung |Identische private Probe mit zwei echten Parentarten: vorher zwei Fehler, nach Korrektur zwei bestandene Fälle; dauerhafte Regression erhält aktuelle Publikationsgrenzen |
+
+Runtime und API hielten jeweils2.272 erfasste Projektdateien und ihre Modi
+unverändert. Dieser Statusnachtrag folgt den Läufen und verändert ausschließlich
+zwei Dokumente. Die erste SQLiteprüfung bleibt fehlgeschlagen: Ein ungefilterter
+Testanbieter lieferte fremde Drafts zurück; ein Altformat-Test verwendete ein
+ungeeignetes Originalspeicherverzeichnis. Beide Fixturekorrekturen behalten die
+Produktgrenzen. Der getrennt nachgewiesene Produktfehler bei historischen
+Repositorypfaden ist behoben; derselbe Vorher-/Nachher-Test belegt die Wirkung.
+
+157 konkrete Nachweisdefinitionen beziehen sich weiterhin auf alle210
+Gegenstände, ohne Abnahmeerhöhung. Die neuen34 installierten Paketfälle sind
+vorbereitet und ihre privaten Prüfhelfer unabhängig geprüft. Ihre Ausführung an
+einem konkreten signierten Commit und die Ergebnisse gehören zum Liefernachweis
+im PR. Commitreife setzt zusätzlich die gepinnten Repositorypflichtprüfungen und
+den endgültigen revisionsgebundenen Review voraus.
+
+## Qualifizierte Lieferung20434: native L1-Berichte und Candidate-Publikation
+
+[GCR-2026-204](../../governance/change-requests/GCR-2026-204-v2.1-native-assessment-report-candidates.md)
+verbindet echte abgeschlossene Mess-/Consolidated-Parents mit vollständigen
+internen JSON-/Textberichten und einer getrennten öffentlichen Projektion
+mit16 technischen und16 Assurancezeilen. Der bestehende Vorschlags-/Freigabeweg
+liefert ausschließlich die begrenzten öffentlichen Dateien als geprüften Draft.
+
+| Prüfung | Tatsächlicher Umfang an20434 |
+| --- | --- |
+| Native Runtime |523 Tests, ein Linux-ACL-Skip auf Mac; konfigurierte reale PostgreSQL-Fälle ausgeführt |
+| Control-Center-API |131 Tests, keine Skips; gepinntes OPA konfiguriert |
+| Frontend |31 Tests, Build und beide DOM-Integrationen |
+| Pflichtvalidierung |1.182 Tests, sechs bestehende Skips; erfolgreicher gepinnter Gesamtlauf |
+| Neue PostgreSQL-Berichtskette |105 Mess-/14 Staging-/Compose-Originale mit24MiB-Streamoriginal, vollständige Berichte, unabhängige Freigabe und Draft; signierter Fresh-Restore erhält29 Jobs/Ereignisse/Receipts und Artefaktbytes |
+| Readonly-Originalport |27 Storefälle inklusive exaktem32MiB-Read und Tag-/Digest-/Inode-/Limit-/Abbruchnegativen |
+| Installiertes Mac-Paket |Frisch aus dem exakten signierten Commit;22 Fälle ohne Fehler oder Skip; Signatur,1.668 Manifestdateien und Quellbindungen unverändert |
+| Dasselbe Paket auf realer Linux-VM |22 Fälle ohne Fehler oder Skip; kein Linux-Neubau; Paket und tatsächliche Import-/Quellbindungen unverändert |
+| Hosted CI |Zehn Workflowbereiche erfolgreich; Runtime acht und VM-Installation zwei erfolgreiche Jobs, ohne Retry |
+| Review |Revisionsgebundene Spezialistenprüfung und Repo-Steward-Synthese; keine menschliche Genehmigung behauptet |
+
+Die vier Hosted-Runtime-Matrixjobs führten jeweils523 Runtime- und131 API-Fälle
+aus; Umgebungsskips behalten ihren eigenen Scope. Der separate PostgreSQL-Job
+führte die konfigurierten Datenbankfälle tatsächlich aus. Die Framework-VM-
+Installation ist kein Nachweis für einen aktuellen ha-CPsWMS-Produktionsbetrieb.
+
+Die lokalen Runtime-/API-Läufe hielten jeweils2.263 erfasste Projektdateien
+unverändert; spätere Status- und Testbeobachteränderungen sind separat gebunden.
+Der ursprüngliche523er-Fehlversuch bleibt fehlgeschlagen erhalten. Auch der erste
+Mac-Paketversuch bleibt fehlgeschlagen: Seine22 Tests bestanden, danach wies
+der Testbeobachter unvollständig erfasste Workerthread-Aufrufe zurück. Ein
+gezielt geprüfter Threadbeobachter und ein vollständig frischer22er-Mac-Lauf
+schlossen die Qualifikation. Der Linuxlauf verwendete genau dessen Paket.
+
+Die Pflichtvalidierung erzeugte20 ausschließlich metadatenbezogene Änderungen.
+Der ursprüngliche Klassifikator wies drei davon zurück; unabhängige vollständige
+Dateivergleiche und eine explizit gebundene Wiederherstellung erhalten diesen
+Fehlversuch und belegen den unveränderten Dateisatz einschließlich Modi.
+Die24 geschützten Pilotdateien und201 freigegebenen Dateien blieben erhalten;
+die elf Nutzeränderungen im ursprünglichen Checkout wurden nicht verändert.
+
+Der Funktionsnachweis enthält131 Testdefinitionen für dieselben210 Gegenstände:
+172 teilweise zugeordnet,38 ausstehend und keine Produktabnahme. Diese Zahlen
+sind keine Fertigstellungsquote. Vollständiges Goal und Betriebsabnahme bleiben offen.
+
+## Qualifizierte Lieferung f8e: Consolidated L1, Staging und Queue-Recovery
+
+`assess_consolidated` verbindet einen abgeschlossenen Messjob mit13
+Staging-Originalen und einem Compose-Original. Er erhält den Messparent und
+erzeugt getrennte16 technische Bewertungen und16 Assurancezeilen.
+[GCR-2026-202](../../governance/change-requests/GCR-2026-202-v2.1-consolidated-staging-assurance.md)
+beschreibt Herkunft und Grenzen. Historische Rohdatenkalibrierung, synthetische
+Providerprüfungen und aktuelle reale Consumerabnahme bleiben getrennt.
+
+`queue-v1` erhält wartende Jobs, Ereignisse und unveröffentlichte Originale in
+einem signierten verschlüsselten Checkpoint. Der frische Restore bleibt bis zur
+inventargebundenen Wiederaufnahme gesperrt. Die verfügbare, exklusiv gesperrte
+Quelle wird vor Zielzulassung stillgelegt; alte Änderungsfreigaben werden
+widerrufen. Neue unabhängige Prüfungen, gehaltene Quellenentscheidungen und
+unbekannte Ergebnisse behalten ihre Regeln.
+[GCR-2026-203](../../governance/change-requests/GCR-2026-203-v2.1-controlled-queued-work-recovery.md)
+führt diesen begrenzten Pfad mit demselben Paket und verfügbarer Quelle ab.
+
+| Prüfung | Tatsächlicher Umfang an f8e |
+| --- | --- |
+| Repositoryvalidierung | 1.182 Tests, sechs bestehende Skips am96-Definitionen-Buchhaltungsstand;100-Definitionen-/Statusdelta getrennt geschlossen |
+| Native Runtime | 495 Tests einschließlich konfigurierter echter PostgreSQL-Fälle; ein Linux-ACL-Skip auf Mac |
+| Control-Center-API | 128 Tests, keine Skips |
+| Frontend | Frische27 Tests, Build und beide DOM-Integrationen |
+| PostgreSQL-Consolidated | 105 Mess- und14 Staging-/Compose-Originale,16+16 Ergebnisse, signierter Fresh-Restore mit unveränderten27 Jobs/Ereignissen |
+| 2-GiB-Queue-Rundlauf | SQLite, signierter Checkpoint, Fresh-Restore, Resume, tatsächlicher Worker und vollständiger Größen-/SHA512-Abgleich; rund64MiB maximale RSS |
+| Installiertes Mac-Paket | Frisch aus dem exakten signierten Commit gebaut;19/19 Fälle ohne Skip, unveränderte Signatur/Manifest/Quellbindungen |
+| Dasselbe Paket auf realer Linux-VM |19/19 Fälle ohne Skip; kein Linux-Neubau, unveränderte Paketintegrität und ausschließlich installierte Runtimeimporte |
+| Review | Acht zutreffend bezeichnete Perspektiven,22 behobene Befunde, kein offener Befund; keine menschliche Genehmigung behauptet |
+
+Die vollständigen lokalen API-/Runtime-Läufe hielten jeweils2.055 Paket-/
+Testdateien unverändert. Der reine Statusnachtrag wurde anschließend getrennt
+geprüft. Alle frühen Fehler und ihre konkreten Korrekturen bleiben erhalten.
+Die erste VM-Transportvorprüfung wies zusätzliche macOS-Metadaten zurück;
+das unveränderte Originalpaket wurde sauber übertragen und vollständig geprüft.
+
+Remote-Branch, Git-PR-Ref und GitHub-API stimmen auf f8e überein; die ältere
+2b/PRc1-Abweichung ist behoben. Zehn aktuelle Hosted-Läufe gehören zu diesem Head.
+Beide Governance-CIs, Control Center, Securitychecks, Consumer-Guard und der
+separate VM-Installationsablauf bestehen. Der Consumer-Guard hat seinen echten
+Providerpfad ausgeführt; der ältereHTTP401 ist historisch. Eine Tokenänderung oder
+nicht erteilte menschliche Zustimmung wird daraus nicht abgeleitet.
+
+Der Runtime-Lauf `48612082884` besteht nach dem gezielten Mac/Python3.12-Retry.
+Dieser tatsächlich neu ausgeführte Job `149416052125` bekam einen Runner und
+bestand. Die anderen sieben Ergebnisse stammen aus dem ursprünglichen Versuch;
+sie sind keine sieben erneuten Ausführungen. Der erste kapazitätsbedingte Abbruch
+und der zunächst wegen noch laufendem Workflow abgewiesene Retry bleiben historisch. Der separate VM-Lauf `48612082741` besteht beide Jobs mit
+Installation, Idempotenz, Update, Fehleraktivierung, Rollback und weiteren
+getrennt protokollierten Prüfungen. Hosted-Umgebungsskips behalten ihren Scope;
+sie werden nicht mit den konfigurierten lokalen PostgreSQL-/API-Prüfungen gleichgesetzt.
+
+Der letzte qualifizierte Funktionsnachweis enthält100 Testdefinitionen für210
+Inventargegenstände, ohne Produktabnahme. Nächste tatsächliche Anschlüsse sind
+vollständige native Berichtszustellung/Candidate-Publikation, unabhängig gebundene
+Attestation-/Producer-/Replaybelege und die versionierte Finding-Lifecycle-Bridge.
+Reale benötigte Integrationen, vollständiger kontrollierter Betrieb und menschliche
+Entscheidungen bleiben Teil des Gesamtgoals. Vorhandene geeignete Operator-/CI-Wege
+benötigen keine bloße Runtimekopie. Produktions-OSCAL bleibt ein Folgeauftrag.
+
+## Vorangegangener Streaming-Integrationsschritt am 10. Dezember
+
+Die damalige signierte, gepushte Lieferung war `2275c633`. Dafür sind im
+nativen Lauf `48527029345` alle acht Jobs und im separaten VM-Lauf `48527029354`
+beide Jobs bestanden. Diese VM-Belege gehören zu dieser Revision; die neue
+nachfolgende Änderung benötigt ihre eigenen Paket-/CI-Belege. PR #450 bleibt
+auf dem gemeinsamen Branch ein Draft.
+
+Der aktuelle Kandidat verbindet versionierte Streaming-Originale, exakte
+SCM-Commit-/Blobaufnahme, getrennte tatsächliche CI-Lauffakten, große geprüfte
+CI-Archive und die gemeinsame 94-/105-Rollen-Messbewertung. Signierter
+HTTP-Zugriff über echte lokale TLS-Provider, getrennte Workerprozesse, alle
+105 Rollen mit einem tatsächlichen 24-MiB-Dockerlayer, 16 technische Ergebnisse,
+16 Assurancezeilen sowie signierter vollständiger Freshrestore sind geprüft.
+Die Providerinhalte sind dabei explizite Fixtures, keine Live-ha-/Enterpriseabnahme.
+
+Eine separate Kapazitätskette mit tatsächlich geschriebenem synthetischem
+2-GiB-Docker-Save-TAR und V1-Config-/Layerhashprüfung bestand über den eingebauten
+GitLab-Adapter, einen realen PostgreSQL-Worker und
+Post-Publication-Crash/Retry bis zum signierten 4-GiB-Snapshot und frischen
+PostgreSQL-Restore. Drei Receipts blieben beim Retry identisch; maximale
+Speichernutzung im isolierten Lauf rund 67 MiB. Ein Docker-Import oder echter
+Producer-/Scannerlauf wird daraus nicht abgeleitet. Diese Einzelimage-Probe und der
+vollständige 105er-Test sind unterschiedliche Nachweise. Der zunächst im großen
+Lauf entdeckte ZIP64-Parserfehler bleibt als fehlgeschlagener historischer Lauf
+erhalten; der korrigierte große Frischlauf ist bestanden.
+
+Die Gesamt-API-Suite besteht mit 122 Fällen und die native Suite mit 438 Fällen
+(auf Mac ein Linux-ACL-Skip). Beide enthalten aktuelle Sourcebindungen; alle
+benötigten isolierten PostgreSQL-Tests wurden ausgeführt. Frontend: 26 Tests,
+Build und beide DOM-Integrationen bestanden. Die gepinnte Repositoryvalidierung besteht mit 1.174 Fällen (sechs bestehende
+Skips); das abschließend ergänzte Routing wurde zusätzlich mit acht Fällen geprüft.
+Revisiongebundener Review und Prüfung eines frisch aus dem signierten Commit
+gebauten Pakets gehören zur Lieferung; ihre Nachweise dürfen jeweils erst nach
+der tatsächlichen Ausführung übernommen werden.
+
+Uploadwiederaufnahme und auditiertes Verwerfen fertiger oder vor `finish`
+abgestürzter neuer Inputs sind über tatsächliche HTTP-/CLI-/EX-Lease-Abläufe
+geprüft. Historische Ergebnisse und publizierte Originale bleiben erhalten.
+Unvollständige AXQ1-Altreservierungen ohne authentifizierbaren Owner werden
+nicht automatisch einem Actor zugerechnet und bleiben eine explizite Altformatgrenze.
+Quiescent Snapshots sind weiterhin terminal-only; Recovery wartender Jobs und
+vollständige Update-/Migrations-/Betriebsabnahme bleiben Goal-Arbeit.
+
+Zwei Implementierungsagenten bearbeiten disjunkte Dateien; ein separater
+Reviewagent prüft die Grenzen. Der Koordinator verbindet API, CLI und Adapter.
+Die Gesamtverantwortung und der vollständige Auftrag vom 4. Dezember bleiben
+beim Koordinator. Die 210 Inventargegenstände sind jetzt 77 konkreten
+Nachweisdefinitionen zugeordnet; alle Produktabnahmen bleiben offen.
+
+## Liefernachweis und gezielte CI-Korrektur
+
+Der Ausbau wurde als `c1a59dec` signiert und auf `feat/axiom-v2.1` gepusht.
+Das frisch aus diesem Commit gebaute Mac-Paket besteht alle 13 installierten
+HTTP-/CLI-/Messabläufe, inklusive 105 Originalrollen, echter lokaler TLS-Provider,
+getrennter Worker und signiertem Freshrestore. Paketintegrität und tatsächliche
+Quellbindungen blieben unverändert. Ein früherer Sandboxversuch mit zwei
+Loopback-Bindfehlern bleibt getrennt als Infrastrukturfehler erhalten.
+
+Der neue native CI-Lauf `48555148142` entdeckte eine Auswahlrace in der
+GitHub-Artefaktqualifikation: Ein bereits sichtbares Artefakt kann aus einem noch
+laufenden Quelljob stammen. [GCR-2026-201](../../governance/change-requests/GCR-2026-201-v2.1-ci-metadata-fixture-selection.md)
+führt die begrenzte Auswahl tatsächlich abgeschlossener Quellen und konkrete
+Regressionen. Dieser fehlgeschlagene Lauf wird nicht durch ältere grüne Läufe
+ersetzt. Der unabhängige Lifecycle-Guard meldet zusätzlich HTTP401 für einen
+Zugang; dieser Zustand benötigt eine separate Zugangsklärung.
+
+Der branchgebundene PR bleibt Draft; neue Paket-/CI-/VM-Ergebnisse werden erst
+nach tatsächlicher Ausführung und mit ihrer eigenen Revision ausgewiesen.
+Alle 210 Produktabnahmen, erforderliche reale Integrationen, Governance-/Betriebs-
+und Recoveryabschlüsse bleiben Bestandteile des aktiven Gesamtgoals.
+
+## Verbindlicher Auftrag
+
+AXIOM V2.1 bis zur nachgewiesenen Fertigstellung auf dem gemeinsamen Branch
+`feat/axiom-v2.1` entwickeln. Die ausdrückliche Präzisierung vom 4. Dezember
+2026 bestimmt Architektur, Priorisierung und Abnahme. Die Bezeichnung V2.1
+wurde am 8. Dezember ausdrücklich beauftragt. Sie ersetzt die aktuelle
+Produkt-/Featurebezeichnung V2 für diese Fortsetzung; sie ist keine neue
+Baseline-Version oder veröffentlichte Produktfreigabe.
+
+Fachliche Gleichwertigkeit zu V1 bedeutet gleiche erforderliche Wirkung,
+Regeln, Entscheidungen und Fehlerbehandlung an den vereinbarten Schnittstellen.
+Gemeinsame Dienste und konsolidierte Abläufe dürfen mehrere alte Einstiegspunkte
+ersetzen. Historische Dateinamen, CLI-Struktur, interne Reihenfolge und
+Darstellungsbytes sind nur verbindlich, wenn ein konkreter Nutzungs-, Sicherheits-,
+Integritäts- oder Schnittstellenvertrag davon abhängt. Bekannte Funktionsfehler
+bleiben zu beheben; historische Nachweise werden nicht nachträglich umetikettiert.
+
+## Architektur und Funktionsumfang
+
+- Ein modularer, anbieterneutraler Kern trägt Fachlogik, Governance-Regeln,
+  normalisierte Modelle, Evidenzprüfung und fachliche Abläufe.
+- Git-Transport und SCM-Plattformoperationen haben unterscheidbare Verträge.
+  Adapter kapseln Plattform-APIs, Authentisierung, Repository- und Reviewoperationen.
+- CI/CD-Adapter kapseln Ereignisse, Pipeline-/Jobkontext sowie benötigte Lauf-,
+  Ergebnis- und Artefaktschnittstellen. SCM- und CI-Anbieter können verschieden sein.
+- Adapterfähigkeiten sind explizit und funktional an den Kern angeschlossen.
+  Ein weiteres Backend muss ohne Anbieterzweige in der Fachlogik ergänzbar sein.
+  Eine leere Adapterklasse oder ein synthetischer Test ersetzt keine reale Abnahme.
+- Formatunabhängiger Source Intake bewahrt Quellenidentität, Version, Herkunft,
+  Originalbytes, Fundstellen und Quellenentscheidungen. Dokumentenimport bleibt
+  erhalten. Ein produktiver OSCAL-Importer und die Ablösung bestehender Quellen
+  sind gesonderte Folgeaufträge; DSCB-Kennungen und Entscheidungen bleiben erhalten.
+
+Die Inventare mit **22 Funktionsbereichen, 135 Einstiegspunkten, 37 CI-Definitionen
+und 16 Betriebsabläufen** bleiben vollständige Such- und Zuordnungsgrundlage.
+Jeder Gegenstand benötigt eine nachvollziehbare Zuordnung zu gemeinsamem Dienst,
+Adapter und fachlichem Positiv-/Negativnachweis. Die Anzahl begründet keine Pflicht
+zu entsprechend vielen getrennten Ersatzkommandos. Die vorhandenen 1.159
+Originaltestfälle, eingefrorenen V1-/Consumer-Referenzen und historischen Ergebnisse
+bleiben nutzbar. Auswahl und Ergänzung der Prüfungen folgen Vertrag und Risiko.
+
+Die [Funktions-/Adapter-/Abnahmematrix](axiom-v2-functional-architecture-acceptance.md)
+führt die 22 Bereiche und ihre Lücken. Die
+[Runtime-Implementierung](axiom-v2-runtime-implementation.md) und der
+[Plattformleitfaden](../guides/axiom-v2-runtime-platforms.md) beschreiben den
+vorhandenen gemeinsamen Kern und die Betriebsgrenzen.
+
+## Ein gemeinsamer Entwicklungsstand
+
+| Gegenstand | Verbindliche Einordnung |
+| --- | --- |
+| Aktiver Integrationsbranch | `feat/axiom-v2.1` |
+| Dauerhaftes Arbeitsverzeichnis | `/Users/joku/DevSpace/axiom-v2.1` |
+| Produkt-/Featurebezeichnung | AXIOM V2.1; Paketversion `2.1.0-dev.0`, unveröffentlichter Entwicklungsstand |
+| Exakter lokaler Quellstand | `git rev-parse HEAD`; offene Änderungen zusätzlich mit `git status --short` prüfen |
+| Ausgangspunkt Runtime | `f421cb1f519fefbed869e9c91397ed57a436d082` |
+| Enthaltener Adapterstand | `c103a2743d9ae90d70e576e67f432d0f317eedc1`, aus PR #449 einschließlich seiner Vorgänger |
+| Eingebundene main-Historie | `7bddab2681723ba9762700fc8fd08db07e5bb286`; dieser Merge ändert den Adapter-Quellbaum nicht |
+| OIDC und internes HTTPS | PR #447, Stand `baccb752bb537bb0f00f62f33c36605423a749fe`; auf diesem Branch integriert; gemeinsame Browser-/Rollen-/Sitzungsprüfung vorhanden, reale Zielabnahme offen |
+| PR-Ziel | [#450](https://github.com/joku-dev/devsecops-governance-framework/pull/450), Draft von `feat/axiom-v2.1` nach `main` |
+| Bisheriger Maintainer-Checkout | Bleibt auf `feat/axiom-v2-runtime`; enthält unveränderte lokale Nutzerarbeit, unter anderem Backup-Arbeit |
+| Frühere V2-Branches und PRs | Historische Referenzen oder gezielte Funktionslieferanten; keine zusätzliche aktive V2.1-Entwicklungslinie |
+
+Alle weiteren zum Goal gehörenden Änderungen werden auf diesem Branch konsolidiert.
+PR-Titel, aktuelle Produkttexte und Featurebeschreibungen verwenden V2.1.
+Technische API-/Schema-/Signaturversionen und historische Pfade werden nur bei
+inhaltlichem Vertragsbedarf geändert. Die bestehenden Baselines `l1-baseline-v1.1.3`
+und `architecture-baseline-l1-v0.1.0` erhalten durch die Produktkennung keine neue Version.
+
+## Arbeitspakete und Abnahme
+
+| Paket | Erforderliches Ergebnis | Aktueller Stand |
+| --- | --- | --- |
+| V2.1-01 Integration und Orientierung | Ein Branch, verbindliches Goal, sichtbare Kennung, zentrale Statusführung und reviewbarer PR | Branch, Goal und PR #450 eingerichtet; Runtime, CI-Beobachtung und OIDC/HTTPS zusammengeführt, gemeinsame Sitzung implementiert; reale Zielabnahme offen |
+| V2.1-02 CI und Evidenz | Begrenzter Job-/Artefaktabruf, korrekte Subjektbindung und gemeinsame Evidenzprüfung | Lauf-/Job-/Artefaktadapter für GitHub/GitLab mit gemeinsamer Archivprüfung und verschlüsselter Evidenzaufnahme implementiert; reale Zielabnahme und vollständiger Herkunfts-/Kontextnachweis offen |
+| V2.1-03 Fachliche Bewertung | Vollständige benötigte DevSecOps-/Architekturbewertung über gemeinsame Services | Gemeinsamer Fachbewertungsdienst für 16 freigegebene L1-/46 aktuelle Modellcontrols und vier Architektur-Gates mit V1-Vergleich/HTTP-Worker-Nachweisen implementiert; vollständige Mess-/Herkunfts-/Gesamtabnahme offen |
+| V2.1-04 Quellen und Review | Dokumentenimport, Quellenänderung, Delta und menschlicher Review durchgängig verbunden | Originale, Text-/Dokumentenimport, gebundener Versionsvergleich und getrennte Review-Empfehlung implementiert; normative Owner-/Quellenentscheidung und Gesamtabnahme weiterhin separat offen |
+| V2.1-05 Governance-Abläufe | Vollständige benötigte Lineage-, Ergebnis-, Trust-, Replay- und Finding-/Maßnahmenabläufe | Bestehende Werkzeuge erhalten; gemeinsame Integration und Abnahme offen |
+| V2.1-06 Betrieb und Sicherheit | Signierte isolierte Mac-/Linux-Installation, Update, Migration, Backup/Restore, Wiederanlauf und erforderliche Transport-/Identitätssicherheit | Testsignierte Mac-Prüfung und native Ubuntu-24.04-Installation auf amd64/arm64 bestanden; quiescent Backup/Restore in frische SQLite-/PostgreSQL-Ziele implementiert und isoliert geprüft; Update/In-place-Recovery und endgültige Betriebsabnahme offen |
+| V2.1-07 Reale Adapterziele | Benötigte SCM-/CI-/IdP-Kombinationen mit konkreten Versionen und tatsächlichem Zugriff qualifiziert | Vertrags-/synthetische Nachweise vorhanden; reale Zielabnahme offen |
+| V2.1-08 Gesamtlieferung | Inventar vollständig zugeordnet, fachliche Nachweise, aktuelle Pflichtvalidierung und revisiongebundene Reviews; Integrations-PR nach main | 210 Gegenstände versioniert gemeinsamen Diensten und Nachweisdefinitionen zugeordnet; alle Abnahmen offen, aktuelle Ausführung getrennt dokumentiert |
+
+Ein vollständiger Pilotablauf vom Quellenimport bis zum sichtbaren Ergebnis ist
+ein Zwischenziel. Er ersetzt die Abnahme aller vereinbarten Fähigkeiten nicht.
+Vorhandene Liefer-, Kapazitäts-, Migrations- und Sicherheitsanforderungen bleiben
+anhand ihres Bezugs zum funktionalen Ziel zu prüfen und nachzuweisen. Reale
+Zugangs- oder Freigabeblocker werden je Kriterium mit fehlender Voraussetzung,
+erledigtem unabhängigem Umfang und kleinstem nächsten Schritt ausgewiesen.
+Ein Blocker erfüllt das betreffende Kriterium nicht.
+
+## Nachweisgrenzen und nächste Schritte
+
+Die bisherige Evidenz gehört zum jeweiligen Quellstand: `c103a274` bestand die
+1.159 Basistests (6 Skips) und neun gehostete Workflows. Runtime (153 Fälle,
+1 PostgreSQL-Skip), API (39 Fälle), Frontend (18 Fälle) und das frisch entpackte
+Mac-Testpaket wurden beim ausführbaren Vorgänger `8f72bea8` geprüft; `c103a274`
+ändert dazu nur GCR-Bezeichnung und Dokumentationslink. Das Paket nutzt einen
+Testsignaturschlüssel. Diese Nachweise sind keine Abnahme neuer V2.1-Änderungen,
+einer realen Anbieteranbindung oder des gesamten Produkts.
+
+Der Integrationsstand `842346bb` ist signiert und in PR #450 veröffentlicht.
+Er besteht die lokalen 1.159 Basistests (6 Skips), 156 Runtime-Tests (2 lokale
+PostgreSQL-Skips), 70 API-Tests, 25 Frontend-Tests, beide DOM-Integrationen sowie
+vier HTTPS-Chromium-Abläufe. Dieselben vier Browserabläufe bestanden aus dem
+frisch entpackten ML-DSA-testsignierten Mac-Paket mit unveränderter Integrität.
+Separate OIDC-/Caddy-Containerprüfungen einschließlich CA-Erhalt bestanden.
+
+Im gehosteten PostgreSQL-Job scheiterte die neue Sitzungsprüfung zunächst am
+fehlenden Modul-Importpfad, bevor sie die Datenbank erreichte. Die signierte CI-Korrektur `05f4fdfb` bestand den gehosteten Lauf
+`48009957918` mit allen fünf Jobs (Mac/Ubuntu und echtem PostgreSQL); gegen den exakt gepinnten separaten PostgreSQL-Container
+bestanden 45 Job-/Store-Fälle und beide SQLite-/PostgreSQL-Kapazitätsfälle ohne
+Skip. Dieser Nachweis qualifiziert die Tests, nicht den neuen nativen Installer.
+
+Der vorhandene Workflow **VM installation** prüft den bestehenden Deployment-/
+Collector-Pfad auf einem wegwerfbaren Ubuntu-Host. Er nimmt die neue native
+V2.1-Installation aus `infra/ansible/runtime.yml` nicht vollständig ab. Diese
+Installation und ihre Betriebs-/Recoveryprüfung bleiben ausdrücklich offen;
+die bestehende persönliche Ziel-VM wird nicht als Testmaschine verwendet.
+
+1. Den gemeinsamen V2.1-Stand mit OIDC/HTTPS aktuell validieren, signiert
+   committen und auf demselben Branch in Draft-PR #450 fortführen.
+2. Gemeinsame Sitzung und tatsächliche Runtime-Arbeit sind in signierten
+   Test-IdP-/HTTPS-Browserabläufen geprüft; installierte Pakete und reale
+   Zielkombinationen bleiben jeweils anhand eigener Nachweise abzunehmen.
+3. V2.1-02 bis V2.1-07 in kohärenten Schritten implementieren und qualifizieren.
+4. Jede akzeptierte Änderung mit Quellstand, Prüfumfang und offenen Grenzen
+   festhalten; aktuelle Branch-/PR-Zuordnung an dieser Stelle fortführen.
+5. V2.1-08 vollständig nachweisen und die erforderliche menschliche Abnahme
+   getrennt einholen. Ein Merge oder ein bestandener Teiltest beendet das Goal nicht.
+
+## Native Linux-Qualifizierung
+
+[GCR-2026-192](../../governance/change-requests/GCR-2026-192-v2.1-native-linux-qualification.md)
+führt die aktuelle Betriebsarbeit: explizite interne CA für API-JWKS, eindeutige
+Installations-/Dienstzuordnung, geschützte PostgreSQL-Identität und Prüfung der
+tatsächlich wirksamen systemd-Härtung vor der Installation. Vier zusätzliche
+echte HTTPS-Fälle bestehen; die vollständige API-Suite umfasst jetzt 74 Fälle,
+die Runtime-Suite weiterhin 156 Fälle mit zwei lokalen PostgreSQL-Skips.
+
+Auf der eigenen isolierten Ubuntu-24.04-arm64-OrbStack-Maschine bestand die
+signierte Paketaufnahme. Der Dienststart scheiterte, weil ein globales Drop-in
+Credentials und Härtung außer Kraft setzt. Die Testdienste sind gestoppt; dieser
+Fehllauf wird erhalten und zählt nicht als Betriebsabnahme. Die Rolle weist eine
+solche Umgebung künftig früh ab. Vollständige Ubuntu-CI-VMs erhalten einen
+separaten nativen Installations-/API-/Worker-/Neustarttest. Dessen tatsächliche
+Ergebnisse bleiben quellstandsgebunden zu prüfen. Konfigurierte Jobs gelten
+nicht als bestanden. Paket-/Betriebsprotokoll-Uploads sind nicht eingerichtet.
+
+Am Stand `f0cda0fb` bestanden alle fünf bisherigen Runtime-/PostgreSQL-Jobs.
+Der neue vollständige Ubuntu-amd64-Installationsjob in `48018811034` scheiterte
+innerhalb der Installation. Der Test erhält eine Diagnose aus festen Feldern,
+damit die konkrete Aufgabe ohne Veröffentlichung privater Protokolle erkennbar
+ist. Dies behebt noch keinen unbekannten Installationsfehler; der erfolgreiche
+Betriebsnachweis bleibt offen. Die Folgeausführung `48020649812` am Stand
+`a4c0727e` grenzt beide Fehler auf fehlende API-Erreichbarkeit nach bestandener
+Paket-/systemd-Vorabprüfung ein. Feste Startfehlercodes und eine begrenzte
+Journalauswertung werden ergänzt; private Ausnahmetexte werden nicht ausgegeben.
+Die aktuelle Runtime-Suite besteht 157 Fälle mit zwei lokalen PostgreSQL-Skips.
+
+Am Stand `1bb4e7a5` zeigt Lauf `48022541712` auf beiden vollständigen VMs
+`runtime_configuration_requires_private_regular_file`. Ein echter Linux-ACL-
+Reproduktionstest mit dem Dienstnutzer erzeugt denselben Fehler im alten Loader:
+die sichtbare Gruppenmaske wurde mit tatsächlichem Gruppenzugriff verwechselt.
+Die Korrektur prüft effektive ACL-Rechte und akzeptiert nur root/aktuellen Leser;
+zusätzliche Nutzer-, Gruppen- und öffentliche Rechte bleiben abgewiesen.
+162 lokale Runtime-Fälle bestehen (zwei PostgreSQL- und ein Linux-ACL-Skip auf Mac);
+echte Linux-Kernel- und Dienstnutzerprüfungen bestehen zusätzlich. Die komplette
+VM-Installation mit dieser Korrektur bleibt bis zum tatsächlichen Ergebnis offen.
+
+**Vollständiger nativer Prüflauf bestanden:** Quellbaum `9b758378` besteht in
+[Lauf 48025358833](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48025358833)
+alle sieben Jobs. Die vollständigen Ubuntu-24.04-Prüfungen auf amd64
+(Job `147336521481`) und arm64 (Job `147336521268`) prüfen signierte Paketaufnahme,
+private Konfiguration und Dienstidentität, tatsächlichen HTTPS-JWKS-Abruf,
+authentisierten HTTP-Auftrag bis zur Worker-Evidenz, Idempotenz, Neustart,
+unveränderte Paketintegrität sowie Ablehnung von Dienstkonflikten und Manipulation.
+Die fünf anderen Jobs prüfen Mac/Ubuntu mit Python 3.12/3.13 und PostgreSQL.
+
+Ausgeführt wurde der PR-Mergekontext `e80287ac1cecedb1b69e7205229d9484db9476e6`;
+sein Git-Baum `0bb74e4ea36bbf8a8f2c155add42250d74e91d3c` ist nachweislich identisch
+mit `9b758378a95e3a201aa82632bc738fefdecb1635`. Archiv-/Evidenzmetadaten behalten
+diesen tatsächlichen Kontext. Die Prüfung verwendet Testsignierer und Test-JWKS,
+keinen realen Unternehmens-IdP und keine produktive Release-/Blocking-Autorität.
+Der Linux-Startfehler ist damit für diese Profile behoben. Historische Fehlläufe
+bleiben erhalten; das gesamte Betriebs- und Funktionsgoal bleibt offen.
+
+Update/Recovery, tatsächlicher Backup/Restore, reale Zielsysteme und das ganze
+Funktionsinventar bleiben offen. Bestehende persönliche VMs wurden nicht verändert.
+
+## Integrierte Identität
+
+Die gemeinsame OIDC-Sitzung verbindet gespeicherte Ergebnisse und Runtime.
+Snapshot-Leserollen und konfigurierte Runtime-Rollen bleiben getrennt. Native
+Sitzungen/Anmeldevorgänge sind verschlüsselt, begrenzt und dauerhaft; die bisherige
+Snapshot-Compose-Variante behält ihren expliziten Einzelprozessbetrieb. Callback-
+Migration und unabhängige Snapshot-Policy sind im
+[Plattformleitfaden](../guides/axiom-v2-runtime-platforms.md) dokumentiert.
+[GCR-2026-191](../../governance/change-requests/GCR-2026-191-v2.1-shared-identity.md)
+beschreibt die Integrations- und Abnahmegrenzen. Ein Test-IdP oder eine lokale
+HTTPS-Prüfung ist keine reale Unternehmens-IdP- oder Betriebsfreigabe.
+
+## Geschützte Grenzen
+
+Die 24 fingerprintgebundenen Pilotdateien, veröffentlichte Pakete/Tags,
+historische Signaturen, Ergebnisse und Quellenentscheidungen bleiben erhalten.
+Anbieterstatus erteilt keine Governance-, Trust-, Release- oder Blocking-Autorität.
+Neue Consumer bleiben report-only. Reale Dienste und bestehende Installationen
+werden nicht zur Testumgebung umfunktioniert. Prüfprotokolle und private
+Reviewpakete liegen außerhalb des Checkouts; sie ersetzen keine menschliche Freigabe.
+
+Dieser Auftrag erlaubt die autonome Entwicklung, Validierung und Lieferung
+reviewbarer Branchänderungen. Produktive Aktivierung, neue Durchsetzung und
+abschließende menschliche Abnahme behalten ihre gesonderten Entscheidungen.
+
+## CI-Artefaktaufnahme: aktueller Implementierungsstand
+
+[GCR-2026-193](../../governance/change-requests/GCR-2026-193-v2.1-ci-artifact-acquisition.md)
+verbindet `catalog_ci` und `collect_ci` über CLI, API und Control Center mit dem
+gemeinsamen Prüfdienst und `EvidenceStore`. Originalarchive und Dateien erhalten
+getrennte SHA-512-/AES-GCM-Nachweise; ein Paketbestandteil gelangt im Test bis zur
+tatsächlichen report-only OPA-Bewertung. Anbieterfalsche Zuordnung, veränderte
+Downloads, Digestfehler, gefährliche Archive und Credential-Weitergabe werden
+gezielt geprüft. Ein drittes synthetisches Backend nutzt denselben Kern.
+
+GitHubs Artefakt-API bestätigt keinen Job-/Versuchsbezug. Dieser bleibt ausdrücklich
+`unavailable`; eine vom Nutzer gewählte Jobkennung oder ein Zeitfenster schließt
+die Lücke nicht. GitLab bindet das Archiv an die native Jobkennung; Pipelineversuch 1
+bleibt die Konvention für den aktuellen Snapshot. Diese Implementierung ersetzt
+keine reale Zielqualifikation, unabhängige Produzentenherkunft, vollständige
+SCM-/Checkout-Kontextprüfung oder vollständige fachliche Bewertung. Gesamtgoal,
+Betriebsabnahme und menschliche Freigaben bleiben offen.
+
+## Beauftragtes spezialisiertes Agententeam
+
+Am 8. Dezember hat der Nutzer die Weiterentwicklung mit einem spezialisierten
+Team beauftragt und das Goal wieder aktiviert. Die tatsächliche Ausführung
+besteht jetzt aus einem Koordinator und drei separaten Subagenten:
+
+| Ausführender | Zuständigkeit und Schreibgrenze |
+| --- | --- |
+| Koordinator | Gemeinsame Schnittstellen, Application/API/CLI/UI/Store-Anschluss, Integration, zentrale Docs/Validierung und signierter Branch/PR |
+| `domain_assessment` | Assessmentdienst und zugewiesene Fach-/HTTP-/Operator-CLI-Tests; übrige Dateien nur lesen |
+| `controlled_operations` | Backup-/Snapshotmodule und ihre Tests; Originalnutzerarbeit nur lesen |
+| `security_evidence_review` | Separater Read-only-Review, konkrete Reproduktionen und Korrekturprüfung; keine Quellschreibrechte |
+
+Dies sind tatsächlich ausgeführte Subagenten. Sie sind von den früheren vier
+Rollenlinsen eines einzelnen Koordinators zu unterscheiden. Implementierung,
+separater Agentenreview und menschliche Abnahme bleiben unterscheidbare Vorgänge.
+Nur der Koordinator integriert und publiziert auf `feat/axiom-v2.1`/PR #450;
+Dateizuständigkeiten verhindern parallele Änderungen derselben Schnittstellen.
+Private Notizen/Reviews bleiben außerhalb des Checkouts. Revisionsgebundene
+Rollenreviews und Steward-Synthese erfolgen nach stabiler Integration.
+
+[GCR-2026-194](../../governance/change-requests/GCR-2026-194-v2.1-shared-domain-assessment.md)
+und [GCR-2026-195](../../governance/change-requests/GCR-2026-195-v2.1-controlled-runtime-snapshots.md)
+führen Fachbewertung und tatsächliche Snapshotabläufe samt Sicherheitskorrekturen.
+Der separate Review reproduzierte Kontextwidersprüche, langsame Netzwerkreads,
+fehlende Evidenzreferenzen und eine fehlende explizite Signieridentitätsbindung;
+diese Befunde werden vor Auslieferung korrigiert und erneut geprüft. Das gesamte
+Goal, vollständige Fach-/Betriebsabnahme und menschliche Freigaben bleiben offen.
+
+## Fortsetzung am 10. Dezember: Inventar und Quellenworkflow
+
+[GCR-2026-196](../../governance/change-requests/GCR-2026-196-v2.1-functional-inventory.md)
+führt die vollständige öffentliche Referenz mit 22/135/37/16 Gegenständen und die
+[generierte Zuordnung](https://github.com/joku-dev/devsecops-governance-framework/blob/feat/axiom-v2.1/generated/reports/axiom-v2.1-functional-coverage.md)
+zu gemeinsamen Diensten, Adaptern und konkreten Testdefinitionen. Alle 210
+Gegenstände bleiben unaccepted; Mapping und Testdefinitionen sind keine Ausführung
+oder Abnahme. Die historische V1-Referenz und aktuelle, bewusst versionierbare
+Quellbindungen sind getrennt. Es besteht kein pauschales Änderungsverbot für die
+172 ursprünglichen Script-/CI-Dateien.
+
+[GCR-2026-197](../../governance/change-requests/GCR-2026-197-v2.1-source-lifecycle.md)
+verbindet Originaldatei, Versionsdelta und getrennte Review-Empfehlung mit Runtime,
+API, CLI, Control Center und Backup/Restore. Zuständige Owner-Entscheidung,
+Registerpromotion und Ableitung bleiben gesonderte Schritte. Reine Prosa oder
+SHALL/MUST ohne explizite Deklaration erzeugt keine Anforderungen; übermittelte
+Autoritätsangaben verleihen keine Quellenfreigabe.
+
+Der vorherige signierte Stand `fc596dca` besteht inzwischen zusätzlich beide Jobs
+im getrennten [VM-Installationslauf 48043024913](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48043024913),
+einschließlich tatsächlicher systemd-Installation, UID-/Credential-Trennung und
+Collector-Prüfungen. Die acht Jobs des nativen
+[Runtime-Laufs 48043024865](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48043024865)
+sind ebenfalls erfolgreich. Diese Nachweise gehören zum damaligen Quellstand;
+neue Quellen-/Inventaränderungen benötigen eigene aktuelle Validierung. Reale
+Zielsysteme, Herkunfts-/Messsicherheit, vollständige Governance-Abläufe, kontrolliertes
+Update/Recovery und das Gesamtgoal bleiben offen.
+
+Die lokale Prüfung dieses Quellen-/Inventarinkrements besteht 1.171 Basistests
+(sechs bestehende Skips), 267 Runtime-Fälle mit tatsächlichen PostgreSQL-Job-,
+Sitzungs- und Source-Chain-Restoreprüfungen (ein Linux-ACL-Skip auf Mac), 98
+API-Fälle, 25 Frontend-Fälle, Build, beide DOM-/API-Integrationen und strikten
+Dokumentationsbau. Source-/Viewer-Generatoren und Coverage-Driftprüfung wurden
+zusätzlich ausgeführt. Die Testdefinitionen in der Inventarmatrix behalten ihre
+getrennte Semantik; dieser lokale Prüflauf setzt dort keine Abnahmeflags.
+Gehostete Ergebnisse neuer Commits bleiben bis zur tatsächlichen Ausführung offen.
+
+## Weiterentwicklung: receiptgebundene Scannerverifikation und VM-Testfixture
+
+[GCR-2026-198](../../governance/change-requests/GCR-2026-198-v2.1-receipt-bound-scan-verification.md)
+verbindet den bestehenden normalisierten Scannerinput mit Originalbelegen,
+Fachprüfung und separater typisierter Ausgabe über Runtime, API, CLI und Control
+Center. Die Inventarzuordnung bleibt candidate/unaccepted; vollständiger gemessener
+L1-Assurancejoin, weitere Typen, große Imagearchive und reale Herkunftsqualifikation
+bleiben offen. Eine positive Inhaltsprüfung erteilt keine Governancefreigabe.
+
+Alle acht Jobs des nativen Runtime-Laufs `48507190172` für `fc64fdbc` bestanden.
+Der getrennte VM-Lauf `48507190381` bestand den Consumer-Smoke, scheiterte aber an
+der synthetischen Erstinstallationsfixture. Die absichtlich veränderte V1-Helferdatei
+benötigt eine explizite aktuelle Quellbindung; absolute historische Gleichheitszähler
+in Tests waren zusätzlich zu starr. [GCR-2026-199](../../governance/change-requests/GCR-2026-199-v2.1-disposable-vm-fixture-bindings.md)
+führt die reproduzierte Ursache und Korrektur. Ein neuer tatsächlicher Ubuntu-
+Aktivierungs-/Recoverylauf bleibt bis zu seinem Ergebnis offen.

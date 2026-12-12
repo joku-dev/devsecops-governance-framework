@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "domain": "devsecops",
+  "profile": "released-l1",
+  "repository": {
+    "provider": "github",
+    "instance": "https://github.com",
+    "native_id": "42",
+    "path": "team/service"
+  },
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "payload": {
+    "release_candidate": true,
+    "repository": {
+      "protected_branch": true,
+      "direct_push_allowed": false,
+      "review_required": true,
+      "repository_id": "team/service"
+    },
+    "evidence": {
+      "sbom": {
+        "exists": true,
+        "linked_to_artifact": true
+      },
+      "vulnerability_scan": {
+        "exists": true
+      }
+    },
+    "artifact": {
+      "digest": {
+        "exists": true,
+        "linked_to_artifact": true
+      },
+      "signature": {
+        "exists": false
+      }
+    },
+    "pipeline": {
+      "security_gates": {
+        "enforced": true
+      },
+      "security_thresholds_exceeded": false,
+      "external_direct_downloads_detected": false,
+      "commit_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "dependencies": [
+      {
+        "name": "example-library",
+        "source_approved": true
+      }
+    ],
+    "infrastructure": {
+      "iac_repository": {
+        "exists": true,
+        "version_controlled": true
+      }
+    },
+    "deployment": {
+      "required": true
+    },
+    "vulnerabilities": [],
+    "waivers": [],
+    "target_repository": {
+      "path": "team/service",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "contract_version": "1.0",
+    "required_platform_level": "PRA-Level 1",
+    "traceability": {
+      "requirements_linked": true,
+      "testcases_linked": true,
+      "reports_linked": true
+    },
+    "source_control": {
+      "approved_vcs": true,
+      "identifiable_authors": true,
+      "review_records_present": true
+    },
+    "static_analysis": {
+      "performed": true,
+      "findings_reviewed": true
+    },
+    "operations": {
+      "deployed_versions_recorded": true,
+      "security_events_recorded": true
+    },
+    "release_approval": {
+      "approved": true,
+      "approver": "DECLARED-TEST-APPROVER",
+      "approved_artifact_only": true
+    }
+  }
+}

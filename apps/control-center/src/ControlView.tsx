@@ -4,6 +4,7 @@ import { api, ApiError } from './api.ts';
 import { EmptyState, ErrorState, Field, LoadingState, MetaFields, RunContext, SourceReference, StatusTag } from './components.tsx';
 import { measuredStatus, resultStatus, trustLabel } from './presentation.ts';
 import type { ControlResponse, EvidenceSource, MeasuredSummary, StoredAssuranceControl } from './types.ts';
+import type { SessionScope } from './session.ts';
 
 function EvidenceMetadata({ source }: { source: EvidenceSource }) {
   return <div className="evidence-metadata">
@@ -37,8 +38,8 @@ function Assurance({ data }: { data: StoredAssuranceControl | null }) {
   </section>;
 }
 
-export function ControlView({ repositoryId, controlId, expected, refresh, onClose, onRetry }: {
-  repositoryId: string; controlId: string; expected: MeasuredSummary; refresh: number; onClose: () => void; onRetry: () => void;
+export function ControlView({ repositoryId, controlId, expected, refresh, onClose, onRetry, scope }: {
+  repositoryId: string; controlId: string; expected: MeasuredSummary; refresh: number; onClose: () => void; onRetry: () => void; scope: SessionScope;
 }) {
   const [state, setState] = useState<{ data?: ControlResponse; error?: Error }>({});
   const heading = useRef<HTMLHeadingElement>(null);
@@ -48,14 +49,19 @@ export function ControlView({ repositoryId, controlId, expected, refresh, onClos
     const controller = new AbortController();
     setState({}); setEvidenceIndex(null);
     api.control(repositoryId, controlId, controller.signal).then(data => {
+      if (controller.signal.aborted || !scope.isCurrent()) return;
       if (data.assessment.run.id !== expected.run.id || data.assessment.run.attempt !== expected.run.attempt
         || data.assessment.run.commit !== expected.run.commit || data.assessment.source.sha256 !== expected.source.sha256) {
         throw new ApiError('Der Messstand hat sich gegenüber der Control-Liste geändert. Bitte den Repository-Stand neu laden.');
       }
       setState({ data });
-    }).catch(error => { if (!controller.signal.aborted) setState({ error: error instanceof Error ? error : new Error('Nachweisdetails konnten nicht geladen werden.') }); });
+    }).catch(error => {
+      if (controller.signal.aborted || !scope.isCurrent()) return;
+      if (error instanceof ApiError && error.status === 401) { scope.unauthorized(); return; }
+      setState({ error: error instanceof Error ? error : new Error('Nachweisdetails konnten nicht geladen werden.') });
+    });
     return () => controller.abort();
-  }, [repositoryId, controlId, expected.run.id, expected.run.attempt, expected.run.commit, expected.source.sha256, refresh]);
+  }, [repositoryId, controlId, expected.run.id, expected.run.attempt, expected.run.commit, expected.source.sha256, refresh, scope]);
 
   useEffect(() => {
     if (state.data && heading.current) {

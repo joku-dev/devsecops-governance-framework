@@ -54,6 +54,7 @@
                 "disposition": {"enum": ["approve", "reject"]},
                 "classification": {"enum": ["duplicate", "new", "extend", "change", "supersede", "conflict"]},
                 "target_requirement_id": {"type": ["string", "null"]},
+                "target_requirement_revision": {"type": "integer", "minimum": 1},
                 "decided_by": {"type": "string", "minLength": 1},
                 "decision_role": {"type": "string", "minLength": 1},
                 "decided_at": {"type": "string", "format": "date-time"},

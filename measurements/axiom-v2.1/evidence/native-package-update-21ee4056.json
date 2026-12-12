@@ -1,0 +1,657 @@
+{
+  "schema_version": "axiom-native-package-update-qualification/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-213",
+  "observed_at": "2026-12-12T13:27:04.364801+00:00",
+  "status": "passed_for_identified_native_profile",
+  "source_binding": {
+    "branch": "feat/axiom-v2.1",
+    "branch_head": "21ee40560e05fd7810f14c0d1f5b07fc1c4df4ad",
+    "actual_tested_merge": "c611118ee99aa14f0812b50422560a3fafa2d6ea",
+    "branch_and_merge_tree": "406e23c04397c54cdea56139b076abc646fea875",
+    "tree_equality_verified_via_GitHub_Git_commit_API": true,
+    "later_documentation_is_not_part_of_this_installed_package": true
+  },
+  "execution": {
+    "workflow_run_id": 48978438377,
+    "run_attempt": 1,
+    "job_id": 150645333724,
+    "job_conclusion": "success",
+    "completed_at": "2026-12-12T13:21:54Z",
+    "job_url": "https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48978438377/job/150645333724",
+    "artifact_id": 16619315904,
+    "artifact_name": "native-package-update-summary",
+    "original_zip_sha256": "3a59c579b6ce88d76849d571d15134a532eebfda65a8c2474f741f7f190a57bb",
+    "original_summary_json_sha256": "0f903590deb3d2e129e932c0b03c40752d279ae4d7c7738aba5e008cd786fb65",
+    "original_archive_downloaded_and_digest_verified": true
+  },
+  "environment": {
+    "host": "GitHub disposable native Linux/systemd runner",
+    "postgres_version": 160016,
+    "python_version": "3.12.3",
+    "psycopg_version": "3.3.9",
+    "product_timeout_settings": {
+      "lock_timeout": "0",
+      "statement_timeout": "0"
+    },
+    "auth_mode": "simulated",
+    "provider_inputs": "SYNTHETIC readonly test transport; no provider publication",
+    "os_version": "Ubuntu24.04.5",
+    "runner_image": "ubuntu-24.04/20261129.29.1",
+    "os_version_source": "actual native job setup log"
+  },
+  "packages": {
+    "A": {
+      "source_revision": "59c51c8baad0baf3416e5e0a275ee7e415970cc2",
+      "release_id": "388d29cc011e5e346602370dda5e9f2e2ee6761e5dafd60822490a43f98530089ca2648bab84bed3a8a8490eb886919b713b2de04498ed4d46e3bb7f8c165335",
+      "archive_sha512": "641b6369c42c04ebe6b17708e2e55e36f797e833b2df53006dd6e033ad48add045bbd2be988c4930b62a15ab0f30f5d70e76f82bd6795c024fa37f46eb62b088",
+      "files": 1697,
+      "signature": {
+        "algorithm": "ML-DSA-65",
+        "key_id": "update-ci-test",
+        "profile": "axiom-pq-v1",
+        "provenance": "not_established",
+        "signature": "verified"
+      }
+    },
+    "B": {
+      "source_revision": "c611118ee99aa14f0812b50422560a3fafa2d6ea",
+      "release_id": "1e4a1ec95614f7f64879b30b6bbcc8e740f75fafc26f3d241c3899070015983d1230883a98ceac28bda693bb02c3c7c4d847dadffcc005f783d30bdf08e48f6c",
+      "archive_sha512": "e86fd79e0801f6825c5160ee201daf4fb807f94953ce04cd76220fbcf705593acd8e89bc1de9c0ad079a4b982b98611ac906108e324dcf8e047f52a348918448",
+      "files": 1713,
+      "signature": {
+        "algorithm": "ML-DSA-65",
+        "key_id": "update-ci-test",
+        "profile": "axiom-pq-v1",
+        "provenance": "not_established",
+        "signature": "verified"
+      }
+    }
+  },
+  "checks": {
+    "verify-A": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.364810342,
+      "sha256": "ce334b8346c4f9495cb5f854d9915309680af835380fe3944794c9fd8ff0b23d",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "extract-A": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 4.378450273,
+      "sha256": "ce334b8346c4f9495cb5f854d9915309680af835380fe3944794c9fd8ff0b23d",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "exact-Git-A": {
+      "files": 1694,
+      "revision": "59c51c8baad0baf3416e5e0a275ee7e415970cc2",
+      "passed": true
+    },
+    "verify-B": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.365112387,
+      "sha256": "2393acbc4ce27ae388c3d302580e069834f77cec9d19f07e9516e42d51e4b0a8",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "extract-B": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 1.567505347,
+      "sha256": "2393acbc4ce27ae388c3d302580e069834f77cec9d19f07e9516e42d51e4b0a8",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "exact-Git-B": {
+      "files": 1710,
+      "revision": "c611118ee99aa14f0812b50422560a3fafa2d6ea",
+      "passed": true
+    },
+    "prepare-real-A-config": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.816553089,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "install-A": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 49.867463499,
+      "sha256": "5e45e3f4fdc7b191e08ba1a745e4206c0c1d5e623891fc908cdb4b421b799dea",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "stop-A-before-real-seed": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.165055032,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "seed-A": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 60.376012676,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "partial-A-crash": {
+      "status": "completed",
+      "exit_code": 23,
+      "timed_out": false,
+      "duration_seconds": 0.465961109,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 23
+    },
+    "A-retained-before-update": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 1.167352114,
+      "sha256": "842e21560e4734cc2b274ec0dd98ce86f9a7fefabaa2680213123b02d21be8de",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0,
+      "inspect": {
+        "last_phase": "close_complete",
+        "unfinished_phases": [],
+        "truncated": false,
+        "history_phases": [
+          {
+            "phase": "history_legacy_complete",
+            "duration_seconds": 0.250386239
+          },
+          {
+            "phase": "history_domain_complete",
+            "duration_seconds": 0.235931498
+          },
+          {
+            "phase": "history_complete",
+            "duration_seconds": 0.487177492
+          }
+        ]
+      }
+    },
+    "stage-only-B": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 28.322242029,
+      "sha256": "a929d6f707a286ba6e39de7849cb22e066dc9d3b9507be771e23e3e8386e75b5",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "plan": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 2.220771041,
+      "sha256": "571de76362c3a40a724d0dfefec5b6798d419af7e334c46f26c4c4cfb8a99ee4",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "A-unknown-gate-refusal": {
+      "status": "completed",
+      "exit_code": 1,
+      "timed_out": false,
+      "duration_seconds": 0.616676966,
+      "sha256": "3243276f445280ad881691dee9051c75bf4ec4de6eb2d2896e5f7d22ede45138",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 1
+    },
+    "capture": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 4.027148163,
+      "sha256": "d445d49106781dba9687b85f817880b6b604abebfd06bb4bf7c3f86db86cc4c9",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "fresh-restore-database": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.115694546,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "actual-fresh-PG-restore": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 4.727112955,
+      "sha256": "b81850d7e91df4f0c5e4e3f7da40406b57a96887a23444da3932a9c9b20b4f0d",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "switch-health-failure-preserves-B-gate": {
+      "status": "completed",
+      "exit_code": 2,
+      "timed_out": false,
+      "duration_seconds": 92.506453503,
+      "sha256": "a358aad4ae460e704204dd1641f68094d485cbef6390ad586338d93bdd348773",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 2
+    },
+    "retry-actual-B-activation": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 32.179983526,
+      "sha256": "883fb6e05e6c168111b671eb94d076b0c6fdd283d5d59afc01b2ea588598da2d",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "B-retained-before-admit": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 3.072755156,
+      "sha256": "84a1cfe6dfdd39bf0c80ab7c96117d92e5c6c55360fe8e5ff2c8500aa01f5fd1",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0,
+      "inspect": {
+        "last_phase": "close_complete",
+        "unfinished_phases": [],
+        "truncated": false,
+        "history_phases": [
+          {
+            "phase": "history_legacy_complete",
+            "duration_seconds": 0.511294668
+          },
+          {
+            "phase": "history_domain_complete",
+            "duration_seconds": 0.397773791
+          },
+          {
+            "phase": "history_complete",
+            "duration_seconds": 0.910848735
+          }
+        ]
+      }
+    },
+    "explicit-current-B-admit": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 2.571868821,
+      "sha256": "10cd3ac315b2e06f29d85280fb6c3bca93a6584541aadf19f0968ae5f91f5f7a",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "fresh-B-native-reprepare": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 8.837794337,
+      "sha256": "fe3b9db925eccb8fa799fa5f6c78fe5cd912e0301d156da1e7ff147458511c39",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "B-poll-0": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 13.449636134,
+      "sha256": "da847ef886f6ce847bfa0692bc08cb1628fd51b76b8d3b6a44bd8fe83cef1760",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0,
+      "inspect": {
+        "last_phase": "close_complete",
+        "unfinished_phases": [],
+        "truncated": false,
+        "history_phases": [
+          {
+            "phase": "history_legacy_complete",
+            "duration_seconds": 3.796899917
+          },
+          {
+            "phase": "history_domain_complete",
+            "duration_seconds": 3.248486421
+          },
+          {
+            "phase": "history_complete",
+            "duration_seconds": 7.046311521
+          }
+        ]
+      }
+    },
+    "B-poll-1": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 13.050767531,
+      "sha256": "f6cb55d19e426b7ad17d96230e4b816f27353f672832425ea605847a2306e559",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0,
+      "inspect": {
+        "last_phase": "close_complete",
+        "unfinished_phases": [],
+        "truncated": false,
+        "history_phases": [
+          {
+            "phase": "history_legacy_complete",
+            "duration_seconds": 3.526623834
+          },
+          {
+            "phase": "history_domain_complete",
+            "duration_seconds": 3.716173176
+          },
+          {
+            "phase": "history_complete",
+            "duration_seconds": 7.243558335
+          }
+        ]
+      }
+    },
+    "B-poll-2": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 12.396676196,
+      "sha256": "de41283b8565d71ead4553d5157b3d60ac1a6de7210142871451cb5cd6a70f24",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0,
+      "inspect": {
+        "last_phase": "close_complete",
+        "unfinished_phases": [],
+        "truncated": false,
+        "history_phases": [
+          {
+            "phase": "history_legacy_complete",
+            "duration_seconds": 3.713861245
+          },
+          {
+            "phase": "history_domain_complete",
+            "duration_seconds": 2.393477071
+          },
+          {
+            "phase": "history_complete",
+            "duration_seconds": 6.108226904
+          }
+        ]
+      }
+    },
+    "B-poll-3": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 13.450535102,
+      "sha256": "d6264b732c7c43ee7d3ae116aa00f61343d4fa045d77216a1c90e133837e10be",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0,
+      "inspect": {
+        "last_phase": "close_complete",
+        "unfinished_phases": [],
+        "truncated": false,
+        "history_phases": [
+          {
+            "phase": "history_legacy_complete",
+            "duration_seconds": 3.846283116
+          },
+          {
+            "phase": "history_domain_complete",
+            "duration_seconds": 3.651815511
+          },
+          {
+            "phase": "history_complete",
+            "duration_seconds": 7.498992414
+          }
+        ]
+      }
+    },
+    "B-poll-4": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 3.425225735,
+      "sha256": "939b6c7ca35bcfe84b1f74468f1b30716cd6fac093ba3425e75fccac96e62ddf",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0,
+      "inspect": {
+        "last_phase": "close_complete",
+        "unfinished_phases": [],
+        "truncated": false,
+        "history_phases": [
+          {
+            "phase": "history_legacy_complete",
+            "duration_seconds": 0.470841259
+          },
+          {
+            "phase": "history_domain_complete",
+            "duration_seconds": 0.621899698
+          },
+          {
+            "phase": "history_complete",
+            "duration_seconds": 1.093983732
+          }
+        ]
+      }
+    },
+    "explicit-incompatible-A-rollback-refused": {
+      "status": "completed",
+      "exit_code": 2,
+      "timed_out": false,
+      "duration_seconds": 20.809363072,
+      "sha256": "5f0084f456b5136e8fec3d2815c98f1b5774e7c8208c51b94e64841b681d75da",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 2
+    },
+    "B-after-rollback-refusal": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 3.024428329,
+      "sha256": "7c40bf520f2f3b5917f45abbd0f2e3e4432da80fcf30525b7f05369b414fe8cc",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0,
+      "inspect": {
+        "last_phase": "close_complete",
+        "unfinished_phases": [],
+        "truncated": false,
+        "history_phases": [
+          {
+            "phase": "history_legacy_complete",
+            "duration_seconds": 0.484607848
+          },
+          {
+            "phase": "history_domain_complete",
+            "duration_seconds": 0.503212671
+          },
+          {
+            "phase": "history_complete",
+            "duration_seconds": 0.988613272
+          }
+        ]
+      }
+    },
+    "recover-trusted-B-after-rollback-refusal": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 31.230962303,
+      "sha256": "883fb6e05e6c168111b671eb94d076b0c6fdd283d5d59afc01b2ea588598da2d",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "disable-owned-test-units": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.267953879,
+      "sha256": "6c080ab6a830a9c0f334d6d3a8303542c928990639bba7261cded077506243b4",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    },
+    "stop-owned-test-units": {
+      "status": "completed",
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.218002867,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "process_cleanup": {
+        "direct_child_waited": true,
+        "group_termination_requested": false
+      },
+      "expected_exit_code": 0
+    }
+  },
+  "closure": {
+    "actual_A_and_B_signed": true,
+    "actual_update_checkpoint_and_fresh_PostgreSQL_restore": true,
+    "actual_service_activation_and_retry": true,
+    "unknown_preserved": true,
+    "configured_provider_publication": false,
+    "producer_provenance": false,
+    "human_acceptance": false,
+    "whole_Goal_complete": false
+  },
+  "new_B_jobs": 1,
+  "external_input_hashes_modes_sizes_unchanged": true,
+  "inspect_processes": 8,
+  "maximum_inspect_seconds": 13.450535102,
+  "all_inspects_under_30_seconds": true,
+  "separate_interruption_regressions": {
+    "source_head": "21ee40560e05fd7810f14c0d1f5b07fc1c4df4ad",
+    "module": "tests/axiom_runtime/test_axiom_runtime_package_update_crashes.py",
+    "backend": "SQLite signed pair fixtures; not native systemd",
+    "synthetic_test_inputs": true,
+    "tests": 5,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 25.584,
+    "log_sha256": "e98d40fe0c22de4bdc37fc357fc53e2a829c90e2dd0fc30309cc28737690406f",
+    "seams": [
+      "intent receipt",
+      "blocked receipt before DB gate",
+      "signed checkpoint before C pointer",
+      "fresh restore before R transition",
+      "replacement submission before immutable link"
+    ],
+    "actual_child_exit": 23
+  },
+  "criterion_links": [
+    "AX21-O27-C1",
+    "AX21-O27-C2"
+  ],
+  "limits": [
+    "Identified test-signed native Linux package pair and explicit synthetic provider/auth profile only.",
+    "A is rebuilt from unchanged59c51c8b source with matching release identity; its archive differs from historical CI and canonical local A archives.",
+    "The canonical local A archive was independently reverified unchanged; it was not this native run input.",
+    "No automatic current-working-tree evidence promotion, current Mac package qualification, full required target matrix, producer provenance, real IdP, human acceptance or production release.",
+    "Historical failed runs and the original component qualification are retained with their own bindings.",
+    "The whole VM workflow may still contain other running jobs; only this native job is reported passed."
+  ],
+  "test_signer_only": true,
+  "production_release": false,
+  "original_measurement_skill_validation": "not_run_unavailable"
+}
