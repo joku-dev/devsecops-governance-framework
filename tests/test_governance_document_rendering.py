@@ -149,3 +149,11 @@ with ZipFile(target,'w') as archive:
         text = (self.output/'synthetic-first.rendered.md').read_text()
         self.assertIn('\n\n# SYNTHETIC source FIRST\n\n', text)
         self.assertIn('Preserved original statement.\n\n## Entry Into Force\n', text)
+
+    def test_restrictive_umask_preserves_existing_output_permissions(self):
+        self.existing(); self.pandoc()
+        for path in self.output.iterdir():path.chmod(0o640)
+        previous = os.umask(0o077)
+        try:self.invoke('--require-docx')
+        finally:os.umask(previous)
+        self.assertTrue(all(path.stat().st_mode & 0o777 == 0o640 for path in self.output.iterdir()))

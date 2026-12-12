@@ -5,6 +5,18 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
+[GCR-2026-225](../../governance/change-requests/GCR-2026-225-v2.1-document-output-permissions.md)
+erhält vorhandene Dateimodi beim Ersetzen vorbereiteter Dokumentausgaben.
+Die unabhängige Quellstandsprüfung hatte nach einer bestandenen Testsuite vier
+unbeabsichtigte Modusänderungen unter restriktiver `umask` erkannt; ein neuer
+Regressionstest belegt den Fehler und die Korrektur. Bytes der Originalquellen
+und generierten Dokumente bleiben unverändert. Der separate Paketnachweis
+`measurements/axiom-v2.1/evidence/native-current-7eb2b297.json` belegt je 15
+tatsächliche Prüfungen desselben test-signierten Archivs auf Mac und Nutzer-VM.
+Er gilt dem dort benannten Stand `7eb2b297`, nicht automatisch dieser späteren
+Rendererkorrektur. Die Linux-Servicehärtung und die vollständige Zielmatrix
+bleiben durch diesen manuellen CLI-/API-/Workerlauf nicht abgeschlossen.
+
 [GCR-2026-224](../../governance/change-requests/GCR-2026-224-v2.1-authoring-output-failures.md)
 behebt falsche Erfolgsmeldungen im Governance-Dokumentexport. Unbekannte IDs,
 Pandocfehler, Timeout und fehlerhafte DOCX-Dateien verweigern; die ausgewählte

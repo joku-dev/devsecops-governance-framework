@@ -9,6 +9,7 @@ import argparse
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 from xml.etree import ElementTree as ET
@@ -263,6 +264,10 @@ def main() -> int:
                 for key in ("markdown", "html", "docx"):
                     if item[key] is not None:
                         target = OUT_DIR / item[key].name
+                        if target.is_file() and not target.is_symlink():
+                            # Replacing a staging file must preserve the prior
+                            # output's access permissions, independently of umask.
+                            item[key].chmod(stat.S_IMODE(target.stat().st_mode) & 0o777)
                         os.replace(item[key], target)
                         item[key] = target
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as error:

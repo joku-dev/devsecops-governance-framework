@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **164**. Intentional changes with qualification pending: **8**.
-Referenced test definitions: **487**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **488**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -73,7 +73,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-17` | `Status anzeigen und untersuchen` | SVC-viewer, SVC-results | partial | 32/66 | GAP-viewer, GAP-results |
 | `FP-18` | `Einführung und Betriebsreife bewerten` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
 | `FP-19` | `Betrieb und eigene Sicherheit überwachen` | SVC-operations, SVC-security | partial | 13/27 | GAP-operations, GAP-security |
-| `FP-20` | `Reviews, Validierung und Kommunikation unterstützen` | SVC-review, SVC-opa-validation, SVC-authoring-communication | partial | 4/9 | GAP-review, GAP-opa-validation, GAP-authoring-communication |
+| `FP-20` | `Reviews, Validierung und Kommunikation unterstützen` | SVC-review, SVC-opa-validation, SVC-authoring-communication | partial | 5/9 | GAP-review, GAP-opa-validation, GAP-authoring-communication |
 | `FP-21` | `Findings, Entscheidungen und Maßnahmen im Lifecycle verfolgen` | SVC-lifecycle | partial | 5/4 | GAP-lifecycle |
 | `FP-22` | `Dokumentation nach Implementierungs-Merges abgleichen` | SVC-documentation | pending | 1/0 | GAP-documentation |
 
@@ -191,7 +191,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-108` | `scripts/record_collection_attempt.py` | SVC-collector | partial | 2/3 | GAP-collector |
 | `EP-109` | `scripts/record_evidence_agent_provenance.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-110` | `scripts/record_intake_event.py` | SVC-collector | partial | 2/3 | GAP-collector |
-| `EP-111` | `scripts/render_governance_documents.py` | SVC-authoring-communication | partial | 2/7 | GAP-authoring-communication |
+| `EP-111` | `scripts/render_governance_documents.py` | SVC-authoring-communication | partial | 3/7 | GAP-authoring-communication |
 | `EP-112` | `scripts/report_agent_review_status.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-113` | `scripts/run_agent_reviews.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-114` | `scripts/run_consumer_lifecycle.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
@@ -769,6 +769,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-b7b3a28d838eb3ff`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_actual_child_timeout_preserves_existing_outputs` — execution not claimed.
 - `TEST-0422069872168585`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_colliding_or_unsafe_identities_cannot_overwrite_other_outputs` — execution not claimed.
 - `TEST-6b35d2d96b531224`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_source_and_generated_heading_blocks_keep_markdown_boundaries` — execution not claimed.
+- `TEST-ee72056d8de2b322`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_restrictive_umask_preserves_existing_output_permissions` — execution not claimed.
 
 ## Open mapping questions
 
