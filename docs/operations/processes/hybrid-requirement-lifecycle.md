@@ -58,6 +58,33 @@ python3 scripts/validate_requirement_lifecycle.py
 - `duplicate` and rejected proposals remain traceable and do not create catalog entries.
 - Conflict resolution, derived behavior, releases, and blocking enforcement require their applicable owners and review paths.
 
+## Current authoring checks
+
+Before recording a decision, activating a batch or completing a migration, the
+operator rechecks the case's exact source bytes. Document cases also require the
+current approved register entry and matching owner, path, version and authority
+ledger; native sources remain under their controlled source directory. Decision
+references must name existing governance change requests. Symlinked inputs,
+ambiguous entries and case-path traversal are refused.
+
+New CLI decisions against a canonical `GRQ-*` target record the optional
+`target_requirement_revision`. A later activation cannot silently follow a
+different active revision, including for a duplicate. Existing unbound decisions
+are retained without retrospective edits; they do not acquire a newly verified
+target or owner identity through this change. Historical bound decisions may
+continue to reference their original revision after later activation.
+
+The common activation service stages the selected batch in memory and updates
+the supplied case/catalog only after the whole batch succeeds. This guarantee
+does not cover atomic multi-file disk publication. Use the existing controlled
+authoring and Git review boundary for durable publication and recovery.
+
+The CLI records supplied human actor/role metadata; it does not authenticate
+those strings or grant source ownership. Advisory analysis and synthetic tests
+remain separate from actual source approval, owner decisions and confirmation
+of derived policy/model equivalence. See
+[GCR-2026-214](../../governance/change-requests/GCR-2026-214-v2.1-bound-requirement-activation.md).
+
 ## Initial migration
 
 The first six cases cover DSCB, PRA, ARCH-TPL, ARCH-EA, ARCH-SA, and ARCH-PA in that order. They contain 867 analyzed proposals. They remain `migration_in_progress`; no bulk approval or authority switch is implied.

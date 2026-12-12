@@ -3,6 +3,30 @@
 Stand: 12. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
+
+[GCR-2026-214](../../governance/change-requests/GCR-2026-214-v2.1-bound-requirement-activation.md)
+ergänzt den vorhandenen formalen Operator: Quellenhash, aktuelle Freigabe,
+Owner-/Pfad-/Versionsbindung und Authority Ledger werden vor den geprüften
+Schreibschritten erneut geprüft. Neue kanonische Zielentscheidungen binden die
+aktive Revision; veraltete Bindungen werden bei Aktivierung verweigert. Eine
+abgelehnte Charge verändert die beiden Eingabeobjekte nicht mehr teilweise.
+33 gezielte Fälle, 15 bestehende Runtime-Source-Case-Fälle und drei bestehende
+authentifizierte Source-Case-API-Fälle bestehen ohne Skip. Der beschreibende
+Funktionsnachweis führt jetzt 438 ausgewählte Definitionen und weiterhin 210
+Gegenstände: 180 partial, 30 pending, 0 accepted. Die Quellbindungen von EP-088
+und EP-133 sind ausdrücklich versionierte Änderungen mit offener fachlicher
+Qualifikation; diese Zähler sind keine Fortschrittsquote.
+
+Der isolierte synthetische Probelauf verbindet echten CLI-Lifecycle, bestätigte
+Fixture-Policyzuordnung, tatsächliches OPA und den gemeinsamen Kontrollbewerter;
+derselbe Input wechselt bei der ausdrücklich geänderten Testpolicy von pass zu
+fail. Actor-/Rollenstrings bleiben deklarierte Operator-Metadaten. Eine unabhängig
+authentifizierte Ownerentscheidung oder eine atomare Mehrdateipublikation wird
+damit nicht behauptet. **AX21-O08 bleibt offen.** Reale Quellen, Entscheidungen,
+Kataloge und Policies werden durch diese Entwicklung nicht geändert; der
+installierte native Nachweis im nächsten Abschnitt bleibt an `21ee4056` gebunden.
+
 ## Nachgewiesener nativer Paketwechsel auf Linux
 
 Der signierte Quellstand `21ee4056` besteht die vollständige native A→B-Kette in

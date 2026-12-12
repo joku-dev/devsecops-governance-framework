@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -27,7 +28,29 @@ PUBLICATION_ROOT = ROOT / "docs/publishing/governance-requirement-catalog"
 
 
 def case_path(case_id: str) -> Path:
-    return CASE_ROOT / f"{case_id}.json"
+    if not isinstance(case_id, str) or not re.fullmatch(r'RLC-[A-Z0-9-]+', case_id):
+        raise ValueError('invalid lifecycle case identifier')
+    return checked_file((CASE_ROOT / f'{case_id}.json').relative_to(ROOT).as_posix(), required=False)
+
+
+def checked_file(relative: str, *, required=True) -> Path:
+    """Resolve repository inputs without following source/decision symlinks."""
+    name = Path(relative)
+    if name.is_absolute() or '..' in name.parts or not name.parts:
+        raise ValueError('lifecycle input must be a repository-relative path')
+    path = ROOT / name
+    if any((ROOT / Path(*name.parts[:i])).is_symlink() for i in range(1, len(name.parts) + 1)):
+        raise ValueError('lifecycle input must not follow symlinks')
+    if required and not path.is_file():
+        raise ValueError('lifecycle input file is missing')
+    return path
+
+
+def decision_file(relative: str) -> Path:
+    path = checked_file(relative)
+    if not path.is_relative_to(ROOT / 'docs/governance/change-requests'):
+        raise ValueError('decision must reference an existing governance change request')
+    return path
 
 
 def load_case(case_id: str) -> dict:
@@ -35,18 +58,55 @@ def load_case(case_id: str) -> dict:
 
 
 def source_entry(source_id: str) -> dict:
-    register = load_yaml(REGISTER_PATH)
-    source = next((item for item in register["documents"] if item["id"] == source_id), None)
-    if source is None:
-        raise ValueError(f"unknown registered source: {source_id}")
+    register = load_yaml(checked_file(REGISTER_PATH.relative_to(ROOT).as_posix()))
+    matches = [item for item in register['documents'] if item['id'] == source_id]
+    if len(matches) != 1:
+        raise ValueError(f'unknown or ambiguous registered source: {source_id}')
+    source = matches[0]
     if source["status"] != "approved":
         raise ValueError(f"source must be approved before migration: {source_id}")
     return source
 
 
+def validate_case_source(case: dict) -> None:
+    """Recheck current source admission before recording/activating decisions.
+
+    Git/OS access and human owner identity remain the operator's authority
+    boundary. This does not authenticate the CLI's actor/role strings.
+    """
+    bound = case['source']
+    source_path = checked_file(bound['source_path'])
+    if digest(source_path) != bound['source_sha256']:
+        raise ValueError('lifecycle source changed since intake')
+    decision_file(bound['decision_ref'])
+    if case['intake_type'] == 'source_document':
+        source = source_entry(bound['source_id'])
+        if source['source_path'] != bound['source_path'] or source['owner'] != bound['owner']:
+            raise ValueError('registered source path or owner changed since intake')
+        ledger = load_yaml(checked_file(LEDGER_PATH.relative_to(ROOT).as_posix()))
+        matches = [item for item in ledger['sources'] if item['source_id'] == bound['source_id']]
+        if len(matches) != 1:
+            raise ValueError('authority ledger source is missing or ambiguous')
+        row = matches[0]
+        if (row['source_path'] != bound['source_path'] or row['owner'] != bound['owner']
+                or row['document_sha256'] != bound['source_sha256']
+                or row['source_version'] != source['version']
+                or row['authority_mode'] not in {'external_authoritative', 'migration_in_progress', 'git_authoritative'}):
+            raise ValueError('authority ledger source binding changed since intake')
+    elif case['intake_type'] == 'native_git':
+        if not source_path.is_relative_to(DOC_ROOT / 'native-sources'):
+            raise ValueError('native source must stay under its controlled source directory')
+        native = parse_native_requirement(source_path)
+        if (native['id'] != bound['source_id'] or native['owner'] != bound['owner']
+                or native['decision_ref'] != bound['decision_ref']):
+            raise ValueError('native source binding changed since intake')
+    else:
+        raise ValueError('unsupported lifecycle intake type')
+
+
 def import_source(args) -> None:
     source = source_entry(args.source_id)
-    source_path = ROOT / source["source_path"]
+    source_path = checked_file(source['source_path'])
     catalog = load_yaml(CATALOG_PATH)
     ledger = load_yaml(LEDGER_PATH)
     if any(item["source_id"] == source["id"] for item in ledger["sources"]):
@@ -73,7 +133,7 @@ def import_source(args) -> None:
 
 
 def start_native(args) -> None:
-    source_path = ROOT / args.source_path
+    source_path = checked_file(args.source_path)
     if not source_path.is_file():
         raise ValueError("native source path must exist before the case is created")
     if not source_path.resolve().is_relative_to((DOC_ROOT / "native-sources").resolve()):
@@ -81,6 +141,7 @@ def start_native(args) -> None:
     if case_path(args.case_id).exists():
         raise ValueError(f"lifecycle case already exists: {args.case_id}")
     native = parse_native_requirement(source_path)
+    decision_file(native['decision_ref'])
     case = build_native_case(
         case_id=args.case_id, source_id=native["id"], source_path=Path(args.source_path), source_file=source_path,
         owner=native["owner"], domain=native["domain"], title=native["title"], statement=native["statement"],
@@ -92,12 +153,22 @@ def start_native(args) -> None:
 
 def decide(args) -> None:
     case = load_case(args.case_id)
+    validate_case_source(case)
+    decision_file(args.decision_ref or case['source']['decision_ref'])
+    target_revision = None
+    if args.disposition == 'approve' and (args.target or '').startswith('GRQ-'):
+        catalog = load_yaml(CATALOG_PATH)
+        matches = [item for item in catalog['requirements'] if item['id'] == args.target]
+        if len(matches) != 1 or matches[0]['active_revision'] is None:
+            raise ValueError('canonical decision target is unknown or inactive')
+        target_revision = matches[0]['active_revision']
     record_decision(
         case, proposal_id=args.proposal_id, disposition=args.disposition,
         classification=args.classification, target_requirement_id=args.target,
         decided_by=args.decided_by, decision_role=args.decision_role,
         rationale=args.rationale, authorized_derivations=args.authorized_derivation,
         runtime_enforcement=args.runtime_enforcement, decision_ref=args.decision_ref,
+        target_requirement_revision=target_revision,
     )
     write_json(case_path(args.case_id), case)
     refresh_ledger(case)
@@ -124,6 +195,10 @@ def reanalyze_all(_) -> None:
 
 def activate(args) -> None:
     case = load_case(args.case_id)
+    validate_case_source(case)
+    for proposal in case['proposals']:
+        if (not args.proposal_id or proposal['proposal_id'] in args.proposal_id) and proposal['decision']:
+            decision_file(proposal['decision']['decision_ref'])
     catalog = load_yaml(CATALOG_PATH)
     activate_case(
         case, catalog, effective_from=args.effective_from, commit=args.commit,
@@ -191,7 +266,7 @@ def generate_publication(_) -> None:
     print(f"Synchronized {PUBLICATION_ROOT.relative_to(ROOT)}")
 
 
-def refresh_ledger(case: dict) -> None:
+def refresh_ledger(case: dict, *, persist=True) -> dict | None:
     if case["intake_type"] != "source_document":
         return
     ledger = load_yaml(LEDGER_PATH)
@@ -217,13 +292,18 @@ def refresh_ledger(case: dict) -> None:
         return False
     effective = sum(is_effective(item) for item in case["proposals"])
     entry["coverage"].update(decided=decided, effective=effective, unresolved=len(case["proposals"]) - decided)
-    write_yaml(LEDGER_PATH, ledger)
+    if persist:
+        write_yaml(LEDGER_PATH, ledger)
+    return ledger
 
 
 def complete_migration(args) -> None:
     case = load_case(args.case_id)
-    refresh_ledger(case)
-    ledger = load_yaml(LEDGER_PATH)
+    validate_case_source(case)
+    if case['intake_type'] != 'source_document':
+        raise ValueError('only a source-document migration can change ledger authority')
+    decision_file(args.decision_ref)
+    ledger = refresh_ledger(case, persist=False)
     entry = next((item for item in ledger["sources"] if item["source_id"] == case["source"]["source_id"]), None)
     if case["status"] != "activated" or entry["coverage"]["unresolved"] != 0:
         raise ValueError("migration can complete only after all decisions and activation")
@@ -232,9 +312,6 @@ def complete_migration(args) -> None:
     expected_release = f"requirement-catalog-v{load_yaml(CATALOG_PATH)['version']}"
     if args.catalog_release != expected_release:
         raise ValueError(f"catalog release must be {expected_release}")
-    decision_path = ROOT / args.decision_ref
-    if not decision_path.is_file() or not decision_path.resolve().is_relative_to((ROOT / "docs/governance/change-requests").resolve()):
-        raise ValueError("migration completion decision must reference an existing governance change request")
     entry["authority_mode"] = "git_authoritative"
     entry["catalog_release"] = args.catalog_release
     entry["effective_from"] = args.effective_from

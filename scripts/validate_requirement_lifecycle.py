@@ -101,6 +101,23 @@ def changed_paths(base_ref: str) -> set[str]:
     return set(completed.stdout.splitlines()) if completed.returncode == 0 else set()
 
 
+def validate_decision_target(decision: dict, requirements: dict, label: str, errors: list[str]) -> None:
+    """Check optional exact target bindings without invalidating old decisions.
+
+    A historical decision may point to a revision which is no longer active.
+    Fresh activation rechecks active_revision in the common lifecycle service.
+    """
+    if 'target_requirement_revision' not in decision:
+        return
+    identity = decision.get('target_requirement_id')
+    target = requirements.get(identity) if type(identity) is str else None
+    revision = decision['target_requirement_revision']
+    if (decision.get('disposition') != 'approve' or decision.get('classification') == 'new'
+            or type(revision) is not int or revision < 1 or target is None
+            or sum(r['revision'] == revision for r in target['revisions']) != 1):
+        errors.append(f'{label} has an invalid exact decision target revision')
+
+
 def validate_artifact_register(register: dict, catalog: dict, ledger: dict, base_ref: str | None,
                                errors: list[str], source_map: dict[str, str] | None = None) -> None:
     active: dict[str, dict] = {}
@@ -253,6 +270,7 @@ def main() -> int:
     if catalog["next_sequence"] != expected_next:
         errors.append("catalog next_sequence does not follow the highest allocated ID")
     known = set(ids)
+    requirements_by_id = {item['id']:item for item in catalog['requirements']}
     source_refs = set()
     for requirement in catalog["requirements"]:
         revision_numbers = [item["revision"] for item in requirement["revisions"]]
@@ -322,6 +340,7 @@ def main() -> int:
         for proposal in case["proposals"]:
             decision = proposal["decision"]
             if decision:
+                validate_decision_target(decision, requirements_by_id, proposal['proposal_id'], errors)
                 proposal_decision_ref = ROOT / decision["decision_ref"]
                 if not proposal_decision_ref.is_file() or not proposal_decision_ref.resolve().is_relative_to(
                     (ROOT / "docs/governance/change-requests").resolve()
