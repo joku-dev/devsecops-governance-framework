@@ -1016,6 +1016,37 @@ class NativeInspectionProcessDiagnostics(unittest.TestCase):
             self.assertEqual(actual.stderr,'AXIOM native qualification failed. [reason=qualification_failed]\n')
             self.assertNotIn('PRIVATE_ARGUMENT_DSN',actual.stdout+actual.stderr)
 
+    def test_actual_cli_preserves_only_the_typed_public_A_gate_reason(self):
+        import subprocess
+        # SYNTHETIC process fixture: a genuine RuntimeFault, never a provider call.
+        script = """
+import sys
+sys.path.insert(0, 'scripts')
+from lib.axiom_runtime.contracts import RuntimeFault
+from tests.integration import run_package_update as update
+kind = sys.argv[1]
+if kind == 'expected':
+    error = RuntimeFault('recovery_anchor_integrity_failed')
+    error.args = ('PRIVATE_ARGUMENT_DSN',)
+elif kind == 'text':
+    error = ValueError('recovery_anchor_integrity_failed PRIVATE_ARGUMENT_DSN')
+else:
+    error = RuntimeFault('recovery_anchor_integrity_failed PRIVATE_ARGUMENT_DSN')
+def fail(argv):
+    raise error
+update.main = fail
+raise SystemExit(update.entrypoint([]))
+"""
+        for kind in ('expected', 'text', 'unknown'):
+            with self.subTest(kind=kind):
+                result = subprocess.run([sys.executable, '-B', '-c', script, kind], cwd=ROOT,
+                    capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 1)
+                reason = 'recovery_anchor_integrity_failed' if kind == 'expected' else 'qualification_failed'
+                self.assertEqual(result.stderr, 'AXIOM native qualification failed. [reason=' + reason + ']\n')
+                self.assertEqual(result.stdout, '')
+                self.assertNotIn('PRIVATE_ARGUMENT_DSN', result.stderr)
+
     def test_actual_nonzero_and_spawn_failure_and_failed_persistence_remain_visible(self):
         import subprocess
         with tempfile.TemporaryDirectory() as temporary:

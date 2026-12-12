@@ -1299,8 +1299,18 @@ def entrypoint(argv=None):
     except KeyboardInterrupt:
         print('AXIOM native qualification failed. [reason=cancelled]',file=sys.stderr)
         return 130
-    except Exception:
-        print('AXIOM native qualification failed. [reason=qualification_failed]',file=sys.stderr)
+    except Exception as error:
+        # A's genuine unknown-anchor refusal is an existing public contract.
+        # Use the already imported installed class; never import fallback source
+        # or render arbitrary exception arguments into the public CI stream.
+        contracts = sys.modules.get('lib.axiom_runtime.contracts')
+        fault_type = getattr(contracts, 'RuntimeFault', None)
+        code = getattr(error, 'code', None)
+        reason = ('recovery_anchor_integrity_failed'
+                  if fault_type is not None and type(error) is fault_type
+                  and type(code) is str and code == 'recovery_anchor_integrity_failed'
+                  else 'qualification_failed')
+        print('AXIOM native qualification failed. [reason=' + reason + ']',file=sys.stderr)
         return 1
 
 

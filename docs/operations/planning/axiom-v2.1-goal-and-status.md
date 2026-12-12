@@ -27,6 +27,15 @@ auf 2 geändert. Der Nachfolger erhält den ursprünglichen Code 1 mit redigiert
 bleibt als fehlgeschlagener Nachweis erhalten. Native PostgreSQL-Version dort:
 16.16, getrennt von der lokalen 17.12-Fixture.
 
+Der folgende native Lauf `48977138205` von `11a5195b` bleibt ebenfalls vor B
+fehlgeschlagen: A liefert Exit 1, aber die generische Redigierung verdeckt den
+bisher geprüften öffentlichen Code `recovery_anchor_integrity_failed`. Der neue
+Kandidat erhält genau diesen Code für die echte geladene RuntimeFault-Klasse;
+private Exceptionargumente und fremde Codes bleiben verborgen. Der neue echte
+CLI-Prozesstest ist vorher rot und danach grün; alle 43 Deploymentfälle bestehen.
+Die A-Verweigerung wird weiter unverändert geprüft. Kein B-Paketpass wird daraus
+abgeleitet; das ursprüngliche Summary-Artefakt bleibt erhalten.
+
 ## Messinfrastruktur MC-01 bis MC-07
 
 Seit dem Auftrag vom 12. Dezember wird die unverändert importierte Messbaseline
