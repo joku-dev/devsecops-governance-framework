@@ -25,6 +25,23 @@ sys.path[:0] = [str(ROOT/'scripts'), str(ROOT/'services/control-center-api'),
                 str(ROOT/'services/control-center-api/tests')]
 
 
+def require_security_probe_refusal(log: Path, reason: str) -> None:
+    """Require the real probe's diagnostic, not matching assertion source text."""
+    import re
+    task = None
+    for line in log.read_text(errors='replace').splitlines():
+        match = re.match(r'TASK \[([^]]+)\]', line)
+        if match:
+            task = match[1]
+        if 'FAILED!' not in line or task != 'Execute required security controls in a real transient service':
+            continue
+        details = json.loads(line.split('=>', 1)[1])
+        if (type(details.get('rc')) is int and details['rc'] != 0
+                and 'AssertionError: '+reason in str(details.get('stderr', ''))):
+            return
+    raise AssertionError('expected_systemd_security_probe_refusal_missing')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--disposable-machine-id', required=True)
@@ -188,6 +205,35 @@ def main():
             # A different selected archive digest must be rejected before apt or activation.
             play('wrong-archive-digest', {'axiom_v2_archive_sha512': '0'*128}, success=False)
             assert not base.exists()
+            # Weaken only this fresh transient probe, never host-wide defaults or
+            # another installation. Require each actual assertion to refuse before
+            # package publication, account/database creation or API activation.
+            drop_dir = Path('/run/systemd/system')/(prefix+'-preflight.service.d')
+            assert not drop_dir.exists() and not drop_dir.is_symlink()
+            drop_dir.mkdir(mode=0o755)
+            drop_file = drop_dir/'99-axiom-TEST-only.conf'
+            try:
+                for setting, reason in (
+                    ('LoadCredential=', 'systemd_credentials_unavailable'),
+                    ('NoNewPrivileges=false', 'no_new_privileges_not_enforced'),
+                    ('PrivateTmp=false', 'private_tmp_not_enforced'),
+                    ('ProtectSystem=false', 'protect_system_not_enforced'),
+                ):
+                    drop_file.write_text('[Service]\n'+setting+'\n')
+                    name = 'refuse-drop-in-'+setting.split('=', 1)[0].lower()
+                    run(['systemctl', 'daemon-reload'], name+'-reload')
+                    play(name, success=False)
+                    require_security_probe_refusal(work/(name+'.log'), reason)
+                    assert not any(path.exists() for path in (base, state, config_dir))
+                    assert not any((Path('/etc/systemd/system')/unit).exists() for unit in units)
+                    record['checks'][name]['expected_reason'] = reason
+                    record['checks'][name]['refused_before_installation'] = True
+                    save()
+            finally:
+                drop_file.unlink(missing_ok=True)
+                drop_dir.rmdir()
+                run(['systemctl', 'daemon-reload'], 'remove-test-drop-in')
+            assert not drop_dir.exists()
             play('install')
             installed = base/'releases'/package['release_id']
             verify_installed(installed, registry, expected_release_id=package['release_id'])

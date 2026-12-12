@@ -5,6 +5,18 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
+[GCR-2026-226](../../governance/change-requests/GCR-2026-226-v2.1-systemd-hardening-counterprobes.md)
+ergänzt vier gezielte Härtungs-Gegenproben im vorhandenen nativen Linux-Harness.
+Ein Drop-in schwächt jeweils nur den eigenen kurzlebigen Preflight-Dienst;
+die tatsächliche Produktionsprüfung muss vor Installation verweigern. Der
+Nachweis verlangt die richtige fehlgeschlagene Aufgabe und deren tatsächliche
+Fehlerausgabe. Synthetische Diagnosetests ersetzen keine systemd-Ausführung;
+die vier neuen Gegenproben bleiben bis zum passenden VM-Lauf unbewiesen.
+Beide bisherigen nativen Ubuntu-24.04-Jobs für `9716e07d` bestehen bereits ihre
+vorhandenen Installationsprüfungen. Der separate aktuelle Mac-/Nutzer-VM-Lauf
+umfasst je 15 Paketprüfungen sowie je zehn Rendererregressionen gegen installierte
+Paketbytes; er ist keine verwaltete Serviceinstallation. Das Gesamtgoal bleibt offen.
+
 [GCR-2026-225](../../governance/change-requests/GCR-2026-225-v2.1-document-output-permissions.md)
 erhält vorhandene Dateimodi beim Ersetzen vorbereiteter Dokumentausgaben.
 Die unabhängige Quellstandsprüfung hatte nach einer bestandenen Testsuite vier
