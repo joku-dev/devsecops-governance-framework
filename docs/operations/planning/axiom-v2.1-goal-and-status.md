@@ -12,9 +12,20 @@ Filter erlaubt unsichtbare Umbrüche und erhält die sichtbaren Pfadzeichen.
 Vier Prüfungen mit echtem gepinntem Pandoc prüfen auch TeX-Sonderzeichen,
 Windows-Pfade und unveränderte andere Writer. Die gemeinsame CI-Aktion führt
 diese Prüfungen vor dem Export aus; die Provenienz enthält den Filterhash.
-Aktuelle PDF-Sichtprüfung, Word-Sichtprüfung und die vollständige Ausgabematrix
-bleiben jeweils gesonderte Nachweise. Die bestehenden unvollständigen Klauseln
-GRQ-000043/046 bleiben für Ownerreview erhalten; **O29 und das Gesamtgoal sind offen**.
+Der Ausgabenachweis in
+`measurements/axiom-v2.1/evidence/catalog-output-qualification-20261212.json`
+bindet den wirklichen CI-Export an Quellstand `4bf58c28`: 73 Lifecycle- und vier
+Filterprüfungen bestehen ohne Skips. Alle 16 PDF-Seiten wurden geprüft; der
+Überlauf ist behoben, alle 54 Anforderungstexte bleiben erhalten. Produkt-,
+Manifest-, 55 Quellen- und Filterhashes passen zur Provenienz. Der getestete
+Mergebaum stimmt mit dem Branchbaum dieses Quellstands überein.
+Auch der Word-Export wurde über die gebündelte Laufzeit auf 14 Seiten gesichtet.
+Sein Inhalt und seine Formatdefinitionen entsprechen dem aktuellen Export;
+nur Erstellungs-/Änderungszeitstempel unterscheiden sich. Im LibreOffice-Render
+bleiben ein leeres Inhaltsverzeichnis und geteilte Metadatentabellen sichtbar.
+Das Word-Feldupdate ist damit nicht nachgewiesen. Vollständige Ausgabematrix und
+die bestehenden unvollständigen Klauseln GRQ-000043/046 bleiben offen bzw. für
+Ownerreview erhalten; **O29 und das Gesamtgoal sind offen**.
 
 [GCR-2026-219](../../governance/change-requests/GCR-2026-219-v2.1-signed-policy-derivation.md)
 schließt die konkrete signierte Policyableitung an den formalen Operator an.
