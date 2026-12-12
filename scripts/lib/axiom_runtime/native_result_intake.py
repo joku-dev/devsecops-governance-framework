@@ -264,6 +264,54 @@ def _admission_token(application, repo):
         return row['count'], row['last_id'], row['newest']
 
 
+def _current_admission_job(jobs, repository_id, listing, remaining):
+    """Authenticate one consumed listing row; release its anchor lock before read()."""
+    from . import recovery
+    jobs._validate_identity_header(listing)
+    if listing['repository_id'] != repository_id or listing['kind'] != KIND or listing['state'] != 'succeeded':
+        core.fail('source_job_invalid')
+    with jobs.store.transaction(write=False) as session:
+        recovery.assert_anchor_closure(jobs, session)
+        columns = jobs._snapshot_columns() if session.dialect == 'postgresql' else 'j.*'
+        length = (lambda name: 'OCTET_LENGTH(j.' + name + ')') if session.dialect == 'postgresql' else (
+            lambda name: 'LENGTH(CAST(j.' + name + ' AS BLOB))')
+        sizes = length('payload') + '+' + length('result')
+        # Reject oversized bodies in SQL, before their ciphertext crosses the
+        # driver boundary. The accepted full PG row/events/approval still share
+        # one statement snapshot; a second header-only statement can only refuse.
+        row = session.execute('SELECT ' + columns + ' FROM axiom_runtime_jobs j WHERE j.id=? AND '
+            + sizes + '<=?', (listing['id'], remaining)).fetchone()
+        if row is None:
+            headers = jobs._snapshot_columns(headers_only=True) if session.dialect == 'postgresql' else (
+                'id,kind,repository_id,actor,idempotency_key,request_digest,plan_digest,header,state_document,'
+                'state,created_at,updated_at,attempt,error,worker_id,lease_until,claim_token,cancellation_requested')
+            info = session.execute('SELECT ' + headers + ',' + length('payload') + ' AS payload_bytes,'
+                + length('result') + ' AS result_bytes FROM axiom_runtime_jobs j WHERE j.id=?',
+                (listing['id'],)).fetchone()
+            if info is None: core.fail('source_job_missing')
+            jobs._validate_identity_header(info); jobs._validate_metadata_state(session, info); jobs._event_headers(session, info)
+            if info['payload_bytes'] is None or info['result_bytes'] is None: core.fail('result_binding_invalid')
+            if info['payload_bytes'] + info['result_bytes'] > remaining: core.fail('history_scan_limit', 413)
+            core.fail('source_changed')
+        jobs._validate_identity_header(row); jobs._validate_metadata_state(session, row); jobs._event_headers(session, row)
+        scope = ('id', 'repository_id', 'kind', 'state', 'created_at')
+        if any(row[key] != listing[key] for key in scope): core.fail('source_changed')
+        if row['payload'] is None or row['result'] is None: core.fail('result_binding_invalid')
+        # Raw ciphertext bounds precede _job/_validate_header payload decryption.
+        size = len(row['payload'].encode()) + len(row['result'].encode())
+        if size > remaining: core.fail('history_scan_limit', 413)
+        job = jobs._job(session, row)
+    return job, size
+
+
+def _bind_admission_entry(job, entry):
+    # read() independently reloads the job; bind that result to the authenticated
+    # candidate before filtering profiles, deduplicating, or advancing a cursor.
+    if (canonical_json(entry['record_reference']) != canonical_json(job['result']['record'])
+            or canonical_json(entry['conflict_reference']) != canonical_json(job['result']['conflict'])):
+        core.fail('source_changed')
+
+
 def _prior_owned(application, repo, processing, check=None):
     """Authenticate earlier ownership before a deterministic put can create.
 
@@ -287,24 +335,20 @@ def _prior_owned(application, repo, processing, check=None):
             'WHERE j.repository_id=? AND j.kind=? AND j.state=? ORDER BY j.id LIMIT ?',
             (repo, KIND, 'succeeded', MAX_SCAN + 1)).fetchall()
         if len(rows) > MAX_SCAN: core.fail('history_scan_limit', 413)
-        for row in rows:
-            _check(check)
-            jobs._validate_identity_header(row); jobs._validate_metadata_state(session, row); jobs._event_headers(session, row)
-            if row['repository_id'] != repo or row['kind'] != KIND or row['state'] != 'succeeded': core.fail('source_job_invalid')
-            size = session.execute('SELECT LENGTH(payload) AS payload_bytes,LENGTH(result) AS result_bytes '
-                'FROM axiom_runtime_jobs WHERE id=?', (row['id'],)).fetchone()
-            if size is None or size['result_bytes'] is None: core.fail('result_binding_invalid')
-            # Ciphertext is ASCII; reject before payload/result decryption.
-            budget(size['payload_bytes'] + size['result_bytes'])
-            job = jobs._job(session, jobs._row(session, row['id']))
-            selected = _request(job['payload'], prepared=True); selected.validate_job_result(job['result'])
-            actual_key = selected.identity(repo, job['payload']['report_job_id'])['processing_key']
-            if actual_key != processing: continue
-            entry = read(application, job, check=check, _budget=budget)
-            reference = entry['record_reference']
-            if expected_core is not None and canonical_json(expected_core) != canonical_json(reference):
-                core.fail('owned_core_binding_invalid')
-            expected_core = reference
+    # The listing transaction must release its anchor locks before strong read().
+    for row in rows:
+        _check(check)
+        job, size = _current_admission_job(jobs, repo, row, SCAN_BYTES - consumed)
+        budget(size)
+        selected = _request(job['payload'], prepared=True); selected.validate_job_result(job['result'])
+        actual_key = selected.identity(repo, job['payload']['report_job_id'])['processing_key']
+        if actual_key != processing: continue
+        entry = read(application, job, check=check, _budget=budget)
+        _bind_admission_entry(job, entry)
+        reference = entry['record_reference']
+        if expected_core is not None and canonical_json(expected_core) != canonical_json(reference):
+            core.fail('owned_core_binding_invalid')
+        expected_core = reference
     if _admission_token(application, repo) != token: core.fail('admission_changed')
     _check(check)
     return token, expected_core
@@ -487,30 +531,27 @@ def history(application, repository_id, *, limit=20, cursor=None, profile=PROFIL
         # A SQL suffix alone could show an old redelivery again on a later page.
         query += ' ORDER BY j.created_at DESC,j.id DESC LIMIT ?'; parameters.append(MAX_SCAN + 1)
         headers = session.execute(query, tuple(parameters)).fetchall()
-        for index, row in enumerate(headers):
-            if index >= MAX_SCAN: core.fail('history_scan_limit', 413)
-            jobs._validate_identity_header(row); jobs._validate_metadata_state(session, row); jobs._event_headers(session, row)
-            full = jobs._row(session, row['id'])
-            # Bound ciphertext before decoding owned payload/results.
-            if len((full['payload'] or '').encode()) + len((full['result'] or '').encode()) > SCAN_BYTES - consumed:
-                core.fail('history_scan_limit', 413)
-            job = jobs._job(session, full)
-            budget(len(canonical_json(job['payload']).encode()) + len(canonical_json(job['result']).encode()))
-            # read() reauthenticates actual source metadata but no raw/derived bodies.
-            entry = read(application, job, _budget=budget)
-            budget(len(core.encoded(entry, 128 * 1024)))
-            if job['payload']['profile'] != selected.PROFILE: continue
-            if consumed > SCAN_BYTES: core.fail('history_scan_limit', 413)
-            unique = (entry['record_reference']['id'], entry['conflict_reference']['id'] if entry['conflict_reference'] else None)
-            if position is not None and (row['created_at'], row['id']) >= position:
-                seen.add(unique)
-                continue
-            if unique not in seen:
-                if len(entries) == limit:
-                    next_cursor = _cursor(store, repository_id, position=last_position, profile=profile)
-                    break
-                seen.add(unique); entries.append(entry)
-            last_position = (row['created_at'], row['id'])
+    # Never hold the listing/own-row transaction across read() and its fresh connection.
+    for index, row in enumerate(headers):
+        if index >= MAX_SCAN: core.fail('history_scan_limit', 413)
+        job, _ = _current_admission_job(jobs, repository_id, row, SCAN_BYTES - consumed)
+        budget(len(canonical_json(job['payload']).encode()) + len(canonical_json(job['result']).encode()))
+        # read() reauthenticates actual source metadata but no raw/derived bodies.
+        entry = read(application, job, _budget=budget)
+        _bind_admission_entry(job, entry)
+        budget(len(core.encoded(entry, 128 * 1024)))
+        if job['payload']['profile'] != selected.PROFILE: continue
+        if consumed > SCAN_BYTES: core.fail('history_scan_limit', 413)
+        unique = (entry['record_reference']['id'], entry['conflict_reference']['id'] if entry['conflict_reference'] else None)
+        if position is not None and (row['created_at'], row['id']) >= position:
+            seen.add(unique)
+            continue
+        if unique not in seen:
+            if len(entries) == limit:
+                next_cursor = _cursor(store, repository_id, position=last_position, profile=profile)
+                break
+            seen.add(unique); entries.append(entry)
+        last_position = (row['created_at'], row['id'])
     project = project_native_manual if profile == PROFILE else project_native_manual_domain
     return project(entries, repository_id=repository_id, next_cursor=next_cursor)
 

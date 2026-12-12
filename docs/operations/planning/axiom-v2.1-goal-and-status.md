@@ -1,7 +1,24 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
-Stand: 11. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
+Stand: 12. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
+
+## Quellkandidat: PostgreSQL-History und native Diagnose
+
+[GCR-2026-213](../../governance/change-requests/GCR-2026-213-v2.1-native-history-transactions.md)
+korrigiert verschachtelte Anchor-Transaktionen in History und Ownership-Suche.
+Zwei SQLite-Regressionen bestehen nach vorherigem Fehlschlag. Zwei echte
+PostgreSQL-Fälle belegen vier Profile über signierten Queuecheckpoint/Fresh-Restore
+sowie explizite Recovery-Zulassung, echte Duplicate-Ausführung, Heartbeat,
+parallele Leser, Originalprüfung und Cancellation. Historische Arbeit bleibt
+gesperrt. Die Native-Familie besteht 87 Fälle ohne Skip; der anschließend
+erweiterte PG-Fall besteht zusätzlich Erneuerungsverlust und injizierte Deadline
+mit echtem Callback. Unsichere Arbeit bleibt `outcome_unknown/held`. Elf HTTP-
+Readerfälle und die 42 Deploymentfälle sind getrennte lokale Nachweise.
+
+Das ist noch kein erfolgreicher installierter Paketwechsel. Diagnosehärtung,
+weitere Regressionen, Pflichtvalidierung und der native A59→B-Gegenlauf erhalten
+eigene Nachweise; alte Fehlläufe werden nicht nachträglich geschlossen.
 
 ## Messinfrastruktur MC-01 bis MC-07
 

@@ -16,6 +16,7 @@ from copy import deepcopy
 import contextlib
 import hashlib
 import http.server
+import io
 import json
 import os
 from pathlib import Path
@@ -330,6 +331,249 @@ def capture_cli_failure_codes(path):
                 if len(reasons) < 8: reasons.add(code)
         return {'inspection': 'completed', 'reason_codes': sorted(reasons), 'matched_messages': matched, 'truncated': truncated}
     except (OSError,ValueError): return value
+
+
+INSPECT_PHASE_PREFIX = 'AXIOM-NATIVE-UPDATE-INSPECT '
+INSPECT_DIAGNOSTIC_LOCK = threading.Lock()
+INSPECT_PHASES = frozenset((
+    'imports_begin', 'imports_complete', 'load_config_begin', 'load_config_complete',
+    'create_runtime_begin', 'create_runtime_complete', 'repositories_begin', 'repositories_complete',
+    'jobs_begin', 'jobs_complete', 'history_begin', 'history_complete', 'storage_begin',
+    'storage_complete', 'output_written', 'close_begin', 'close_complete',
+    'history_legacy_begin','history_legacy_complete','history_domain_begin','history_domain_complete',
+    'events_begin','events_complete',
+))
+
+
+def inspect_phase_marker(mode, phase):
+    """Fixed diagnostic observations only; no input/body/authority is emitted."""
+    if mode == 'inspect':
+        require(type(phase) is str and phase in INSPECT_PHASES, 'invalid_inspect_phase_marker')
+        try:
+            with INSPECT_DIAGNOSTIC_LOCK:
+                print(INSPECT_PHASE_PREFIX + phase + ' ' + str(time.monotonic_ns()), flush=True)
+                if stat.S_ISREG(os.fstat(sys.stdout.fileno()).st_mode): os.fsync(sys.stdout.fileno())
+        except (OSError, ValueError, io.UnsupportedOperation):
+            pass  # Diagnostic I/O never prevents close() or replaces an error.
+
+
+INSPECT_PG_PREFIX = 'AXIOM-NATIVE-UPDATE-PG '
+
+
+def _safe_pg_observation(value):
+    fields = {'server_version','python_version','driver_version','settings_probe','backends'}
+    require(type(value) is dict and set(value) == fields, 'invalid_pg_observation')
+    require(type(value['server_version']) is int and value['server_version'] > 0, 'invalid_pg_observation')
+    for key in ('python_version','driver_version'):
+        require(type(value[key]) is str and re.fullmatch(r'[0-9.]{1,24}',value[key]), 'invalid_pg_observation')
+    require(type(value['settings_probe']) is dict and set(value['settings_probe']) == {'lock_timeout','statement_timeout'}, 'invalid_pg_observation')
+    for v in value['settings_probe'].values():
+        require(type(v) is str and re.fullmatch(r'[0-9]+(?:ms|s|min|h|d)?',v), 'invalid_pg_observation')
+    require(type(value['backends']) is list and len(value['backends']) <= 16, 'invalid_pg_observation')
+    for row in value['backends']:
+        require(type(row) is dict and set(row) == {'pid','state','wait_event_type','wait_event','blockers','transaction_age_ms','query_class'}, 'invalid_pg_observation')
+        require(type(row['pid']) is int and 0 < row['pid'] < 2**31, 'invalid_pg_observation')
+        require(row['state'] in ('active','idle','idle in transaction','idle in transaction (aborted)','other'), 'invalid_pg_observation')
+        require(row['wait_event_type'] in (None,'Lock','LWLock','Client','IO','IPC','Timeout','Activity','other'), 'invalid_pg_observation')
+        require(row['wait_event'] in (None,'transactionid','tuple','relation','ClientRead','ClientWrite','other'), 'invalid_pg_observation')
+        require(row['query_class'] in ('repository_anchor_lock','other'), 'invalid_pg_observation')
+        require(type(row['transaction_age_ms']) is int and 0 <= row['transaction_age_ms'] < 10**12, 'invalid_pg_observation')
+        require(type(row['blockers']) is list and len(row['blockers']) <= 16 and all(type(pid) is int and 0 < pid < 2**31 for pid in row['blockers']), 'invalid_pg_observation')
+    return value
+
+
+def start_inspect_database_observer(mode, config):
+    """Bounded read-only observer of this inspect's backends in its own test DB.
+
+    Settings are measured by an identical-DSN probe before its observer timeout
+    is set. No product function, DSN, admission or timeout is modified.
+    """
+    if mode != 'inspect' or config.get('database',{}).get('driver') != 'postgresql': return None
+    stop = threading.Event()
+    name = 'axiom-pr450-inspect-' + uuid.uuid4().hex[:12]
+    os.environ['PGAPPNAME'] = name  # Only this disposable scenario child.
+    def observe():
+        try:
+            import psycopg
+            with psycopg.connect(config['database']['dsn'],autocommit=True,connect_timeout=2,
+                                 application_name=name+'-observer') as db:
+                settings = db.execute("SELECT current_setting('lock_timeout'),current_setting('statement_timeout')").fetchone()
+                db.execute('SET statement_timeout=1000')  # Observer only.
+                for _ in range(16):
+                    if stop.wait(1): break
+                    rows = db.execute("SELECT pid,state,wait_event_type,wait_event,pg_blocking_pids(pid),"
+                        "GREATEST(0,COALESCE(EXTRACT(EPOCH FROM clock_timestamp()-xact_start)*1000,0))::bigint,"
+                        "CASE WHEN query='SELECT id,document FROM axiom_runtime_repositories ORDER BY id FOR UPDATE' "
+                        "THEN 'repository_anchor_lock' ELSE 'other' END FROM pg_stat_activity "
+                        "WHERE datname=current_database() AND application_name=%s ORDER BY pid LIMIT 16",(name,)).fetchall()
+                    backends = []
+                    for pid,state,wait_type,wait,blockers,age,query in rows:
+                        backends.append({'pid':pid,'state':state if state in ('active','idle','idle in transaction','idle in transaction (aborted)') else 'other',
+                            'wait_event_type':wait_type if wait_type in (None,'Lock','LWLock','Client','IO','IPC','Timeout','Activity') else 'other',
+                            'wait_event':wait if wait in (None,'transactionid','tuple','relation','ClientRead','ClientWrite') else 'other',
+                            'blockers':blockers[:16],'transaction_age_ms':age,'query_class':query})
+                    value = _safe_pg_observation({'server_version':db.info.server_version,'python_version':platform.python_version(),
+                        'driver_version':psycopg.__version__,'settings_probe':dict(zip(('lock_timeout','statement_timeout'),settings)),
+                        'backends':backends})
+                    try:
+                        with INSPECT_DIAGNOSTIC_LOCK:
+                            print(INSPECT_PG_PREFIX+json.dumps(value,separators=(',',':')),flush=True)
+                            if stat.S_ISREG(os.fstat(sys.stdout.fileno()).st_mode): os.fsync(sys.stdout.fileno())
+                    except (OSError,ValueError): break
+        except Exception:
+            # No exception, query text, DSN or credential crosses this boundary.
+            pass
+    thread = threading.Thread(target=observe,name='axiom-inspect-pg-observer',daemon=True)
+    thread.start()
+    return stop,thread
+
+
+def inspect_phase_from_log(path):
+    """Bounded private log observation; a marker is not a trusted completion proof."""
+    unavailable = {'inspection': 'unavailable', 'last_phase': None, 'truncated': False,
+                   'log_sha256': None, 'tail_sha256': None, 'pg_observation':None, 'stack_functions':[], 'phase_observations':[], 'unfinished_phases':[]}
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        with os.fdopen(descriptor, 'rb') as stream:
+            info = os.fstat(stream.fileno())
+            require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, 'private_inspect_log_required')
+            identity = lambda value: (value.st_dev,value.st_ino,value.st_size,value.st_mtime_ns,value.st_ctime_ns)
+            start = max(0, info.st_size - 65536); stream.seek(start); raw = stream.read(65536)
+            require(len(raw) == info.st_size-start and identity(info) == identity(os.fstat(stream.fileno()))
+                    == identity(Path(path).lstat()), 'private_inspect_log_changed')
+        log_sha256 = hashlib.sha256(raw).hexdigest() if start == 0 else None
+        tail_sha256 = hashlib.sha256(raw).hexdigest()
+        if start: raw = raw.partition(b'\n')[2]
+        lines = raw.split(b'\n'); last = None; pg = None; stack = set(); phases = []; opened = {}
+        for line in lines[-64:]:
+            if len(line) > 8192: continue
+            try: text = line.decode('utf-8')
+            except UnicodeError: continue
+            if text.startswith(INSPECT_PG_PREFIX):
+                try: pg = _safe_pg_observation(json.loads(text[len(INSPECT_PG_PREFIX):]))
+                except (ValueError,TypeError,RecursionError): pass
+            frame = re.fullmatch(r'  File "[^"]{1,1024}", line [0-9]{1,9} in ([a-z_]{1,64})',text)
+            if frame and frame[1] in {'history','read','_job_metadata','_claim','get','events','transaction','assert_anchor_closure','job_recovery','_connect','_prior_owned','_current_admission_job'}: stack.add(frame[1])
+            match = re.fullmatch(re.escape(INSPECT_PHASE_PREFIX) + r'([a-z_]+) ([0-9]{1,24})', text)
+            if match and match[1] in INSPECT_PHASES:
+                last = match[1]; at = int(match[2])
+                event = {'phase':last,'monotonic_ns':at,'duration_seconds':None}
+                if last.endswith('_begin'): opened[last[:-6]] = at
+                elif last.endswith('_complete'):
+                    began = opened.pop(last[:-9],None)
+                    if began is not None and began <= at: event['duration_seconds'] = (at-began)/1e9
+                phases.append(event)
+        return {'inspection': 'completed', 'last_phase': last,
+                'truncated': bool(start or len(lines) > 64), 'log_sha256': log_sha256, 'tail_sha256': tail_sha256,
+                'pg_observation':pg, 'stack_functions':sorted(stack), 'phase_observations':phases, 'unfinished_phases':list(opened)}
+    except (OSError,ValueError): return unavailable
+
+
+def close_inspect_runtime(app, mode, observer):
+    """Close actual resources even when diagnostic output or prior work failed."""
+    primary_error = sys.exc_info()[1]
+    try:
+        inspect_phase_marker(mode,'close_begin')
+        app.close()
+        inspect_phase_marker(mode,'close_complete')
+    except BaseException:
+        if primary_error is None: raise
+    finally:
+        if mode == 'inspect':
+            import faulthandler
+            faulthandler.cancel_dump_traceback_later()
+        if observer is not None:
+            observer[0].set(); observer[1].join(timeout=3)
+
+
+def run_qualification_command(command, name, *, work, record, save, env=None, success=True, timeout=1800):
+    """Persist launch/terminal facts and reap only this command's process group."""
+    import signal
+    log = Path(work) / (name + '.log')
+    started = time.monotonic_ns()
+    record['checks'][name] = {'status':'started', 'started_monotonic_ns':started,
+        'exit_code':None, 'timed_out':False, 'process_started':False}
+    save()  # No process starts if its launch record cannot be persisted.
+    process = None
+    try:
+        with log.open('xb') as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            process = subprocess.Popen(list(map(str, command)), stdout=stream, stderr=subprocess.STDOUT,
+                env=env, start_new_session=True)
+            record['checks'][name]['process_started'] = True
+            code = process.wait(timeout=timeout)
+        result = subprocess.CompletedProcess(command, code)
+    except BaseException as original:
+        cleanup = {'direct_child_waited':process is None, 'group_termination_requested':False}
+        if process is not None:
+            cleanup['group_termination_requested'] = True
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            except OSError:
+                cleanup['signal_error'] = True
+            try:
+                process.wait(timeout=5)
+            except (OSError,subprocess.TimeoutExpired):
+                pass
+            # A descendant can outlive a TERM-exited group leader.
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            except OSError:
+                cleanup['signal_error'] = True
+            try:
+                process.wait(timeout=5); cleanup['direct_child_waited'] = True
+            except (OSError, subprocess.TimeoutExpired):
+                cleanup['direct_child_waited'] = False
+            cleanup['group_absent_observed'] = False
+            for _ in range(16):
+                try: os.killpg(process.pid,0)
+                except ProcessLookupError:
+                    cleanup['group_absent_observed'] = True; break
+                except OSError: break
+                time.sleep(.02)
+        record['status'] = 'failed'
+        current = record['checks'][name]
+        current.update(status='timed_out' if isinstance(original, subprocess.TimeoutExpired) else 'aborted',
+            timed_out=isinstance(original, subprocess.TimeoutExpired), exit_code=None,
+            duration_seconds=(time.monotonic_ns()-started)/1e9, process_cleanup=cleanup)
+        # Preserve the original exception privately, including its arguments;
+        # the CLI boundary below must never echo those into public CI output.
+        try:
+            import traceback
+            private_failure = Path(work) / (name + '.exception.private.log')
+            with private_failure.open('x') as stream:
+                os.fchmod(stream.fileno(),0o600)
+                traceback.print_exception(type(original),original,original.__traceback__,file=stream)
+            current['private_exception_sha256'] = digest(private_failure)
+        except Exception:
+            current['private_exception_unavailable'] = True
+        try:
+            if log.exists():
+                detail = inspect_phase_from_log(log)
+                current['safe_inspect_observation'] = detail
+                current['sha256'] = detail['log_sha256']
+        except Exception:
+            current['diagnostic_unavailable'] = True
+        try: save()
+        except Exception: pass  # Preserve the actual process/abort exception.
+        raise
+    current = record['checks'][name]
+    current.update(status='completed', exit_code=result.returncode, timed_out=False,
+        duration_seconds=(time.monotonic_ns()-started)/1e9, log=str(log), sha256=digest(log),
+        process_cleanup={'direct_child_waited':True,'group_termination_requested':False})
+    if name in ('A-retained-before-update','B-retained-before-admit','B-after-rollback-refusal') or re.fullmatch(r'B-poll-[0-9]{1,2}',name):
+        try: current['safe_inspect_observation'] = inspect_phase_from_log(log)
+        except Exception: current['diagnostic_unavailable'] = True
+    save()
+    if (success is True and result.returncode != 0) or (success is False and result.returncode == 0):
+        record['status'] = 'failed'; save()
+    if success is True: require(result.returncode == 0, name + '_failed')
+    if success is False: require(result.returncode != 0, name + '_unexpectedly_accepted')
+    return result, log
 
 
 def own_synthetic_token(path, uid, gid):
@@ -745,6 +989,7 @@ def scenario(argv):
         return constructor_diagnostic(installed, config_file)
     installed = Path(installed).resolve(); config_file = Path(config_file); output = Path(output)
     require(not (installed / '.git').exists(), 'installed_product_must_be_noGit')
+    inspect_phase_marker(mode, 'imports_begin')
     from test_axiom_runtime_native_domain_intake import NativeDomainIntakeFixture
     from lib.axiom_runtime.bootstrap import load_config, create_runtime
     from lib.axiom_runtime.contracts import canonical_json, principal_key
@@ -756,6 +1001,7 @@ def scenario(argv):
                 file = getattr(module, '__file__', None)
                 if file: require(Path(file).resolve().is_relative_to(installed), 'product_source_fallback_refused')
     origins()
+    inspect_phase_marker(mode, 'imports_complete')
     if mode == 'prepare_config':
         fixture = NativeDomainIntakeFixture(methodName='runTest'); fixture.setUp()
         try:
@@ -764,10 +1010,26 @@ def scenario(argv):
             selected.pop('provider_token'); private_json(output, selected)
         finally: fixture.doCleanups()
         origins(); return
+    inspect_phase_marker(mode, 'load_config_begin')
+    if mode == 'inspect':
+        import faulthandler
+        faulthandler.dump_traceback_later(30, file=sys.stderr, repeat=False)
     config = load_config(config_file)
-    app = create_runtime(config)
+    inspect_phase_marker(mode, 'load_config_complete')
+    inspect_phase_marker(mode, 'create_runtime_begin')
+    observer = start_inspect_database_observer(mode,config)
     try:
+        app = create_runtime(config)
+    except BaseException:
+        if mode == 'inspect': faulthandler.cancel_dump_traceback_later()
+        if observer is not None:
+            observer[0].set(); observer[1].join(timeout=3)
+        raise
+    inspect_phase_marker(mode, 'create_runtime_complete')
+    try:
+        inspect_phase_marker(mode, 'repositories_begin')
         repo = app.jobs.repositories()[0]['id']; actor = principal_key(config['oidc']['issuer'], 'operator')
+        inspect_phase_marker(mode, 'repositories_complete')
         if mode == 'partial':
             upload = app.originals.begin(repo, maximum_bytes=4096, attempt_id='native-update-partial', actor=actor, idempotency_key='native-update-partial', check=app.assert_operating_lease)
             upload.write(b'tagless-own-test-partial'); upload.stream.flush(); os.fsync(upload.stream.fileno()); os._exit(23)
@@ -798,17 +1060,31 @@ def scenario(argv):
             finally: fixture.doCleanups()
             # fixture cleanup may close the shared app; no further calls here.
             origins(); return
+        inspect_phase_marker(mode, 'jobs_begin')
         jobs = app.jobs.list_jobs(repo)
+        inspect_phase_marker(mode, 'jobs_complete')
         require(len(jobs) < 100, 'scenario_inventory_bound')
-        history = {profile:intake.history(app,repo,profile=profile) for profile in (core.PROFILE,domain_core.PROFILE)}
+        inspect_phase_marker(mode, 'history_begin')
+        history = {}
+        for profile, phase in ((core.PROFILE,'legacy'),(domain_core.PROFILE,'domain')):
+            inspect_phase_marker(mode,'history_'+phase+'_begin')
+            history[profile] = intake.history(app,repo,profile=profile)
+            inspect_phase_marker(mode,'history_'+phase+'_complete')
+        inspect_phase_marker(mode, 'history_complete')
         immutable = {j['id']:{k:j[k]for k in ('id','kind','repository_id','actor','payload','result','created_at','attempt')} for j in jobs}
+        inspect_phase_marker(mode, 'storage_begin')
         storage = {}
         for name in ('evidence','originals'):
             for f in (Path(config['state_root'])/name).rglob('*'):
                 if f.is_file() and not f.is_symlink(): storage[f.relative_to(config['state_root']).as_posix()] = digest(f)
-        private_json(output, {'immutable_jobs':immutable,'events':{j['id']:app.jobs.events(j['id'])for j in jobs},'history':history,'storage_files':storage,'job_states':{j['id']:j['state']for j in jobs}})
+        inspect_phase_marker(mode, 'storage_complete')
+        inspect_phase_marker(mode,'events_begin')
+        events = {j['id']:app.jobs.events(j['id']) for j in jobs}
+        inspect_phase_marker(mode,'events_complete')
+        private_json(output, {'immutable_jobs':immutable,'events':events,'history':history,'storage_files':storage,'job_states':{j['id']:j['state']for j in jobs}})
+        inspect_phase_marker(mode, 'output_written')
         origins()
-    finally: app.close()
+    finally: close_inspect_runtime(app,mode,observer)
 
 
 def compare_retained(before, after, *, compare_history=True):
@@ -856,12 +1132,7 @@ def main(argv=None):
     scenario_script=work/'native-update-scenario.py';shutil.copyfile(Path(__file__).resolve(),scenario_script);scenario_script.chmod(0o600);record['operator_scenario_helper_sha256']=digest(scenario_script)
     def save(): args.output.parent.mkdir(parents=True,exist_ok=True);private_json(args.output,record)
     def run(command,name,*,success=True,env=None):
-        log=work/(name+'.log')
-        with log.open('wb')as stream: result=subprocess.run(list(map(str,command)),stdout=stream,stderr=subprocess.STDOUT,timeout=1800,env=env)
-        record['checks'][name]={'exit_code':result.returncode,'log':str(log),'sha256':digest(log)};save()
-        if success is True: require(result.returncode==0,name+'_failed')
-        if success is False: require(result.returncode!=0,name+'_unexpectedly_accepted')
-        return result,log
+        return run_qualification_command(command,name,work=work,record=record,save=save,env=env,success=success)
     verifier=ROOT/'scripts/package_axiom_runtime.py';env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1','ANSIBLE_NOCOLOR':'1','AXIOM_RUNTIME_TEST_OPA':str(args.opa)}
     summaries={}
     for name,archive,expected,revision in [('A',args.source_archive,args.source_archive_sha512,A_REVISION),('B',args.target_archive,args.target_archive_sha512,args.target_revision)]:
@@ -999,18 +1270,39 @@ def main(argv=None):
         retained=child('inspect',base/'releases'/summaries['B']['release_id'],'B-after-rollback-refusal');compare_retained(current,retained)
         play('recover-trusted-B-after-rollback-refusal',extra=selection)
         record.update(status='passed',actual_A_and_B_signed=True,actual_update_checkpoint_and_fresh_PostgreSQL_restore=True,actual_service_activation_and_retry=True,unknown_preserved=True,new_B_jobs=sorted(new),configured_provider_publication=False,producer_provenance=False,human_acceptance=False,whole_Goal_complete=False)
-    except Exception as error:
-        record.update(status='failed',failure_type=type(error).__name__,failure=str(error));raise
+    except BaseException as error:
+        record.update(status='failed',failure_type=type(error).__name__,failure='native_qualification_failed');raise
     finally:
         # Own unique units only. Never remove state or rewind database/history.
-        run(['systemctl','disable',*units],'disable-owned-test-units',success=None,env=env)
-        run(['systemctl','stop',*units],'stop-owned-test-units',success=None,env=env)
-        record['external_inputs_after']={str(path):{'sha256':digest(path),'mode':stat.S_IMODE(path.stat().st_mode),'size':path.stat().st_size}for path in inputs}
-        require(record['external_inputs_after']==input_before,'external_qualified_inputs_changed')
-        require(digest(runtime_opa)==record['runtime_OPA']['sha256'],'runtime_OPA_changed');save()
+        primary_error = sys.exc_info()[1]; cleanup_errors = []
+        for action,label in (('disable','disable-owned-test-units'),('stop','stop-owned-test-units')):
+            try: run(['systemctl',action,*units],label,success=None,env=env)
+            except BaseException as cleanup_error: cleanup_errors.append(cleanup_error)
+        try:
+            record['external_inputs_after']={str(path):{'sha256':digest(path),'mode':stat.S_IMODE(path.stat().st_mode),'size':path.stat().st_size}for path in inputs}
+            require(record['external_inputs_after']==input_before,'external_qualified_inputs_changed')
+            require(digest(runtime_opa)==record['runtime_OPA']['sha256'],'runtime_OPA_changed')
+        except BaseException as cleanup_error: cleanup_errors.append(cleanup_error)
+        if cleanup_errors:
+            record['cleanup_failed'] = True
+            record['status'] = 'failed'
+        try: save()
+        except BaseException as cleanup_error: cleanup_errors.append(cleanup_error)
+        if primary_error is None and cleanup_errors: raise cleanup_errors[0]
     print(json.dumps({'status':record['status'],'output':str(args.output),'work_root':str(work)}))
     return 0
 
 
+def entrypoint(argv=None):
+    try:
+        return main(argv)
+    except KeyboardInterrupt:
+        print('AXIOM native qualification failed. [reason=cancelled]',file=sys.stderr)
+        return 130
+    except Exception:
+        print('AXIOM native qualification failed. [reason=qualification_failed]',file=sys.stderr)
+        return 2
+
+
 if __name__ == '__main__':
-    raise SystemExit(main())
+    raise SystemExit(entrypoint())

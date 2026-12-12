@@ -20,7 +20,7 @@ from lib.axiom_runtime import assessments, domain_reports, native_reports
 from lib.axiom_runtime import native_result_intake as intake, snapshots, streaming_snapshots as streams
 from lib.axiom_runtime.backups import BackupError
 from lib.axiom_runtime.bootstrap import create_runtime
-from lib.axiom_runtime.contracts import digest
+from lib.axiom_runtime.contracts import digest, RuntimeFault
 from lib.axiom_runtime.snapshot_closure import validate_closure
 
 
@@ -267,6 +267,119 @@ class NativeDomainSQLiteRestoreTests(NativeDomainRestoreFixture, unittest.TestCa
             self.assertIsNone(app.jobs.get(queued['id'])['result'])
 
 
+    def test_history_ciphertext_cap_precedes_owned_payload_decryption(self):
+        from lib.axiom_runtime.store import Session
+        self.fixture.run_intake(self.fixture.create_report(domain='architecture', profile='repository-model'))
+        actual = self.app.jobs.store.decode_document
+        actual_execute = Session.execute
+        def bounded(*args, **kwargs):
+            if kwargs.get('table') == 'jobs' and kwargs.get('column') == 'payload':
+                raise AssertionError('Owned payload was decoded before its ciphertext cap')
+            return actual(*args, **kwargs)
+        class BoundedCursor:
+            def __init__(self, cursor): self.cursor = cursor
+            def check(self, row):
+                if row is not None and 'payload' in row.keys() and row['payload'] is not None:
+                    if len(row['payload'].encode()) > 1:
+                        raise AssertionError('Oversized ciphertext crossed the database row boundary')
+                return row
+            def fetchone(self): return self.check(self.cursor.fetchone())
+            def fetchall(self): return [self.check(row) for row in self.cursor.fetchall()]
+            def __getattr__(self, name): return getattr(self.cursor, name)
+        def observed_execute(session, *args, **kwargs):
+            return BoundedCursor(actual_execute(session, *args, **kwargs))
+        with patch.object(intake, 'SCAN_BYTES', 1), patch.object(Session,'execute',observed_execute), \
+                patch.object(self.app.jobs.store, 'decode_document', side_effect=bounded):
+            with self.assertRaisesRegex(RuntimeFault, 'native_manual_history_scan_limit'):
+                intake.history(self.app, self.repo, profile=core.PROFILE)
+
+    def test_history_limit_is_lazy_and_refreshed_entry_refs_remain_job_bound(self):
+        completed = [self.fixture.run_intake(self.fixture.create_report(domain='architecture', profile='repository-model'))
+                     for _ in range(3)]
+        actual_decode = self.app.jobs.store.decode_document
+        def no_unvisited_body(*args, **kwargs):
+            if (kwargs.get('table'), kwargs.get('column'), kwargs.get('record_id')) == ('jobs', 'payload', completed[0]['id']):
+                raise AssertionError('Early page limit decoded an unvisited older admission')
+            return actual_decode(*args, **kwargs)
+        with patch.object(intake, 'MAX_SCAN', 2), patch.object(self.app.jobs.store, 'decode_document', side_effect=no_unvisited_body):
+            page = intake.history(self.app, self.repo, limit=1, profile=core.PROFILE)
+        self.assertEqual(len(page['entries']), 1); self.assertIsNotNone(page['next_cursor'])
+        entries = list(page['entries']); cursor = page['next_cursor']
+        while cursor is not None:
+            page = intake.history(self.app, self.repo, limit=1, cursor=cursor, profile=core.PROFILE)
+            entries.extend(page['entries']); cursor = page['next_cursor']
+        self.assertEqual(len(entries), 3)
+        self.assertEqual(len({entry['record_reference']['id'] for entry in entries}), 3)
+        actual_read = intake.read
+        def changed_return(*args, **kwargs):
+            # Genuine read still executes; only the returned refreshed reference
+            # is changed to model the narrow cross-transaction return boundary.
+            entry = deepcopy(actual_read(*args, **kwargs))
+            entry['record_reference']['receipt_digest'] = '0' * 128
+            return entry
+        with patch.object(intake, 'read', side_effect=changed_return):
+            with self.assertRaisesRegex(RuntimeFault, 'native_manual_source_changed'):
+                intake.history(self.app, self.repo, profile=core.PROFILE)
+        self.assertEqual(len(intake.history(self.app, self.repo, profile=core.PROFILE)['entries']), 3)
+
+    def test_history_refresh_accepts_authenticated_metadata_advance_between_transactions(self):
+        completed=self.fixture.run_intake(self.fixture.create_report(domain='architecture',profile='repository-model'))
+        expected=intake.history(self.app,self.repo,profile=core.PROFILE)
+        actual=intake._current_admission_job;advanced=[]
+        def advance(jobs,repo,listing,remaining):
+            if not advanced:
+                with jobs.store.transaction() as session:
+                    # Technical custody fixture, not a package admission claim.
+                    jobs._event(session,completed['id'],'synthetic_metadata_advance','runtime',
+                        {'synthetic':True})
+                advanced.append(True)
+            return actual(jobs,repo,listing,remaining)
+        with patch.object(intake,'_current_admission_job',side_effect=advance):
+            self.assertEqual(intake.history(self.app,self.repo,profile=core.PROFILE),expected)
+        self.assertTrue(advanced)
+        self.assertEqual(self.app.jobs.events(completed['id'])[-1]['kind'],'synthetic_metadata_advance')
+
+    def test_history_refresh_refuses_raw_row_and_event_changes_before_profile_filter(self):
+        completed=self.fixture.run_intake(self.fixture.create_report(domain='architecture',profile='repository-model'))
+        actual=intake._current_admission_job
+        foreign=self.app.jobs.register_repository({**self.fixture.repository,'native_id':'synthetic-foreign-history'})['id']
+        for column in ('repository_id','state','payload','result','state_document','event_data'):
+            with self.subTest(column=column):
+                changed=[]
+                def corrupt(jobs,repo,listing,remaining):
+                    if not changed:
+                        table='axiom_runtime_events' if column=='event_data' else 'axiom_runtime_jobs'
+                        field='data' if column=='event_data' else column
+                        key='job_id' if column=='event_data' else 'id'
+                        with jobs.store.transaction() as session:
+                            old=session.execute('SELECT '+field+' FROM '+table+' WHERE '+key+'=?',
+                                (completed['id'],)).fetchall()
+                            if column=='event_data':
+                                old=session.execute('SELECT sequence,data FROM axiom_runtime_events WHERE job_id=? ORDER BY sequence',
+                                    (completed['id'],)).fetchall()
+                            changed.append((table,field,key,old))
+                            session.execute('UPDATE '+table+' SET '+field+'=? WHERE '+key+'=?',
+                                (foreign if column=='repository_id' else 'SYNTHETIC-raw-tamper',completed['id']))
+                    return actual(jobs,repo,listing,remaining)
+                try:
+                    with patch.object(intake,'_current_admission_job',side_effect=corrupt),self.assertRaises(RuntimeFault):
+                        # The visited domain row must authenticate even for the
+                        # legacy requested profile that would filter it out.
+                        intake.history(self.app,self.repo)
+                finally:
+                    if changed:
+                        table,field,key,old=changed[0]
+                        with self.app.jobs.store.transaction() as session:
+                            if column=='event_data':
+                                for event in old:
+                                    session.execute('UPDATE axiom_runtime_events SET data=? WHERE job_id=? AND sequence=?',
+                                        (event['data'],completed['id'],event['sequence']))
+                            else:
+                                session.execute('UPDATE '+table+' SET '+field+'=? WHERE '+key+'=?',
+                                    (old[0][field],completed['id']))
+                self.assertEqual(len(intake.history(self.app,self.repo,profile=core.PROFILE)['entries']),1)
+
+
 @unittest.skipUnless(domain_fixture.general_fixture.OPA.is_file(),
                      'Pinned OPA required; set AXIOM_RUNTIME_TEST_OPA')
 class NativeDomainPostgreSQLRestoreTests(NativeDomainRestoreFixture, unittest.TestCase):
@@ -337,4 +450,184 @@ class NativeDomainPostgreSQLRestoreTests(NativeDomainRestoreFixture, unittest.Te
                 for done, parent, domain, profile, count in chains:
                     self.assert_profile(app, done, parent, domain, profile, count)
                 self.assertFalse(history['official_latest'])
+        self.assertEqual(self.fixture.wire.writes, [])
+
+    def test_queue_anchored_four_profile_history_and_owned_core_without_nested_locks(self):
+        from psycopg.conninfo import conninfo_to_dict, make_conninfo
+        chains = self.create_three_profiles()
+        conflict = self.conflict_intake(self.fixture.create_report(domain='architecture', profile='repository-model'))
+        old = self.fixture.run_intake(self.fixture.create_report(profile='released-l1'), profile=legacy_core.PROFILE)
+        domain_history = intake.history(self.app, self.repo, profile=core.PROFILE)
+        old_history = intake.history(self.app, self.repo)
+        self.assertEqual(len(domain_history['entries']), 4); self.assertEqual(len(old_history['entries']), 1)
+        self.app.close()
+        context = streams.checkpoint_context(self.config, **self.identity, signing_key_id=self.options['key_id'])
+        path = self.folder / 'native-domain-queue-anchored.axq'
+        streams.backup_checkpoint(self.config, path, **self.options, validate_closure=validate_closure)
+        # Per-connection limits in this explicitly owned target test database;
+        # no server/global setting and no relaxed runtime or anchor guard.
+        target_dsn = make_conninfo(**{**conninfo_to_dict(self.target_dsn),
+            'options': '-c statement_timeout=1500 -c lock_timeout=1500'})
+        target = {**deepcopy(self.config), 'state_root': str(self.folder / 'fresh-queue-anchored-domain'),
+                  'database': {'driver': 'postgresql', 'dsn': target_dsn}}
+        self.config['oidc']['grants'] = {}; target['oidc']['grants'] = {}
+        with self.historical_only():
+            streams.restore_checkpoint(target, path, expected_context=context,
+                encryption_key=self.options['encryption_key'], verifier=self.options['signer'], validate_closure=validate_closure)
+            with create_runtime(target) as app:
+                self.assertIsNotNone(app.jobs.get(chains[0][0]['id'])['recovery'])
+                self.assertEqual(intake.history(app, self.repo, profile=core.PROFILE), domain_history)
+                self.assertEqual(intake.history(app, self.repo), old_history)
+                for done in [row[0] for row in chains] + [conflict, old]:
+                    checked = []
+                    token, reference = intake._prior_owned(app, self.repo, done['result']['processing_key'],
+                        check=lambda: checked.append(True))
+                    self.assertEqual(reference, done['result']['record'])
+                    self.assertEqual(token, intake._admission_token(app, self.repo)); self.assertTrue(checked)
+                first = intake.history(app, self.repo, limit=1, profile=core.PROFILE)
+                self.assertIsNotNone(first['next_cursor'])
+                with self.assertRaises(RuntimeFault):
+                    intake.history(app, self.repo, cursor=first['next_cursor'])
+                entries = list(first['entries']); cursor = first['next_cursor']
+                for _ in range(4):
+                    if cursor is None: break
+                    page = intake.history(app, self.repo, limit=1, cursor=cursor, profile=core.PROFILE)
+                    entries.extend(page['entries']); cursor = page['next_cursor']
+                self.assertIsNone(cursor); self.assertEqual(entries, domain_history['entries'])
+                # Even a different requested profile must authenticate the visited
+                # latest old16 entry before filtering; never skip damaged refs.
+                receipt = next(app.evidence.root.rglob(old['result']['record']['id'] + '.receipt'))
+                raw = receipt.read_bytes(); receipt.unlink()
+                try:
+                    with self.assertRaises(RuntimeFault):intake.history(app, self.repo, limit=1, profile=core.PROFILE)
+                finally:
+                    receipt.write_bytes(raw); receipt.chmod(0o600)
+                self.assertEqual(intake.history(app, self.repo, profile=core.PROFILE), domain_history)
+        self.assertEqual(self.fixture.wire.writes, [])
+
+    def test_admitted_queue_anchor_real_worker_callbacks_and_parallel_history_readers(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import threading
+        from psycopg.conninfo import conninfo_to_dict, make_conninfo
+        from lib.axiom_runtime import recovery
+        report = self.fixture.create_report(domain='architecture', profile='repository-model')
+        first = self.fixture.run_intake(report)
+        before = intake.history(self.app, self.repo, profile=core.PROFILE)
+        self.app.close()
+        context = streams.checkpoint_context(self.config, **self.identity, signing_key_id=self.options['key_id'])
+        path = self.folder / 'callbacks-queue.axq'
+        streams.backup_checkpoint(self.config, path, **self.options, validate_closure=validate_closure)
+        target = {**deepcopy(self.config), 'state_root': str(self.folder / 'callbacks-target'),
+                  'database': {'driver':'postgresql', 'dsn':make_conninfo(**{
+                      **conninfo_to_dict(self.target_dsn),
+                      'options':'-c statement_timeout=10000 -c lock_timeout=2000'})}}
+        streams.restore_checkpoint(target, path, expected_context=context,
+            encryption_key=self.options['encryption_key'], verifier=self.options['signer'], validate_closure=validate_closure)
+        inventory = recovery.inventory(target, subject='operator')
+        resumed = recovery.resume(target, source_config=self.config, subject='operator',
+            checkpoint_id=self.identity['snapshot_id'], inventory_digest=inventory['inventory_digest'])
+        self.assertEqual(resumed['state'], 'admitted')
+        with create_runtime(target) as app:
+            self.fixture.use_application(app)
+            self.assertEqual(app.jobs.get(first['id'])['recovery']['state'], 'held')
+            self.assertEqual(app.jobs.get(first['id'])['recovery']['reason'], 'recovery_human_decision_required')
+            self.assertEqual(intake.read(app, first['id'], verify_originals=True), before['entries'][0])
+            queued = self.fixture.enqueue_intake(report)
+            heartbeat_seen = threading.Event(); observed_threads = set()
+            actual_heartbeat = app.jobs._heartbeat
+            def observed_heartbeat(*args, **kwargs):
+                value = actual_heartbeat(*args, **kwargs)
+                observed_threads.add(threading.current_thread().name)
+                if threading.current_thread().name == 'axiom-job-lease': heartbeat_seen.set()
+                return value
+            actual_handler = app.handlers[intake.KIND]
+            def synchronized_handler(job, cancellation):
+                # Wait for the real renewal thread; keep the genuine callback,
+                # publication guard and native handler fully active.
+                self.assertTrue(heartbeat_seen.wait(5))
+                return actual_handler(job, cancellation)
+            with patch.object(app.jobs, '_heartbeat', side_effect=observed_heartbeat), ThreadPoolExecutor(max_workers=2) as pool:
+                reads = [pool.submit(intake.history, app, self.repo, profile=core.PROFILE) for _ in range(2)]
+                done = app.jobs.run_one({**app.handlers, intake.KIND:synchronized_handler}, lease_seconds=3)
+                for pending in reads:
+                    page = pending.result(timeout=30)
+                    self.assertIn(page['entries'][0]['intake_job_id'], (first['id'], done['id']))
+                    page['entries'][0]['intake_job_id'] = first['id']
+                    self.assertEqual(page, before)
+            self.assertEqual(done['id'], queued['id']); self.assertEqual(done['state'], 'succeeded', done.get('error'))
+            self.assertEqual(done['result']['outcome'], 'duplicate')
+            self.assertEqual(done['result']['record'], first['result']['record'])
+            self.assertIn('axiom-job-lease', observed_threads)
+            after = intake.history(app, self.repo, profile=core.PROFILE)
+            expected = deepcopy(before); expected['entries'][0]['intake_job_id'] = done['id']
+            self.assertEqual(after, expected)
+            # Cancellation travels through run_one's real callback while the
+            # prior-owned scan is active; no inert lambda replaces it.
+            cancelled_job = self.fixture.enqueue_intake(report)
+            import sys
+            stop = threading.Event(); entered_prior = []
+            previous_profiler = sys.getprofile()
+            def cancel_during_prior(frame, event, argument):
+                if event == 'call' and frame.f_code is intake._prior_owned.__code__:
+                    entered_prior.append(True); stop.set()
+            # Observe the real call boundary without replacing a source-bound
+            # product helper (which must correctly fail its reload guard).
+            sys.setprofile(cancel_during_prior)
+            try:
+                cancelled = app.jobs.run_one(app.handlers, stop_event=stop, lease_seconds=3)
+            finally:
+                sys.setprofile(previous_profiler)
+            self.assertTrue(entered_prior)
+            self.assertEqual(cancelled['id'], cancelled_job['id'])
+            self.assertEqual(cancelled['state'], 'cancelled', cancelled.get('error'))
+            self.assertIsNone(cancelled['result'])
+            self.assertEqual(intake.read(app, first['id']), before['entries'][0])
+            # Lose renewal in the real background thread at the genuine prior
+            # boundary. The unchanged worker callback must fence the handler;
+            # it must not manufacture a terminal result from a lost lease.
+            lost_job = self.fixture.enqueue_intake(report)
+            fail_renewal = threading.Event(); renewal_failed = threading.Event()
+            entered_loss = []; previous_profiler = sys.getprofile()
+            def failed_renewal(*args, **kwargs):
+                if threading.current_thread().name == 'axiom-job-lease' and fail_renewal.is_set():
+                    renewal_failed.set(); raise OSError('SYNTHETIC-heartbeat-unavailable')
+                return actual_heartbeat(*args, **kwargs)
+            def lose_at_prior(frame, event, argument):
+                if event == 'call' and frame.f_code is intake._prior_owned.__code__:
+                    entered_loss.append(True); fail_renewal.set()
+                    self.assertTrue(renewal_failed.wait(5))
+            sys.setprofile(lose_at_prior)
+            try:
+                with patch.object(app.jobs,'_heartbeat',side_effect=failed_renewal):
+                    lost = app.jobs.run_one(app.handlers,lease_seconds=3)
+            finally: sys.setprofile(previous_profiler)
+            self.assertTrue(entered_loss); self.assertTrue(renewal_failed.is_set())
+            self.assertEqual(lost['id'],lost_job['id']);self.assertEqual(lost['state'],'running')
+            self.assertIsNone(lost['result'])
+            app.jobs.cancel(lost['id'],actor=self.actor)
+            import time
+            until=time.monotonic()+5
+            while time.time() <= lost['lease_until'] and time.monotonic()<until: time.sleep(.02)
+            app.jobs.recover()
+            self.assertEqual(app.jobs.get(lost['id'])['state'],'outcome_unknown')
+            self.assertEqual(app.jobs.get(lost['id'])['recovery']['state'],'held')
+            # Advance only the native handler's monotonic clock at the same
+            # real boundary. Genuine callback/PG lease checks remain active;
+            # this is deterministic deadline injection, not a 90-second timing claim.
+            from types import SimpleNamespace
+            deadline_job=self.fixture.enqueue_intake(report)
+            actual_time=intake.time;offset=[0];entered_deadline=[]
+            proxy=SimpleNamespace(monotonic=lambda:actual_time.monotonic()+offset[0])
+            def expire_at_prior(frame,event,argument):
+                if event=='call' and frame.f_code is intake._prior_owned.__code__:
+                    entered_deadline.append(True);offset[0]=100
+            previous_profiler=sys.getprofile();sys.setprofile(expire_at_prior)
+            try:
+                with patch.object(intake,'time',proxy):
+                    expired=app.jobs.run_one(app.handlers,lease_seconds=3)
+            finally:sys.setprofile(previous_profiler)
+            self.assertTrue(entered_deadline)
+            self.assertEqual(expired['id'],deadline_job['id']);self.assertEqual(expired['state'],'failed')
+            self.assertIn('deadline_exceeded',expired['error']);self.assertIsNone(expired['result'])
+            self.assertEqual(intake.read(app,first['id'],verify_originals=True),before['entries'][0])
         self.assertEqual(self.fixture.wire.writes, [])

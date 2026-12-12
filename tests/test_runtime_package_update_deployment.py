@@ -941,4 +941,109 @@ class CheckpointSignerAndCaptureDiagnostics(unittest.TestCase):
             # private-key cryptography, signing or native capture is invoked.
 
 
+class NativeInspectionProcessDiagnostics(unittest.TestCase):
+    def test_phase_and_stack_projection_never_exports_private_text(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary)/'own.log'
+            secret = 'PRIVATE_DSN_TOKEN_KEY_ARGUMENT'
+            path.write_text(update.INSPECT_PHASE_PREFIX+'history_domain_begin 123\n'+secret+'\n'+
+                '  File "'+secret+'", line 42 in history\n')
+            value = update.inspect_phase_from_log(path)
+            self.assertEqual(value['last_phase'],'history_domain_begin')
+            self.assertEqual(value['stack_functions'],['history'])
+            self.assertNotIn(secret,json.dumps(value))
+            link = Path(temporary)/'link'; link.symlink_to(path)
+            self.assertEqual(update.inspect_phase_from_log(link)['inspection'],'unavailable')
+            bad={'server_version':170007,'python_version':'3.13.18','driver_version':'3.3.9',
+                 'settings_probe':{'lock_timeout':'0','statement_timeout':'0'},'backends':[], 'dsn':secret}
+            path.write_text(update.INSPECT_PG_PREFIX+json.dumps(bad)+'\n')
+            self.assertIsNone(update.inspect_phase_from_log(path)['pg_observation'])
+            self.assertNotIn(secret,json.dumps(update.inspect_phase_from_log(path)))
+            path.write_bytes(b'X'*70000+b'\n'+(update.INSPECT_PHASE_PREFIX+'close_begin 456\n').encode())
+            value=update.inspect_phase_from_log(path)
+            self.assertTrue(value['truncated']); self.assertIsNone(value['log_sha256'])
+            self.assertEqual(value['last_phase'],'close_begin')
+
+    def test_broken_diagnostic_stream_and_close_do_not_replace_primary_failure(self):
+        class Broken(io.StringIO):
+            def write(self, text): raise BrokenPipeError('PRIVATE_IO_FAILURE')
+        calls=[];app=SimpleNamespace(close=lambda:calls.append('closed'))
+        with contextlib.redirect_stdout(Broken()):
+            update.close_inspect_runtime(app,'inspect',None)
+        self.assertEqual(calls,['closed'])
+        original=RuntimeError('PRIVATE_ORIGINAL')
+        def bad_close(): calls.append('failed_close'); raise OSError('PRIVATE_CLOSE')
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(RuntimeError) as caught:
+            try: raise original
+            finally: update.close_inspect_runtime(SimpleNamespace(close=bad_close),'inspect',None)
+        self.assertIs(caught.exception,original);self.assertEqual(calls[-1],'failed_close')
+        with self.assertRaisesRegex(ValueError,'invalid_inspect_phase_marker'):
+            update.inspect_phase_marker('inspect','PRIVATE_NOT_A_PHASE')
+
+    def test_actual_child_timeout_is_terminal_durable_reaped_and_redacted(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as temporary:
+            folder=Path(temporary);record={'checks':{}};saved=[]
+            def save():saved.append(deepcopy(record))
+            child="import time; print('PRIVATE_ARGUMENT_DSN',flush=True); print("+repr(update.INSPECT_PHASE_PREFIX+"history_domain_begin 123")+",flush=True); time.sleep(30)"
+            with self.assertRaises(subprocess.TimeoutExpired):
+                update.run_qualification_command([sys.executable,'-B','-c',child],'bounded-inspect',
+                    work=folder,record=record,save=save,timeout=.3)
+            self.assertEqual(saved[0]['checks']['bounded-inspect']['status'],'started')
+            row=record['checks']['bounded-inspect']
+            self.assertEqual(row['status'],'timed_out');self.assertTrue(row['timed_out'])
+            self.assertIsNone(row['exit_code']);self.assertTrue(row['process_cleanup']['direct_child_waited'])
+            self.assertTrue(row['process_cleanup']['group_termination_requested'])
+            self.assertTrue(row['process_cleanup']['group_absent_observed'])
+            self.assertEqual(record['status'],'failed')
+            self.assertEqual(row['safe_inspect_observation']['last_phase'],'history_domain_begin')
+            self.assertNotIn('PRIVATE_ARGUMENT_DSN',json.dumps(record))
+            self.assertGreaterEqual(len(saved),2)
+            self.assertEqual(saved[-1],record)
+            private=folder/'bounded-inspect.exception.private.log'
+            self.assertIn('PRIVATE_ARGUMENT_DSN',private.read_text())
+            self.assertEqual(private.stat().st_mode & 0o777,0o600)
+            self.assertEqual(row['private_exception_sha256'],update.digest(private))
+            safe=io.StringIO()
+            with patch.object(update,'main',side_effect=subprocess.TimeoutExpired(['PRIVATE_ARGUMENT_DSN'],1800)), contextlib.redirect_stderr(safe):
+                self.assertEqual(update.entrypoint([]),2)
+            self.assertNotIn('PRIVATE_ARGUMENT_DSN',safe.getvalue())
+            self.assertIn('[reason=qualification_failed]',safe.getvalue())
+
+    def test_actual_nonzero_and_spawn_failure_and_failed_persistence_remain_visible(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as temporary:
+            folder=Path(temporary);record={'checks':{}};saved=[]
+            result,_=update.run_qualification_command([sys.executable,'-B','-c','raise SystemExit(7)'],
+                'nonzero',work=folder,record=record,save=lambda:saved.append(True),success=False)
+            self.assertEqual(result.returncode,7);self.assertEqual(record['checks']['nonzero']['exit_code'],7)
+            with self.assertRaises(FileNotFoundError):
+                update.run_qualification_command(['/SYNTHETIC/not-a-command'],'missing',work=folder,
+                    record=record,save=lambda:None)
+            self.assertEqual(record['checks']['missing']['status'],'aborted')
+            self.assertFalse(record['checks']['missing']['process_started'])
+            count=[]
+            def failing_save():
+                count.append(True)
+                if len(count)>1:raise OSError('PRIVATE_SAVE_FAILURE')
+            with self.assertRaises(subprocess.TimeoutExpired):
+                update.run_qualification_command([sys.executable,'-B','-c','import time; time.sleep(30)'],
+                    'save-fails',work=folder,record=record,save=failing_save,timeout=.2)
+            self.assertEqual(record['checks']['save-fails']['status'],'timed_out')
+            self.assertTrue(record['checks']['save-fails']['process_cleanup']['direct_child_waited'])
+            with patch.object(update,'inspect_phase_from_log',side_effect=RuntimeError('PRIVATE_DIAG_FAILURE')):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    update.run_qualification_command([sys.executable,'-B','-c','import time; time.sleep(30)'],
+                        'diag-fails',work=folder,record=record,save=lambda:None,timeout=.1)
+            self.assertTrue(record['checks']['diag-fails']['diagnostic_unavailable'])
+            self.assertTrue(record['checks']['diag-fails']['process_cleanup']['direct_child_waited'])
+            markers=update.INSPECT_PHASE_PREFIX+'history_domain_begin 100\n'+update.INSPECT_PHASE_PREFIX+'history_domain_complete 200\n'
+            update.run_qualification_command([sys.executable,'-B','-c','print('+repr(markers)+')'],
+                'B-retained-before-admit',work=folder,record=record,save=lambda:None)
+            observed=record['checks']['B-retained-before-admit']['safe_inspect_observation']
+            self.assertEqual(observed['last_phase'],'history_domain_complete')
+            self.assertEqual(observed['unfinished_phases'],[])
+            self.assertEqual(observed['phase_observations'][-1]['duration_seconds'],1e-7)
+
+
 if __name__=='__main__':unittest.main()
