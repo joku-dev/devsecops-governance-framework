@@ -158,6 +158,34 @@ to the real signing agent for development commits does not authorize an agent to
 sign normative owner actions. The real IdP decision remains later. See
 [GCR-2026-217](../../governance/change-requests/GCR-2026-217-v2.1-source-owner-authorization.md).
 
+## Artifact mapping history
+
+When a reviewed derivation replaces an effective mapping, append a new register
+entry with `supersedes: [RTA-......]`. Preserve the old row and its decision exactly.
+The successor must be an effective equivalent derivation on the same artifact
+path/type, using the current effective authorized requirement revision. Unknown
+predecessors, cycles, forks and non-effective replacements refuse. Base-bound
+validation checks that committed rows were neither changed nor deleted.
+Already decided policy review records are also immutable against the base revision.
+
+Only terminal mappings establish current coverage and current artifact hashes.
+Retired rows keep their recorded requirement revision and digest. They do not
+authorize current policy or retain current source authority. Decided policy
+reviews retain historical assessments: approved historical mappings must match
+the exact retired register record, while current approved mappings and pending
+reviews still require current revision/hash checks. Decided withheld/rejected
+assessments confer no current approval. This records historical digests; it does
+not re-verify old policy content from the current file. Policy paths must still
+exist. This change does not add historical deleted-policy reconstruction.
+
+The `supersedes` field itself is declared authoring data, not a verified owner
+signature. Concrete derivation approval remains required under the existing
+controlled Git/owner workflow. The connected signed derivation/action is still
+open; do not treat a passing mapping check as source adoption or full O08 proof.
+Rollback requires a newly approved effective revision and successor mapping;
+archived records are not reactivated or rewritten. See
+[GCR-2026-218](../../governance/change-requests/GCR-2026-218-v2.1-artifact-mapping-history.md).
+
 ## Initial migration
 
 The first six cases cover DSCB, PRA, ARCH-TPL, ARCH-EA, ARCH-SA, and ARCH-PA in that order. They contain 867 analyzed proposals. They remain `migration_in_progress`; no bulk approval or authority switch is implied.

@@ -13,8 +13,10 @@ on:
       - "scripts/lib/requirement_lifecycle.py"
       - "scripts/lib/requirement_publication.py"
       - "scripts/lib/requirement_owner.py"
+      - "scripts/lib/requirement_artifacts.py"
       - "config/requirement-owner-authority.json"
       - "tests/test_requirement_owner.py"
+      - "tests/test_requirement_artifact_history.py"
       - "tests/test_requirement_lifecycle_operator.py"
       - "tests/test_requirement_publication.py"
       - "docs/governance/requirements/**"
@@ -35,8 +37,10 @@ on:
       - "scripts/lib/requirement_lifecycle.py"
       - "scripts/lib/requirement_publication.py"
       - "scripts/lib/requirement_owner.py"
+      - "scripts/lib/requirement_artifacts.py"
       - "config/requirement-owner-authority.json"
       - "tests/test_requirement_owner.py"
+      - "tests/test_requirement_artifact_history.py"
       - "tests/test_requirement_lifecycle_operator.py"
       - "tests/test_requirement_publication.py"
       - "docs/governance/requirements/**"
@@ -77,7 +81,7 @@ jobs:
           fi
           python doc-as-code/scripts/build_publication.py --validate-only --manifest docs/publishing/governance-requirement-catalog/publication.yaml
       - name: Run requirement lifecycle and publication recovery tests
-        run: python -m unittest tests.test_requirement_lifecycle tests.test_requirement_artifact_register tests.test_requirement_lifecycle_operator tests.test_requirement_publication tests.test_requirement_owner
+        run: python -m unittest tests.test_requirement_lifecycle tests.test_requirement_artifact_register tests.test_requirement_lifecycle_operator tests.test_requirement_publication tests.test_requirement_owner tests.test_requirement_artifact_history
       - name: Summarize review state
         run: python scripts/manage_requirement_lifecycle.py report >> "$GITHUB_STEP_SUMMARY"
       - name: Build catalog HTML, Word, and PDF preview

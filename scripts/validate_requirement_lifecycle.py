@@ -16,6 +16,7 @@ import yaml
 from lib.requirement_lifecycle import parse_native_requirement
 from lib.requirement_publication import Publication
 from lib import requirement_owner as owner_approval
+from lib.requirement_artifacts import superseded_entries
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,6 +64,13 @@ def git_path_exists(base_ref: str, path: str) -> bool:
 
 
 def validate_immutable_history(base_ref: str, catalog: dict, case_paths: list[Path], errors: list[str]) -> None:
+    previous_register = git_value(base_ref, ARTIFACT_REGISTER)
+    if previous_register:
+        current_rows = read(ARTIFACT_REGISTER)['entries']
+        for old in previous_register['entries']:
+            matches = [row for row in current_rows if row['id'] == old['id']]
+            if len(matches) != 1 or matches[0] != old:
+                errors.append(f"immutable artifact mapping changed or deleted: {old['id']}")
     previous_catalog = git_value(base_ref, CATALOG)
     if previous_catalog:
         current_by_id = {item["id"]: item for item in catalog["requirements"]}
@@ -90,6 +98,17 @@ def validate_immutable_history(base_ref: str, catalog: dict, case_paths: list[Pa
                 errors.append(f"analysis changed after decision: {before['proposal_id']}")
             if before["activation"] is not None and before["activation"] != after["activation"]:
                 errors.append(f"recorded activation changed: {before['proposal_id']}")
+    reviews = subprocess.run(['git', 'ls-tree', '-r', '--name-only', base_ref, '--',
+                              'docs/governance/review-packets'],
+                             cwd=ROOT, capture_output=True, text=True)
+    for name in reviews.stdout.splitlines():
+        path = ROOT / name
+        if path.name != 'review.json' or not path.parent.name.startswith('OPA-'):
+            continue
+        old = git_value(base_ref, path)
+        if old and old['status'] == 'decided' and old.get('decision') is not None:
+            if not path.is_file() or path.is_symlink() or read(path) != old:
+                errors.append(f'immutable decided policy review changed or deleted: {name}')
     for prefix in ('model/requirements/owner-authorities', 'model/requirements/owner-approvals'):
         previous = subprocess.run(['git', 'ls-tree', '-r', '--name-only', base_ref, '--', prefix],
                                   cwd=ROOT, capture_output=True, text=True)
@@ -159,6 +178,9 @@ def validate_decision_target(decision: dict, requirements: dict, label: str, err
 
 def validate_artifact_register(register: dict, catalog: dict, ledger: dict, base_ref: str | None,
                                errors: list[str], source_map: dict[str, str] | None = None) -> None:
+    retired = superseded_entries(register['entries'], errors)
+    recorded = {f"{r['id']}@rev{v['revision']}": v
+                for r in catalog['requirements'] for v in r['revisions']}
     active: dict[str, dict] = {}
     for requirement in catalog["requirements"]:
         revision = next(
@@ -167,15 +189,14 @@ def validate_artifact_register(register: dict, catalog: dict, ledger: dict, base
         if revision and revision["status"] == "effective":
             active[f"{requirement['id']}@rev{revision['revision']}"] = revision
     effective_entries: dict[str, list[dict]] = {}
-    ids = set()
     for entry in register["entries"]:
-        if entry["id"] in ids:
-            errors.append(f"duplicate artifact register ID: {entry['id']}")
-        ids.add(entry["id"])
-        revision = active.get(entry["requirement_ref"])
+        historical = entry['id'] in retired
+        revision = (recorded if historical else active).get(entry["requirement_ref"])
         if revision is None:
             errors.append(f"{entry['id']} references an unknown or inactive requirement revision")
             continue
+        if historical and revision['status'] not in {'effective', 'superseded', 'retired'}:
+            errors.append(f"{entry['id']} history does not reference a recorded effective requirement revision")
         artifact = entry["artifact"]
         if artifact["type"] not in revision["authorized_derivations"]:
             errors.append(f"{entry['id']} uses unauthorized artifact type {artifact['type']}")
@@ -184,7 +205,7 @@ def validate_artifact_register(register: dict, catalog: dict, ledger: dict, base
         path = ROOT / artifact["path"]
         if not path.is_file():
             errors.append(f"{entry['id']} artifact is missing: {artifact['path']}")
-        elif hashlib.sha256(path.read_bytes()).hexdigest() != artifact["sha256"]:
+        elif not historical and hashlib.sha256(path.read_bytes()).hexdigest() != artifact["sha256"]:
             errors.append(f"{entry['id']} artifact hash changed: {artifact['path']}")
         decision_ref = ROOT / entry["decision"]["decision_ref"]
         if not decision_ref.is_file():
@@ -192,10 +213,13 @@ def validate_artifact_register(register: dict, catalog: dict, ledger: dict, base
         if entry["decision"]["status"] == "effective":
             if entry["decision"]["equivalence"] != "equivalent":
                 errors.append(f"{entry['id']} is effective without confirmed equivalence")
-            effective_entries.setdefault(artifact["path"], []).append(entry)
+            if not historical:
+                effective_entries.setdefault(artifact["path"], []).append(entry)
     git_sources = {item["source_id"] for item in ledger["sources"] if item["authority_mode"] == "git_authoritative"}
     source_map = source_map or {}
     for entry in register["entries"]:
+        if entry['id'] in retired:
+            continue
         entry_sources = {source_map.get(ref, ref) for ref in entry["source_requirement_refs"]}
         if git_sources.intersection(entry_sources) and entry["decision"]["kind"] != "derivation":
             errors.append(f"{entry['id']} retains legacy adoption after source became git_authoritative")
@@ -212,6 +236,9 @@ def validate_artifact_register(register: dict, catalog: dict, ledger: dict, base
 
 
 def validate_policy_reviews(catalog: dict, artifact_register: dict, errors: list[str]) -> None:
+    retired = superseded_entries(artifact_register['entries'], errors)
+    recorded = {f"{r['id']}@rev{v['revision']}": v
+                for r in catalog['requirements'] for v in r['revisions']}
     active = {
         f"{requirement['id']}@rev{requirement['active_revision']}": next(
             item for item in requirement["revisions"] if item["revision"] == requirement["active_revision"]
@@ -221,6 +248,8 @@ def validate_policy_reviews(catalog: dict, artifact_register: dict, errors: list
     for path in sorted(POLICY_REVIEW_ROOT.glob("OPA-*/review.json")):
         validate_schema(path, "requirement-policy-equivalence-review.schema.json", errors)
         review = read(path)
+        decision = review.get('decision')
+        decided = review['status'] == 'decided' and decision is not None
         mappings = review.get("mappings", [])
         pairs = set()
         for mapping in mappings:
@@ -228,7 +257,20 @@ def validate_policy_reviews(catalog: dict, artifact_register: dict, errors: list
             if pair in pairs:
                 errors.append(f"{review['review_id']} contains duplicate mapping {pair}")
             pairs.add(pair)
-            revision = active.get(mapping["requirement_ref"])
+            approved = decided and mapping['requirement_ref'] in decision['approved']
+            matching = [row for row in artifact_register['entries']
+                        if approved and row['requirement_ref'] == mapping['requirement_ref']
+                        and row['artifact']['path'] == mapping['policy_path']
+                        and row['artifact']['type'] == 'policies'
+                        and row['artifact']['sha256'] == mapping['policy_sha256']
+                        and row['decision']['decision_ref'] == decision['decision_ref']
+                        and row['decision']['status'] == 'effective'
+                        and row['decision']['equivalence'] == 'equivalent']
+            historical = decided and (not approved or bool(matching)
+                                      and all(row['id'] in retired for row in matching))
+            if approved and not matching:
+                errors.append(f"{review['review_id']} approval lacks an exact recorded policy mapping")
+            revision = (recorded if historical else active).get(mapping["requirement_ref"])
             if revision is None:
                 errors.append(f"{review['review_id']} references inactive requirement {mapping['requirement_ref']}")
             elif "policies" not in revision["authorized_derivations"]:
@@ -236,7 +278,7 @@ def validate_policy_reviews(catalog: dict, artifact_register: dict, errors: list
             policy = ROOT / mapping["policy_path"]
             if not policy.is_file():
                 errors.append(f"{review['review_id']} policy is missing: {mapping['policy_path']}")
-            elif hashlib.sha256(policy.read_bytes()).hexdigest() != mapping["policy_sha256"]:
+            elif not historical and hashlib.sha256(policy.read_bytes()).hexdigest() != mapping["policy_sha256"]:
                 errors.append(f"{review['review_id']} policy hash changed: {mapping['policy_path']}")
         counts = {name: sum(item["assessment"] == name for item in mappings) for name in ("equivalent", "partial", "not_equivalent")}
         summary = review["summary"]

@@ -27,7 +27,8 @@ class RequirementLifecycleOperatorTests(unittest.TestCase):
         for name in ('scripts/manage_requirement_lifecycle.py', 'scripts/control_evaluation.py',
                      'scripts/validate_requirement_lifecycle.py', 'scripts/lib/requirement_lifecycle.py',
                      'scripts/lib/explicit_requirements.py', 'scripts/lib/source_document_text.py',
-                     'scripts/lib/requirement_publication.py', 'scripts/lib/requirement_owner.py'):
+                     'scripts/lib/requirement_publication.py', 'scripts/lib/requirement_owner.py',
+                     'scripts/lib/requirement_artifacts.py'):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
@@ -347,27 +348,34 @@ print(json.dumps(result))
             self.assertEqual(result.returncode,0,result.stderr)
             return json.loads(result.stdout)
         self.assertEqual(assess()['status'],'pass')
+        policy = self.root/'policies/opa/branch_protection.rego'
+        old_mapping = {'id':'RTA-000001','requirement_ref':'GRQ-000001@rev1',
+            'source_requirement_refs':['DSCB-L1-REQ-003'],'artifact':{'type':'policies',
+            'path':'policies/opa/branch_protection.rego','artifact_id':'DSCB-L1-REQ-003',
+            'sha256':hashlib.sha256(policy.read_bytes()).hexdigest()},'relationship':'enforces',
+            'decision':{'kind':'adoption','status':'effective','decided_by':'SYNTHETIC-owner',
+            'decision_role':'governance-owner','decided_at':'2026-12-12T00:00:00Z',
+            'decision_ref':self.decision,'equivalence':'equivalent',
+            'equivalence_evidence':['synthetic://separate-confirmation']},'enforcement':'none'}
+        artifact_register = 'model/requirements/requirement-to-artifact-register.yaml'
+        self.save(artifact_register, {'entries':[old_mapping]})
         original = deepcopy(self.load(self.catalog)['requirements'][0]['revisions'][0])
         self.decide(); self.activate()
         catalog = self.load(self.catalog)
         self.assertEqual(catalog['requirements'][0]['active_revision'],2)
         self.assertEqual(catalog['requirements'][0]['revisions'][0],original)
-        policy = self.root/'policies/opa/branch_protection.rego'
         policy.write_text(policy.read_text()+'''\n# SYNTHETIC separately confirmed derivation in this fixture only.
 deny contains "SYNTHETIC: two reviewers required" if {
   input.repository.protected_branch == true
   input.repository.reviewer_count < 2
 }
 ''')
-        mapping = {'id':'RTA-000001','requirement_ref':'GRQ-000001@rev2',
-            'source_requirement_refs':['DSCB-L1-REQ-003'],'artifact':{'type':'policies',
-            'path':'policies/opa/branch_protection.rego','artifact_id':'DSCB-L1-REQ-003',
-            'sha256':hashlib.sha256(policy.read_bytes()).hexdigest()},'relationship':'enforces',
-            'decision':{'kind':'derivation','status':'effective','decided_by':'SYNTHETIC-owner',
-            'decision_role':'governance-owner','decided_at':'2026-12-12T00:00:00Z',
-            'decision_ref':self.decision,'equivalence':'equivalent',
-            'equivalence_evidence':['synthetic://separate-confirmation']},'enforcement':'none'}
-        self.save('model/requirements/requirement-to-artifact-register.yaml',{'entries':[mapping]})
+        mapping = deepcopy(old_mapping)
+        mapping.update(id='RTA-000002',requirement_ref='GRQ-000001@rev2',supersedes=[old_mapping['id']])
+        mapping['artifact']['sha256'] = hashlib.sha256(policy.read_bytes()).hexdigest()
+        mapping['decision']['kind'] = 'derivation'
+        self.save(artifact_register,{'entries':[old_mapping,mapping]})
+        self.assertEqual(self.load(artifact_register)['entries'][0],old_mapping)
         validation = """
 import sys
 sys.path.insert(0,'scripts')

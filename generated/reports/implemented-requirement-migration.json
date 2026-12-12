@@ -2064,7 +2064,7 @@
       "path": "schemas/requirement-artifact-register.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "05c805b27736e4bec9b292eee629befa31c2d4fda14fa8ee98b6ab3e72c20086",
+      "sha256": "6fe171e3c7d3f94d76629b25fb762e07b8d573ed2abf9d00d44d94e54d310765",
       "source_basis": null
     },
     {
@@ -2407,7 +2407,7 @@
       "path": ".github/workflows/requirement-lifecycle.yml",
       "type": "workflows",
       "artifact_id": null,
-      "sha256": "fb8d597e625ffdf4124d111c1819130de2ede001ab074eab8966dbc5a01d9b9a",
+      "sha256": "c6cea27748b72c6b270d2150641fc824dc763f1b5956d92197d8dd2012d41702",
       "source_basis": null
     },
     {

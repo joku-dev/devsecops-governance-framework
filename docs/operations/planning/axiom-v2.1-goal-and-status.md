@@ -5,6 +5,21 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
+[GCR-2026-218](../../governance/change-requests/GCR-2026-218-v2.1-artifact-mapping-history.md)
+ergänzt explizite Ablösung von Artefaktzuordnungen. Neue wirksame gleichwertige
+Ableitungen können frühere Zuordnungen desselben Artefakts über `supersedes`
+ablösen; die alten Entscheidungen und Digests bleiben erhalten. Nur aktuelle
+Endpunkte des widerspruchsfreien Graphen decken aktuelle normative Artefakte ab.
+Aufgezeichnete Policyreviews bleiben als historische Aussagen erhalten;
+aktuelle Freigaben und offene Reviews benötigen weiterhin aktuelle Revisionen
+und Digests. Zyklen, Verzweigungen und nicht wirksame Ablösung verweigern.
+Bestehende Registereinträge dürfen gegenüber der Basisrevision nicht verändert
+oder gelöscht werden. Der synthetische CLI-/OPA-Probelauf erhält nun auch die
+vorherige Zuordnung beim Wechsel von pass zu fail. Der beschreibende Nachweis
+führt 468 Definitionen und unverändert 210 Gegenstände/0 accepted.
+Die authentifizierte konkrete Ableitungsaktion und vollständige Qualifikation
+bleiben offen; **O08 und das Gesamtgoal sind nicht abgeschlossen**.
+
 [GCR-2026-217](../../governance/change-requests/GCR-2026-217-v2.1-source-owner-authorization.md)
 schließt die ausdrückliche Zuordnung aller vier Owner-Gruppen zu `joku-dev`
 (GitHub-ID `81616324`, geprüfter öffentlicher Signierschlüssel `984596`) an den
@@ -14,7 +29,7 @@ Caller-Strings und normale Git-Signaturen reichen nicht. Historische Entscheidun
 bleiben unverändert; aktuelle Bestätigung und historische Receipts bleiben getrennt.
 Tests verwenden ausschließlich synthetische Schlüssel. Sechs unsignierte Vorschauen
 an den tatsächlichen bestehenden Quellfällen bestehen ohne normative Änderungen.
-Der aktuelle Nachweis führt 462 Definitionen und weiterhin 210 Gegenstände
+Der Nachweis zu GCR-217 führt 462 Definitionen und weiterhin 210 Gegenstände
 (180 partial, 30 pending, 0 accepted); dies ist keine Abschlussquote.
 Konkrete reale Ownerfreigaben, der vollständige Anschluss bis zur wirksamen
 Ableitung/Bewertung und Ziel-/Paketqualifikation bleiben offen; **O08 ist nicht abgeschlossen**.
