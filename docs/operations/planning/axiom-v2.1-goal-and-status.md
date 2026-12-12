@@ -3,7 +3,31 @@
 Stand: 12. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
-## Quellkandidat: PostgreSQL-History und native Diagnose
+## Nachgewiesener nativer Paketwechsel auf Linux
+
+Der signierte Quellstand `21ee4056` besteht die vollständige native A→B-Kette in
+[Run 48978438377, Job 150645333724](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48978438377/job/150645333724).
+Der Test-Merge `c611118e` hat denselben Tree `406e23c0`. Das heruntergeladene
+Originalartefakt und die Paketidentitäten sind im
+[versionierten Nachweis](https://github.com/joku-dev/devsecops-governance-framework/blob/feat/axiom-v2.1/measurements/axiom-v2.1/evidence/native-package-update-21ee4056.json)
+gebunden. Capture, frische PostgreSQL-Wiederherstellung, Health-Verweigerung,
+B-Aktivierung, Erhaltungsvergleich, ausdrückliche Zulassung, frische Neuvorbereitung,
+tatsächlicher B-Workerabschluss, verweigerter A-Rollback und B-Recovery bestehen.
+Unbekannte alte Arbeit bleibt unbekannt. Alle acht Inspect-Prozesse bleiben unter
+30 Sekunden; B vor Zulassung benötigt 3,073 Sekunden, das Maximum ist 13,451.
+Fünf getrennte aktuelle Prozessabbruch-/Wiederaufnahmefälle bestehen in 25,584
+Sekunden ohne Skip auf SQLite; sie ersetzen keinen nativen Betriebslauf.
+
+Die Qualifikation gilt dem identifizierten testsignierten Linux-Paar mit
+synthetischem Provider und simulierter Anmeldung. A59-Quellcode und Release-ID
+bleiben gleich, das frisch testsignierte CI-Archiv hat andere Bytes als frühere
+Archive. Das kanonische lokale Original-A wurde separat unverändert verifiziert,
+war aber kein Eingang dieses CI-Laufs. Die echte IdP-Entscheidung erfolgt später.
+Aktuelle Mac-Paketqualifikation, vollständige reale Zielmatrix, weitere fachliche
+Wirkungsnachweise und menschliche Annahme bleiben offen. Nachfolgende reine
+Dokumentationsänderungen sind nicht Bestandteil des installierten B-Pakets.
+
+## Historische Korrektur- und Diagnosefolge bis `21ee4056`
 
 [GCR-2026-213](../../governance/change-requests/GCR-2026-213-v2.1-native-history-transactions.md)
 korrigiert verschachtelte Anchor-Transaktionen in History und Ownership-Suche.
@@ -16,7 +40,7 @@ erweiterte PG-Fall besteht zusätzlich Erneuerungsverlust und injizierte Deadlin
 mit echtem Callback. Unsichere Arbeit bleibt `outcome_unknown/held`. Elf HTTP-
 Readerfälle und die 42 Deploymentfälle sind getrennte lokale Nachweise.
 
-Das ist noch kein erfolgreicher installierter Paketwechsel. Diagnosehärtung,
+Dieser damalige Komponentenstand war noch kein erfolgreicher installierter Paketwechsel. Diagnosehärtung,
 weitere Regressionen, Pflichtvalidierung und der native A59→B-Gegenlauf erhalten
 eigene Nachweise; alte Fehlläufe werden nicht nachträglich geschlossen.
 
@@ -56,7 +80,7 @@ umgebungsgebunden; sie werden nicht zu aktuellen Pässen umgedeutet. Der bereits
 begonnene AXIOM-Rest erhält keine numerische v0.2-Tokenrestprognose. Diese
 Messinstallation ist keine Produkt-, Quellen- oder menschliche Gesamtannahme.
 
-## Aktueller Integrations- und Nachweisstand
+## Früherer Integrations- und Nachweisstand
 
 Einziger Integrationsbranch ist `feat/axiom-v2.1`, einziger Integrations-PR [Draft PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450). Basis dieses fachlichen Folgeschritts ist der signierte und gepushte Stand `767aa241`. Der PR und der private Goal-Checkpoint führen jeweils den neueren Commit und seine getrennten Nachweise. Separate Nutzerarbeit wird nicht übernommen.
 
@@ -74,7 +98,7 @@ Der XLSX-Konverter schrieb drei explizite externe Ausgabedateien, scheiterte dan
 
 Der Funktionsnachweis führt nach diesem Folgeschritt **425 ausgewählte Definitionen und 210 Gegenstände: 180 partial, 30 pending, 0 accepted**. Neun echte bestehende Lifecycledefinitionen schließen acht eng belegte Zuordnungslücken; zwei neue XLSX-Definitionen ergänzen EP-072 und dessen aktualisierte Quellbindung. Definitionen sind keine Ausführungs- oder Fertigstellungsquote. Weitere Demo- und Authoringbelege werden mit ihren tatsächlichen Scopes beschrieben und nicht pauschal in Statuspromotion umgedeutet.
 
-Offen bleiben insbesondere die native Betriebsgegenprobe, benötigte reale SCM-, CI- und IdP-Profile, weitere wirkungsbezogene Nachweise und menschliche Entscheidungen. Ein verbundener GitLab-Lesezugriff bestätigt das vorhandene öffentliche Projekt, aber keine sichtbare Pipeline; er ersetzt keine Runtimekonfiguration oder GitLab-CI-Qualifikation. Schutz der 24 Pilotfingerprints, veröffentlichter Baselines und Tags, Quellenentscheidungen sowie Trust- und Report-only-Grenzen bleibt verbindlich. Produktions-OSCAL ist ein gesonderter Folgeauftrag.
+Offen bleiben insbesondere die vollständige erforderliche Betriebs- und Zielmatrix, benötigte reale SCM-, CI- und IdP-Profile, weitere wirkungsbezogene Nachweise und menschliche Entscheidungen. Ein verbundener GitLab-Lesezugriff bestätigt das vorhandene öffentliche Projekt, aber keine sichtbare Pipeline; er ersetzt keine Runtimekonfiguration oder GitLab-CI-Qualifikation. Schutz der 24 Pilotfingerprints, veröffentlichter Baselines und Tags, Quellenentscheidungen sowie Trust- und Report-only-Grenzen bleibt verbindlich. Produktions-OSCAL ist ein gesonderter Folgeauftrag.
 
 ## Historische Zwischenstände und getrennte Anschlüsse
 
