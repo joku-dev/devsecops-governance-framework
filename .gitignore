@@ -22,6 +22,7 @@ governance/consumer-lifecycle/**/.pending-*
 
 # Private source-review workspace and publication worktrees.
 .local/governance-workbench/
+.local/requirement-lifecycle/
 
 # Workbench development-only DOM test dependencies
 node_modules/

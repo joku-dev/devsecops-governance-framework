@@ -75,9 +75,33 @@ target or owner identity through this change. Historical bound decisions may
 continue to reference their original revision after later activation.
 
 The common activation service stages the selected batch in memory and updates
-the supplied case/catalog only after the whole batch succeeds. This guarantee
-does not cover atomic multi-file disk publication. Use the existing controlled
-authoring and Git review boundary for durable publication and recovery.
+the supplied case/catalog only after the whole batch succeeds. The existing
+POSIX CLI additionally stages case, catalog, ledger and publication writes under
+one cooperative writer lock. It rechecks observed input bytes and output modes,
+persists a private recovery journal, replaces each file atomically and syncs
+files/directories before recording commit. The journal is limited to 128 MiB.
+Late preparation errors publish no files; existing canonical revision projections
+must match their immutable catalog record.
+
+After interruption, ordinary CLI commands and the lifecycle validator refuse an
+unfinished publication. Inspect the error and preserve any unrelated edits, then
+run `python3 scripts/manage_requirement_lifecycle.py recover-publication`.
+A prepared journal restores the entire previous generation, including modes,
+created files and deletions. A committed journal verifies and keeps the new
+generation. Recovery refuses conflicting bytes/modes or symlinks before changing
+any target; it never silently overwrites an unrelated edit. Interrupted recovery
+can be repeated. Empty newly created directories may remain after rollback.
+Private state is ignored under `.local/requirement-lifecycle/`; preserve that
+directory during unfinished work. Do not delete the journal to bypass refusal.
+
+This is recoverable publication on the controlled local POSIX filesystem, not
+instantaneous multi-file visibility to noncooperating readers or protection
+against a hostile process with the same OS identity. Cooperating CLI readers and
+the validator use the lock. A fresh immutable export without authoring state is
+validated without creating state; appearance of a first writer during that read
+invalidates the check. Other consumers should use the reviewed Git revision or
+validate a quiescent workspace. The controlled Git/human owner review boundary
+and the separate authorization of derived artifacts remain required.
 
 The CLI records supplied human actor/role metadata; it does not authenticate
 those strings or grant source ownership. Advisory analysis and synthetic tests

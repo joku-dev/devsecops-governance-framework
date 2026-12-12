@@ -5,6 +5,19 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
+[GCR-2026-215](../../governance/change-requests/GCR-2026-215-v2.1-recoverable-requirement-publication.md)
+ergänzt den bestehenden Operator um gesperrte, journalgestützte Veröffentlichung
+und explizite Wiederherstellung. Fall, Katalog, Ledger und Publikationsdateien
+werden vor dem Schreiben vorbereitet. Nach einem Abbruch verweigern Operator und
+Validator den unvollständigen Stand; `recover-publication` stellt vorbereitete
+Änderungen zurück oder prüft eine bereits committed Generation. Fremde Änderungen
+führen vor Recovery-Schreibzugriffen zur Verweigerung. Synthetische echte
+SIGKILL-Prozesse prüfen auch abgebrochene Recovery und anschließende erneute
+Aktivierung. Das ist keine gleichzeitige Mehrdateisicht für nicht kooperierende
+Leser und keine unabhängig authentifizierte Ownerentscheidung. **O08 bleibt offen.**
+Der beschreibende Funktionsnachweis führt jetzt 448 Definitionen; die weiterhin
+210 Gegenstände behalten 180 partial, 30 pending und 0 accepted.
+
 [GCR-2026-214](../../governance/change-requests/GCR-2026-214-v2.1-bound-requirement-activation.md)
 ergänzt den vorhandenen formalen Operator: Quellenhash, aktuelle Freigabe,
 Owner-/Pfad-/Versionsbindung und Authority Ledger werden vor den geprüften

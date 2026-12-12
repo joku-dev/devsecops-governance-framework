@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 import re
 import sys
@@ -14,10 +16,11 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from lib.requirement_lifecycle import (
-    activate_case, analyze_statement, build_native_case, build_source_case, digest, load_yaml,
+    activate_case, analyze_statement, build_native_case, build_source_case, digest,
     parse_native_requirement, shortlist_candidates,
-    record_decision, render_requirement_markdown, write_json, write_yaml,
+    record_decision, render_requirement_markdown, load_yaml as _load_yaml,
 )
+from lib.requirement_publication import Publication
 
 CATALOG_PATH = ROOT / "model/requirements/governance-requirement-catalog.yaml"
 LEDGER_PATH = ROOT / "model/requirements/requirement-authority-ledger.yaml"
@@ -25,6 +28,21 @@ REGISTER_PATH = ROOT / "model/documents/source-document-register.yaml"
 CASE_ROOT = ROOT / "model/requirements/lifecycle-cases"
 DOC_ROOT = ROOT / "docs/governance/requirements"
 PUBLICATION_ROOT = ROOT / "docs/publishing/governance-requirement-catalog"
+_publication = None
+
+
+def load_yaml(path):
+    if _publication is not None:
+        _publication.observe(path)
+    return _load_yaml(path)
+
+
+def write_json(path, value):
+    _publication.put(path, (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode())
+
+
+def write_yaml(path, value):
+    _publication.put(path, yaml.safe_dump(value, allow_unicode=True, sort_keys=False, width=120).encode())
 
 
 def case_path(case_id: str) -> Path:
@@ -43,6 +61,8 @@ def checked_file(relative: str, *, required=True) -> Path:
         raise ValueError('lifecycle input must not follow symlinks')
     if required and not path.is_file():
         raise ValueError('lifecycle input file is missing')
+    if _publication is not None:
+        _publication.observe(path)
     return path
 
 
@@ -178,6 +198,8 @@ def decide(args) -> None:
 def reanalyze_all(_) -> None:
     catalog = load_yaml(CATALOG_PATH)
     paths = sorted(CASE_ROOT.glob("*.json"))
+    for path in paths:
+        _publication.observe(path)
     cases = [(path, json.loads(path.read_text(encoding="utf-8"))) for path in paths]
     corpus = [
         (proposal["proposal_id"], proposal["statement"])
@@ -227,15 +249,12 @@ def publication_requirement_markdown(requirement: dict) -> str:
 
 def sync_publication(catalog: dict) -> None:
     requirements_root = PUBLICATION_ROOT / "requirements"
-    requirements_root.mkdir(parents=True, exist_ok=True)
     chapter = PUBLICATION_ROOT / "chapters/01-authority.md"
-    chapter.parent.mkdir(parents=True, exist_ok=True)
-    chapter.write_text(
+    _publication.put(chapter, (
         "# Governance Requirement Catalog\n\nThis publication is generated from the active revisions in "
         "`model/requirements/governance-requirement-catalog.yaml`. The Requirement Authority Ledger determines the normative "
-        "representation for every migrating source. Catalog revisions are authoritative only for their recorded active scope.\n",
-        encoding="utf-8",
-    )
+        "representation for every migrating source. Catalog revisions are authoritative only for their recorded active scope.\n"
+    ).encode('utf-8'))
     sections = [{"path": "chapters/01-authority.md", "kind": "chapter"}]
     active_ids = set()
     for requirement in sorted(catalog["requirements"], key=lambda item: item["id"]):
@@ -243,15 +262,17 @@ def sync_publication(catalog: dict) -> None:
             continue
         active_ids.add(requirement["id"])
         canonical = DOC_ROOT / requirement["id"] / f"v{requirement['active_revision']:04d}.md"
-        canonical.parent.mkdir(parents=True, exist_ok=True)
+        _publication.observe(canonical)
         if not canonical.exists():
-            canonical.write_text(render_requirement_markdown(requirement), encoding="utf-8")
+            _publication.put(canonical, render_requirement_markdown(requirement).encode('utf-8'))
+        elif canonical.read_text(encoding='utf-8') != render_requirement_markdown(requirement):
+            raise ValueError('immutable requirement projection differs from catalog')
         publication = requirements_root / f"{requirement['id']}.md"
-        publication.write_text(publication_requirement_markdown(requirement), encoding="utf-8")
+        _publication.put(publication, publication_requirement_markdown(requirement).encode('utf-8'))
         sections.append({"path": f"requirements/{requirement['id']}.md", "kind": "requirement"})
     for stale in requirements_root.glob("GRQ-*.md"):
         if stale.stem not in active_ids:
-            stale.unlink()
+            _publication.put(stale, None)
     manifest = {
         "schema_version": 1, "id": "GOVERNANCE-REQUIREMENT-CATALOG", "version": catalog["version"],
         "title": "Governance Requirement Catalog", "language": "de-DE", "status": "approved",
@@ -276,7 +297,10 @@ def refresh_ledger(case: dict, *, persist=True) -> dict | None:
     decided = sum(item["decision"] is not None for item in case["proposals"])
     proposal_activations = {}
     for path in CASE_ROOT.glob("*.json"):
+        _publication.observe(path)
         other = json.loads(path.read_text(encoding="utf-8"))
+        if other['case_id'] == case['case_id']:
+            other = case
         proposal_activations.update({item["proposal_id"]: item["activation"] for item in other["proposals"]})
     def is_effective(item: dict) -> bool:
         if item["activation"] is not None:
@@ -403,16 +427,30 @@ def parser() -> argparse.ArgumentParser:
     next_item.set_defaults(handler=next_decision)
     publication = commands.add_parser("generate-publication")
     publication.set_defaults(handler=generate_publication)
+    commands.add_parser('recover-publication', help='Restore a prepared publication or verify a committed one')
     return root
 
 
 def main() -> int:
+    global _publication
     try:
         args = parser().parse_args()
-        args.handler(args)
+        with Publication(ROOT) as publication:
+            _publication = publication
+            if args.command == 'recover-publication':
+                print(f'Requirement publication: {publication.recover()}')
+            else:
+                publication.require_clean()
+                buffered = StringIO()
+                with redirect_stdout(buffered):
+                    args.handler(args)
+                publication.commit()
+                print(buffered.getvalue(), end='')
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
         print(f"Requirement lifecycle failed: {exc}", file=sys.stderr)
         return 1
+    finally:
+        _publication = None
     return 0
 
 

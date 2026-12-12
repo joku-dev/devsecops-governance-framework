@@ -14,6 +14,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 import yaml
 
 from lib.requirement_lifecycle import parse_native_requirement
+from lib.requirement_publication import Publication
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -246,7 +247,7 @@ def validate_pra_reviews(errors: list[str]) -> None:
             errors.append(f"{review['review_id']} records decisions while review is still required")
 
 
-def main() -> int:
+def _main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-ref")
     args = parser.parse_args()
@@ -386,6 +387,25 @@ def main() -> int:
     print(f"- lifecycle cases: {len(case_paths)}")
     print(f"- canonical requirements: {len(catalog['requirements'])}")
     return 0
+
+
+def main() -> int:
+    try:
+        publication = Publication(ROOT)
+        publication.path(publication.state / 'lock')
+        if publication.state.exists():
+            with Publication(ROOT, read_only=True) as reader:
+                reader.require_clean()
+                return _main()
+        # Fresh/immutable exports have no authoring state. Validation must stay
+        # read-only there. If a first writer starts meanwhile, refuse this read.
+        result = _main()
+        if publication.state.exists():
+            raise ValueError('publication state appeared during validation; run validation again')
+        return result
+    except (OSError, ValueError) as exc:
+        print(f'Requirement lifecycle validation refused: {exc}', file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

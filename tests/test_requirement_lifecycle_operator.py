@@ -26,7 +26,8 @@ class RequirementLifecycleOperatorTests(unittest.TestCase):
         self.root = Path(temporary.name)
         for name in ('scripts/manage_requirement_lifecycle.py', 'scripts/control_evaluation.py',
                      'scripts/validate_requirement_lifecycle.py', 'scripts/lib/requirement_lifecycle.py',
-                     'scripts/lib/explicit_requirements.py', 'scripts/lib/source_document_text.py'):
+                     'scripts/lib/explicit_requirements.py', 'scripts/lib/source_document_text.py',
+                     'scripts/lib/requirement_publication.py'):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
@@ -173,6 +174,48 @@ class RequirementLifecycleOperatorTests(unittest.TestCase):
         self.call('complete-migration','--case-id','RLC-SYNTHETIC','--catalog-release','wrong',
             '--effective-from','2026-12-12','--decision-ref',self.decision,expected=1)
         self.assertEqual(self.state(),before)
+
+    def test_late_publication_refusal_keeps_case_catalog_and_ledger_unchanged(self):
+        self.decide()
+        self.write('docs/governance/requirements/GRQ-000001/v0002.md',
+                   'SYNTHETIC conflicting immutable revision bytes\n')
+        before = self.state()
+        self.activate(expected=1)
+        self.assertEqual(self.state(), before)
+
+    def test_real_activation_kill_requires_explicit_recovery_before_reexecution(self):
+        self.decide()
+        before = self.state()
+        script = '''
+import os,signal,sys
+sys.path.insert(0,sys.argv[1])
+import manage_requirement_lifecycle as cli
+original=cli.Publication._replace
+count=0
+def interrupted(self,path,image):
+ global count
+ original(self,path,image);count+=1
+ if count==3:os.kill(os.getpid(),signal.SIGKILL)
+cli.Publication._replace=interrupted
+sys.argv=['manage_requirement_lifecycle.py','activate','--case-id','RLC-SYNTHETIC',
+ '--effective-from','2026-12-12','--commit','a'*40]
+raise SystemExit(cli.main())
+'''
+        child = subprocess.run([sys.executable,'-B','-c',script,str(self.root/'scripts')],
+                               capture_output=True,timeout=20)
+        import signal
+        self.assertEqual(child.returncode,-signal.SIGKILL,child.stderr)
+        interrupted = self.state()
+        self.activate(expected=1)
+        self.assertEqual(self.state(), interrupted)
+        result = subprocess.run([sys.executable,'-B',str(self.root/'scripts/validate_requirement_lifecycle.py')],
+                                capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode,1,result.stderr)
+        self.assertIn('publication incomplete',result.stderr)
+        self.call('recover-publication')
+        self.assertEqual(self.state(), before)
+        self.activate()
+        self.assertEqual(self.load(self.catalog)['requirements'][0]['active_revision'], 2)
 
     @unittest.skipUnless(shutil.which('opa'), 'pinned OPA required for actual policy-effect fixture')
     def test_declared_owner_operator_to_confirmed_policy_and_actual_changed_assessment(self):
