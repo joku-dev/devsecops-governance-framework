@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **161**. Intentional changes with qualification pending: **11**.
-Referenced test definitions: **551**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **552**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -277,7 +277,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `OP-rollback` | `rollback` | SVC-operations | partial | 4/21 | GAP-operations |
 | `OP-source-authoring-review` | `source-authoring-review` | SVC-requirements-dcr | partial | 31/66 | GAP-requirements-dcr |
 | `OP-release-candidate-publish` | `release-candidate-publish` | SVC-packaging | partial | 2/3 | GAP-packaging |
-| `OP-accepted-result-intake` | `accepted-result-intake` | SVC-results | partial | 5/26 | GAP-results |
+| `OP-accepted-result-intake` | `accepted-result-intake` | SVC-results | partial | 5/27 | GAP-results |
 | `OP-lifecycle-consent-action-close-reopen` | `lifecycle-consent-action-close-reopen` | SVC-lifecycle | partial | 3/3 | GAP-lifecycle |
 
 ## Test-definition references
@@ -833,6 +833,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-c7b4f1901e6838c9`: `tests/test_automation_report_outputs.py:AutomationReportOutputTests.test_all_unclassified_remains_unknown_and_does_not_infer_from_gate_candidates` — execution not claimed.
 - `TEST-def185cf969c270f`: `tests/test_automation_report_outputs.py:AutomationReportOutputTests.test_malformed_model_duplicate_ids_and_partial_or_unknown_metadata_refuse` — execution not claimed.
 - `TEST-d8a1bb40c742b081`: `tests/test_automation_report_outputs.py:AutomationReportOutputTests.test_one_missing_or_extra_canonical_model_refuses_partial_inventory` — execution not claimed.
+- `TEST-2d2fde7514c910bf`: `tests/axiom_runtime/test_axiom_runtime_native_measured_result_intake.py:NativeMeasuredIntakeTests.test_competing_started_publication_invalidates_real_finished_preflight_without_duplicate_history` — execution not claimed.
 
 ## Open mapping questions
 

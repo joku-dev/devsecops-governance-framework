@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "99437d57567e1b8e0254661eece29809ce1b712cc19b81ff89273548ddf911fe",
+  "coverage_canonical_sha256": "1cedbef36f8d4f193e8f6da5e51b48b9913738a3d55bb2b34c561741fd931ad3",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -3864,6 +3864,13 @@
       "kind": "test_definition",
       "path": "tests/test_automation_report_outputs.py",
       "symbol": "AutomationReportOutputTests.test_one_missing_or_extra_canonical_model_refuses_partial_inventory"
+    },
+    {
+      "evidence_id": "TEST-2d2fde7514c910bf",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_measured_result_intake.py",
+      "symbol": "NativeMeasuredIntakeTests.test_competing_started_publication_invalidates_real_finished_preflight_without_duplicate_history"
     }
   ],
   "functional_acceptance": false,
@@ -13703,7 +13710,8 @@
         "TEST-b48ec5016fc26035",
         "TEST-7aee6e57318102af",
         "TEST-1016e76e9fa6d782",
-        "TEST-077c3a85e6f917b3"
+        "TEST-077c3a85e6f917b3",
+        "TEST-2d2fde7514c910bf"
       ],
       "original_json_pointer": "/operating_workflows/14",
       "positive_evidence_ids": [
@@ -13779,7 +13787,7 @@
     "partial": 181,
     "pending": 29,
     "subjects": 210,
-    "test_definitions_referenced": 551,
+    "test_definitions_referenced": 552,
     "test_execution_claims": 0
   }
 }

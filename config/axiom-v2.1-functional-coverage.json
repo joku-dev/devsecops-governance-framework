@@ -4901,6 +4901,13 @@
       "path": "tests/test_automation_report_outputs.py",
       "symbol": "AutomationReportOutputTests.test_one_missing_or_extra_canonical_model_refuses_partial_inventory",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-2d2fde7514c910bf",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_measured_result_intake.py",
+      "symbol": "NativeMeasuredIntakeTests.test_competing_started_publication_invalidates_real_finished_preflight_without_duplicate_history",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -12216,7 +12223,8 @@
         "TEST-b48ec5016fc26035",
         "TEST-7aee6e57318102af",
         "TEST-1016e76e9fa6d782",
-        "TEST-077c3a85e6f917b3"
+        "TEST-077c3a85e6f917b3",
+        "TEST-2d2fde7514c910bf"
       ],
       "gap_ids": [
         "GAP-results"

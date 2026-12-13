@@ -5,6 +5,28 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Aktuelle Qualifikationsgrenzen am 13. Dezember
 
+Der Stand `a6620352` hat inzwischen 14 erfolgreiche gehostete Workflows;
+Runtime-Lauf [49157003391](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49157003391)
+ist bei dieser Beobachtung noch offen. Der
+[VM-Lauf 49157003347](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49157003347)
+hat alle drei Jobs bestanden. Das ist kein vollständiger Runtime- oder Goalnachweis.
+
+Der vorherige Mac-/Python-3.13-Job `151181866120` scheiterte bei `cc76ea8f`
+an einem zu engen Testassert: Eine echte konkurrierende STARTED-Publikation
+kann auch den FINISHED-Preflight ungültig machen. Die Testkorrektur erhält die
+Produktionssperren und Fristen. Eine neue deterministische Gegenprobe verlangt
+den exakten Fehler, einen erhaltenen STARTED-Beleg, keinen FINISHED-Beleg und
+keinen akzeptierten Historieneintrag des verweigerten Jobs. Erst danach darf
+der zweite echte Worker fortfahren; insgesamt bleiben genau ein fachlicher
+Datensatz und ein Historieneintrag einschließlich Duplicate-Redelivery erhalten.
+Die drei gezielten Parallelitätsfälle bestanden lokal in 105,874 Sekunden und
+auf der Linux-VM in 968,367 Sekunden, jeweils ohne Skips. Providerdaten sind
+synthetisch. Der unveränderte alte Assert scheiterte zuvor in der gezielten
+Gegenprobe. Neue gehostete Qualifikation des korrigierten Tests bleibt offen;
+diese Einzelprüfungen ersetzen keinen vollständigen Runtime-Lauf.
+
+Die folgenden Abschnitte behalten die Nachweisstände ihrer jeweiligen Inkremente.
+
 Integrationsbranch bleibt `feat/axiom-v2.1`; der Integrations-PR
 [#450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
 ist noch keine Freigabe. Für `4702b34e` bestanden der

@@ -44,7 +44,7 @@ class MeasuredIntakeFixture(unittest.TestCase):
         self.assertEqual(result['id'], queued['id']); self.assertEqual(result['state'], expected, result.get('error'))
         return result
 
-    def concurrent_redelivery(self, report, *, force_record_inventory_race=False):
+    def concurrent_redelivery(self, report, *, force_record_inventory_race=False, force_finished_inventory_race=False):
         from concurrent.futures import ThreadPoolExecutor
         from contextlib import contextmanager
         from threading import Barrier, Event, Lock, get_ident
@@ -52,51 +52,87 @@ class MeasuredIntakeFixture(unittest.TestCase):
         queued = [self.enqueue(report), self.enqueue(report)]
         barrier = Barrier(2); original = self.app.evidence.put_deterministic; faults = {}
         roles = {}; role_lock = Lock()
-        record_preflight = Event(); competing_start_published = Event(); refused_worker_done = Event()
+        self.assertFalse(force_record_inventory_race and force_finished_inventory_race)
+        ordered_race = force_record_inventory_race or force_finished_inventory_race
+        target_purpose = intake.ATTEMPT_PURPOSE if force_finished_inventory_race else intake.RECORD_PURPOSE
+        target_phase = 'finished' if force_finished_inventory_race else None
+        target_preflight = Event(); competing_start_published = Event(); refused_worker_done = Event()
+        publication_order = []
+        def business_records():
+            return [record for record in self.app.evidence.list(self.repo)
+                if record['metadata'].get('_deterministic_receipt', {}).get('purpose') == intake.RECORD_PURPOSE]
         def publication(*args, **kwargs):
             # Both real workers have passed genuine source/helper checks and
             # _prior_owned before the first slot. Never mock a checked helper.
             if kwargs['purpose'] == intake.ATTEMPT_PURPOSE and kwargs['metadata'].get('phase') == 'started':
-                if force_record_inventory_race:
+                if ordered_race:
                     with role_lock:
                         roles[get_ident()] = 'refused' if not roles else 'survivor'
                     if roles[get_ident()] == 'survivor':
-                        self.assertTrue(record_preflight.wait(timeout=60))
+                        self.assertTrue(target_preflight.wait(timeout=60))
                 else:
                     barrier.wait(timeout=60)
-            if force_record_inventory_race and kwargs['purpose'] == intake.RECORD_PURPOSE:
-                if roles[get_ident()] == 'survivor':
-                    self.assertTrue(refused_worker_done.wait(timeout=60))
-                else:
-                    guard = kwargs['publish_guard']
-                    @contextmanager
-                    def ordered_guard():
-                        # The real record preflight has finished. Let the other
-                        # genuine worker publish its own STARTED receipt before
-                        # this unchanged guard rechecks the inventory. No DB
-                        # fence or filesystem lock is held while scheduling.
-                        record_preflight.set()
-                        self.assertTrue(competing_start_published.wait(timeout=60))
-                        with guard():
-                            yield
-                    kwargs['publish_guard'] = ordered_guard
+            if ordered_race and roles[get_ident()] == 'survivor' and kwargs['purpose'] == intake.RECORD_PURPOSE:
+                self.assertTrue(refused_worker_done.wait(timeout=60))
+                publication_order.append('survivor_record')
+            if (ordered_race and roles[get_ident()] == 'refused'
+                    and kwargs['purpose'] == target_purpose
+                    and kwargs['metadata'].get('phase') == target_phase):
+                guard = kwargs['publish_guard']
+                @contextmanager
+                def ordered_guard():
+                    # The real RECORD or FINISHED preflight has finished. Let the other
+                    # genuine worker publish its own STARTED receipt before
+                    # this unchanged guard rechecks the inventory. No DB
+                    # fence or filesystem lock is held while scheduling.
+                    publication_order.append('target_preflight')
+                    target_preflight.set()
+                    self.assertTrue(competing_start_published.wait(timeout=60))
+                    with guard():
+                        yield
+                kwargs['publish_guard'] = ordered_guard
             try:
                 result = original(*args, **kwargs)
-                if (force_record_inventory_race and roles[get_ident()] == 'survivor'
+                if (ordered_race and roles[get_ident()] == 'survivor'
                         and kwargs['purpose'] == intake.ATTEMPT_PURPOSE
                         and kwargs['metadata'].get('phase') == 'started'):
+                    publication_order.append('competing_started')
                     competing_start_published.set()
                 return result
             except EvidenceError as error:
                 faults[get_ident()] = (type(error), str(error), kwargs['purpose'], kwargs['metadata'].get('phase'))
                 raise
         def worker(index):
+            value = None
             try:
                 value = self.app.jobs.run_one(self.app.handlers, worker_id='SYNTHETIC-race-'+str(index))
                 return value, get_ident()
             finally:
-                if force_record_inventory_race and roles.get(get_ident()) == 'refused':
-                    refused_worker_done.set()
+                if ordered_race and roles.get(get_ident()) == 'refused':
+                    try:
+                        if force_finished_inventory_race:
+                            # Real run_one has finalized the refused job. The
+                            # survivor is still stopped before RECORD, so an
+                            # already-written core is not an accepted result.
+                            self.assertIsNotNone(value)
+                            self.assertEqual(value['state'], 'failed')
+                            self.assertEqual(value['error'], 'native_manual_stored_contract_invalid')
+                            self.assertIsNone(value['result'])
+                            self.assertEqual(faults.get(get_ident()), (EvidenceError,
+                                'evidence_deterministic_state_changed', intake.ATTEMPT_PURPOSE, 'finished'))
+                            started = intake._slot_id(self.repo, intake.ATTEMPT_PURPOSE,
+                                core.key([value['id'], value['attempt'], 'started']))
+                            self.assertEqual(self.app.evidence._record(self.repo, started)['metadata']['phase'], 'started')
+                            finished = intake._slot_id(self.repo, intake.ATTEMPT_PURPOSE,
+                                core.key([value['id'], value['attempt'], 'finished']))
+                            with self.assertRaises(EvidenceError) as absent:
+                                self.app.evidence._record(self.repo, finished)
+                            self.assertEqual(str(absent.exception), 'evidence_not_found')
+                            self.assertEqual(len(business_records()), 1)
+                            self.assertEqual(intake.history(self.app, self.repo, profile=core.PROFILE)['entries'], [])
+                        publication_order.append('refused_worker_terminal')
+                    finally:
+                        refused_worker_done.set()
         with patch.object(self.app.evidence, 'put_deterministic', side_effect=publication), ThreadPoolExecutor(max_workers=2) as pool:
             futures = [pool.submit(worker, i) for i in range(2)]
             pairs = [future.result(timeout=150) for future in futures]
@@ -115,17 +151,18 @@ class MeasuredIntakeFixture(unittest.TestCase):
                 self.assertIsNone(fault, summary)
             else:
                 # The existing boundary wraps EvidenceError as stored-contract
-                # failure. Both the first STARTED and subsequent RECORD
+                # failure. STARTED, RECORD and FINISHED
                 # preflights can be invalidated by a genuine competing STARTED
                 # publication. Require the exact underlying refusal and slot;
                 # a generic outer code is never sufficient evidence.
                 self.assertEqual(row['error'], 'native_manual_stored_contract_invalid', summary)
                 self.assertIn(fault, (
                     (EvidenceError, 'evidence_deterministic_state_changed', intake.ATTEMPT_PURPOSE, 'started'),
-                    (EvidenceError, 'evidence_deterministic_state_changed', intake.RECORD_PURPOSE, None)), summary)
-                # A record-stage refusal retains its genuine STARTED receipt,
+                    (EvidenceError, 'evidence_deterministic_state_changed', intake.RECORD_PURPOSE, None),
+                    (EvidenceError, 'evidence_deterministic_state_changed', intake.ATTEMPT_PURPOSE, 'finished')), summary)
+                # A RECORD/FINISHED refusal retains its genuine STARTED receipt,
                 # but never gets a FINISHED witness or accepted history entry.
-                phase = 'started' if fault[2] == intake.ATTEMPT_PURPOSE else 'finished'
+                phase = 'started' if fault[2:] == (intake.ATTEMPT_PURPOSE, 'started') else 'finished'
                 if phase == 'finished':
                     started = intake._slot_id(self.repo, intake.ATTEMPT_PURPOSE,
                         core.key([row['id'], row['attempt'], 'started']))
@@ -135,13 +172,16 @@ class MeasuredIntakeFixture(unittest.TestCase):
                 with self.assertRaises(EvidenceError) as absent:
                     self.app.evidence._record(self.repo, refused)
                 self.assertEqual(str(absent.exception), 'evidence_not_found')
-        if force_record_inventory_race:
+        if ordered_race:
             refused_pairs = [(row, thread) for row, thread in pairs if roles[thread] == 'refused']
             self.assertEqual(len(refused_pairs), 1)
             refused, thread = refused_pairs[0]
             self.assertEqual(refused['state'], 'failed', summary)
             self.assertEqual(faults[thread], (EvidenceError, 'evidence_deterministic_state_changed',
-                intake.RECORD_PURPOSE, None), summary)
+                target_purpose, target_phase), summary)
+            self.assertEqual(publication_order, ['target_preflight', 'competing_started',
+                'refused_worker_terminal', 'survivor_record'])
+        self.assertEqual(len(business_records()), 1)
         before = intake.history(self.app, self.repo, profile=core.PROFILE)
         self.assertEqual(len(before['entries']), 1)
         accepted = {row['id'] for row in results if row['state'] == 'succeeded'}
@@ -150,6 +190,7 @@ class MeasuredIntakeFixture(unittest.TestCase):
         self.assertEqual(retry['result']['outcome'], 'duplicate')
         page = intake.history(self.app, self.repo, profile=core.PROFILE)
         self.assertEqual(len(page['entries']), 1)
+        self.assertEqual(len(business_records()), 1)
         self.assertEqual(page['entries'][0]['record_reference'], before['entries'][0]['record_reference'])
         for row in results:
             if row['state'] == 'succeeded': self.assertEqual(row['result']['record'], retry['result']['record'])
@@ -194,6 +235,9 @@ class NativeMeasuredIntakeTests(MeasuredIntakeFixture):
 
     def test_competing_started_publication_invalidates_real_record_preflight_without_duplicate_history(self):
         self.concurrent_redelivery(self.report(), force_record_inventory_race=True)
+
+    def test_competing_started_publication_invalidates_real_finished_preflight_without_duplicate_history(self):
+        self.concurrent_redelivery(self.report(), force_finished_inventory_race=True)
 
     def test_signed_fresh_sqlite_restore_keeps_both_families_without_current_model_or_original_actor_grant(self):
         self.signed_restore()
