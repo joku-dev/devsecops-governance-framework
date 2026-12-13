@@ -40,10 +40,13 @@ class NativeTlsRefusalTests(unittest.TestCase):
     def test_exact_failed_boundary_accepts_hidden_or_assertion_diagnostics(self):
         for details in ({'censored': 'SYNTHETIC hidden output'}, {'evaluated_to': False}, {'rc': 2}):
             for indent in (None, 4):
-                with self.subTest(details=details, indent=indent), tempfile.TemporaryDirectory() as temporary:
-                    path = Path(temporary)/'SYNTHETIC.log'
-                    path.write_text('TASK [selected TLS boundary]\nfatal: [localhost]: FAILED! => '+json.dumps(details,indent=indent)+'\n\nPLAY RECAP\n')
-                    qualification.require_task_refusal(path, 'selected TLS boundary')
+                for loop in (False, True):
+                    with self.subTest(details=details, indent=indent, loop=loop), tempfile.TemporaryDirectory() as temporary:
+                        path = Path(temporary)/'SYNTHETIC.log'
+                        prefix = 'failed: [localhost] (item=SYNTHETIC-unit) => ' if loop else 'fatal: [localhost]: FAILED! => '
+                        data = {**details, 'ansible_loop_var': 'item', 'item': 'SYNTHETIC-unit'} if loop else details
+                        path.write_text('TASK [selected TLS boundary]\n'+prefix+json.dumps(data,indent=indent)+'\n\nPLAY RECAP\n')
+                        qualification.require_task_refusal(path, 'selected TLS boundary')
 
     def test_other_boundary_or_source_text_cannot_claim_tls_refusal(self):
         for text in ('TASK [another boundary]\nfatal: [localhost]: FAILED! => {"evaluated_to": false}\n',
@@ -51,6 +54,10 @@ class NativeTlsRefusalTests(unittest.TestCase):
                      'TASK [selected TLS boundary]\nok: [localhost] => {"stdout": "FAILED!", "rc": 2}\n',
                      'TASK [selected TLS boundary]\nfatal: [localhost]: FAILED! => {"rc": 0, "evaluated_to": true}\n',
                      'TASK [selected TLS boundary]\nfatal: [localhost]: FAILED! => [false]\n',
+                     'TASK [selected TLS boundary]\nfailed: [localhost] (item=SYNTHETIC-unit) => {"evaluated_to": false}\n',
+                     'TASK [selected TLS boundary]\nfailed: [localhost] (item=SYNTHETIC-unit) => {"ansible_loop_var": "other", "item": "SYNTHETIC-unit", "evaluated_to": false}\n',
+                     'TASK [selected TLS boundary]\nfailed: [localhost] (item=SYNTHETIC-unit) => {"ansible_loop_var": "item", "item": "SYNTHETIC-unit", "evaluated_to": true, "rc": 0}\n',
+                     'TASK [another boundary]\nfailed: [localhost] (item=SYNTHETIC-unit) => {"ansible_loop_var": "item", "item": "SYNTHETIC-unit", "evaluated_to": false}\n',
                      'TASK [selected TLS boundary]\nfatal: [localhost]: FAILED! => {\n malformed\n',
                      'TASK [selected TLS boundary]\nfatal: [localhost]: FAILED! => {\nTASK [another boundary]\n"evaluated_to": false}\n'):
             with tempfile.TemporaryDirectory() as temporary:

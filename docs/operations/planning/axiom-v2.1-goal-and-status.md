@@ -95,6 +95,19 @@ Der strikte Credential-Prüfkandidat besteht die vollständige gepinnte Prüfung
 mit 1.410 Tests ohne Skips sowie Demo und strikten Dokumentationsbau. Alle
 bisherigen 537 Definitionen bleiben erhalten; die sieben Ergänzungen ergeben
 544 beschreibende Referenzen ohne neue Ausführungs- oder Abnahmeclaims.
+Die neuen Profile auf `7675ce04` bestätigen auch effektive Credentials, die
+private Schlüsselgrenze, echte TLS-1.3-Verbindungen und Ablehnungen,
+authentifizierte Worker-Verarbeitung sowie idempotente Wiederanwendung. Drei
+zuerst ausgewertete Profile scheitern danach an der Schleifen-Ausgabeform der
+Gegenprobe gegen implizites Abschalten von HTTPS. Der echte gepinnte Ansible-
+Callback ist lokal mit synthetischer Assertion reproduziert; die begrenzte
+Prüfhelferkorrektur erhält Task-, Metadaten- und strukturierte Fehlerbedingungen.
+Vollständige neue Profile und die Gesamtgoal-Abnahme bleiben offen.
+Der korrigierte Schleifenbeobachter besteht erneut 1.410 Tests ohne Skips und
+alle zwölf gezielten VM-Fälle. Demo und strikte Dokumentation bestehen ebenfalls.
+Alle vier alten Jobs sind an derselben Beobachterstelle fehlgeschlagen; ihr
+Checkout-Baum entspricht exakt `7675ce04`. Die historischen Fehler bleiben
+Fehler; neue vollständige verwaltete Profile benötigen eigene bestandene Läufe.
 
 Der Maintainer hat am 13. Dezember den Wechsel zu report-only beauftragt.
 `ha-CPsWMS/main` ist über Consumer-PR #31 umgestellt; alle fünf neuen Main-Läufe

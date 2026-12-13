@@ -52,7 +52,7 @@ def require_task_refusal(log: Path, expected: str) -> None:
         match = re.match(r'TASK \[([^]]+)\]', line)
         if match:
             task = match[1]
-        failed = re.match(r'^fatal: \[[^\]\r\n]+\]: FAILED! =>\s*(.*)$', line)
+        failed = re.match(r'^(?:fatal: \[[^\]\r\n]+\]: FAILED!|failed: \[[^\]\r\n]+\] \(item=[^\r\n]*\)) =>\s*(.*)$', line)
         if failed and task == expected:
             # The pinned Ansible callback emits assertion objects across lines.
             # Decode one complete object, without accepting source text, later
@@ -66,6 +66,9 @@ def require_task_refusal(log: Path, expected: str) -> None:
             try:
                 details, _ = json.JSONDecoder().raw_decode(raw)
             except json.JSONDecodeError:
+                continue
+            if line.startswith('failed:') and (type(details) is not dict
+                    or details.get('ansible_loop_var') != 'item' or 'item' not in details):
                 continue
             if (type(details) is dict and (details.get('censored') or details.get('evaluated_to') is False
                     or (type(details.get('rc')) is int and details['rc'] != 0))):
