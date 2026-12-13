@@ -83,6 +83,9 @@ jobs:
               db.execute('CREATE DATABASE snapshot_source')
               db.execute('CREATE DATABASE snapshot_target')
               db.execute('CREATE DATABASE runtime_test')
+              # Proof successor cleanup verifies this dedicated role by name.
+              db.execute("CREATE ROLE proof_owner WITH LOGIN CREATEDB PASSWORD 'local-test-proof-only'")
+              db.execute('CREATE DATABASE assurance_proof_test OWNER proof_owner')
           settings = {key: make_conninfo(base, dbname=name) for key, name in (
               ('source_dsn', 'snapshot_source'), ('target_dsn', 'snapshot_target'), ('runtime_dsn', 'runtime_test'))}
           path = Path(os.environ['RUNNER_TEMP']) / 'axiom-streaming-test.json'
@@ -108,6 +111,14 @@ jobs:
           AXIOM_SNAPSHOT_TEST_POSTGRES_SOURCE_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_source
           AXIOM_SNAPSHOT_TEST_POSTGRES_TARGET_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_target
           AXIOM_STREAM_SNAPSHOT_TEST_CONFIG: ${{ runner.temp }}/axiom-streaming-test.json
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+
+      - name: Qualify native PostgreSQL assurance proofs and schema successors
+        run: |
+          python -m unittest -v test_axiom_runtime_assurance_proof_postgresql.NativePostgreSQLAssuranceProofTests test_axiom_runtime_assurance_schema_migration.PostgreSQLSchemaSuccessorTests
+        env:
+          PYTHONPATH: scripts:services/control-center-api:tests/axiom_runtime
+          AXIOM_PROOF_TEST_POSTGRES_DSN: postgresql://proof_owner:local-test-proof-only@127.0.0.1:5432/assurance_proof_test
           AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
 
   native-installation:
