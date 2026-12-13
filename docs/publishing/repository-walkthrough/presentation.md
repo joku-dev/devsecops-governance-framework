@@ -231,7 +231,7 @@ Branch-Schutz entscheidet über die Wirkung auf einen Merge.
 
 ### Sprechernotizen
 
-Neue Piloten wählen report-only ausdrücklich für alle Trigger. Der wiederverwendbare DevSecOps-Workflow hat dagegen den Default block-on-error. Der Architektur-Wrapper verwendet fail_on_findings=false als Default. Deshalb muss jede konkrete Consumer-Konfiguration geprüft werden. Für ha-CPsWMS besteht ein älteres DevSecOps-Blocking als befristetes Bestandsrisiko mit Überprüfung bis 12. Dezember 2026. Neue verbindliche Gates verlangen Reifeprüfung und Freigabe.
+Neue Piloten wählen report-only ausdrücklich für alle Trigger. Der wiederverwendbare DevSecOps-Workflow hat dagegen den Default block-on-error. Der Architektur-Wrapper verwendet fail_on_findings=false als Default. Deshalb muss jede konkrete Consumer-Konfiguration geprüft werden. Für ha-CPsWMS hat der Maintainer am 13. Dezember 2026 Report-only gewählt (GCR-2026-232); der abgelaufene Blocking-Risikoeintrag bleibt archiviert. Neue verbindliche Gates verlangen Reifeprüfung und Freigabe.
 
 Quellen: [7](https://github.com/joku-dev/devsecops-governance-framework/blob/4abe88294f299d7f801c74ff0161df234960c092/.github/workflows/architecture-baseline-l1-v0.1.0.yml), [12](https://github.com/joku-dev/devsecops-governance-framework/blob/4abe88294f299d7f801c74ff0161df234960c092/docs/operations/guides/governance-repository-operations-handbook.md), [13](https://github.com/joku-dev/devsecops-governance-framework/blob/4abe88294f299d7f801c74ff0161df234960c092/docs/demos/demo-end-to-end-governance.md), [16](https://github.com/joku-dev/devsecops-governance-framework/blob/4abe88294f299d7f801c74ff0161df234960c092/.github/workflows/devsecops-baseline-reusable.yml)
 

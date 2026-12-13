@@ -60,7 +60,7 @@ Im Modus Report-only werden Befunde sichtbar, ohne allein deshalb den Workflow s
 
 Die zentrale Reifeprüfung verlangt für neues Blocking mehr als mehrere grüne Läufe: Dazu gehören geeignete aktuelle Nachweise, Herkunftsprüfung, eine ausreichende Beobachtung, geregelte Ausnahmen, ein Rücknahmeweg und eine verantwortliche Freigabe. Die zuletzt gespeicherte Bewertung erfüllt diese Voraussetzungen für keine der drei erfassten Integrationen. Das ist eine datierte Bewertung, keine laufende Zusicherung. [7]
 
-Bei ha-CPsWMS besteht bereits ein älterer Blocking-Modus, den das Repository als zeitlich begrenztes Bestandsrisiko führt. Die Überprüfung ist bis zum 12. Dezember 2026 vorgesehen. Daraus entsteht keine Freigabe für neue verbindliche Prüfungen. [12]
+Für ha-CPsWMS hat der Maintainer am 13. Dezember 2026 Report-only gewählt (GCR-2026-232). Der abgelaufene Blocking-Risikoeintrag bleibt archiviert. Neue verbindliche Prüfungen benötigen weiterhin Reifeprüfung und Freigabe. [12]
 
 Für Führungskräfte empfiehlt sich deshalb eine getrennte Betrachtung: Ist der technische Ablauf erfolgreich? Welche fachlichen Befunde sind enthalten? Und reichen Qualität sowie Aktualität der Nachweise für die konkrete Entscheidung aus? Ein grüner Ausführungsstatus kann mit offenem Handlungsbedarf zusammenfallen. Fehlende Beobachtungsmöglichkeiten müssen sichtbar bleiben, damit eine unvollständige Datenlage nicht als erfolgreicher Nachweis erscheint. [9]
 
