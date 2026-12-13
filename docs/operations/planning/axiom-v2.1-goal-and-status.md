@@ -5,6 +5,20 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Report-only-Entscheidung vom 13. Dezember
 
+[GCR-2026-233](../../governance/change-requests/GCR-2026-233-v2.1-oci-container-identities.md)
+ergänzt die zentrale und native Evidenzprüfung für aktuelle Docker-OCI-IDs und
+gzip-Layer. Der echte Main-Replay prüft alle fünf Images und 47 Layer;
+SBOM und Scan bleiben bei `integrity_verified`, ohne erfundene Replay- oder
+Attestationsfreigabe. Die Anbindung an den nativen 105-Original-Pfad ist ebenfalls
+gezielt geprüft. Live-Intake, weitere Qualifikation und Gesamtgoal bleiben offen.
+Alle 47 gezielten Tests bestehen auch auf der Linux-VM ohne Skips. Der breite
+native Lauf endet mit sieben Importfehlern des privaten Teststarters und 50
+expliziten Umgebungsskips; die sieben Module bestehen anschließend alle 123
+Tests mit korrigiertem Suchpfad. Das ist keine vollständige native Abnahme.
+Der PostgreSQL-Vorgängerlauf `49049648561` hat einen gesicherten Fehler am
+Abbruch-Beobachtungspunkt; der VM-Lauf `49049649039` endet als `cancelled`.
+Diese offenen Nachweise werden durch den OCI-Replay nicht ersetzt.
+
 Der Maintainer hat für `ha-CPsWMS` den Wechsel zu report-only beauftragt.
 [GCR-2026-232](../../governance/change-requests/GCR-2026-232-ha-cpswms-report-only.md)
 bindet Consumer-PR #31 und den zentralen Registerabgleich. Der abgelaufene

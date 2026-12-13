@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests'))
 import test_measured_l1 as legacy_fixture
+from test_oci_image_archive import oci_image, packed
 from lib import control_evidence_assurance as assurance, container_typed_evidence as containers
 from lib.axiom_runtime import measured_assurance as service
 from lib.axiom_runtime.contracts import RuntimeFault, JobCancelled
@@ -47,7 +48,7 @@ def image_original(service_name, *, layer=None):
     return 'sha256:' + config_hash, target.getvalue()
 
 
-def fixture(*, full=False):
+def fixture(*, full=False, oci=False):
     legacy = legacy_fixture.MeasuredL1Tests(); legacy.setUp()
     legacy.run.update(name='L1 Measured Evidence', html_url='https://github.com/joku-dev/ha-CPsWMS/actions/runs/42')
     extra = {}
@@ -55,8 +56,13 @@ def fixture(*, full=False):
         declarations = {}
         for name in service.measured_security.SERVICES:
             group = 'image-' + name; raw = legacy.bundles[group][0]
-            image_id, original = image_original(name)
+            if oci:
+                descriptor = oci_image(layers=(('synthetic OCI original for '+name).encode(),))
+                image_id, original = descriptor['image_id'], packed(descriptor['files'])
+            else:
+                image_id, original = image_original(name)
             subject = json.loads(raw['subject.json']); subject.update(image_id=image_id, archive_sha256=hashlib.sha256(original).hexdigest())
+            if oci: subject['archive_config_digest'] = descriptor['config_digest']
             sbom = json.loads(raw['sbom.cyclonedx.json']); sbom['specVersion'] = '1.6'
             sbom['metadata']['component']['properties'][0]['value'] = image_id
             scan = json.loads(raw['vulnerabilities.json']); scan['Metadata']['ImageID'] = image_id
@@ -168,6 +174,22 @@ class MeasuredAssuranceTests(unittest.TestCase):
         self.assertNotIn('typed_result_pointer', rows['DSCB-L1-REQ-005']['evidence'][0])
         self.assertNotIn('typed_result_pointer', rows['DSCB-L1-REQ-010']['evidence'][0])
         self.assertEqual('missing', rows['DSCB-L1-REQ-013']['coverage'])
+
+    def test_full105_oci_originals_use_the_shared_verifier_without_inventing_custody(self):
+        inputs, context, legacy = fixture(full=True, oci=True)
+        with patch.object(containers, 'build_typed_trust_capture', side_effect=AssertionError('Legacy fake custody forbidden')):
+            result = self.assess(inputs, context)
+        self.assertEqual(105, result['coverage']['original_count'])
+        self.assertTrue(result['coverage']['full_container_branch_executed'])
+        self.assertEqual(legacy.normalized(), result['measured_assessment'])
+        for item in result['container_evidence']['typed'].values():
+            self.assertEqual(5, len(item['observations']['container_images']))
+            self.assertTrue(all(image['image_layers_verified'] == 1 for image in item['observations']['container_images']))
+            self.assertNotIn('capture', item['trust'])
+            self.assertEqual('integrity_verified', item['trust']['effective_level'])
+        self.assertFalse(result['official_compliance_result'])
+        self.assertFalse(result['production_approval'])
+        self.assertFalse(result['risk_acceptance'])
 
     def test_missing_extra_duplicate_alias_and_wrong_reference_profiles_are_rejected(self):
         inputs, context, _ = fixture()

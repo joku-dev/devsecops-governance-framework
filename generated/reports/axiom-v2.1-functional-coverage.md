@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **164**. Intentional changes with qualification pending: **8**.
-Referenced test definitions: **488**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **505**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -58,13 +58,13 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-02` | `Änderungen an Vorgaben vorbereiten` | SVC-requirements-dcr, SVC-source-reports | partial | 32/67 | GAP-requirements-dcr, GAP-source-reports |
 | `FP-03` | `Herkunft und Zusammenhänge nachweisen` | SVC-source-reports, SVC-models-reports | partial | 2/2 | GAP-source-reports, GAP-models-reports |
 | `FP-04` | `DevSecOps-Kontrollen modellieren` | SVC-models-reports, SVC-controls | partial | 16/26 | GAP-models-reports, GAP-controls |
-| `FP-05` | `DevSecOps-Kontrollen auswerten` | SVC-controls, SVC-measured-typed | partial | 19/15 | GAP-controls, GAP-measured-typed |
+| `FP-05` | `DevSecOps-Kontrollen auswerten` | SVC-controls, SVC-measured-typed | partial | 24/27 | GAP-controls, GAP-measured-typed |
 | `FP-06` | `OPA-Prüfregeln ausführen` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `FP-07` | `Architektur-Governance modellieren` | SVC-models-reports, SVC-architecture | partial | 9/13 | GAP-models-reports, GAP-architecture |
 | `FP-08` | `Architektur-Bereitschaft bewerten` | SVC-architecture | partial | 4/2 | GAP-architecture |
-| `FP-09` | `Nachweise sammeln und vereinheitlichen` | SVC-ci-evidence, SVC-measured-typed | partial | 16/15 | GAP-ci-evidence, GAP-measured-typed |
+| `FP-09` | `Nachweise sammeln und vereinheitlichen` | SVC-ci-evidence, SVC-measured-typed | partial | 21/27 | GAP-ci-evidence, GAP-measured-typed |
 | `FP-10` | `Baselines veröffentlichen und konsumieren` | SVC-packaging | partial | 2/3 | GAP-packaging |
-| `FP-11` | `Ergebnisse zentral aufnehmen` | SVC-results, SVC-measured-typed | partial | 49/70 | GAP-results, GAP-measured-typed |
+| `FP-11` | `Ergebnisse zentral aufnehmen` | SVC-results, SVC-measured-typed | partial | 54/82 | GAP-results, GAP-measured-typed |
 | `FP-12` | `Ergebnisgeschichte schützen` | SVC-history, SVC-trust-replay | partial | 21/44 | GAP-history, GAP-trust-replay |
 | `FP-13` | `Vertrauen in Nachweise bewerten` | SVC-trust-replay, SVC-ci-evidence | partial | 5/6 | GAP-trust-replay, GAP-ci-evidence |
 | `FP-14` | `Replay und Attestierungen untersuchen` | SVC-trust-replay | partial | 1/2 | GAP-trust-replay |
@@ -156,18 +156,18 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-073` | `scripts/install_validation_opa.py` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `EP-074` | `scripts/intake_architecture_github_actions_run.py` | SVC-results | partial | 2/22 | GAP-results |
 | `EP-075` | `scripts/intake_ci_artifact_bundle.py` | SVC-results | partial | 2/22 | GAP-results |
-| `EP-076` | `scripts/intake_evidence_trust_github_actions_run.py` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
+| `EP-076` | `scripts/intake_evidence_trust_github_actions_run.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
 | `EP-077` | `scripts/intake_github_actions_run.py` | SVC-results | partial | 2/22 | GAP-results |
 | `EP-078` | `scripts/intake_governance_lifecycle_action.py` | SVC-lifecycle | partial | 2/2 | GAP-lifecycle |
 | `EP-079` | `scripts/intake_governance_lifecycle_observation.py` | SVC-lifecycle | partial | 2/2 | GAP-lifecycle |
 | `EP-080` | `scripts/intake_governance_result.py` | SVC-results | partial | 2/22 | GAP-results |
-| `EP-081` | `scripts/intake_ha_container_trust.py` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
+| `EP-081` | `scripts/intake_ha_container_trust.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
 | `EP-082` | `scripts/intake_lifecycle_pilot_action.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-083` | `scripts/intake_lifecycle_pilot_run.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
-| `EP-084` | `scripts/intake_measured_l1.py` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
-| `EP-085` | `scripts/intake_measured_security.py` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
+| `EP-084` | `scripts/intake_measured_l1.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
+| `EP-085` | `scripts/intake_measured_security.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
 | `EP-086` | `scripts/intake_portable_evidence.py` | SVC-ci-evidence | partial | 4/4 | GAP-ci-evidence |
-| `EP-087` | `scripts/intake_staging_deployment_evidence.py` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
+| `EP-087` | `scripts/intake_staging_deployment_evidence.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
 | `EP-088` | `scripts/manage_requirement_lifecycle.py` | SVC-requirements-dcr | partial | 24/48 | GAP-requirements-dcr |
 | `EP-089` | `scripts/observe_provider_assurance.py` | SVC-trust-replay | partial | 1/2 | GAP-trust-replay |
 | `EP-090` | `scripts/package_governance_runtime.py` | SVC-packaging | partial | 2/3 | GAP-packaging |
@@ -243,7 +243,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `CI-020` | `.github/workflows/governance-operations.yml` | SVC-security | partial | 1/1 | GAP-security |
 | `CI-021` | `.github/workflows/governance-repository-security.yml` | SVC-security | partial | 1/1 | GAP-security |
 | `CI-022` | `.github/workflows/intake-architecture-result.yml` | SVC-results | partial | 2/22 | GAP-results |
-| `CI-023` | `.github/workflows/intake-evidence-trust.yml` | SVC-measured-typed | partial | 12/11 | GAP-measured-typed |
+| `CI-023` | `.github/workflows/intake-evidence-trust.yml` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
 | `CI-024` | `.github/workflows/intake-governance-result.yml` | SVC-results | partial | 2/22 | GAP-results |
 | `CI-025` | `.github/workflows/lifecycle-pilot-update.yml` | SVC-lifecycle | partial | 1/1 | GAP-lifecycle |
 | `CI-026` | `.github/workflows/portable-capacity.yml` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
@@ -770,6 +770,23 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-0422069872168585`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_colliding_or_unsafe_identities_cannot_overwrite_other_outputs` — execution not claimed.
 - `TEST-6b35d2d96b531224`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_source_and_generated_heading_blocks_keep_markdown_boundaries` — execution not claimed.
 - `TEST-ee72056d8de2b322`: `tests/test_governance_document_rendering.py:GovernanceDocumentRenderingTests.test_restrictive_umask_preserves_existing_output_permissions` — execution not claimed.
+- `TEST-b12faf1362dbc7d5`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_index_manifest_and_config_ids_bind_the_same_compressed_contents` — execution not claimed.
+- `TEST-97d265b214fac5ba`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_plain_oci_and_direct_manifest_root` — execution not claimed.
+- `TEST-84ae0cd691b488fc`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_nested_index` — execution not claimed.
+- `TEST-46db646eafd9ab08`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_unrelated_engine_id_does_not_bypass_config_verification` — execution not claimed.
+- `TEST-7720e43f861d8226`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_wrong_claimed_config_digest_is_rejected` — execution not claimed.
+- `TEST-7a7d4dcc0f02481d`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_descriptor_digest_size_and_blob_corruption` — execution not claimed.
+- `TEST-1e462ec1c8fbaf4e`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_hash_consistent_wrong_config_layers_platform_or_codec_are_rejected` — execution not claimed.
+- `TEST-6e9e9bbfe7948f31`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_ambiguous_runtime_or_fake_attestation_reference_is_rejected` — execution not claimed.
+- `TEST-d4094ca4260be7d7`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_corrupted_compressed_bytes_rejected_even_with_rehashed_descriptor` — execution not claimed.
+- `TEST-b7bcb64eb5c794f6`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_compressed_content_must_match_config_diff_id` — execution not claimed.
+- `TEST-e388f1bd6aeacdb6`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_expansion_budget_is_aggregate_and_stops_before_large_allocation` — execution not claimed.
+- `TEST-64e72748370b3c8d`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_depth_metadata_budget_and_cancellation_remain_enforced` — execution not claimed.
+- `TEST-01d802977770d3ac`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_cancellation_inside_gzip_closes_decoder_without_expanding_remainder` — execution not claimed.
+- `TEST-fd3711151d451d90`: `tests/test_oci_image_archive.py:OCIArchiveTests.test_duplicate_metadata_keys_do_not_get_silently_normalized` — execution not claimed.
+- `TEST-39cba3e14d4cb8ce`: `tests/test_container_typed_evidence.py:ContainerTypedTests.test_all_five_oci_images_keep_separate_sbom_scan_and_conservative_trust` — execution not claimed.
+- `TEST-929be9a1324f2161`: `tests/test_container_typed_evidence.py:ContainerTypedTests.test_new_config_claim_cannot_be_inconsistent_or_null` — execution not claimed.
+- `TEST-1d597bb51db6e84e`: `tests/axiom_runtime/test_axiom_runtime_measured_assurance.py:MeasuredAssuranceTests.test_full105_oci_originals_use_the_shared_verifier_without_inventing_custody` — execution not claimed.
 
 ## Open mapping questions
 

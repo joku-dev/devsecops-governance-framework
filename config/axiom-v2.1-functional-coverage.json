@@ -4446,6 +4446,125 @@
       "path": "tests/test_governance_document_rendering.py",
       "symbol": "GovernanceDocumentRenderingTests.test_restrictive_umask_preserves_existing_output_permissions",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b12faf1362dbc7d5",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_index_manifest_and_config_ids_bind_the_same_compressed_contents",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-97d265b214fac5ba",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_plain_oci_and_direct_manifest_root",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-84ae0cd691b488fc",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_nested_index",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-46db646eafd9ab08",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_unrelated_engine_id_does_not_bypass_config_verification",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-7720e43f861d8226",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_wrong_claimed_config_digest_is_rejected",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-7a7d4dcc0f02481d",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_descriptor_digest_size_and_blob_corruption",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-1e462ec1c8fbaf4e",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_hash_consistent_wrong_config_layers_platform_or_codec_are_rejected",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-6e9e9bbfe7948f31",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_ambiguous_runtime_or_fake_attestation_reference_is_rejected",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-d4094ca4260be7d7",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_corrupted_compressed_bytes_rejected_even_with_rehashed_descriptor",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b7bcb64eb5c794f6",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_compressed_content_must_match_config_diff_id",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e388f1bd6aeacdb6",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_expansion_budget_is_aggregate_and_stops_before_large_allocation",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-64e72748370b3c8d",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_depth_metadata_budget_and_cancellation_remain_enforced",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-01d802977770d3ac",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_cancellation_inside_gzip_closes_decoder_without_expanding_remainder",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-fd3711151d451d90",
+      "kind": "test_definition",
+      "path": "tests/test_oci_image_archive.py",
+      "symbol": "OCIArchiveTests.test_duplicate_metadata_keys_do_not_get_silently_normalized",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-39cba3e14d4cb8ce",
+      "kind": "test_definition",
+      "path": "tests/test_container_typed_evidence.py",
+      "symbol": "ContainerTypedTests.test_all_five_oci_images_keep_separate_sbom_scan_and_conservative_trust",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-929be9a1324f2161",
+      "kind": "test_definition",
+      "path": "tests/test_container_typed_evidence.py",
+      "symbol": "ContainerTypedTests.test_new_config_claim_cannot_be_inconsistent_or_null",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-1d597bb51db6e84e",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_assurance.py",
+      "symbol": "MeasuredAssuranceTests.test_full105_oci_originals_use_the_shared_verifier_without_inventing_custody",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -4838,7 +4957,12 @@
         "TEST-8fdf211703558814",
         "TEST-6cba13051c26f1bd",
         "TEST-93076857b7b29b57",
-        "TEST-5bfd0b473dee81f8"
+        "TEST-5bfd0b473dee81f8",
+        "TEST-b12faf1362dbc7d5",
+        "TEST-97d265b214fac5ba",
+        "TEST-84ae0cd691b488fc",
+        "TEST-39cba3e14d4cb8ce",
+        "TEST-1d597bb51db6e84e"
       ],
       "negative_evidence_ids": [
         "TEST-1099373b1a5627c7",
@@ -4855,7 +4979,19 @@
         "TEST-9a6f7682c1f372c0",
         "TEST-09520b61e0ed6143",
         "TEST-8fdf211703558814",
-        "TEST-1ae20efa5ccfa7bf"
+        "TEST-1ae20efa5ccfa7bf",
+        "TEST-46db646eafd9ab08",
+        "TEST-7720e43f861d8226",
+        "TEST-7a7d4dcc0f02481d",
+        "TEST-1e462ec1c8fbaf4e",
+        "TEST-6e9e9bbfe7948f31",
+        "TEST-d4094ca4260be7d7",
+        "TEST-b7bcb64eb5c794f6",
+        "TEST-e388f1bd6aeacdb6",
+        "TEST-64e72748370b3c8d",
+        "TEST-01d802977770d3ac",
+        "TEST-fd3711151d451d90",
+        "TEST-929be9a1324f2161"
       ],
       "gap_ids": [
         "GAP-controls",
@@ -4963,7 +5099,12 @@
         "TEST-301130d81b40b791",
         "TEST-f22e08e4b4b6a26f",
         "TEST-fb966b9683aeac87",
-        "TEST-1e6656066b1a43a4"
+        "TEST-1e6656066b1a43a4",
+        "TEST-b12faf1362dbc7d5",
+        "TEST-97d265b214fac5ba",
+        "TEST-84ae0cd691b488fc",
+        "TEST-39cba3e14d4cb8ce",
+        "TEST-1d597bb51db6e84e"
       ],
       "negative_evidence_ids": [
         "TEST-06b1542dc8114996",
@@ -4980,7 +5121,19 @@
         "TEST-0dd06a86ba973a94",
         "TEST-aa7c73139269aa24",
         "TEST-9a6f7682c1f372c0",
-        "TEST-09520b61e0ed6143"
+        "TEST-09520b61e0ed6143",
+        "TEST-46db646eafd9ab08",
+        "TEST-7720e43f861d8226",
+        "TEST-7a7d4dcc0f02481d",
+        "TEST-1e462ec1c8fbaf4e",
+        "TEST-6e9e9bbfe7948f31",
+        "TEST-d4094ca4260be7d7",
+        "TEST-b7bcb64eb5c794f6",
+        "TEST-e388f1bd6aeacdb6",
+        "TEST-64e72748370b3c8d",
+        "TEST-01d802977770d3ac",
+        "TEST-fd3711151d451d90",
+        "TEST-929be9a1324f2161"
       ],
       "gap_ids": [
         "GAP-ci-evidence",
@@ -5064,7 +5217,12 @@
         "TEST-08f9a164c60929b4",
         "TEST-399a2de9bf706e3b",
         "TEST-702b5fd51563c07f",
-        "TEST-5bfd0b473dee81f8"
+        "TEST-5bfd0b473dee81f8",
+        "TEST-b12faf1362dbc7d5",
+        "TEST-97d265b214fac5ba",
+        "TEST-84ae0cd691b488fc",
+        "TEST-39cba3e14d4cb8ce",
+        "TEST-1d597bb51db6e84e"
       ],
       "negative_evidence_ids": [
         "TEST-1099373b1a5627c7",
@@ -5136,7 +5294,19 @@
         "TEST-1016e76e9fa6d782",
         "TEST-077c3a85e6f917b3",
         "TEST-ca4a18dc4e05d91e",
-        "TEST-34d88b2a2b0c323d"
+        "TEST-34d88b2a2b0c323d",
+        "TEST-46db646eafd9ab08",
+        "TEST-7720e43f861d8226",
+        "TEST-7a7d4dcc0f02481d",
+        "TEST-1e462ec1c8fbaf4e",
+        "TEST-6e9e9bbfe7948f31",
+        "TEST-d4094ca4260be7d7",
+        "TEST-b7bcb64eb5c794f6",
+        "TEST-e388f1bd6aeacdb6",
+        "TEST-64e72748370b3c8d",
+        "TEST-01d802977770d3ac",
+        "TEST-fd3711151d451d90",
+        "TEST-929be9a1324f2161"
       ],
       "gap_ids": [
         "GAP-results",
@@ -7798,7 +7968,12 @@
         "TEST-301130d81b40b791",
         "TEST-f22e08e4b4b6a26f",
         "TEST-fb966b9683aeac87",
-        "TEST-1e6656066b1a43a4"
+        "TEST-1e6656066b1a43a4",
+        "TEST-b12faf1362dbc7d5",
+        "TEST-97d265b214fac5ba",
+        "TEST-84ae0cd691b488fc",
+        "TEST-39cba3e14d4cb8ce",
+        "TEST-1d597bb51db6e84e"
       ],
       "negative_evidence_ids": [
         "TEST-1099373b1a5627c7",
@@ -7811,7 +7986,19 @@
         "TEST-0dd06a86ba973a94",
         "TEST-aa7c73139269aa24",
         "TEST-9a6f7682c1f372c0",
-        "TEST-09520b61e0ed6143"
+        "TEST-09520b61e0ed6143",
+        "TEST-46db646eafd9ab08",
+        "TEST-7720e43f861d8226",
+        "TEST-7a7d4dcc0f02481d",
+        "TEST-1e462ec1c8fbaf4e",
+        "TEST-6e9e9bbfe7948f31",
+        "TEST-d4094ca4260be7d7",
+        "TEST-b7bcb64eb5c794f6",
+        "TEST-e388f1bd6aeacdb6",
+        "TEST-64e72748370b3c8d",
+        "TEST-01d802977770d3ac",
+        "TEST-fd3711151d451d90",
+        "TEST-929be9a1324f2161"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -7992,7 +8179,12 @@
         "TEST-301130d81b40b791",
         "TEST-f22e08e4b4b6a26f",
         "TEST-fb966b9683aeac87",
-        "TEST-1e6656066b1a43a4"
+        "TEST-1e6656066b1a43a4",
+        "TEST-b12faf1362dbc7d5",
+        "TEST-97d265b214fac5ba",
+        "TEST-84ae0cd691b488fc",
+        "TEST-39cba3e14d4cb8ce",
+        "TEST-1d597bb51db6e84e"
       ],
       "negative_evidence_ids": [
         "TEST-1099373b1a5627c7",
@@ -8005,7 +8197,19 @@
         "TEST-0dd06a86ba973a94",
         "TEST-aa7c73139269aa24",
         "TEST-9a6f7682c1f372c0",
-        "TEST-09520b61e0ed6143"
+        "TEST-09520b61e0ed6143",
+        "TEST-46db646eafd9ab08",
+        "TEST-7720e43f861d8226",
+        "TEST-7a7d4dcc0f02481d",
+        "TEST-1e462ec1c8fbaf4e",
+        "TEST-6e9e9bbfe7948f31",
+        "TEST-d4094ca4260be7d7",
+        "TEST-b7bcb64eb5c794f6",
+        "TEST-e388f1bd6aeacdb6",
+        "TEST-64e72748370b3c8d",
+        "TEST-01d802977770d3ac",
+        "TEST-fd3711151d451d90",
+        "TEST-929be9a1324f2161"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -8088,7 +8292,12 @@
         "TEST-301130d81b40b791",
         "TEST-f22e08e4b4b6a26f",
         "TEST-fb966b9683aeac87",
-        "TEST-1e6656066b1a43a4"
+        "TEST-1e6656066b1a43a4",
+        "TEST-b12faf1362dbc7d5",
+        "TEST-97d265b214fac5ba",
+        "TEST-84ae0cd691b488fc",
+        "TEST-39cba3e14d4cb8ce",
+        "TEST-1d597bb51db6e84e"
       ],
       "negative_evidence_ids": [
         "TEST-1099373b1a5627c7",
@@ -8101,7 +8310,19 @@
         "TEST-0dd06a86ba973a94",
         "TEST-aa7c73139269aa24",
         "TEST-9a6f7682c1f372c0",
-        "TEST-09520b61e0ed6143"
+        "TEST-09520b61e0ed6143",
+        "TEST-46db646eafd9ab08",
+        "TEST-7720e43f861d8226",
+        "TEST-7a7d4dcc0f02481d",
+        "TEST-1e462ec1c8fbaf4e",
+        "TEST-6e9e9bbfe7948f31",
+        "TEST-d4094ca4260be7d7",
+        "TEST-b7bcb64eb5c794f6",
+        "TEST-e388f1bd6aeacdb6",
+        "TEST-64e72748370b3c8d",
+        "TEST-01d802977770d3ac",
+        "TEST-fd3711151d451d90",
+        "TEST-929be9a1324f2161"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -8134,7 +8355,12 @@
         "TEST-301130d81b40b791",
         "TEST-f22e08e4b4b6a26f",
         "TEST-fb966b9683aeac87",
-        "TEST-1e6656066b1a43a4"
+        "TEST-1e6656066b1a43a4",
+        "TEST-b12faf1362dbc7d5",
+        "TEST-97d265b214fac5ba",
+        "TEST-84ae0cd691b488fc",
+        "TEST-39cba3e14d4cb8ce",
+        "TEST-1d597bb51db6e84e"
       ],
       "negative_evidence_ids": [
         "TEST-1099373b1a5627c7",
@@ -8147,7 +8373,19 @@
         "TEST-0dd06a86ba973a94",
         "TEST-aa7c73139269aa24",
         "TEST-9a6f7682c1f372c0",
-        "TEST-09520b61e0ed6143"
+        "TEST-09520b61e0ed6143",
+        "TEST-46db646eafd9ab08",
+        "TEST-7720e43f861d8226",
+        "TEST-7a7d4dcc0f02481d",
+        "TEST-1e462ec1c8fbaf4e",
+        "TEST-6e9e9bbfe7948f31",
+        "TEST-d4094ca4260be7d7",
+        "TEST-b7bcb64eb5c794f6",
+        "TEST-e388f1bd6aeacdb6",
+        "TEST-64e72748370b3c8d",
+        "TEST-01d802977770d3ac",
+        "TEST-fd3711151d451d90",
+        "TEST-929be9a1324f2161"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -8211,7 +8449,12 @@
         "TEST-301130d81b40b791",
         "TEST-f22e08e4b4b6a26f",
         "TEST-fb966b9683aeac87",
-        "TEST-1e6656066b1a43a4"
+        "TEST-1e6656066b1a43a4",
+        "TEST-b12faf1362dbc7d5",
+        "TEST-97d265b214fac5ba",
+        "TEST-84ae0cd691b488fc",
+        "TEST-39cba3e14d4cb8ce",
+        "TEST-1d597bb51db6e84e"
       ],
       "negative_evidence_ids": [
         "TEST-1099373b1a5627c7",
@@ -8224,7 +8467,19 @@
         "TEST-0dd06a86ba973a94",
         "TEST-aa7c73139269aa24",
         "TEST-9a6f7682c1f372c0",
-        "TEST-09520b61e0ed6143"
+        "TEST-09520b61e0ed6143",
+        "TEST-46db646eafd9ab08",
+        "TEST-7720e43f861d8226",
+        "TEST-7a7d4dcc0f02481d",
+        "TEST-1e462ec1c8fbaf4e",
+        "TEST-6e9e9bbfe7948f31",
+        "TEST-d4094ca4260be7d7",
+        "TEST-b7bcb64eb5c794f6",
+        "TEST-e388f1bd6aeacdb6",
+        "TEST-64e72748370b3c8d",
+        "TEST-01d802977770d3ac",
+        "TEST-fd3711151d451d90",
+        "TEST-929be9a1324f2161"
       ],
       "gap_ids": [
         "GAP-measured-typed"
@@ -10260,7 +10515,12 @@
         "TEST-301130d81b40b791",
         "TEST-f22e08e4b4b6a26f",
         "TEST-fb966b9683aeac87",
-        "TEST-1e6656066b1a43a4"
+        "TEST-1e6656066b1a43a4",
+        "TEST-b12faf1362dbc7d5",
+        "TEST-97d265b214fac5ba",
+        "TEST-84ae0cd691b488fc",
+        "TEST-39cba3e14d4cb8ce",
+        "TEST-1d597bb51db6e84e"
       ],
       "negative_evidence_ids": [
         "TEST-1099373b1a5627c7",
@@ -10273,7 +10533,19 @@
         "TEST-0dd06a86ba973a94",
         "TEST-aa7c73139269aa24",
         "TEST-9a6f7682c1f372c0",
-        "TEST-09520b61e0ed6143"
+        "TEST-09520b61e0ed6143",
+        "TEST-46db646eafd9ab08",
+        "TEST-7720e43f861d8226",
+        "TEST-7a7d4dcc0f02481d",
+        "TEST-1e462ec1c8fbaf4e",
+        "TEST-6e9e9bbfe7948f31",
+        "TEST-d4094ca4260be7d7",
+        "TEST-b7bcb64eb5c794f6",
+        "TEST-e388f1bd6aeacdb6",
+        "TEST-64e72748370b3c8d",
+        "TEST-01d802977770d3ac",
+        "TEST-fd3711151d451d90",
+        "TEST-929be9a1324f2161"
       ],
       "gap_ids": [
         "GAP-measured-typed"

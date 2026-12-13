@@ -114,6 +114,19 @@ cryptographic attestation, or approve a release. The producer's scans remain
 co-collected and report-only. A live status change requires a fresh successful
 mainline run and its central intake after the verifier change is deployed.
 
+## Current Docker OCI Export Compatibility
+
+AXIOM V2.1's shared container verifier accepts a config ID or a SHA-256-bound
+OCI index/manifest ID for the same single runtime image. Descriptor sizes,
+config, ordered layer blobs and uncompressed config `diff_ids` must all agree.
+Raw and gzip layers are supported; unknown codecs and ambiguous runtime indexes
+are rejected. Ancillary attestation data does not establish a trusted issuer
+or signature. Host-controlled original, metadata, expansion and traversal
+budgets apply, and cancellation is checked during verification. See
+[GCR-2026-233](../../governance/change-requests/GCR-2026-233-v2.1-oci-container-identities.md)
+for the exact limits and real five-image replay. This changes neither report-only
+operation nor the separate replay/attestation requirements for Trust promotion.
+
 ## Trust Dimensions
 
 | Dimension | Question |
