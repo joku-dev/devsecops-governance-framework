@@ -36,6 +36,33 @@ gezielte Prüfungen erhalten alle drei vorhandenen Ausgaben. Die vollständige
 O29-Ausgabematrix enthält weitere Workbook-, CSV-, Portfolio-, Report- und
 Demoableitungen; diese Teilnachweise schließen O29 oder das Gesamtgoal nicht.
 
+Eine weitere tatsächliche Fehlerprüfung beider Doc-as-Code-Manifeste hat vier
+Publikationsgrenzen verletzt: Dateisymlinks konnten das Buildverzeichnis
+verlassen, ungültige oder unverändert alte PDFs konnten als neue Ausgabe gelten,
+und späte Quellenänderungen konnten falsche Herkunftshashes erhalten. Der
+Builder erstellt jetzt frische Zwischenprodukte, prüft PDF-Seiten und Text mit
+dem bereits für Source Intake gepinnten Parser und veröffentlicht über gehaltene
+Verzeichnisdeskriptoren. Herkunftshashes binden die konsumierten Bytes; beobachtete
+Eingabeänderungen und ausgetauschte Ausgabeverzeichnisse verweigern die Ausgabe.
+21 gezielte Prüfungen bestanden ohne Skips, darunter tatsächliche CLI-Prozesse
+für beide Manifeste mit ausdrücklich synthetischen Renderer- und Fehlerfixtures.
+Das ist kein aktueller echter Pandoc-/Layoutnachweis; die neue vollständige
+HTML-/Word-/PDF-Erstellung und deren Readback bleiben gesondert zu qualifizieren.
+Historische echte Publikationen behalten ihren ursprünglichen Quellstand.
+Die 21 Publikationsprüfungen bestanden zusätzlich auf der Linux-VM ohne Skips.
+Alle 24 geschützten Pilot-Fingerprints bleiben erhalten; die neue Parserabhängigkeit
+und ihre Prozessprüfungen liegen ausschließlich in der Doc-as-Code-Komponente.
+
+Der tatsächlich ausgeführte Automation-Report scheiterte zuvor am nicht mehr
+vorhandenen Verzeichnis `controls/`. Er verwendet jetzt das kanonische
+`model/controls/` und weist alle 46 Controls aus: fünf mit aufgezeichneter
+Automationklassifikation und 41 ausdrücklich unbekannt. Die 43 Policy-/Directive-
+Anforderungen bleiben eine getrennte Population. Fehlende Klassifikation wird
+nicht aus OPA-Regeln oder Gatekandidaten hergeleitet und autorisiert kein Blocking.
+Sieben gezielte CLI-Prüfungen belegen diese Ableitung und die Verweigerung leerer,
+unvollständiger oder ungültiger Eingaben unter Erhalt des vorherigen Berichts. EP-025 erhält eine
+versionierte Quellbindung mit unverändert offener fachlicher Gesamtqualifikation.
+
 Der kriteriumsbezogene Messstand bewertet weiterhin `6e7ab960`: lokal 23/29,
 vollständig 21/32 Ergebnisverträge; Gesamtquote und Prognosen sind nicht bestimmt.
 Neuere Quellen und private Integrationskandidaten erhalten dadurch keinen

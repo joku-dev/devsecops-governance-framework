@@ -4852,6 +4852,55 @@
       "path": "tests/test_native_linux_qualification.py",
       "symbol": "NativeCredentialBindingTests.test_failed_queries_cannot_establish_absence",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-336b380e905bada6",
+      "kind": "test_definition",
+      "path": "tests/test_automation_report_outputs.py",
+      "symbol": "AutomationReportOutputTests.test_markdown_preserves_titles_without_table_or_row_injection",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-879eb6ad0be06b65",
+      "kind": "test_definition",
+      "path": "tests/test_automation_report_outputs.py",
+      "symbol": "AutomationReportOutputTests.test_empty_canonical_inventory_refuses_before_replacing_report_even_with_legacy_alias",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-991dfd34f5e39cb3",
+      "kind": "test_definition",
+      "path": "tests/test_automation_report_outputs.py",
+      "symbol": "AutomationReportOutputTests.test_missing_governance_source_refuses_instead_of_silent_partial_report",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c633c9ee55b5234a",
+      "kind": "test_definition",
+      "path": "tests/test_automation_report_outputs.py",
+      "symbol": "AutomationReportOutputTests.test_real_canonical_control_ids_counts_and_unknown_metadata_without_alias",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c7b4f1901e6838c9",
+      "kind": "test_definition",
+      "path": "tests/test_automation_report_outputs.py",
+      "symbol": "AutomationReportOutputTests.test_all_unclassified_remains_unknown_and_does_not_infer_from_gate_candidates",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-def185cf969c270f",
+      "kind": "test_definition",
+      "path": "tests/test_automation_report_outputs.py",
+      "symbol": "AutomationReportOutputTests.test_malformed_model_duplicate_ids_and_partial_or_unknown_metadata_refuse",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-d8a1bb40c742b081",
+      "kind": "test_definition",
+      "path": "tests/test_automation_report_outputs.py",
+      "symbol": "AutomationReportOutputTests.test_one_missing_or_extra_canonical_model_refuses_partial_inventory",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -6795,20 +6844,27 @@
         "SVC-models-reports"
       ],
       "positive_evidence_ids": [
-        "TEST-b88f066e2856e2da"
+        "TEST-b88f066e2856e2da",
+        "TEST-c633c9ee55b5234a",
+        "TEST-c7b4f1901e6838c9",
+        "TEST-336b380e905bada6"
       ],
       "negative_evidence_ids": [
-        "TEST-38a84ec1b80e3db0"
+        "TEST-38a84ec1b80e3db0",
+        "TEST-879eb6ad0be06b65",
+        "TEST-def185cf969c270f",
+        "TEST-991dfd34f5e39cb3",
+        "TEST-d8a1bb40c742b081"
       ],
       "gap_ids": [
         "GAP-models-reports"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "45ffc443906b5a3a785c38f0b36b7dc50de53a827ef7a2510815b4935058c298",
+        "binding_revision": 2,
+        "sha256": "50c74a4452f6aab810b4f0baf8ebc84044a1d02c2a8807cf66c830a1468abf41",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "Read canonical model/controls instead of absent legacy controls; retain all unclassified automation metadata as unknown and refuse incomplete input before report replacement. Qualification remains separately evidenced.",
         "semantic_qualification": "pending"
       }
     },

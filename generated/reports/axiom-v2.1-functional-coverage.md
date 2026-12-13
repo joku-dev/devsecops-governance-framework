@@ -13,8 +13,8 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | ci_workflows | 37 | 34 | 3 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **162**. Intentional changes with qualification pending: **10**.
-Referenced test definitions: **544**; this ledger makes **no test-execution claim**.
+Current source bindings checked: **172**. Historical byte/mode equality: **161**. Intentional changes with qualification pending: **11**.
+Referenced test definitions: **551**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -105,7 +105,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-022` | `scripts/generate_architecture_results_index.py` | SVC-results | partial | 2/22 | GAP-results |
 | `EP-023` | `scripts/generate_architecture_source_replacement_assessment.py` | SVC-source-reports | partial | 1/1 | GAP-source-reports |
 | `EP-024` | `scripts/generate_architecture_traceability_csv.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
-| `EP-025` | `scripts/generate_automation_report.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
+| `EP-025` | `scripts/generate_automation_report.py` | SVC-models-reports | partial | 4/5 | GAP-models-reports |
 | `EP-026` | `scripts/generate_blocking_mode_alignment.py` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
 | `EP-027` | `scripts/generate_blocking_readiness.py` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
 | `EP-028` | `scripts/generate_control_coverage_report.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
@@ -826,6 +826,13 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-09a8d293f729cf35`: `tests/test_native_linux_qualification.py:NativeCredentialBindingTests.test_invalid_shapes_types_and_relative_sources_refuse` — execution not claimed.
 - `TEST-8d3b806d926dad2c`: `tests/test_native_linux_qualification.py:NativeCredentialBindingTests.test_missing_or_wrong_schema_and_invalid_unit_resolution_refuse` — execution not claimed.
 - `TEST-078aff47de0f5bdc`: `tests/test_native_linux_qualification.py:NativeCredentialBindingTests.test_failed_queries_cannot_establish_absence` — execution not claimed.
+- `TEST-336b380e905bada6`: `tests/test_automation_report_outputs.py:AutomationReportOutputTests.test_markdown_preserves_titles_without_table_or_row_injection` — execution not claimed.
+- `TEST-879eb6ad0be06b65`: `tests/test_automation_report_outputs.py:AutomationReportOutputTests.test_empty_canonical_inventory_refuses_before_replacing_report_even_with_legacy_alias` — execution not claimed.
+- `TEST-991dfd34f5e39cb3`: `tests/test_automation_report_outputs.py:AutomationReportOutputTests.test_missing_governance_source_refuses_instead_of_silent_partial_report` — execution not claimed.
+- `TEST-c633c9ee55b5234a`: `tests/test_automation_report_outputs.py:AutomationReportOutputTests.test_real_canonical_control_ids_counts_and_unknown_metadata_without_alias` — execution not claimed.
+- `TEST-c7b4f1901e6838c9`: `tests/test_automation_report_outputs.py:AutomationReportOutputTests.test_all_unclassified_remains_unknown_and_does_not_infer_from_gate_candidates` — execution not claimed.
+- `TEST-def185cf969c270f`: `tests/test_automation_report_outputs.py:AutomationReportOutputTests.test_malformed_model_duplicate_ids_and_partial_or_unknown_metadata_refuse` — execution not claimed.
+- `TEST-d8a1bb40c742b081`: `tests/test_automation_report_outputs.py:AutomationReportOutputTests.test_one_missing_or_extra_canonical_model_refuses_partial_inventory` — execution not claimed.
 
 ## Open mapping questions
 
