@@ -29,7 +29,8 @@ RESTORE_MARKER = '.restore-incomplete'
 LEASE_LOCK_KEY = (19800817, 4)
 SNAPSHOT_PROFILE = 'axiom-quiesced-runtime-state-v1'
 LINEAGE_CLOSURE_PROFILE = 'axiom-native-source-lineage-v1'
-DEFAULT_CLOSURE_PROFILES = (LINEAGE_CLOSURE_PROFILE,)
+SOURCE_BLOCK_CLOSURE_PROFILE = 'axiom-native-source-block-import-v2'
+DEFAULT_CLOSURE_PROFILES = (LINEAGE_CLOSURE_PROFILE, SOURCE_BLOCK_CLOSURE_PROFILE)
 _TABLE_NAMES_V2 = ('axiom_runtime_schema','axiom_runtime_repositories','axiom_runtime_jobs',
                        'axiom_runtime_events','axiom_runtime_approvals','axiom_runtime_sessions')
 
@@ -129,7 +130,7 @@ def declared_closure_profiles(context):
     if 'required_closure_profiles' not in context:
         return ()
     value = context['required_closure_profiles']
-    if type(value) is not list or value != [LINEAGE_CLOSURE_PROFILE]:
+    if type(value) is not list or tuple(value) not in ((LINEAGE_CLOSURE_PROFILE,), DEFAULT_CLOSURE_PROFILES):
         raise BackupError('snapshot_closure_profiles_unsupported')
     return tuple(value)
 
@@ -149,6 +150,13 @@ def require_closure_features(context, *, job=None, metadata=None):
                 'native-source-lineage-body-v1', 'native-source-lineage-manifest-v1'))
     if needed and LINEAGE_CLOSURE_PROFILE not in supported:
         raise BackupError('snapshot_lineage_closure_feature_required')
+    if type(job) is dict and job.get('kind') == 'intake_source':
+        request, result = job.get('payload'), job.get('result')
+        source = result.get('source') if type(result) is dict else None
+        blocks_needed = (type(request) is dict and request.get('source_adapter_id') == 'documents-v2'
+            or type(source) is dict and source.get('adapter_id') == 'documents-v2')
+        if blocks_needed and SOURCE_BLOCK_CLOSURE_PROFILE not in supported:
+            raise BackupError('snapshot_source_blocks_closure_feature_required')
 
 
 def snapshot_context(config, *, deployment_id, runtime_revision, snapshot_id, signing_key_id,
@@ -167,7 +175,7 @@ def snapshot_context(config, *, deployment_id, runtime_revision, snapshot_id, si
     except (ValueError, KeyError, TypeError):
         raise BackupError('snapshot_configuration_invalid') from None
     schema_for(schema_version)
-    if type(closure_profiles) not in (tuple, list) or tuple(closure_profiles) not in ((), DEFAULT_CLOSURE_PROFILES):
+    if type(closure_profiles) not in (tuple, list) or tuple(closure_profiles) not in ((), (LINEAGE_CLOSURE_PROFILE,), DEFAULT_CLOSURE_PROFILES):
         raise BackupError('snapshot_closure_profiles_unsupported')
     context = {'profile': SNAPSHOT_PROFILE, 'deployment_id': deployment_id, 'snapshot_id': snapshot_id,
             'runtime_revision': runtime_revision, 'database_driver': driver, 'schema_version': schema_version,
@@ -523,6 +531,7 @@ def _stage_state(payload, config, folder, *, context=None):
             for source in payload['tables']['axiom_runtime_jobs']:
                 job=jobs.get(source[0]);repo=job['repository_id'];kind=job['kind'];request=job['payload'];result=job['result']
                 if kind in ('intake_source', 'compare_sources', 'record_source_review'):
+                    require_closure_features(context, job=job)
                     from types import SimpleNamespace
                     from .source_jobs import validate_snapshot
                     validate_snapshot(SimpleNamespace(jobs=jobs, evidence=records), job)

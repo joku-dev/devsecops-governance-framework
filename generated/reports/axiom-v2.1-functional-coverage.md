@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **161**. Intentional changes with qualification pending: **11**.
-Referenced test definitions: **552**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **562**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -26,7 +26,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 
 ## Service and route mappings
 
-- **SVC-source** — Format-neutral source import and candidate authority: `scripts/lib/axiom_runtime/sources.py:import_source`, `scripts/lib/axiom_runtime/application.py:RuntimeApplication.execute`, `scripts/lib/axiom_runtime/source_lifecycle.py:import_version`, `scripts/lib/axiom_runtime/source_jobs.py:execute`
+- **SVC-source** — Format-neutral source import and candidate authority: `scripts/lib/axiom_runtime/sources.py:import_source`, `scripts/lib/axiom_runtime/application.py:RuntimeApplication.execute`, `scripts/lib/axiom_runtime/source_lifecycle.py:import_version`, `scripts/lib/axiom_runtime/source_jobs.py:execute`, `scripts/lib/axiom_runtime/sources.py:DocumentSourceAdapterV2.parse`, `scripts/lib/axiom_runtime/sources.py:document_source_adapter`
 - **SVC-source-reports** — Source lineage/impact/intake and model report service (retained helpers; native orchestration open): `scripts/generate_source_lineage_report.py`, `scripts/generate_governance_change_impact_report.py`, `scripts/generate_source_document_requirement_delta.py`
 - **SVC-controls** — Shared source-bound DevSecOps assessment: `scripts/lib/axiom_runtime/assessments.py:assess`, `scripts/control_evaluation.py:evaluate_single_control`, `scripts/lib/axiom_runtime/domain_reports.py:render`, `scripts/lib/native_manual_domain_result.py:build_record`, `scripts/control_evaluation.py:evaluate_policies`
 - **SVC-architecture** — Shared source-bound architecture gate assessment: `scripts/lib/axiom_runtime/assessments.py:assess`, `scripts/generate_architecture_governance_report.py`, `scripts/lib/axiom_runtime/domain_reports.py:render`, `scripts/lib/native_manual_domain_result.py:build_record`
@@ -54,7 +54,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 
 | Subject | Original item | Service mapping | State | Test definitions (+/−) | Open questions |
 | --- | --- | --- | --- | --- | --- |
-| `FP-01` | `Governance-Quellen verwalten` | SVC-source, SVC-requirements-dcr | partial | 11/21 | GAP-source, GAP-requirements-dcr |
+| `FP-01` | `Governance-Quellen verwalten` | SVC-source, SVC-requirements-dcr | partial | 17/25 | GAP-source, GAP-requirements-dcr |
 | `FP-02` | `Änderungen an Vorgaben vorbereiten` | SVC-requirements-dcr, SVC-source-reports | partial | 32/67 | GAP-requirements-dcr, GAP-source-reports |
 | `FP-03` | `Herkunft und Zusammenhänge nachweisen` | SVC-source-reports, SVC-models-reports | partial | 2/2 | GAP-source-reports, GAP-models-reports |
 | `FP-04` | `DevSecOps-Kontrollen modellieren` | SVC-models-reports, SVC-controls | partial | 16/26 | GAP-models-reports, GAP-controls |
@@ -834,6 +834,16 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-def185cf969c270f`: `tests/test_automation_report_outputs.py:AutomationReportOutputTests.test_malformed_model_duplicate_ids_and_partial_or_unknown_metadata_refuse` — execution not claimed.
 - `TEST-d8a1bb40c742b081`: `tests/test_automation_report_outputs.py:AutomationReportOutputTests.test_one_missing_or_extra_canonical_model_refuses_partial_inventory` — execution not claimed.
 - `TEST-2d2fde7514c910bf`: `tests/axiom_runtime/test_axiom_runtime_native_measured_result_intake.py:NativeMeasuredIntakeTests.test_competing_started_publication_invalidates_real_finished_preflight_without_duplicate_history` — execution not claimed.
+- `TEST-a32f3418733df081`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockVersionTests.test_exact_fifteen_actual_old_code_records_reopen_with_unchanged_v1_projection` — execution not claimed.
+- `TEST-0a62843c35be228c`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockVersionTests.test_v2_preserves_all_structural_fragments_and_differs_explicitly_from_v1` — execution not claimed.
+- `TEST-d8f16c38be0b7af3`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockVersionTests.test_actual_docx_parts_and_segment_custody_survive_canonical_record_reopen` — execution not claimed.
+- `TEST-0d5de6d07ad9727a`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockJobTests.test_old_queued_payload_keeps_v1_new_preparation_pins_v2_and_pdf_pins_v1` — execution not claimed.
+- `TEST-0230a7f152afd8cc`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockJobTests.test_mixed_old_new_originals_delta_review_and_actual_signed_fresh_restore` — execution not claimed.
+- `TEST-4403b09e45b6e0a3`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockQueueTests.test_actual_signed_queue_restores_gated_and_resumes_each_pinned_parser` — execution not claimed.
+- `TEST-24f2ed7903ee9ee2`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockVersionTests.test_finite_dispatch_and_tampered_parts_cannot_borrow_a_valid_profile` — execution not claimed.
+- `TEST-51dbe8eb20912819`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockVersionTests.test_new_helper_loaded_body_and_alias_drift_refuse_before_context_observation` — execution not claimed.
+- `TEST-947642b464f350d1`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockVersionTests.test_signed_reader_feature_is_required_in_every_job_state_and_cannot_be_substituted` — execution not claimed.
+- `TEST-072e6e9b466b0942`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockJobTests.test_resigned_source_v2_without_declared_reader_feature_refuses_before_target` — execution not claimed.
 
 ## Open mapping questions
 

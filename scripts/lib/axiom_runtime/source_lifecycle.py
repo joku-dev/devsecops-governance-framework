@@ -20,7 +20,8 @@ from generate_source_document_requirement_delta import (
 from generate_source_document_intake_review_briefs import decision_options, required_inputs
 from .contracts import JobCancelled
 from .crypto import canonical_bytes, hash_bytes
-from .sources import DocumentSourceAdapter, SourceAdapter, SourceError, SourceReference, import_source
+from .sources import (DocumentSourceAdapter, SourceAdapter, SourceError,
+    SourceReference, document_source_adapter, import_source)
 
 MAX_REVIEW_REQUIREMENTS = 5000
 MAX_FUZZY_COMPARISONS = 100000
@@ -109,9 +110,7 @@ def validate_version(version):
         raise SourceError('source_version_binding_invalid')
     selected = version._adapter
     if selected is None:
-        if record['adapter_id'] != DocumentSourceAdapter.adapter_id:
-            raise SourceError('source_adapter_verification_required')
-        selected = DocumentSourceAdapter()
+        selected = document_source_adapter(record['adapter_id'])
     if getattr(selected, 'adapter_id', None) != record['adapter_id']:
         raise SourceError('source_version_binding_invalid')
     metadata = _strict_json(record['source_metadata_json'])

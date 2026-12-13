@@ -93,6 +93,24 @@ Entwicklungsumgebung inzwischen verfügbar; seine nachträgliche strukturelle
 Snapshotprüfung authentifiziert keine fachliche Evidenz. Vorgehen und Grenzen
 stehen in der [Messanleitung](../agents/axiom-v2.1-measurement.md).
 
+## Versionierter struktureller Quellenimport
+
+[GCR-2026-240](../../governance/change-requests/GCR-2026-240-v2.1-versioned-source-block-import.md)
+verbindet den neuen strukturellen Markdown-/Text-/DOCX-Parser mit den bestehenden
+Import-, Original-, Vergleichs- und Reviewdiensten. Neue Aufträge erhalten ihren
+Parser bei der Vorbereitung; historische und bereits wartende v1-Aufträge behalten
+ihre Interpretation. Die unabhängigen Gegenproben zu Codeblöcken und tatsächlichen
+OPC-Beziehungen sind gezielt geschlossen. Alle Originale bleiben Kandidaten;
+fehlende ursprüngliche GRQ43/46-Inhalte werden nicht erfunden.
+
+63 gezielte Anschluss-/API-/CLI-Prüfungen bestehen ohne Skips, einschließlich
+signierter terminaler Wiederherstellung und gesperrtem Queue-Restore mit expliziter
+Fortsetzung. Ein unveränderter alter Reader verweigert das neue signierte
+Leseprofil vor Anlage eines Zielverzeichnisses. Die
+[Importanleitung](../guides/versioned-source-import.md) nennt die Format-,
+Altversions- und Ableitungsgrenzen. Vollständige aktuelle Pflichtvalidierung,
+revisiongebundene Reviews und die übrige V2.1-Abnahme bleiben gesonderte Schritte.
+
 ## Native Lineage und Assurance-Proofs
 
 [GCR-2026-239](../../governance/change-requests/GCR-2026-239-v2.1-recorded-lineage-and-assurance-proofs.md)

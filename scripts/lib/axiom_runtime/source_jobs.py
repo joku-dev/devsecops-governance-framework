@@ -11,10 +11,20 @@ from pathlib import PurePosixPath
 from .contracts import JobCancelled, RuntimeFault, digest, label
 from .crypto import canonical_bytes
 from .source_lifecycle import SourceVersion, compare_sources, import_version, record_source_review
-from .sources import SourceReference
+from .sources import DocumentSourceAdapter, DocumentSourceAdapterV2, SourceReference, document_source_adapter
 
 SOURCE_KINDS = frozenset(('intake_source', 'compare_sources', 'record_source_review'))
 SUFFIXES = {'text': ('.txt',), 'markdown': ('.md', '.markdown'), 'docx': ('.docx',), 'pdf': ('.pdf',)}
+
+
+def _recorded_adapter(payload):
+    # Missing means an already prepared historical v1 job. Never recompute its
+    # parser from today's default, including during signed snapshot replay.
+    adapter_id = payload.get('source_adapter_id', DocumentSourceAdapter.adapter_id)
+    selected = document_source_adapter(adapter_id)
+    if selected.adapter_id == DocumentSourceAdapterV2.adapter_id and payload.get('format') == 'pdf':
+        raise RuntimeFault('source_parser_profile_format_invalid', 409)
+    return selected
 
 
 def source_reference(payload):
@@ -56,6 +66,8 @@ def original(application, repository_id, job_id):
             or result['source']['source'] != reference.__dict__
             or raw != base64.b64decode(parent['payload']['content_base64'], validate=True)):
         raise RuntimeFault('source_original_binding_mismatch', 409)
+    if result['source']['adapter_id'] != _recorded_adapter(parent['payload']).adapter_id:
+        raise RuntimeFault('source_parser_profile_binding_mismatch', 409)
     version = SourceVersion(raw, canonical_bytes(result['source']).decode('utf-8'))
     # The lifecycle validates the original SHA and canonical extraction contract.
     from .source_lifecycle import validate_version
@@ -86,6 +98,10 @@ def prepare(application, kind, repository_id, payload, *, actor=None):
     prepared = dict(payload)
     if kind == 'intake_source':
         source_reference(payload)
+        if 'source_adapter_id' in payload:
+            raise RuntimeFault('source_parser_profile_caller_forbidden')
+        prepared['source_adapter_id'] = (DocumentSourceAdapter.adapter_id if payload['format'] == 'pdf'
+                                         else DocumentSourceAdapterV2.adapter_id)
     elif kind == 'compare_sources':
         if payload['old_source_job_id'] == payload['new_source_job_id']:
             raise RuntimeFault('source_distinct_versions_required')
@@ -112,7 +128,8 @@ def execute(application, job, cancelled):
     checkpoint()
     if kind == 'intake_source':
         source = source_reference(payload)
-        version = import_version(source, base64.b64decode(payload['content_base64'], validate=True))
+        version = import_version(source, base64.b64decode(payload['content_base64'], validate=True),
+                                 adapter=_recorded_adapter(payload))
         checkpoint()
         receipt = application.evidence.put(repository_id, version.original_bytes,
             {'origin': 'source_intake', 'import_job_id': job['id'], 'source_id': source.source_id,
@@ -158,6 +175,7 @@ def validate_snapshot(application, job):
     """Follow persisted source references, including failed attempts' parents."""
     kind, payload, repo = job['kind'], job['payload'], job['repository_id']
     if kind == 'intake_source':
+        _recorded_adapter(payload)
         if job['state'] == 'succeeded' and job['result'].get('original_evidence_id'):
             original(application, repo, job['id'])
     elif kind == 'compare_sources':

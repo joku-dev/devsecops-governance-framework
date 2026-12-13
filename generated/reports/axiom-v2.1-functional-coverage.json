@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "1cedbef36f8d4f193e8f6da5e51b48b9913738a3d55bb2b34c561741fd931ad3",
+  "coverage_canonical_sha256": "3ebed0fcca1631fa64db317671118ee948e8c794f6e0de7f083c20c32437f939",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -3871,6 +3871,76 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_native_measured_result_intake.py",
       "symbol": "NativeMeasuredIntakeTests.test_competing_started_publication_invalidates_real_finished_preflight_without_duplicate_history"
+    },
+    {
+      "evidence_id": "TEST-a32f3418733df081",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py",
+      "symbol": "SourceBlockVersionTests.test_exact_fifteen_actual_old_code_records_reopen_with_unchanged_v1_projection"
+    },
+    {
+      "evidence_id": "TEST-0a62843c35be228c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py",
+      "symbol": "SourceBlockVersionTests.test_v2_preserves_all_structural_fragments_and_differs_explicitly_from_v1"
+    },
+    {
+      "evidence_id": "TEST-d8f16c38be0b7af3",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py",
+      "symbol": "SourceBlockVersionTests.test_actual_docx_parts_and_segment_custody_survive_canonical_record_reopen"
+    },
+    {
+      "evidence_id": "TEST-0d5de6d07ad9727a",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py",
+      "symbol": "SourceBlockJobTests.test_old_queued_payload_keeps_v1_new_preparation_pins_v2_and_pdf_pins_v1"
+    },
+    {
+      "evidence_id": "TEST-0230a7f152afd8cc",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py",
+      "symbol": "SourceBlockJobTests.test_mixed_old_new_originals_delta_review_and_actual_signed_fresh_restore"
+    },
+    {
+      "evidence_id": "TEST-4403b09e45b6e0a3",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py",
+      "symbol": "SourceBlockQueueTests.test_actual_signed_queue_restores_gated_and_resumes_each_pinned_parser"
+    },
+    {
+      "evidence_id": "TEST-24f2ed7903ee9ee2",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py",
+      "symbol": "SourceBlockVersionTests.test_finite_dispatch_and_tampered_parts_cannot_borrow_a_valid_profile"
+    },
+    {
+      "evidence_id": "TEST-51dbe8eb20912819",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py",
+      "symbol": "SourceBlockVersionTests.test_new_helper_loaded_body_and_alias_drift_refuse_before_context_observation"
+    },
+    {
+      "evidence_id": "TEST-947642b464f350d1",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py",
+      "symbol": "SourceBlockVersionTests.test_signed_reader_feature_is_required_in_every_job_state_and_cannot_be_substituted"
+    },
+    {
+      "evidence_id": "TEST-072e6e9b466b0942",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py",
+      "symbol": "SourceBlockJobTests.test_resigned_source_v2_without_declared_reader_feature_refuses_before_target"
     }
   ],
   "functional_acceptance": false,
@@ -4003,7 +4073,8 @@
     "Current source-case support reuses real active GRQ and DCR kernels for explicitly bound original/comparison/review jobs, as ephemeral current-model decision support. Formal case creation, source adoption, owner approval, activation, policy derivation and full functional acceptance remain open. No retained analysis or clean Git context is invented.",
     "Retained proposal-reference definitions cover authenticated metadata browsing beyond generic last100 plus selection through existing strong readers. They do not assert native classification at list time, full history, official latest, governed intake, execution, test success or acceptance. Existing global recovery/event and metadata scan costs remain.",
     "Native manual released-L1 intake definitions connect actual report/assessment/input commitments to deterministic encrypted business records, separate real local attempts/conflicts and bounded authenticated candidate history consumed by the installed Control Center. This is a fixed16-control manual profile; no official/latest index, producer promotion, complete history, cross-version pending recovery, execution, test success or functional acceptance is asserted. The optional installed-package source context requires a genuine complete Git dependency join before collector compatibility; source labels alone are not Git proof.",
-    "Lifecycle partial mappings qualify only the explicitly synthetic existing operator/service effect with matching scoped positive and negative proof. They do not authenticate human consent, real producer facts, official state, accepted pilot expansion, live/consumer eligibility or whole-subject acceptance. Other lifecycle rows remain pending where this profile does not cover their required effect."
+    "Lifecycle partial mappings qualify only the explicitly synthetic existing operator/service effect with matching scoped positive and negative proof. They do not authenticate human consent, real producer facts, official state, accepted pilot expansion, live/consumer eligibility or whole-subject acceptance. Other lifecycle rows remain pending where this profile does not cover their required effect.",
+    "Versioned native source-block imports retain actual declared fragments and OPC part bindings for newly prepared jobs while keeping exact documents-v1 records and old queued parser semantics. These definition mappings cover the native shared service only; they do not upgrade retained standalone derivation/report CLIs, approve sources, execute tests or complete FP-01 or O08."
   ],
   "kind": "axiom_v2.1_functional_coverage_candidate",
   "product": "AXIOM V2.1",
@@ -4043,6 +4114,16 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/source_jobs.py",
           "symbol": "execute"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/sources.py",
+          "symbol": "DocumentSourceAdapterV2.parse"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/sources.py",
+          "symbol": "document_source_adapter"
         }
       ],
       "service_id": "SVC-source"
@@ -5067,7 +5148,11 @@
         "TEST-40027bc320a3a787",
         "TEST-9e19ac09efa4bcd1",
         "TEST-797bd4d3adb6cfc7",
-        "TEST-1aed2786bd983d07"
+        "TEST-1aed2786bd983d07",
+        "TEST-24f2ed7903ee9ee2",
+        "TEST-51dbe8eb20912819",
+        "TEST-947642b464f350d1",
+        "TEST-072e6e9b466b0942"
       ],
       "original_json_pointer": "/areas/0",
       "positive_evidence_ids": [
@@ -5081,7 +5166,13 @@
         "TEST-3403568eaf50d471",
         "TEST-235ca2dcd91d80e3",
         "TEST-cf63c34ff342b6cc",
-        "TEST-4d3ad0121666ae14"
+        "TEST-4d3ad0121666ae14",
+        "TEST-a32f3418733df081",
+        "TEST-0a62843c35be228c",
+        "TEST-d8f16c38be0b7af3",
+        "TEST-0d5de6d07ad9727a",
+        "TEST-0230a7f152afd8cc",
+        "TEST-4403b09e45b6e0a3"
       ],
       "service_ids": [
         "SVC-source",
@@ -13787,7 +13878,7 @@
     "partial": 181,
     "pending": 29,
     "subjects": 210,
-    "test_definitions_referenced": 552,
+    "test_definitions_referenced": 562,
     "test_execution_claims": 0
   }
 }

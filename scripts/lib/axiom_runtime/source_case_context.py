@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
+import ast
 import hashlib
 import importlib
 import io
@@ -36,7 +37,7 @@ SOURCE_LIMIT = 16 * 1024**2
 SCAN_LIMIT = 64 * 1024**2
 DCR_LIMIT = 1024**2
 HELPERS = ('lib.source_case_support', 'lib.axiom_runtime.source_case_context',
-    'lib.requirement_lifecycle', 'lib.explicit_requirements', 'lib.source_document_text',
+    'lib.requirement_lifecycle', 'lib.explicit_requirements', 'lib.explicit_requirement_blocks_v2', 'lib.source_document_text',
     'generate_document_consistency_review_manifest', 'generate_document_consistency_review_model',
     'validate_document_consistency_review', 'lib.axiom_runtime.contracts', 'lib.axiom_runtime.crypto',
     'lib.axiom_runtime.source_jobs', 'lib.axiom_runtime.source_lifecycle', 'lib.axiom_runtime.sources',
@@ -130,10 +131,65 @@ def _helpers(check):
         if not path.is_relative_to(APP_ROOT): fail('helper_origin_invalid',503)
         relative=path.relative_to(APP_ROOT).as_posix();raw=_read(APP_ROOT,relative,SOURCE_LIMIT,check)
         if not _loaded_matches_source(module,raw): fail('helper_reload_required',503)
+        if name in ('lib.explicit_requirement_blocks_v2', 'lib.explicit_requirements', 'lib.source_document_text'):
+            if not _parser_namespace_matches(module, raw): fail('helper_reload_required',503)
+        if name == 'lib.explicit_requirement_blocks_v2' and not _parser_imports_match(module):
+            fail('helper_reload_required',503)
         result[relative]=hashed(raw)
     for relative in ('scripts/lib/axiom_runtime/evidence_assurance.py','schemas/axiom-source-case-support.schema.json'):
         result[relative]=hashed(_read(APP_ROOT,relative,SOURCE_LIMIT,check))
     return result
+
+
+def _parser_namespace_matches(module, raw):
+    """Keep the finite extraction functions in their actual loaded namespace."""
+    namespace = vars(module)
+    def declarations(nodes, owner):
+        for node in nodes:
+            if isinstance(node, ast.ClassDef):
+                actual = vars(owner).get(node.name)
+                if (not isinstance(actual, type) or actual.__name__ != node.name
+                        or actual.__module__ != module.__name__ or not declarations(node.body, actual)):
+                    return False
+                decorated = any(isinstance(item, ast.Call) and isinstance(item.func, ast.Name)
+                                and item.func.id == 'dataclass' for item in node.decorator_list)
+                if decorated:
+                    fields = tuple(item.target.id for item in node.body
+                        if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name))
+                    if (tuple(getattr(actual, '__dataclass_fields__', ())) != fields
+                            or getattr(vars(actual).get('__init__'), '__globals__', None) is not namespace
+                            or getattr(getattr(actual, '__dataclass_params__', None), 'frozen', None) is not True):
+                        return False
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                actual = vars(owner).get(node.name)
+                functions = [actual.fget, actual.fset, actual.fdel] if isinstance(actual, property) else [actual]
+                first = min([node.lineno, *(item.lineno for item in node.decorator_list)])
+                matched = []
+                for function in functions:
+                    if isinstance(function, (staticmethod, classmethod)): function = function.__func__
+                    while hasattr(function, '__wrapped__'): function = function.__wrapped__
+                    if getattr(getattr(function, '__code__', None), 'co_firstlineno', None) == first:
+                        matched.append(function)
+                if len(matched) != 1 or getattr(matched[0], '__globals__', None) is not namespace: return False
+        return True
+    try: return declarations(ast.parse(raw).body, module)
+    except (ValueError, TypeError, SyntaxError, AttributeError, RecursionError): return False
+
+
+def _parser_imports_match(module):
+    """Check only the declared v2 parser port, without extending global trust."""
+    expected = {
+        'dataclasses': ('dataclass',), 'typing': ('Literal',),
+        'lib.explicit_requirements': ('ID_COLUMNS', 'TEXT_COLUMNS', 'STRENGTHS',
+            'declaration', 'is_requirement_id', 'plain', 'table_cells'),
+        'lib.source_document_text': ('SourceLine',),
+    }
+    for dependency, names in expected.items():
+        actual = importlib.import_module(dependency)
+        if any(vars(module).get(name) is not vars(actual).get(name) for name in names): return False
+    for name in ('io', 'hashlib', 're', 'stat', 'zipfile', 'zlib'):
+        if vars(module).get(name) is not importlib.import_module(name): return False
+    return vars(module).get('ET') is importlib.import_module('xml.etree.ElementTree')
 
 
 def _dcr(root, identifiers, check):

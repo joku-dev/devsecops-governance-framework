@@ -128,7 +128,10 @@ class MarkedSchema2LineageMigrationTests(NativeLineageFixture):
         captured=self.child(self.f.root,self.config,'capture',**request)
         self.assertNotIn('error',captured,captured);context=captured['result']['context']
         self.assertEqual(context['schema_version'],2)
-        self.assertEqual(context['required_closure_profiles'],['axiom-native-source-lineage-v1'])
+        # This producer retains the genuine old six-table schema, but uses the
+        # current capture code and therefore declares its exact reader features.
+        from lib.axiom_runtime.snapshots import DEFAULT_CLOSURE_PROFILES
+        self.assertEqual(context['required_closure_profiles'],list(DEFAULT_CLOSURE_PROFILES))
         return {**request,'context':context}
 
     def restore(self, packet, suffix):

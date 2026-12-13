@@ -158,6 +158,46 @@ class DocumentSourceAdapter:
                             tuple(sorted(set(document.warnings) | docx_warnings)))
 
 
+class DocumentSourceAdapterV2:
+    """Explicit structural blocks for newly prepared imports, never v1 replay."""
+    adapter_id = "documents-v2"
+
+    def parse(self, payload: bytes, source: SourceReference) -> ParsedSource:
+        from ..explicit_requirement_blocks_v2 import (
+            ExplicitRequirementBlockError, extract_explicit_requirement_blocks_v2,
+        )
+        formats = {'.md': 'markdown', '.markdown': 'markdown', '.txt': 'text', '.docx': 'docx'}
+        format = formats.get(Path(source.source_path).suffix.lower())
+        if format is None:
+            raise SourceError('source_format_not_supported')
+        try:
+            blocks = extract_explicit_requirement_blocks_v2(payload, format)
+        except ExplicitRequirementBlockError as error:
+            raise SourceError(str(error)) from None
+        requirements = tuple(ImportedRequirement(item.identifier, item.statement,
+            item.source_line.locator, item.source_line.number, item.context,
+            item.strength, item.extraction_row_id, item.hierarchy) for item in blocks.requirements)
+        structure = {'profile': 'explicit-declaration-blocks-v2',
+            'source_parts': [asdict(part) for part in blocks.source_parts],
+            'requirements': [{'identifier': item.identifier,
+                'declaration_locator': item.source_line.locator,
+                'segments': [asdict(segment) for segment in item.segments]}
+                for item in blocks.requirements]}
+        return ParsedSource(blocks.format, requirements, blocks.warnings,
+                            canonical_bytes(structure).decode('utf-8'))
+
+
+def document_source_adapter(adapter_id):
+    """Finite trusted dispatch; source metadata never selects Python modules."""
+    if type(adapter_id) is not str:
+        raise SourceError('source_adapter_verification_required')
+    if adapter_id == DocumentSourceAdapter.adapter_id:
+        return DocumentSourceAdapter()
+    if adapter_id == DocumentSourceAdapterV2.adapter_id:
+        return DocumentSourceAdapterV2()
+    raise SourceError('source_adapter_verification_required')
+
+
 def import_source(source: SourceReference, payload: bytes, adapter: SourceAdapter | None = None,
                   *, source_metadata: dict | None = None) -> SourceImport:
     if (type(source) is not SourceReference or not _label(source.source_id) or not _label(source.source_path)

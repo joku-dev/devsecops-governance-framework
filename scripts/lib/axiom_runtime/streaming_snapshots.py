@@ -334,6 +334,7 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                     stored=raw.execute('SELECT idempotency_key FROM axiom_runtime_jobs WHERE id=?',(job['id'],)).fetchone()
                     prepare(application,repo,request,actor=job['actor'],idempotency_key=stored[0])
                 if kind in ('intake_source','compare_sources','record_source_review'):
+                    legacy.require_closure_features(context, job=job)
                     from .source_jobs import validate_snapshot
                     validate_snapshot(application,job)
                 elif kind=='verify_evidence':
