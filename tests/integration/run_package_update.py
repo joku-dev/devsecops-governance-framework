@@ -1096,6 +1096,38 @@ def compare_retained(before, after, *, compare_history=True):
         for profile, page in before['history'].items(): require(after['history'][profile] == page, 'retained_history_projection_changed')
 
 
+def prepare_controlled_update(update, fields, *, state_schema_transition='ordinary', expected_pair=None):
+    """Explicit qualification/operator choice; never infer/auto-upgrade state."""
+    if state_schema_transition=='ordinary': return update('plan',fields,'plan'),None
+    require(state_schema_transition=='2-to-3','state_schema_transition_invalid')
+    preview=update('schema-preview',fields,'schema-preview')
+    require(type(preview) is dict and preview.get('profile')=='axiom-native-state-schema-transition-v1'
+        and type(preview.get('from_schema')) is int and preview['from_schema']==2
+        and type(preview.get('to_schema')) is int and preview['to_schema']==3
+        and preview.get('state_mutated') is False and preview.get('work_admitted') is False
+        and type(preview.get('preview_digest')) is str and re.fullmatch('[a-f0-9]{128}',preview['preview_digest']),
+        'schema_preview_not_bound')
+    require(type(expected_pair) is dict and preview.get('pair')==expected_pair
+        and all(type(preview.get(key)) is str and re.fullmatch('[a-f0-9]{128}',preview[key]) for key in ('old_rows_digest','old_state_digest')),
+        'schema_preview_package_or_state_mismatch')
+    migrated=update('migrate-schema',{**fields,'preview_digest':preview['preview_digest']},'schema-migration')
+    require(type(migrated) is dict and migrated.get('profile')=='axiom-runtime-package-update-v1'
+        and type(migrated.get('schema_version')) is int and migrated['schema_version']==3
+        and migrated.get('phase')=='blocked' and migrated.get('admitted') is False
+        and migrated.get('work_admitted') is False and migrated.get('pair')==preview.get('pair'),
+        'schema_successor_not_gated')
+    return migrated,{'requested':'2-to-3','preview_digest':preview['preview_digest'],
+        'from_schema':2,'to_schema':3,'old_rows_digest':preview['old_rows_digest'],
+        'old_state_digest':preview['old_state_digest'],'work_admitted':False}
+
+
+def expected_old_reader_refusal(raw, *, state_schema_transition='ordinary'):
+    require(type(raw) is str,'old_reader_refusal_required')
+    reason='snapshot_database_layout_mismatch' if state_schema_transition=='2-to-3' else 'recovery_anchor_integrity_failed'
+    expected='AXIOM native qualification failed. [reason='+reason+']'
+    return expected in raw.splitlines()
+
+
 def main(argv=None):
     if argv is None: argv = sys.argv[1:]
     if argv and argv[0] == '_scenario': return scenario(argv[1:])
@@ -1111,6 +1143,7 @@ def main(argv=None):
     parser.add_argument('--trust-registry', required=True, type=Path)
     parser.add_argument('--opa', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--state-schema-transition', choices=('ordinary','2-to-3'), default='ordinary')
     args = parser.parse_args(argv); validate_disposable_facts(collect_disposable_facts(args.disposable_machine_id))
     require(re.fullmatch('[a-f0-9]{40}',args.target_revision) and args.target_revision != A_REVISION, 'genuine_distinct_B_revision_required')
     for path in (args.ansible_playbook,args.runtime_python,args.source_archive,args.target_archive,args.trust_registry,args.opa): require(path.is_absolute() and path.is_file(), 'explicit_regular_absolute_input_required')
@@ -1126,7 +1159,7 @@ def main(argv=None):
     base,state,cfgdir=Path('/opt')/prefix,Path('/var/lib')/prefix,Path('/etc')/prefix; database=prefix.replace('-','_');units=[prefix+'-'+v+'.service'for v in ('api','worker')]
     require(all(not p.exists()for p in (base,state,cfgdir)), 'fresh_installation_namespace_required')
     with socket.socket() as test: test.bind(('127.0.0.1',18769))
-    record={'profile':'actual-native-two-package-update-qualification-v1','machine_id':args.disposable_machine_id,'namespace':prefix,'work_root':str(work),'test_signer_only':True,'production_release':False,'checks':{},'status':'running'}
+    record={'profile':'actual-native-two-package-update-qualification-v1','machine_id':args.disposable_machine_id,'namespace':prefix,'work_root':str(work),'test_signer_only':True,'production_release':False,'checks':{},'status':'running','requested_state_schema_transition':args.state_schema_transition}
     inputs=[args.runtime_python,args.ansible_playbook,args.opa,args.source_archive,args.target_archive,args.trust_registry]
     input_before={str(path):{'sha256':digest(path),'mode':stat.S_IMODE(path.stat().st_mode),'size':path.stat().st_size}for path in inputs}
     record['external_inputs_before']=input_before
@@ -1228,10 +1261,13 @@ def main(argv=None):
         trust['keys'].append({'key_id':'update-checkpoint-TEST','public_key_path':str(public),'public_key_sha512':digest(public,'sha512'),'not_before':'2020-01-01T00:00:00Z','not_after':'2100-01-01T00:00:00Z'})
         trustfile=operator_dir/'update-public-trust.json';private_json(trustfile,trust);trustfile.chmod(0o444)
         record['checkpoint_key_custody']=private_service_configuration_copy(controller_private,private,service_user.pw_uid,service_user.pw_gid);save()
-        plan=update('plan',{'source_root':str(base/'releases'/summaries['A']['release_id']),'target_root':str(base/'releases'/summaries['B']['release_id']),'trust_registry':str(trustfile),'operation_key':'actual-native-two-package-update'},'plan');identifier=plan['update_id'];record['update_id']=identifier
+        plan,schema_transition=prepare_controlled_update(update,{'source_root':str(base/'releases'/summaries['A']['release_id']),'target_root':str(base/'releases'/summaries['B']['release_id']),'trust_registry':str(trustfile),'operation_key':'actual-native-two-package-update'},state_schema_transition=args.state_schema_transition,expected_pair={'source':{'release_id':summaries['A']['release_id']},'target':{'release_id':summaries['B']['release_id']}})
+        identifier=plan['update_id'];record['update_id']=identifier
+        if schema_transition is not None:record['state_schema_transition']=schema_transition
+        save()
         # Source A must genuinely refuse the new gate, never be patched to accept it.
         refusal=child('inspect',base/'releases'/summaries['A']['release_id'],'A-unknown-gate-refusal',success=False)
-        require('recovery_anchor_integrity_failed'in refusal.read_text(),'wrong_A_refusal_reason')
+        require(expected_old_reader_refusal(refusal.read_text(),state_schema_transition=args.state_schema_transition),'wrong_A_refusal_reason')
         backup=work/'update-checkpoint.axs';backup.touch(mode=0o600);backup.unlink();readonly_acl(work,True)
         # The runtime user needs a fresh writable PRIVATE backup output directory.
         outputs=work/'runtime-outputs';outputs.mkdir(mode=0o700);shutil.chown(outputs,user=prefix);backup=outputs/'checkpoint.axs'
@@ -1311,6 +1347,10 @@ def entrypoint(argv=None):
                   if fault_type is not None and type(error) is fault_type
                   and type(code) is str and code == 'recovery_anchor_integrity_failed'
                   else 'qualification_failed')
+        backups = sys.modules.get('lib.axiom_runtime.backups')
+        backup_type = getattr(backups,'BackupError',None)
+        if backup_type is not None and type(error) is backup_type and error.args == ('snapshot_database_layout_mismatch',):
+            reason = 'snapshot_database_layout_mismatch'
         print('AXIOM native qualification failed. [reason=' + reason + ']',file=sys.stderr)
         return 1
 

@@ -99,3 +99,14 @@ test('mounted update panel prepares one new job and ignores old-session200 and40
     assert.equal(document.body.textContent!.includes(old), false); assert.equal(unauthorized, 0);
   }
 }));
+
+test('proof work remains readable without exposing private verification inputs', () => {
+  const value = page(); value.work[0].kind = 'verify_assurance_proof';
+  value.work[0].dependencies = [
+    { kind: 'job', id: old },
+    { kind: 'original', id: 'a'.repeat(32), profile: 'axiom-original-stream-v1' },
+  ];
+  assert.equal(validateUpdatePage(value).work[0].kind, 'verify_assurance_proof');
+  value.work[0].registry = 'PRIVATE_CANARY';
+  assert.throws(() => validateUpdatePage(value));
+});

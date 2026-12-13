@@ -257,7 +257,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
       {selected && <>
         {canOperate && <form className="runtime-form" onSubmit={submit}>
           <h3>Auftrag vorbereiten</h3>
-          <label className="runtime-field">Vorgang<select value={kind} onChange={event => { setKind(event.target.value as RuntimeJobKind); setReference(''); }}>{Object.entries(runtimeJobLabels).filter(([id]) => id !== 'record_source_review').map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          <label className="runtime-field">Vorgang<select value={kind} onChange={event => { setKind(event.target.value as RuntimeJobKind); setReference(''); }}>{Object.entries(runtimeJobLabels).filter(([id]) => id !== 'record_source_review' && id !== 'verify_assurance_proof').map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
           {kind === 'intake_source' && <><label className="runtime-field">Quellenkennung<input required value={sourceId} onChange={event => setSourceId(event.target.value)} /></label><label className="runtime-field">Version<input value={sourceVersion} onChange={event => setSourceVersion(event.target.value)} /></label><label className="runtime-field">Quellenformat<select value={format} onChange={event => setFormat(event.target.value)}><option value="markdown">Markdown</option><option value="text">Text</option><option value="docx">Word</option><option value="pdf">PDF</option></select></label></>}
           {kind === 'import_original' && <>
             <label className="runtime-field">Uploadkennung<input required value={uploadKey} maxLength={128} onChange={event => { setUploadKey(event.target.value); setRecoveredOriginals([]); setReference(''); }} /></label>

@@ -13,7 +13,7 @@ import uuid
 from .backups import BackupError, MAX_BUNDLE_BYTES
 from .crypto import CryptographySigner
 from .packaging import load_trust_registry
-from .snapshots import backup_runtime, restore_runtime, snapshot_context
+from .snapshots import backup_runtime, declared_closure_profiles, restore_runtime, snapshot_context
 
 
 def _read_private(path, limit, *, exact=None):
@@ -75,9 +75,45 @@ def _publish(path, content):
 
 
 
+def _historical_context(config, args):
+    path = getattr(args, 'snapshot_context_file', None)
+    if path is None: return None
+    if args.action != 'restore-runtime': raise BackupError('snapshot_operator_context_restore_only')
+    from .application import strict_json
+    from .contracts import canonical_json
+    from . import streaming_snapshots as streams
+    try:
+        value = strict_json(_read_private(path, 256 * 1024))
+        canonical_json(value)
+        if type(value) is not dict or type(value.get('schema_version')) is not int or value['schema_version'] != 2:
+            raise ValueError()
+        selected = getattr(args, 'snapshot_profile', 'legacy-v2')
+        baseargs = {key: getattr(args, key) for key in ('deployment_id', 'runtime_revision', 'snapshot_id')}
+        baseargs['signing_key_id'] = args.backup_signing_key_id
+        # Private operator intent supplies this independently of archive bytes.
+        # Absence means the historical contract, never today's default features.
+        baseargs['closure_profiles'] = declared_closure_profiles(value)
+        if selected == 'legacy-v2': expected = snapshot_context(config, schema_version=2, **baseargs)
+        elif selected == 'stream-v1': expected = streams.snapshot_context(config, schema_version=2, **baseargs)
+        elif selected == 'queue-v1':
+            expected = streams._checkpoint_target_context(config, schema_version=2, **baseargs,
+                source_identity=value['source_binding'], state_digest=value['source_state_digest'],
+                package_binding=streams._historical_package_binding(value['package_binding']))
+            import re
+            if any(type(value[key]) is not str or not re.fullmatch('[a-f0-9]{128}', value[key]) for key in ('source_binding', 'source_state_digest')):
+                raise ValueError()
+        else: raise ValueError()
+        if canonical_json(value) != canonical_json(expected): raise ValueError()
+        return value
+    except (ValueError, KeyError, TypeError, RecursionError):
+        raise BackupError('snapshot_operator_historical_context_invalid') from None
+
+
 def operate(config, args):
     fields = ['snapshot_file', 'backup_key_file', 'backup_trust_registry']
     if args.action == 'backup-runtime': fields.append('backup_signing_key')
+    if getattr(args,'snapshot_context_file',None) is not None: fields.append('snapshot_context_file')
+    historical = _historical_context(config, args)
     root = Path(config['state_root']).resolve()
     for field in fields:
         selected = Path(getattr(args, field))
@@ -100,10 +136,10 @@ def operate(config, args):
                 'keys_included': False, 'configuration_included': False}
         from .bootstrap import load_config
         source_path = getattr(args, 'source_config', None)
-        if not source_path or not Path(source_path).is_absolute():
+        if historical is None and (not source_path or not Path(source_path).is_absolute()):
             raise BackupError('backup_operator_private_source_config_required')
-        source = load_config(source_path)
-        expected = streaming.checkpoint_context(source, deployment_id=args.deployment_id,
+        source = load_config(source_path) if historical is None else None
+        expected = historical if historical is not None else streaming.checkpoint_context(source, deployment_id=args.deployment_id,
             runtime_revision=args.runtime_revision, snapshot_id=args.snapshot_id,
             signing_key_id=args.backup_signing_key_id)
         result = streaming.restore_checkpoint(config, args.snapshot_file, expected_context=expected,
@@ -127,7 +163,7 @@ def operate(config, args):
             return {'operation': 'backup', 'status': 'completed', 'snapshot_id': args.snapshot_id,
                     'snapshot': result, 'scope': 'single_host_quiesced_native_runtime',
                     'keys_included': False, 'configuration_included': False}
-        expected = streaming.snapshot_context(config, deployment_id=args.deployment_id,
+        expected = historical if historical is not None else streaming.snapshot_context(config, deployment_id=args.deployment_id,
             runtime_revision=args.runtime_revision, snapshot_id=args.snapshot_id,
             signing_key_id=args.backup_signing_key_id)
         result = streaming.restore_runtime(config, args.snapshot_file, expected_context=expected,
@@ -146,7 +182,7 @@ def operate(config, args):
         return {'operation': 'backup', 'status': 'completed', 'snapshot_id': args.snapshot_id,
                 'size_bytes': len(raw), 'scope': 'single_host_quiesced_native_runtime',
                 'keys_included': False, 'configuration_included': False}
-    expected = snapshot_context(config, deployment_id=args.deployment_id, runtime_revision=args.runtime_revision,
+    expected = historical if historical is not None else snapshot_context(config, deployment_id=args.deployment_id, runtime_revision=args.runtime_revision,
         snapshot_id=args.snapshot_id, signing_key_id=args.backup_signing_key_id)
     raw = _read_private(args.snapshot_file, MAX_BUNDLE_BYTES)
     result = restore_runtime(config, raw, expected_context=expected, encryption_key=key, verifier=verifier)

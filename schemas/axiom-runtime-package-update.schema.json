@@ -358,7 +358,8 @@
             "capture_scm_source",
             "collect_ci_originals",
             "assess_measured",
-            "assess_consolidated"
+            "assess_consolidated",
+            "verify_assurance_proof"
           ]
         },
         "state": {
@@ -478,7 +479,8 @@
                     "capture_scm_source",
                     "collect_ci_originals",
                     "assess_measured",
-                    "assess_consolidated"
+                    "assess_consolidated",
+                    "verify_assurance_proof"
                   ]
                 },
                 "payload": {
@@ -539,7 +541,8 @@
             "capture_scm_source",
             "collect_ci_originals",
             "assess_measured",
-            "assess_consolidated"
+            "assess_consolidated",
+            "verify_assurance_proof"
           ]
         },
         "state": {

@@ -22,10 +22,12 @@ RESULT_FIELDS = frozenset(('evaluation', 'provenance', 'evidence_trust', 'blocki
 
 
 def validate_binding(binding):
+    from .source_lineage import validate_binding_shape
+    validate_binding_shape(binding)
     domain, profile = binding['domain'], binding['profile']
     if domain not in BASELINES or profile not in ('released-l1', 'repository-model'):
         common.fail('domain_parent_binding_invalid')
-    if (type(binding['version']) is not int or binding['version'] != 1
+    if (type(binding['version']) is not int or binding['version'] not in (1, 2)
             or type(binding['selected_item_count']) is not int):
         common.fail('domain_parent_binding_invalid')
     if profile == 'released-l1':
@@ -111,6 +113,12 @@ def load(application, repo, identifier, *, verify_originals=False, check=None, v
         common.fail('domain_parent_invalid')
     evaluation, binding = result['evaluation'], payload['binding']
     validate_binding(binding)
+    if verify_originals:
+        from .source_lineage import validate_binding_retained
+        validate_binding_retained(application.evidence, repo, binding, check=check)
+    else:
+        from .source_lineage import validate_binding_metadata
+        validate_binding_metadata(application.evidence, repo, binding, check=check)
     if (type(evaluation) is not dict or evaluation.get('binding') != binding
             or binding['repository_id'] != repo or binding['domain'] not in ('devsecops', 'architecture')
             or binding['profile'] not in ('released-l1', 'repository-model')

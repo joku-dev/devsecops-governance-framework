@@ -113,7 +113,7 @@ print(json.dumps(result))
         self.assertEqual(result.returncode,expected,result.stderr)
         return result
 
-    def add_other_owner(self):
+    def add_other_owner(self, *, source_ref='SYNTHETIC-OTHER-REQ-001'):
         group='SYNTHETIC-other'; key=self.f.proofs/'SYNTHETIC-other-key'
         subprocess.run(['ssh-keygen','-q','-t','ed25519','-N','','-f',str(key)],check=True)
         public=' '.join(key.with_suffix('.pub').read_text().split()[:2])
@@ -128,7 +128,7 @@ print(json.dumps(result))
             'authority_ref':'model/requirements/owner-authorities/00000002.json'}))
         catalog=self.f.load(self.f.catalog)
         revision=deepcopy(catalog['requirements'][0]['revisions'][-1])
-        revision.update(revision=1,owner=group,source_refs=['SYNTHETIC-OTHER-REQ-001'])
+        revision.update(revision=1,owner=group,source_refs=[source_ref])
         catalog['requirements'].append({'id':'GRQ-000002','active_revision':1,'revisions':[revision]})
         catalog['next_sequence']=3; self.f.save(self.f.catalog,catalog)
         register=self.f.load(self.artifacts); other=deepcopy(self.old)

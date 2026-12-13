@@ -3,6 +3,24 @@
 Stand: 13. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## Native Lineage und Assurance-Proofs
+
+[GCR-2026-239](../../governance/change-requests/GCR-2026-239-v2.1-recorded-lineage-and-assurance-proofs.md)
+verbindet effektive Quellen-/Anforderungsgenerationen mit gespeicherten nativen
+Bewertungen, Berichten und Ergebnishistorie. Identische Policybytes nach einer
+Korrektur behalten einen getrennten Generationsnachweis. Native Proof-Jobs
+verwahren serverseitig gebundene Subjekte, Signaturprüfung und erste physische
+Replay-Slots über dieselben gefenceten SQL-/Jobdienste. Schema3 und der explizite
+kontrollierte Alt2-Nachfolger erhalten historische Zustände und Betriebsgates.
+Signierte Snapshot-Kontexte verlangen zusätzlich die neue Lineage-Closure.
+
+Die verbleibende vollständige Accepted-History-/Producer-Qualifikation und die
+Proof-Referenzanschlüsse in allen Bewertungsfamilien bleiben offen. Komponenten-
+und Integrationsprüfungen sind keine reale Quellenentscheidung, Produktions-
+oder menschliche Abnahme. CI-036 wird mit unverändertem Pending-Status und dem
+expliziten Schemawechsel im Paketwechsel-Harness versioniert; das vollständige
+120-Minuten-Zeitfenster und alle bestehenden Betriebsprüfungen bleiben erhalten.
+
 ## Ergebnis-Historie und aktuelle Nachweisgrenzen
 
 [GCR-2026-238](../../governance/change-requests/GCR-2026-238-v2.1-ci-qualification-boundaries.md)

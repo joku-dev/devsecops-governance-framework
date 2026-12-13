@@ -21,6 +21,7 @@ TRANSITIONS = {'blocked': ('captured', 'held', 'aborted'), 'captured': ('restore
 DISPOSITIONS = ('retained_history', 'held_unknown', 'reprepare', 'fresh_capture',
                 'input_revision', 'restage_required', 'refused')
 PUBLIC_FIELDS = {
+    'verify_assurance_proof': (('profile', 'subject_kind', 'run_facts_job_id', 'source_job_id', 'attestation', 'subject'), ('service',)),
     'intake_evidence': (('content_base64', 'metadata'), ('signature',)),
     'intake_source': (('source_id', 'format', 'content_base64'), ('version', 'source_path')),
     'compare_sources': (('old_source_job_id', 'new_source_job_id'), ()),
@@ -40,6 +41,7 @@ PUBLIC_FIELDS = {
     'intake_native_result': (('profile', 'report_job_id'), ()),
 }
 SERVER_FIELDS = {
+    'verify_assurance_proof': {'input_binding', 'domain_binding'},
     'compare_sources': {'source_bindings'}, 'record_source_review': {'comparison_binding'},
     'evaluate': {'binding'}, 'assess_evidence': {'binding'},
     'verify_evidence': {'input_binding', 'domain_binding'},
@@ -141,10 +143,11 @@ def project_request(job):
             for role, ref in request[key].items():
                 if type(ref) is not dict or set(ref)!={'profile','id'}: fail('dependency_invalid')
                 dependencies.append(_dependency([key,role],'original',ref['id'],ref['profile']))
-    if 'compose_original' in request:
-        ref=request['compose_original']
-        if type(ref) is not dict or set(ref)!={'profile','id'}: fail('dependency_invalid')
-        dependencies.append(_dependency(['compose_original'],'original',ref['id'],ref['profile']))
+    for key in ('compose_original', 'attestation', 'subject'):
+        if key in request:
+            ref=request[key]
+            if type(ref) is not dict or set(ref)!={'profile','id'}: fail('dependency_invalid')
+            dependencies.append(_dependency([key],'original',ref['id'],ref['profile']))
     if kind=='import_original':
         facts=request['staged_facts']
         if type(facts) is not dict: fail('dependency_invalid')

@@ -48,6 +48,8 @@ class AssessmentPublicationTests(unittest.TestCase):
         for name in ('scripts', 'schemas', 'model', 'policies', 'architecture', 'releases', 'config', 'services'):
             shutil.copytree(ROOT / name, self.source / name,
                             ignore=shutil.ignore_patterns('__pycache__', 'node_modules', '.DS_Store'))
+        shutil.copytree(ROOT / 'docs/governance', self.source / 'docs/governance',
+                        ignore=shutil.ignore_patterns('__pycache__', 'node_modules', '.DS_Store'))
         for name in ('requirements-validation.lock',):
             shutil.copy2(ROOT / name, self.source / name)
 

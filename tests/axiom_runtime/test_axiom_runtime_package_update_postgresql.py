@@ -10,7 +10,8 @@ import unittest
 import test_axiom_runtime_package_updates as fixture
 
 TABLES=('axiom_runtime_schema','axiom_runtime_repositories','axiom_runtime_jobs',
-    'axiom_runtime_events','axiom_runtime_approvals','axiom_runtime_sessions')
+    'axiom_runtime_events','axiom_runtime_approvals','axiom_runtime_sessions',
+    'axiom_runtime_assurance_proofs','axiom_runtime_assurance_replay')
 
 
 class PackageUpdatePostgreSQLTests(fixture.PackageUpdateFixture,unittest.TestCase):

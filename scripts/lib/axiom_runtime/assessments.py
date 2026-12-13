@@ -44,7 +44,10 @@ HELPERS = ('scripts/lib/axiom_runtime/assessments.py', 'scripts/lib/axiom_runtim
            'scripts/control_evaluation.py', 'scripts/generate_architecture_governance_report.py',
            'scripts/lib/portable/runtime.py', 'scripts/validation-toolchain.env',
            'config/portable-runtime-compatibility.json', 'services/control-center-api/requirements-runtime.lock',
-           'requirements-validation.lock', 'scripts/lib/requirement_publication.py')
+           'requirements-validation.lock', 'scripts/lib/requirement_publication.py',
+           'scripts/lib/axiom_runtime/source_lineage.py', 'scripts/lib/requirement_owner.py',
+           'scripts/lib/requirement_derivation.py', 'scripts/lib/requirement_artifacts.py',
+           'scripts/lib/requirement_lifecycle.py')
 
 
 @contextmanager
@@ -215,13 +218,14 @@ def _admit(bundle, repository):
     return normalized, identity
 
 
-def prepare_assessment(bundle, repository, *, opa, cancelled=lambda: False):
+def prepare_assessment(bundle, repository, *, opa, cancelled=lambda: False, lineage_store=None):
     normalized, _ = _admit(bundle, repository)
     with _publication_read(normalized['profile']):
-        return _prepare_assessment(normalized, repository, opa=opa, cancelled=cancelled)
+        return _prepare_assessment(normalized, repository, opa=opa, cancelled=cancelled,
+                                   lineage_store=lineage_store, capture_lineage=True)
 
 
-def _prepare_assessment(bundle, repository, *, opa, cancelled):
+def _prepare_assessment(bundle, repository, *, opa, cancelled, lineage_store=None, capture_lineage=False):
     """Admit declared input and freeze all effective model/policy/evaluator bytes."""
     normalized, identity = _admit(bundle, repository)
     _, controls, schema, source = _source_profile(normalized['domain'], normalized['profile'])
@@ -237,9 +241,22 @@ def _prepare_assessment(bundle, repository, *, opa, cancelled):
         if isinstance(error, RuntimeFault):
             raise
         raise RuntimeFault('assessment_payload_schema_invalid') from None
-    return {'version': PROFILE_VERSION, 'repository_id': identity, 'domain': normalized['domain'],
+    binding = {'version': PROFILE_VERSION, 'repository_id': identity, 'domain': normalized['domain'],
             'profile': normalized['profile'], 'revision': normalized['revision'], 'input_digest': digest(normalized),
             'selected_item_count': len(controls), 'opa': _opa_identity(opa, cancelled), **source}
+    if lineage_store is not None and normalized['profile'] == 'repository-model':
+        from . import source_lineage
+        artifacts = {row['_source_file'] for row in controls}
+        artifacts.update(str(path.relative_to(ROOT)) for path in (ROOT / 'policies/opa').glob('*.rego'))
+        artifacts.add(str(schema.relative_to(ROOT)))
+        if normalized['domain'] == 'architecture':
+            artifacts.update('architecture/' + name for name in ('remediation-actions.yaml','review-gates.yaml','quality-markers.yaml'))
+        manifest, bodies = source_lineage.collect(ROOT, identity, normalized['domain'], artifacts,
+                                                  {row['id'] for row in controls}, check=cancelled)
+        binding['version'] = 2
+        binding['lineage'] = (source_lineage.capture(lineage_store, manifest, bodies, check=cancelled)
+                              if capture_lineage else source_lineage.summary(manifest))
+    return binding
 
 
 def _process(arguments, *, cancelled, timeout):
@@ -352,18 +369,21 @@ def _architecture(payload, controls, queries, source):
                 'full_baseline_assessment': False, 'limitation': 'Aggregate V1 gate/evidence advice; individual requirement and human authority assessment remains separate.'}}
 
 
-def assess(bundle, repository, *, opa, expected_binding=None, cancelled=lambda: False):
+def assess(bundle, repository, *, opa, expected_binding=None, cancelled=lambda: False, lineage_store=None):
     """Execute every selected V1 evaluator without granting Trust or approval."""
     _cancel(cancelled)
     normalized, _ = _admit(bundle, repository)
     with _publication_read(normalized['profile']):
-        return _assess(normalized, repository, opa=opa, expected_binding=expected_binding, cancelled=cancelled)
+        return _assess(normalized, repository, opa=opa, expected_binding=expected_binding, cancelled=cancelled, lineage_store=lineage_store)
 
 
-def _assess(bundle, repository, *, opa, expected_binding, cancelled):
-    binding = _prepare_assessment(bundle, repository, opa=opa, cancelled=cancelled)
+def _assess(bundle, repository, *, opa, expected_binding, cancelled, lineage_store=None):
+    binding = _prepare_assessment(bundle, repository, opa=opa, cancelled=cancelled, lineage_store=lineage_store)
     if expected_binding is not None and binding != expected_binding:
         raise RuntimeFault('assessment_binding_changed', 409)
+    if binding['version'] == 2:
+        from .source_lineage import validate_binding_retained
+        validate_binding_retained(lineage_store, binding['repository_id'], binding, check=cancelled)
     normalized, _ = _admit(bundle, repository)
     source, controls, _, _ = _source_profile(binding['domain'], binding['profile'])
     identity = binding['opa']
@@ -379,8 +399,10 @@ def _assess(bundle, repository, *, opa, expected_binding, cancelled):
     _cancel(cancelled)
     # Source, model, input and operator-selected OPA bytes must remain the same
     # throughout the assessment. This also prevents post-prepare profile drift.
-    if _prepare_assessment(normalized, repository, opa=opa, cancelled=cancelled) != binding:
+    if _prepare_assessment(normalized, repository, opa=opa, cancelled=cancelled, lineage_store=lineage_store) != binding:
         raise RuntimeFault('assessment_binding_changed', 409)
+    if binding['version'] == 2:
+        validate_binding_retained(lineage_store, binding['repository_id'], binding, check=cancelled)
     try:
         result = (_devsecops(normalized['payload'], controls, observed) if binding['domain'] == 'devsecops'
                   else _architecture(normalized['payload'], controls, observed, source))

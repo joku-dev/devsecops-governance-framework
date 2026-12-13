@@ -4,7 +4,7 @@
   "status": "review_required",
   "summary": {
     "source_requirements": 867,
-    "artifact_records": 547,
+    "artifact_records": 548,
     "requirements_with_candidates": 824,
     "requirements_without_candidates": 43,
     "confirmed_register_entries": 19,
@@ -14,7 +14,7 @@
       "platform": 74,
       "policies": 14,
       "releases": 201,
-      "schemas": 159,
+      "schemas": 160,
       "workflows": 39
     }
   },
@@ -1172,6 +1172,13 @@
       "source_basis": null
     },
     {
+      "path": "schemas/axiom-native-assurance-proof.schema.json",
+      "type": "schemas",
+      "artifact_id": null,
+      "sha256": "b85c85ece89fc98e80368a352c94d5558aad746f0305836e3b415d7403bf3b10",
+      "source_basis": null
+    },
+    {
       "path": "schemas/axiom-native-manual-domain-result.schema.json",
       "type": "schemas",
       "artifact_id": null,
@@ -1217,7 +1224,7 @@
       "path": "schemas/axiom-runtime-package-update.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "33083023c807d66b42d6ad8fdfdd20aea5027bc14fc269b3542e4abd2148469d",
+      "sha256": "e96ee962b704a1db5a8c9775f885fb40463d5207bc35f15e1324d4270428d1f3",
       "source_basis": null
     },
     {
@@ -2463,7 +2470,7 @@
       "path": ".github/workflows/vm-installation.yml",
       "type": "workflows",
       "artifact_id": null,
-      "sha256": "8675540770618223a609563d431d0b3a476e6b4bfbb6d8e6c9c7f47f18a73b7b",
+      "sha256": "3c7c75947041b6f57907af31da0c87e431b98d7c6c43a50d9386fb789f6ac42c",
       "source_basis": null
     },
     {

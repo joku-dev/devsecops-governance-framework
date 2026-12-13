@@ -120,7 +120,18 @@ data=json.loads(Path(sys.argv[2]).read_text());config=load_config(data['config_p
         return self.child('b',"from lib.axiom_runtime.package_updates import operate\nanswer=operate(config,data['action'],actor=actor,**data['fields'])",action=action,fields=fields)
 
     def plan_update(self):
-        result=self.operation('plan',source_root=str(self.a_root),target_root=str(self.b_root),trust_registry=str(self.trust),operation_key='controlled-update-1')
+        fields={'source_root':str(self.a_root),'target_root':str(self.b_root),'trust_registry':str(self.trust),'operation_key':'controlled-update-1'}
+        version=self.child('b',"""
+from lib.axiom_runtime.snapshots import RuntimeLease
+from lib.axiom_runtime.recovery import existing_schema_version
+with RuntimeLease(config['state_root'],exclusive=True,database=config['database']) as lease:
+    answer=existing_schema_version(config,lease)
+""")
+        if version==2 or hasattr(self,'schema_preview_digest'):
+            if not hasattr(self,'schema_preview_digest'):
+                self.schema_preview_digest=self.operation('schema_preview',**fields)['preview_digest']
+            result=self.operation('migrate_schema',preview_digest=self.schema_preview_digest,**fields)
+        else:result=self.operation('plan',**fields)
         self.update_id=result['update_id'];self.assertEqual(result['phase'],'blocked');return result
 
     def capture_update(self):
@@ -206,11 +217,12 @@ finally:app.close()
     def test_actual_old_installed_writer_rejects_unfamiliar_gate_before_claim(self):
         self.plan_update()
         answer=self.child('a',"""
+from lib.axiom_runtime.backups import BackupError
 try:create_runtime(config)
-except RuntimeFault as error:answer={'code':error.code}
+except BackupError as error:answer={'code':str(error)}
 else:raise AssertionError('old A opened unfamiliar state')
 """)
-        self.assertIn('anchor_integrity_failed',answer['code'])
+        self.assertEqual('snapshot_database_layout_mismatch',answer['code'])
 
     def test_current_grant_revocation_blocks_admission_and_no_old_work_runs(self):
         self.plan_update();self.capture_update();self.verify_update();self.operation('activate',update_id=self.update_id)
@@ -323,7 +335,10 @@ def observe(frame,event,arg):
         query=frame.f_locals.get('query','')
         if re.search(r'\\b(?:j\\.)?(?:payload|result)\\b',query,re.I) or re.search(r'SELECT\\s+\\*\\s+FROM\\s+axiom_runtime_jobs',query,re.I):trace['inside_body_selects'].append(query)
 sys.setprofile(observe)
-try:planned=updates.plan(config,actor=actor,source_root=data['a'],target_root=data['b'],trust_registry=data['trust'],operation_key='large-metadata')
+try:
+    fields={'source_root':data['a'],'target_root':data['b'],'trust_registry':data['trust'],'operation_key':'large-metadata'}
+    preview=updates.schema_preview(config,actor=actor,**fields)
+    planned=updates.migrate_schema(config,actor=actor,preview_digest=preview['preview_digest'],**fields)
 finally:sys.setprofile(None)
 answer={'trace':trace,'phase':planned['phase']}
 """,a=str(self.a_root),b=str(self.b_root),trust=str(self.trust))
@@ -339,11 +354,14 @@ def observe(frame,event,arg):
         injected[0]=True;frame.f_locals['app'].evidence.put(repo,b'late authentic ordinary delta',{'origin':'injected-test'})
 sys.setprofile(observe)
 try:
-    try:updates.plan(config,actor=actor,source_root=data['a'],target_root=data['b'],trust_registry=data['trust'],operation_key='late-file')
+    try:
+        fields={'source_root':data['a'],'target_root':data['b'],'trust_registry':data['trust'],'operation_key':'late-file'}
+        preview=updates.schema_preview(config,actor=actor,**fields)
+        updates.migrate_schema(config,actor=actor,preview_digest=preview['preview_digest'],**fields)
     except RuntimeFault as error:code=error.code
     else:raise AssertionError('late file delta accepted')
 finally:sys.setprofile(None)
-with updates._operator(config,actor) as (app,lease):
+with updates.recovery._operator(config,'operator',schema_version=2) as (app,lease):
     with app.jobs.store.transaction(write=False) as session:document=updates.recovery._repository_document(app.jobs,session,repo)
 answer={'code':code,'injected':injected[0],'anchor':document.get(updates.recovery.ANCHOR)}
 """,a=str(self.a_root),b=str(self.b_root),trust=str(self.trust))

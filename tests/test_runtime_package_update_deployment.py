@@ -1084,3 +1084,61 @@ raise SystemExit(update.entrypoint([]))
 
 
 if __name__=='__main__':unittest.main()
+
+
+class ExplicitStateSchemaTransitionHarness(unittest.TestCase):
+    def test_explicit_transition_uses_preview_then_blocked_migration_and_ordinary_keeps_plan(self):
+        pair={'source':{'release_id':'a'*128},'target':{'release_id':'b'*128}}
+        preview={'profile':'axiom-native-state-schema-transition-v1','from_schema':2,'to_schema':3,
+            'state_mutated':False,'work_admitted':False,'preview_digest':'c'*128,'old_rows_digest':'d'*128,'old_state_digest':'e'*128,'pair':pair}
+        migrated={'profile':'axiom-runtime-package-update-v1','schema_version':3,'phase':'blocked','admitted':False,'work_admitted':False,'pair':pair,'update_id':'f'*32}
+        calls=[]
+        def cli(action,fields,label):
+            calls.append((action,deepcopy(fields),label))
+            return deepcopy(preview if action=='schema-preview' else migrated)
+        fields={'source_root':'A','target_root':'B','trust_registry':'external-pins','operation_key':'explicit'}
+        result,receipt=update.prepare_controlled_update(cli,fields,state_schema_transition='2-to-3',expected_pair=pair)
+        self.assertEqual(result,migrated);self.assertEqual(receipt['preview_digest'],preview['preview_digest']);self.assertFalse(receipt['work_admitted'])
+        self.assertEqual(calls,[('schema-preview',fields,'schema-preview'),('migrate-schema',{**fields,'preview_digest':preview['preview_digest']},'schema-migration')])
+        calls.clear();result,receipt=update.prepare_controlled_update(cli,fields)
+        self.assertEqual(calls,[('plan',fields,'plan')]);self.assertIsNone(receipt)
+        workflow=yaml.safe_load((ROOT/'.github/workflows/vm-installation.yml').read_text())
+        command=next(row['run'] for row in workflow['jobs']['native-package-update']['steps'] if 'tests/integration/run_package_update.py' in row.get('run',''))
+        self.assertIn('--state-schema-transition=2-to-3',command)
+        self.assertIn('actual-fresh-PG-restore',(ROOT/'tests/integration/run_package_update.py').read_text())
+
+    def test_invalid_preview_or_admitted_migration_cannot_be_substituted(self):
+        pair={'source':{'release_id':'a'*128},'target':{'release_id':'b'*128}}
+        preview={'profile':'axiom-native-state-schema-transition-v1','from_schema':2,'to_schema':3,'state_mutated':False,'work_admitted':False,
+            'preview_digest':'c'*128,'old_rows_digest':'d'*128,'old_state_digest':'e'*128,'pair':pair}
+        for field,value in (('preview_digest','bad'),('from_schema',True),('work_admitted',True),('state_mutated',True),('pair',{})):
+            broken={**preview,field:value};calls=[]
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                update.prepare_controlled_update(lambda action,*args:(calls.append(action) or broken),{},state_schema_transition='2-to-3',expected_pair=pair)
+            self.assertEqual(calls,['schema-preview'])
+        def cli(action,*args):
+            return preview if action=='schema-preview' else {'profile':'axiom-runtime-package-update-v1','schema_version':3,'phase':'admitted','admitted':True,'work_admitted':True,'pair':pair}
+        with self.assertRaisesRegex(ValueError,'schema_successor_not_gated'):
+            update.prepare_controlled_update(cli,{},state_schema_transition='2-to-3',expected_pair=pair)
+
+    def test_exact_typed_old_reader_refusal_retains_schema2_and_schema3_meanings(self):
+        old='AXIOM native qualification failed. [reason=recovery_anchor_integrity_failed]'
+        new='AXIOM native qualification failed. [reason=snapshot_database_layout_mismatch]'
+        self.assertTrue(update.expected_old_reader_refusal(old));self.assertFalse(update.expected_old_reader_refusal(new))
+        self.assertTrue(update.expected_old_reader_refusal(new,state_schema_transition='2-to-3'))
+        self.assertFalse(update.expected_old_reader_refusal(old,state_schema_transition='2-to-3'))
+        self.assertFalse(update.expected_old_reader_refusal('PRIVATE '+new,state_schema_transition='2-to-3'))
+        import subprocess
+        script="""import sys
+sys.path.insert(0,'scripts')
+from lib.axiom_runtime.backups import BackupError
+from tests.integration import run_package_update as update
+def fail(argv):raise BackupError(sys.argv[1])
+update.main=fail
+raise SystemExit(update.entrypoint([]))
+"""
+        for reason in ('snapshot_database_layout_mismatch','snapshot_database_layout_mismatch PRIVATE_ARGUMENT_DSN'):
+            result=subprocess.run([sys.executable,'-B','-c',script,reason],cwd=ROOT,capture_output=True,text=True,timeout=5)
+            expected='snapshot_database_layout_mismatch' if reason=='snapshot_database_layout_mismatch' else 'qualification_failed'
+            self.assertEqual(result.returncode,1);self.assertEqual(result.stderr,'AXIOM native qualification failed. [reason='+expected+']\n')
+            self.assertNotIn('PRIVATE_ARGUMENT_DSN',result.stdout+result.stderr)

@@ -1,0 +1,452 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Native report-only legacy subject proof receipt",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "profile": {
+      "const": "axiom-native-assurance-proof-v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^proof_[a-f0-9]{64}$"
+    },
+    "repository_id": {
+      "type": "string",
+      "pattern": "^repo_[a-f0-9]{128}$"
+    },
+    "request_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "recorded_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "input": {
+      "type": "object",
+      "properties": {
+        "repository_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "run": {
+          "type": "object"
+        },
+        "source": {
+          "type": "object"
+        },
+        "parents": {
+          "type": "object",
+          "maxProperties": 10000,
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{128}$"
+          }
+        },
+        "inputs": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "object"
+            },
+            "attestation": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "subject",
+            "attestation"
+          ],
+          "additionalProperties": false
+        },
+        "role": {
+          "type": "object",
+          "properties": {
+            "subject_kind": {
+              "enum": [
+                "vulnerability_scan_report",
+                "sbom_document",
+                "evaluated_artifact"
+              ]
+            },
+            "signed_subject_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "evidence_type": {
+              "enum": [
+                "vulnerability_scan",
+                "sbom",
+                "artifact"
+              ]
+            },
+            "member": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "service": {
+              "enum": [
+                null,
+                "ha-sync",
+                "query-api",
+                "semantic-enrichment",
+                "world-model-chat",
+                "neo4j"
+              ]
+            },
+            "profile": {
+              "enum": [
+                "native-legacy-subject-proof-v1",
+                "native-container-subject-proof-v1"
+              ]
+            }
+          },
+          "required": [
+            "subject_kind",
+            "signed_subject_id",
+            "evidence_type",
+            "member",
+            "service",
+            "profile"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "repository_id",
+        "run",
+        "source",
+        "parents",
+        "inputs",
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    "verification": {
+      "type": "object",
+      "properties": {
+        "checks": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "result": {
+                "enum": [
+                  "pass",
+                  "fail",
+                  "not_evaluated"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "result"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "legacy_signature_status": {
+          "enum": [
+            "pass",
+            "fail"
+          ]
+        },
+        "claimed_signed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "signing_time_authenticated": {
+          "const": false
+        },
+        "independently_captured_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "root_registry_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "selected_root_public_key_sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expected_context": {
+          "type": "object",
+          "properties": {
+            "repository_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "commit_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "run_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "run_attempt": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "artifact_name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          "required": [
+            "repository_id",
+            "commit_id",
+            "run_id",
+            "run_attempt",
+            "artifact_name"
+          ],
+          "additionalProperties": false
+        },
+        "expected_subject": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "algorithm": {
+              "const": "sha256"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "algorithm",
+            "digest"
+          ],
+          "additionalProperties": false
+        },
+        "signed_scope_missing": {
+          "const": [
+            "native_scm_id",
+            "provider_instance",
+            "ci_job_id",
+            "envelope_signed_at",
+            "envelope_issuer_key_id_labels"
+          ]
+        },
+        "physical_identity_complete": {
+          "type": "boolean"
+        },
+        "admissible": {
+          "type": "boolean"
+        },
+        "execution_key": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{128}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "claim_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        }
+      },
+      "required": [
+        "checks",
+        "legacy_signature_status",
+        "claimed_signed_at",
+        "signing_time_authenticated",
+        "independently_captured_at",
+        "root_registry_sha256",
+        "selected_root_public_key_sha256",
+        "expected_context",
+        "expected_subject",
+        "signed_scope_missing",
+        "physical_identity_complete",
+        "admissible",
+        "execution_key",
+        "claim_digest"
+      ],
+      "additionalProperties": false
+    },
+    "replay": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "enum": [
+            "new",
+            "duplicate",
+            "conflict",
+            "not_admitted",
+            "not_evaluated"
+          ]
+        },
+        "first_proof_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^proof_[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_recorded_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "outcome",
+        "first_proof_id",
+        "first_recorded_at"
+      ],
+      "additionalProperties": false
+    },
+    "source_snapshot": {
+      "type": "object",
+      "properties": {
+        "original_reference": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "enum": [
+                "axiom-evidence-v1",
+                "axiom-original-stream-v1"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          "required": [
+            "profile",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "content_digest": {
+          "type": "object",
+          "properties": {
+            "algorithm": {
+              "const": "sha512"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{128}$"
+            }
+          },
+          "required": [
+            "algorithm",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2097152
+        },
+        "receipt_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        }
+      },
+      "required": [
+        "original_reference",
+        "content_digest",
+        "sha256",
+        "size_bytes",
+        "receipt_digest"
+      ],
+      "additionalProperties": false
+    },
+    "source_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "model_replay_key_unique": {
+      "const": "not_evaluated"
+    },
+    "publication": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "pattern": "^job_[a-f0-9]{32}$"
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "event_sequence": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "job_id",
+        "actor",
+        "event_sequence"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "profile",
+    "id",
+    "repository_id",
+    "request_digest",
+    "recorded_at",
+    "input",
+    "verification",
+    "replay",
+    "source_snapshot",
+    "source_digest",
+    "model_replay_key_unique",
+    "publication"
+  ],
+  "additionalProperties": false
+}

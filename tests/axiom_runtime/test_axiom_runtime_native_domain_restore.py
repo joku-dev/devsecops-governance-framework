@@ -596,9 +596,18 @@ class NativeDomainPostgreSQLRestoreTests(NativeDomainRestoreFixture, unittest.Te
                 if event == 'call' and frame.f_code is intake._prior_owned.__code__:
                     entered_loss.append(True); fail_renewal.set()
                     self.assertTrue(renewal_failed.wait(5))
+            # This scenario proves lease loss at the real publication path.
+            # Keep its independent handler deadline from expiring before the
+            # injection on a slow/profiling-heavy host. Worker/PG lease clocks,
+            # real renewal failures and the genuine callbacks remain active.
+            # The next scenario explicitly injects and verifies deadline loss.
+            from types import SimpleNamespace
+            lease_observed_at = intake.time.monotonic()
+            lease_clock = SimpleNamespace(monotonic=lambda: lease_observed_at)
             sys.setprofile(lose_at_prior)
             try:
-                with patch.object(app.jobs,'_heartbeat',side_effect=failed_renewal):
+                with patch.object(app.jobs,'_heartbeat',side_effect=failed_renewal), \
+                        patch.object(intake, 'time', lease_clock):
                     lost = app.jobs.run_one(app.handlers,lease_seconds=3)
             finally: sys.setprofile(previous_profiler)
             self.assertTrue(entered_loss, {
@@ -621,7 +630,6 @@ class NativeDomainPostgreSQLRestoreTests(NativeDomainRestoreFixture, unittest.Te
             # Advance only the native handler's monotonic clock at the same
             # real boundary. Genuine callback/PG lease checks remain active;
             # this is deterministic deadline injection, not a 90-second timing claim.
-            from types import SimpleNamespace
             deadline_job=self.fixture.enqueue_intake(report)
             actual_time=intake.time;offset=[0];entered_deadline=[]
             proxy=SimpleNamespace(monotonic=lambda:actual_time.monotonic()+offset[0])

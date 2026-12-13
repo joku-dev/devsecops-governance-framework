@@ -66,7 +66,9 @@ def _read(name):
 GENERAL_CODE_FILES = ('scripts/lib/axiom_runtime/domain_reports.py',
     'scripts/lib/axiom_runtime/domain_report_parents.py', 'scripts/lib/axiom_runtime/assessments.py',
     'scripts/lib/axiom_runtime/evidence_context.py', 'scripts/lib/axiom_runtime/evidence_assurance_jobs.py',
-    'scripts/control_evaluation.py', 'scripts/generate_architecture_governance_report.py')
+    'scripts/lib/axiom_runtime/source_lineage.py', 'scripts/lib/requirement_owner.py',
+    'scripts/lib/requirement_derivation.py', 'scripts/lib/requirement_artifacts.py',
+    'scripts/lib/requirement_lifecycle.py', 'scripts/control_evaluation.py', 'scripts/generate_architecture_governance_report.py')
 _LOADED_CODE = {name: hashlib.sha256(_read(name)).hexdigest() for name in (*EXTRA_CODE_FILES, *GENERAL_CODE_FILES)}
 
 

@@ -28,7 +28,7 @@ MAX_JOBS = 10000
 READONLY_ALLOWLIST = frozenset(('intake_evidence', 'intake_source', 'compare_sources',
     'inspect_ci', 'catalog_ci', 'collect_ci', 'import_original', 'capture_ci_facts',
     'capture_scm_source', 'collect_ci_originals', 'evaluate', 'assess_evidence',
-    'verify_evidence', 'assess_measured', 'assess_consolidated', 'prepare_proposal'))
+    'verify_evidence', 'verify_assurance_proof', 'assess_measured', 'assess_consolidated', 'prepare_proposal'))
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -318,9 +318,27 @@ def install_gate(jobs, context, *, state='blocked', cutover_target=None):
                 {'checkpoint_id': selected['checkpoint_id'], 'context_digest': digest(context)})
 
 
+def existing_schema_version(config, lease):
+    """Explicit offline operator inspection only; no create/repair/version guess."""
+    from .snapshots import _private
+    lease.assert_current()
+    if config['database']['driver'] == 'sqlite':
+        from .snapshots import _readonly_sqlite
+        with _readonly_sqlite(config,lease) as db:
+            rows=db.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()
+    else:
+        import psycopg
+        with psycopg.connect(config['database']['dsn'],autocommit=True,connect_timeout=10) as db:
+            rows=db.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()
+    if len(rows)!=1 or rows[0][0]!=1 or type(rows[0][1]) is not int or rows[0][1] not in (2,3):
+        fail('schema_mismatch',503)
+    return rows[0][1]
+
+
+
 class ExistingStore:
     """Existing schema only; no migrate/repair or nested advisory SH under EX."""
-    def __new__(cls, config, lease):
+    def __new__(cls, config, lease, *, schema_version=3, writable=True):
         from .store import BaseStore, Session
         from .snapshots import _check_database_layout, _private
         from cryptography.hazmat.primitives import hashes
@@ -330,7 +348,8 @@ class ExistingStore:
             runtime_lease = None
             def _connect(self):
                 if self.dialect == 'sqlite':
-                    db = sqlite3.connect(str(lease.root / 'runtime.sqlite3'), isolation_level=None, timeout=1)
+                    selected = str(lease.root / 'runtime.sqlite3') if writable else (lease.root / 'runtime.sqlite3').as_uri() + '?mode=ro'
+                    db = sqlite3.connect(selected, uri=not writable, isolation_level=None, timeout=1)
                     db.row_factory = sqlite3.Row
                     return db
                 import psycopg
@@ -338,30 +357,32 @@ class ExistingStore:
                 return psycopg.connect(config['database']['dsn'], autocommit=True, row_factory=dict_row, connect_timeout=10)
             @contextmanager
             def transaction(self, *, write=True):
+                if write and not writable: fail('readonly_operator', 503)
                 lease.assert_current()
+                if self.dialect=='sqlite' and not write and not writable:
+                    from .snapshots import _readonly_sqlite
+                    with _readonly_sqlite(config,lease) as db:
+                        db.row_factory=sqlite3.Row;db.execute('BEGIN')
+                        yield Session(db,'sqlite')
+                    return
                 with super().transaction(write=write) as session:
                     yield session
                     lease.assert_current()
             def close(self): pass
         value = Adapter()
+        value.schema_version = schema_version
         value._recovery_operator_lease = lease
         key = HKDF(algorithm=hashes.SHA512(), length=32, salt=None, info=b'axiom-runtime/database/v1').derive(base64.b64decode(config['evidence_key_base64'], validate=True))
         value._configure_codec(key)
         if value.dialect == 'sqlite':
             _private((lease.root / 'runtime.sqlite3').lstat())
-        db = value._connect()
-        try:
-            if value.dialect == 'postgresql':
-                import psycopg
-                with psycopg.connect(config['database']['dsn'], autocommit=True, connect_timeout=10) as raw:
-                    _check_database_layout(raw, value.dialect)
-            else:
-                _check_database_layout(db, value.dialect)
-            row = db.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()
-            if len(row) != 1 or tuple(row[0].values() if hasattr(row[0], 'values') else row[0]) != (1, 2):
-                fail('schema_mismatch', 503)
-        finally:
-            db.close()
+        with value.transaction(write=False) as session:
+            row=session.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()
+            values=tuple(row[0].values() if hasattr(row[0],'values') else row[0]) if len(row)==1 else None
+            if values==(1,2) and schema_version==3:
+                raise RuntimeFault('runtime_state_migration_required',503)
+            if values!=(1,schema_version):fail('schema_mismatch',503)
+            _check_database_layout(session.connection,value.dialect,schema_version)
         return value
 
 
@@ -370,7 +391,7 @@ def stage_gate(config, folder, context):
     from .jobs import RuntimeJobs
     lease = SimpleNamespace(root=Path(folder), assert_current=lambda: None)
     selected = {**config, 'database': {'driver': 'sqlite'}}
-    store = ExistingStore(selected, lease)
+    store = ExistingStore(selected, lease, schema_version=context['schema_version'])
     try:
         install_gate(RuntimeJobs(store), context)
     finally:
@@ -394,8 +415,12 @@ def bootstrap_admission(config, lease):
         if db.execute("SELECT 1 FROM pg_tables WHERE schemaname=current_schema() AND tablename LIKE 'axiom_runtime_%' LIMIT 1").fetchone() is None:
             db.close(); _assert_fresh_state_footprint(lease); return
     try:
+        versions = db.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()
+        if versions == [(1, 2)]:
+            from .contracts import RuntimeFault
+            raise RuntimeFault('runtime_state_migration_required', 503)
         _check_database_layout(db, driver)
-        if db.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall() != [(1, 2)]:
+        if versions != [(1, 3)]:
             fail('schema_mismatch', 503)
         if driver == 'sqlite' and (db.execute('PRAGMA quick_check').fetchall() != [('ok',)] or db.execute('PRAGMA foreign_key_check').fetchone()):
             fail('database_integrity_failed', 503)
@@ -440,7 +465,7 @@ def _authority(config, subject):
 
 
 @contextmanager
-def _operator(config, subject, *, writable=False):
+def _operator(config, subject, *, writable=False, schema_version=3):
     from types import SimpleNamespace
     from .jobs import RuntimeJobs
     from .snapshots import RuntimeLease, RESTORE_MARKER
@@ -451,15 +476,16 @@ def _operator(config, subject, *, writable=False):
     root = Path(config['state_root'])
     if not root.is_dir() or root.is_symlink():
         fail('existing_private_root_required', 404)
-    with RuntimeLease(root, exclusive=True, database=config['database']) as lease:
+    with RuntimeLease(root, exclusive=True, database=config['database'], create=False) as lease:
         if RESTORE_MARKER in os.listdir(lease.root_fd):
             fail('restore_incomplete')
-        store = ExistingStore(config, lease)
+        selected_version = existing_schema_version(config, lease) if schema_version == 'existing' else schema_version
+        store = ExistingStore(config, lease, schema_version=selected_version, writable=writable)
         key = base64.b64decode(config['evidence_key_base64'], validate=True)
         originals = records = None
         try:
             originals = OriginalStore(root / 'originals', key, create=False, writable=writable, **_original_options(config))
-            records = EvidenceStore(root / 'evidence', key)
+            records = EvidenceStore(root / 'evidence', key, create=False, writable=writable)
             jobs = RuntimeJobs(store)
             actual = {repo['id'] for repo in jobs.repositories()}
             configured = {repository_identity(repo)[0] for repo in _current(config)['repositories']}
@@ -573,7 +599,7 @@ def resume(config, *, source_config, subject, checkpoint_id, inventory_digest,
             fail('pending_input_reconciliation_required')
         if _authority(config, subject).actor != target_actor:
             fail('operator_identity_changed', 403)
-        with _operator(source_config, subject) as (source, source_lease):
+        with _operator(source_config, subject, writable=True) as (source, source_lease):
             if source_binding(source_config, source_lease) != context['source_binding']:
                 fail('source_identity_mismatch')
             old = _checkpoint(source.jobs)

@@ -75,7 +75,7 @@ class RuntimeRequestBoundary:
 
 class JobSubmission(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    kind: Literal["intake_native_result", "intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review", "verify_evidence", "import_original", "capture_ci_facts", "capture_scm_source", "collect_ci_originals", "assess_measured", "assess_consolidated"]
+    kind: Literal["verify_assurance_proof", "intake_native_result", "intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review", "verify_evidence", "import_original", "capture_ci_facts", "capture_scm_source", "collect_ci_originals", "assess_measured", "assess_consolidated"]
     repository_id: str = Field(min_length=1, max_length=256)
     payload: dict[str, Any]
 
@@ -389,6 +389,17 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
         except Exception as exc:
             failure(exc)
         return JSONResponse(value, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+    @router.get("/repositories/{repository_id}/assurance-proofs/{proof_id}")
+    def assurance_proof(repository_id: str, proof_id: str, request: Request):
+        user = principal(request)
+        allowed(user, repository_id, "viewer")
+        try:
+            from lib.axiom_runtime.assurance_proofs import read
+            return JSONResponse(read(application, repository_id, proof_id),
+                headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
+        except Exception as error:
+            failure(error)
 
     @router.get("/repositories/{repository_id}/native-manual-results")
     def native_manual_results(repository_id: str, request: Request, limit: int = 20, cursor: str | None = None,

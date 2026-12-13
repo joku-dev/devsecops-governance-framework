@@ -168,6 +168,7 @@ jobs:
             --source-archive "$RUNNER_TEMP/update-pair/A.tar.gz" --source-archive-sha512 "$source_hash" \
             --target-archive "$RUNNER_TEMP/update-pair/B.tar.gz" --target-archive-sha512 "$target_hash" \
             --target-revision "$target_revision" --trust-registry "$RUNNER_TEMP/update-pair/public-trust.json" \
+            --state-schema-transition=2-to-3 \
             --opa "$RUNNER_TEMP/update-validation/bin/opa" --output "$RUNNER_TEMP/native-package-update.json"
       - name: Allow the runner to read exactly the root-produced summary
         if: always()

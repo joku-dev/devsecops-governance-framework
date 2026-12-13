@@ -31,8 +31,9 @@ from .contracts import RuntimeFault, canonical_json, label
 # event context and approval documents.
 # Existing v1 databases require an explicit audited migration; old history is
 # never silently resealed or rewritten during startup.
-SCHEMA_VERSION = 2
-SCHEMA = (
+SCHEMA_VERSION = 3
+# Exact historic schema remains available to authenticated v2 restore/migration.
+SCHEMA_V2 = (
     "CREATE TABLE IF NOT EXISTS axiom_runtime_schema (singleton INTEGER PRIMARY KEY, version INTEGER NOT NULL)",
     """CREATE TABLE IF NOT EXISTS axiom_runtime_repositories (
         id TEXT PRIMARY KEY, identity TEXT NOT NULL UNIQUE, document TEXT NOT NULL)""",
@@ -57,6 +58,18 @@ SCHEMA = (
     """CREATE TABLE IF NOT EXISTS axiom_runtime_sessions (
         id TEXT PRIMARY KEY, document TEXT NOT NULL, expires_at DOUBLE PRECISION NOT NULL)""",
 )
+PROOF_SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS axiom_runtime_assurance_proofs (
+        id TEXT PRIMARY KEY, repository_id TEXT NOT NULL REFERENCES axiom_runtime_repositories(id),
+        request_digest TEXT NOT NULL, document TEXT NOT NULL,
+        UNIQUE(repository_id,id))""",
+    """CREATE TABLE IF NOT EXISTS axiom_runtime_assurance_replay (
+        repository_id TEXT NOT NULL, execution_key TEXT NOT NULL,
+        first_proof_id TEXT NOT NULL, claim_digest TEXT NOT NULL, document TEXT NOT NULL,
+        PRIMARY KEY(repository_id,execution_key),
+        FOREIGN KEY(repository_id,first_proof_id) REFERENCES axiom_runtime_assurance_proofs(repository_id,id))""",
+)
+SCHEMA = SCHEMA_V2 + PROOF_SCHEMA
 
 
 class Session:
@@ -81,6 +94,7 @@ class Session:
 
 class BaseStore:
     dialect = ""
+    schema_version = SCHEMA_VERSION
 
     def _configure_codec(self, encryption_key):
         self._cipher = None
@@ -168,10 +182,23 @@ class BaseStore:
             # safe, including first creation of the version table.
             if self.dialect == "postgresql":
                 session.execute("SELECT pg_advisory_xact_lock(19800817, 1)")
+            query = ("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE ?" if self.dialect == 'sqlite'
+                     else "SELECT tablename FROM pg_tables WHERE schemaname=current_schema() AND tablename LIKE ?")
+            existing = {next(iter(item.values())) if hasattr(item, 'values') else item[0]
+                        for item in session.execute(query, ('axiom_runtime_%',)).fetchall()}
+            if existing and 'axiom_runtime_schema' not in existing:
+                raise RuntimeFault('runtime_state_layout_invalid', 503)
             session.execute(SCHEMA[0])
             row = session.execute("SELECT version FROM axiom_runtime_schema WHERE singleton=1").fetchone()
+            if row is None and existing:
+                raise RuntimeFault("runtime_state_layout_invalid", 503)
             if row and row["version"] != SCHEMA_VERSION:
                 raise RuntimeFault("runtime_state_migration_required", 503)
+            if row is not None:
+                from .snapshots import _check_database_layout
+                try: _check_database_layout(session.connection, self.dialect, SCHEMA_VERSION)
+                except ValueError:
+                    raise RuntimeFault('runtime_state_layout_invalid', 503) from None
             for statement in SCHEMA[1:]:
                 session.execute(statement)
             if row is None:
@@ -290,3 +317,22 @@ class PostgresStore(BaseStore):
         except psycopg.Error:
             # DSNs and driver error text can contain deployment credentials.
             raise RuntimeFault("runtime_database_unavailable", 503) from None
+
+
+class ReadOnlySQLiteStore(BaseStore):
+    """Authenticated staged snapshot view; never initializes or repairs schema."""
+    dialect = 'sqlite'
+
+    def __init__(self, path, key, *, schema_version):
+        if schema_version not in (2, 3):
+            raise RuntimeFault('runtime_state_migration_required', 503)
+        self.path = Path(path)
+        self.schema_version = schema_version
+        self._configure_codec(key)
+
+    def _connect(self):
+        connection = sqlite3.connect(self.path.as_uri() + '?mode=ro&immutable=1', uri=True,
+                                     isolation_level=None)
+        connection.row_factory = sqlite3.Row
+        connection.execute('PRAGMA foreign_keys=ON')
+        return connection

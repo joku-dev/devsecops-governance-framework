@@ -5,6 +5,8 @@ import test_axiom_runtime_package_updates as fixture
 
 class PackageUpdateCrashTests(fixture.PackageUpdateFixture,unittest.TestCase):
     def crash_plan(self,seam):
+        fields={'source_root':str(self.a_root),'target_root':str(self.b_root),'trust_registry':str(self.trust),'operation_key':'controlled-update-1'}
+        self.schema_preview_digest=self.operation('schema_preview',**fields)['preview_digest']
         self.child('b',"""
 from lib.axiom_runtime import package_updates as updates
 original=os.link;counter=[0]
@@ -15,8 +17,8 @@ def link(source,destination,*args,**kwargs):
         if counter[0]==(1 if data['seam']=='intent' else 2):os._exit(23)
     return result
 os.link=link
-updates.plan(config,actor=actor,source_root=data['a'],target_root=data['b'],trust_registry=data['trust'],operation_key='controlled-update-1')
-""",expected=23,seam=seam,a=str(self.a_root),b=str(self.b_root),trust=str(self.trust))
+updates.migrate_schema(config,actor=actor,source_root=data['a'],target_root=data['b'],trust_registry=data['trust'],operation_key='controlled-update-1',preview_digest=data['preview'])
+""",expected=23,seam=seam,a=str(self.a_root),b=str(self.b_root),trust=str(self.trust),preview=self.schema_preview_digest)
 
     def test_process_exit_after_intent_reuses_exact_s0_and_original_receipt(self):
         self.crash_plan('intent');self.plan_update();self.capture_update()
@@ -31,6 +33,36 @@ try:answer={'count':sum(e['kind']=='package_update_required' for e in app.jobs.e
 finally:app.close()
 """,old=self.jobs['queued']['id'])
         self.assertEqual(answer['count'],1)
+
+    def test_wrong_preview_and_stale_file_refuse_before_owned_alias_reconciliation(self):
+        self.crash_plan('intent')
+        result=self.child('b',"""
+from lib.axiom_runtime import package_updates as updates
+import stat,hashlib
+state=Path(config['state_root'])
+def tree():
+ result={}
+ for path in sorted(state.rglob('*')):
+  info=path.lstat();result[path.relative_to(state).as_posix()]=(info.st_ino,info.st_nlink,info.st_size,info.st_mtime_ns,stat.S_IMODE(info.st_mode),hashlib.sha512(path.read_bytes()).hexdigest() if path.is_file() else None)
+ return result
+fields={'source_root':data['a'],'target_root':data['b'],'trust_registry':data['trust'],'operation_key':'controlled-update-1'}
+before=tree()
+try:updates.migrate_schema(config,actor=actor,preview_digest='0'*128,**fields)
+except RuntimeFault as error:wrong=error.code
+else:raise AssertionError('wrong preview accepted')
+assert before==tree(),'wrong preview reconciled own alias or changed state'
+# A distinct late file must also remain untouched, including the original
+# already-published two-link intent; exact retry never cleans before validation.
+late=state/'originals'/'staging'/'unexpected.tmp';late.write_bytes(b'late file');late.chmod(0o600)
+before=tree()
+try:updates.migrate_schema(config,actor=actor,preview_digest=data['preview'],**fields)
+except (RuntimeFault,ValueError) as error:stale=str(error)
+else:raise AssertionError('stale preview file accepted')
+assert before==tree(),'stale retry reconciled aliases before refusal'
+answer={'wrong':wrong,'stale':stale}
+""",a=str(self.a_root),b=str(self.b_root),trust=str(self.trust),preview=self.schema_preview_digest)
+        self.assertEqual(result['wrong'],'package_update_schema_migration_reconcile_mismatch')
+        self.assertIn('schema_migration_preview_stale',result['stale'])
 
     def test_process_exit_after_signed_checkpoint_before_c_pointer_recovers_exact_file(self):
         self.plan_update()

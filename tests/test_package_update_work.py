@@ -19,6 +19,10 @@ REF={'profile':'axiom-original-stream-v1','id':ID}
 def payloads():
     selector={'run_id':'12','attempt':1,'revision':'a'*40}
     return {
+        'verify_assurance_proof':{'profile':'native-legacy-subject-proof-v1','subject_kind':'vulnerability_scan_report',
+            'run_facts_job_id':JOB,'source_job_id':'job_'+'4'*32,
+            'attestation':dict(REF),'subject':{'profile':'axiom-evidence-v1','id':'6'*32},
+            'input_binding':'7'*128,'domain_binding':'8'*128},
         'intake_evidence':{'content_base64':'ZGF0YQ==','metadata':{'authority':'declared_input'}},
         'intake_source':{'source_id':'TEST-SOURCE','format':'text','content_base64':'ZGF0YQ==','version':None},
         'compare_sources':{'old_source_job_id':JOB,'new_source_job_id':'job_'+'4'*32,'source_bindings':[{'old':'private'}]},
@@ -57,6 +61,8 @@ def evidence_ref():
 
 class PackageUpdateWorkTests(unittest.TestCase):
     def test_all_nineteen_kinds_project_only_public_fields_without_mutation(self):
+        # Retain this historical functional-coverage symbol; the exact set
+        # assertion below includes every current kind, including the twentieth.
         self.assertEqual(set(payloads()),set(JOB_KINDS))
         for kind in sorted(JOB_KINDS):
             with self.subTest(kind=kind):
@@ -67,6 +73,21 @@ class PackageUpdateWorkTests(unittest.TestCase):
                 self.assertEqual(set(public),{'job_id','kind','state','disposition','reason_code','dependencies'})
                 self.assertNotIn('private',str(public));self.assertNotIn('actor',public)
                 self.assertTrue(all('field' not in dep for dep in public['dependencies']))
+
+    def test_proof_keeps_four_typed_dependencies_without_old_server_bindings(self):
+        source=row('verify_assurance_proof');value=work.project_request(source)
+        dependencies=[{'field':['run_facts_job_id'],'kind':'job','id':JOB},
+            {'field':['source_job_id'],'kind':'job','id':'job_'+'4'*32},
+            {'field':['attestation'],'kind':'original','id':ID,'profile':'axiom-original-stream-v1'},
+            {'field':['subject'],'kind':'original','id':'6'*32,'profile':'axiom-evidence-v1'}]
+        self.assertEqual(value['dependencies'],dependencies)
+        expected=deepcopy(source['payload']);expected.pop('input_binding');expected.pop('domain_binding')
+        self.assertEqual(value['public_request'],{'kind':'verify_assurance_proof','payload':expected})
+        self.assertEqual(value['disposition'],'reprepare')
+        self.assertEqual(work.public_work(value)['dependencies'],
+            [{key:item for key,item in dep.items() if key!='field'} for dep in dependencies])
+        malformed=deepcopy(value);malformed['dependencies'][2]['kind']='evidence'
+        with self.assertRaises(RuntimeFault):work.validate_disposition(malformed)
 
     def test_actual_eight_states_preserve_terminal_and_unknown_effects(self):
         for state in work.STATES:

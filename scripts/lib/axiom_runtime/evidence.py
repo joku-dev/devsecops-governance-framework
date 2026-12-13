@@ -24,7 +24,7 @@ class EvidenceError(ValueError):
 
 class EvidenceStore:
     def __init__(self, root: str | Path, key: bytes, signer: OpenSSLSigner | CryptographySigner | None = None,
-                 *, max_bytes: int = 16 * 1024 * 1024):
+                 *, max_bytes: int = 16 * 1024 * 1024, create: bool = True, writable: bool | None = None):
         self._root_fd = None
         try:
             from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -34,18 +34,25 @@ class EvidenceStore:
             raise EvidenceError("evidence_aes256_key_required")
         if type(max_bytes) is not int or not 1 <= max_bytes <= 256 * 1024 * 1024:
             raise EvidenceError("evidence_invalid_byte_limit")
+        if type(create) is not bool or writable is not None and type(writable) is not bool:
+            raise EvidenceError("evidence_mode_invalid")
+        self.writable = create if writable is None else writable
         self.root = Path(root)
         self.max_bytes = max_bytes
         self.signer = signer
         self._cipher = AESGCM(key)
         if self.root.is_symlink():
             raise EvidenceError("evidence_unsafe_root")
-        self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if create:
+            self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:
             self._root_fd = os.open(self.root, self._directory_flags())
             self._assert_private(os.fstat(self._root_fd), directory=True)
             for name in ("blobs", "receipts"):
-                descriptor = self._directory(self._root_fd, name)
+                if create:
+                    try: os.mkdir(name, 0o700, dir_fd=self._root_fd)
+                    except FileExistsError: pass
+                descriptor = self._storage(name)
                 os.close(descriptor)
         except (OSError, EvidenceError) as error:
             self.close()
@@ -64,6 +71,7 @@ class EvidenceStore:
             raise EvidenceError("evidence_unsafe_storage_permissions")
 
     def _directory(self, parent: int, name: str) -> int:
+        if not self.writable: raise EvidenceError("evidence_readonly_store")
         try:
             os.mkdir(name, 0o700, dir_fd=parent)
         except FileExistsError:
@@ -196,6 +204,7 @@ class EvidenceStore:
         return {"repository_id": repo_id, "metadata": metadata}
 
     def put(self, repo_id: str, content: bytes, metadata: dict, *, signature: dict | None = None) -> dict:
+        if not self.writable: raise EvidenceError("evidence_readonly_store")
         self._repo(repo_id)
         if type(content) is not bytes or len(content) > self.max_bytes or type(metadata) is not dict:
             raise EvidenceError("evidence_invalid_or_oversized_input")
@@ -312,6 +321,8 @@ class EvidenceStore:
         "native-manual-record-v1": 128 * 1024,
         "native-manual-attempt-v1": 16 * 1024,
         "native-manual-conflict-v1": 32 * 1024,
+        "native-source-lineage-body-v1": 8 * 1024 * 1024,
+        "native-source-lineage-manifest-v1": 128 * 1024,
     }
     _DETERMINISTIC_FIELD = "_deterministic_receipt"
 
@@ -322,6 +333,7 @@ class EvidenceStore:
 
     @contextmanager
     def _deterministic_lock(self, directory):
+        if not self.writable: raise EvidenceError("evidence_readonly_store")
         flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
         try:
             descriptor = os.open(".write.lock", flags | os.O_CREAT | os.O_EXCL,
@@ -571,6 +583,7 @@ class EvidenceStore:
         return (inventory, blob_inventory), metadata_bytes, native_bytes
 
     def _deterministic_unlink_alias(self, directory, alias):
+        if not self.writable: raise EvidenceError("evidence_readonly_store")
         final, temporary, expected = alias
         a = os.stat(final, dir_fd=directory, follow_symlinks=False)
         b = os.stat(temporary, dir_fd=directory, follow_symlinks=False)
@@ -594,6 +607,7 @@ class EvidenceStore:
         Well-formed v1 blobs belong to a shared cross-repository pool; absence
         of a native receipt is not a global orphan/authority determination.
         """
+        if not self.writable: raise EvidenceError("evidence_readonly_store")
         self._repo(repo_id)
         if type(purpose) is not str or purpose not in self.DETERMINISTIC_CAPS:
             raise EvidenceError("evidence_deterministic_invalid_purpose")

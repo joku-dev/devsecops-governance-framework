@@ -6,7 +6,7 @@ unfamiliar authenticated recovery profile. A missing transition never admits.
 from __future__ import annotations
 
 import base64
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 import hashlib
 import hmac
@@ -247,6 +247,7 @@ def _intent(app, selected):
         fail('intent_inventory_invalid',503)
     if {identifier:row['marker_prefix_digest'] for identifier,row in private['s0']['jobs'].items()}!=selected['marker_prefixes']:
         fail('intent_prefix_invalid',503)
+    _schema_receipt(private, value['record'])
     previous=private.get('previous_anchor')
     if _predecessor_descriptor(previous)!=selected['previous_anchor']:fail('predecessor_binding_invalid',503)
     return repo,value['record'],private
@@ -297,14 +298,15 @@ def _validate_anchor_history(application,selected,*,check,seen):
             body=digest({k:row[k] for k in ('id','kind','repository_id','actor','payload','result','idempotency_key','request_digest','plan_digest','header','created_at')})
             if body!=old['body_identity']:fail('historical_body_changed',503)
     previous=private['previous_anchor']
+    migration = _schema_receipt(private, intent)
     if previous is not None:
         if previous['profile']==PROFILE:
-            if previous['phase']!='admitted' or intent['pair']['source']['release_id']!=previous['record']['pair']['target']['release_id']:
+            if (previous['phase']!='admitted' and not migration) or intent['pair']['source']['release_id']!=previous['record']['pair']['target']['release_id']:
                 fail('predecessor_package_mismatch',503)
             _validate_anchor_history(application,previous,check=check,seen=seen)
         else:
             recovery.anchor({recovery.ANCHOR:previous})
-            if previous['state']!='admitted':fail('predecessor_not_admitted',503)
+            if previous['state']!='admitted' and not migration:fail('predecessor_not_admitted',503)
 
 
 def _inventory(app,config,lease):
@@ -324,11 +326,12 @@ def _inventory(app,config,lease):
                 'events_digest':digest(events),'event_count':len(events),'marker_prefix_digest':digest(_marker_events(events)),
                 'immutable_digest':digest({k:row[k] for k in row.keys() if k!='state_document'}),
                 'body_identity':digest({k:row[k] for k in ('id','kind','repository_id','actor','payload','result','idempotency_key','request_digest','plan_digest','header','created_at')})}
-    with legacy._source_database(config,lease) as (db,_):
-        for table in legacy.TABLES:
+    version=app.jobs.store.schema_version
+    with legacy._source_database(config,lease,version) as (db,_):
+        for table in legacy.schema_for(version)[1]:
             if table=='axiom_runtime_sessions':continue
             h=hashlib.sha512();count=0
-            for raw in streams._rows(db,table,streams._limits(config),config['database']['driver'],True):
+            for raw in streams._rows(db,table,streams._limits(config),config['database']['driver'],True,schema_version=version):
                 h.update(len(raw).to_bytes(8,'big'));h.update(raw);count+=1
             tables[table]={'rows':count,'digest':h.hexdigest()}
     files={}
@@ -362,9 +365,9 @@ def _anchor(record,intent_ref,transition_ref,prior,binding,source_job_ids,marker
     return parse_anchor(value)
 
 
-def _write_anchor(app,expected,selected,*,actor,initial=False,frontier=None,files=None):
+def _write_anchor(app,expected,selected,*,actor,initial=False,frontier=None,files=None,_session=None):
     """DB-first fence; bounded file metadata and event headers, no foreign bodies."""
-    with app.jobs.store.transaction() as session:
+    with (app.jobs.store.transaction() if _session is None else nullcontext(_session)) as session:
         recovery.assert_anchor_closure(app.jobs,session)
         rows=session.execute('SELECT id,document FROM axiom_runtime_repositories ORDER BY id'+session.lock_row).fetchall()
         _authority(app.operator_configuration(),actor);app.assert_operating_lease()
@@ -729,7 +732,9 @@ def application_reprepare(application,update_id,old_job_id,idempotency_key,*,act
 
 
 def operate(config,action,*,actor,**fields):
-    allowed={'plan':{'source_root','target_root','trust_registry','operation_key'},
+    allowed={'schema_preview':{'source_root','target_root','trust_registry','operation_key'},
+        'migrate_schema':{'source_root','target_root','trust_registry','operation_key','preview_digest'},
+        'plan':{'source_root','target_root','trust_registry','operation_key'},
         'capture':{'update_id','destination','encryption_key_base64','key_id','private_key_path','trust_registry'},
         'verify_restore':{'update_id','bundle_path','verification_config','encryption_key_base64','trust_registry'},
         'activate':{'update_id'},'admit':{'update_id'},'status':{'update_id'},'abort':{'update_id'},
@@ -737,7 +742,7 @@ def operate(config,action,*,actor,**fields):
     optional={'status':{'limit','cursor'},'reprepare':{'selection'}}.get(action,set())
     required=set() if action=='status' else allowed.get(action,set())
     if action not in allowed or not required<=set(fields) or set(fields)-allowed[action]-optional:fail('operation_fields_invalid',400)
-    if action in ('plan','capture','verify_restore'):return globals()[action](config,actor=actor,**fields)
+    if action in ('schema_preview','migrate_schema','plan','capture','verify_restore'):return globals()[action](config,actor=actor,**fields)
     if action in ('status','admit','reprepare'):
         from .bootstrap import create_runtime
         app=create_runtime(config)
@@ -811,7 +816,7 @@ def _verify_retained(application,config,lease,selected,private,*,extra_refs=()):
 
 
 
-def _preanchor_intent(app,config,lease,repo,actor,operation_digest,pair):
+def _preanchor_intent(app,config,lease,repo,actor,operation_digest,pair,*,schema_preview_digest=None,target_binding=None):
     candidates=[]
     for receipt,value in _slot_candidates(app,repo):
         if receipt['metadata'].get('profile')!=PROFILE or receipt['metadata'].get('slot')!='intent':continue
@@ -824,6 +829,12 @@ def _preanchor_intent(app,config,lease,repo,actor,operation_digest,pair):
     record,private,ref=candidates[0]
     _assert_intent_configuration(config,private)
     if recovery.source_binding(config,lease)!=record['deployment_identity']:fail('deployment_changed')
+    if schema_preview_digest is not None:
+        if (not _schema_receipt(private,record) or private['schema_migration']['preview_digest'] != schema_preview_digest
+                or private['target_binding'] != target_binding): fail('schema_migration_reconcile_mismatch')
+        if digest(_schema_rows(app)) != private['schema_migration']['old_rows_digest']:
+            fail('schema_migration_preview_stale')
+        _schema_preflight_files(app,lease,private['schema_migration']['old_s0']['files'],record,ref)
     # Reconcile only the two exact, fully authenticated own atomic aliases.
     for receipt,value in _slot_candidates(app,repo):
         meta=receipt['metadata']
@@ -833,7 +844,7 @@ def _preanchor_intent(app,config,lease,repo,actor,operation_digest,pair):
             expected={**record,'record_type':'transition','phase':'blocked','intent_reference':ref,'previous_reference':ref}
             if value!=expected:fail('intent_scope_invalid',503)
             _put(app,repo,record['update_id'],'transition:blocked',value)
-    before=private['s0'];current=_inventory(app,config,lease)
+    before=private['schema_migration']['old_s0'] if app.jobs.store.schema_version == 2 and _schema_receipt(private,record) else private['s0'];current=_inventory(app,config,lease)
     if any(current[k]!=before[k] for k in ('tables','jobs','repositories')):fail('preanchor_inventory_changed')
     own=set()
     # Only these two exact deterministic slots are permitted before D1. A torn
@@ -1014,7 +1025,7 @@ def assert_bootstrap(config,lease):
         for name in ('evidence','evidence/blobs','evidence/receipts'):
             path=Path(config['state_root'])/name
             _private(path.lstat(),directory=True)
-        records=EvidenceStore(Path(config['state_root'])/'evidence',base64.b64decode(config['evidence_key_base64'],validate=True))
+        records=EvidenceStore(Path(config['state_root'])/'evidence',base64.b64decode(config['evidence_key_base64'],validate=True),create=False)
         app=SimpleNamespace(jobs=jobs,evidence=records)
         repo,intent,private=_intent(app,updates[0]);_controller(private,config)
     finally:
@@ -1061,3 +1072,209 @@ def _verify_pre_gate(application,config,lease,before,refs):
         fail('preanchor_inventory_changed')
     if _frontier(application)!=start_frontier or _file_token(application,config)!=start_files:fail('preanchor_inventory_changed')
     return start_frontier,start_files
+
+
+SCHEMA_MIGRATION_PROFILE = 'axiom-native-state-schema-transition-v1'
+
+
+def _schema3_inventory(before):
+    """Deterministic post-DDL/pre-anchor S0; no original row is relabelled."""
+    selected = deepcopy(before)
+    raw = canonical_bytes([1, 3])
+    selected['tables']['axiom_runtime_schema'] = {'rows': 1, 'digest': hashlib.sha512(len(raw).to_bytes(8, 'big') + raw).hexdigest()}
+    for table in ('axiom_runtime_assurance_proofs', 'axiom_runtime_assurance_replay'):
+        selected['tables'][table] = {'rows': 0, 'digest': hashlib.sha512(b'').hexdigest()}
+    return selected
+
+
+def _schema_receipt(private, intent):
+    receipt = private.get('schema_migration')
+    if receipt is None: return False
+    if (type(receipt) is not dict or set(receipt) != {'profile', 'from_schema', 'to_schema', 'preview', 'preview_digest', 'old_s0', 'old_rows_digest', 'previous_anchor_digest'}
+            or receipt['profile'] != SCHEMA_MIGRATION_PROFILE or receipt['from_schema'] != 2 or receipt['to_schema'] != 3
+            or digest(receipt['preview']) != receipt['preview_digest'] or not _hex(receipt['old_rows_digest'])
+            or receipt['preview']['old_rows_digest'] != receipt['old_rows_digest']
+            or receipt['preview']['old_state_digest'] != digest(receipt['old_s0'])
+            or receipt['preview']['pair'] != intent['pair'] or receipt['preview']['actor'] != intent['actor']
+            or receipt['preview']['operation_key_digest'] != intent['operation_key_digest']
+            or receipt['preview']['deployment_identity'] != intent['deployment_identity']
+            or receipt['preview']['critical_config_digest'] != private['critical_config_digest']
+            or receipt['preview']['target_binding'] != private['target_binding']
+            or receipt['previous_anchor_digest'] != digest(private['previous_anchor'])
+            or _schema3_inventory(receipt['old_s0']) != private['s0']):
+        fail('schema_migration_receipt_invalid', 503)
+    raw = canonical_bytes([1, 2])
+    if receipt['old_s0']['tables']['axiom_runtime_schema'] != {'rows': 1, 'digest': hashlib.sha512(len(raw).to_bytes(8, 'big') + raw).hexdigest()}:
+        fail('schema_migration_receipt_invalid', 503)
+    return True
+
+
+def _schema_rows(app):
+    from .snapshots import TABLES_V2
+    with app.jobs.store.transaction(write=False) as session:
+        rows = {name: [list(row.values()) if hasattr(row, 'values') else list(row) for row in
+            session.execute('SELECT ' + ','.join(columns) + ' FROM ' + name + ' ORDER BY ' + ','.join(columns)).fetchmany(MAX_JOBS + 1)]
+            for name, columns in TABLES_V2.items()}
+    if any(len(value) > MAX_JOBS for value in rows.values()): fail('schema_migration_row_limit', 413)
+    return rows
+
+
+def _schema_packages(config, actor, source_root, target_root, trust_registry):
+    principal = _authority(config, actor)
+    source = _installed(source_root, trust_registry); target = _installed(target_root, trust_registry)
+    if source['release_id'] == target['release_id']: fail('distinct_packages_required')
+    if Path(target_root).resolve() != recovery.ROOT.resolve(): fail('installed_target_controller_required')
+    binding = _content_binding(target_root); recovery.assert_package(binding)
+    return principal, source, target, binding
+
+
+def _schema_preview(app, config, lease, principal, source, target, binding, source_root, operation_key):
+    from .assurance_proofs import validate_migration_graph
+    if app.jobs.store.schema_version != 2: fail('schema_migration_source_version', 409)
+    previous = recovery._checkpoint(app.jobs)
+    if previous is not None:
+        if previous['profile'] == PROFILE:
+            if previous['record']['pair']['target']['release_id'] != source['release_id'] or previous['target_binding'] != _content_binding(source_root):
+                fail('schema_migration_source_package_mismatch')
+        elif previous['state'] == 'retired' or previous['context']['package_binding'] != _content_binding(source_root):
+            fail('schema_migration_source_package_mismatch')
+    rows = _schema_rows(app)
+    validate_migration_graph(config, lease, app.jobs.store, rows)
+    before = _inventory(app, config, lease)
+    preview = {'profile': SCHEMA_MIGRATION_PROFILE, 'from_schema': 2, 'to_schema': 3,
+        'actor': {'issuer': principal.issuer, 'subject': principal.subject},
+        'operation_key_digest': digest(operation_key), 'old_rows_digest': digest(rows), 'old_state_digest': digest(before),
+        'previous_anchor_digest': digest(previous), 'deployment_identity': recovery.source_binding(config, lease),
+        'critical_config_digest': _critical_config(config), 'target_binding': binding,
+        'pair': {'source': {'release_id': source['release_id']}, 'target': {'release_id': target['release_id']}}}
+    return preview, before, previous
+
+
+def schema_preview(config, *, actor, source_root, target_root, trust_registry, operation_key):
+    if type(operation_key) is not str or not 1 <= len(operation_key) <= 128: fail('operation_key_invalid')
+    principal, source, target, binding = _schema_packages(config, actor, source_root, target_root, trust_registry)
+    with recovery._operator(config, principal.subject, writable=False, schema_version=2) as (app, lease):
+        app.operator_configuration = lambda: recovery._current(config)
+        preview, _, _ = _schema_preview(app, config, lease, principal, source, target, binding, source_root, operation_key)
+        _authority(config, actor); lease.assert_current()
+        return {**preview, 'preview_digest': digest(preview), 'state_mutated': False, 'work_admitted': False}
+
+
+def migrate_schema(config, *, actor, source_root, target_root, trust_registry, operation_key, preview_digest):
+    """Existing operator authority; schema3 and a fresh blocked epoch are atomic."""
+    from .store import PROOF_SCHEMA
+    if type(operation_key) is not str or not 1 <= len(operation_key) <= 128 or not _hex(preview_digest): fail('schema_migration_request_invalid', 400)
+    principal, source, target, binding = _schema_packages(config, actor, source_root, target_root, trust_registry)
+    with recovery._operator(config, principal.subject, writable=True, schema_version='existing') as (app, lease):
+        app.operator_configuration = lambda: recovery._current(config)
+        pair = {'source': {'release_id': source['release_id']}, 'target': {'release_id': target['release_id']}}
+        if app.jobs.store.schema_version == 3:
+            selected = _selected(app); _, intent, private = _intent(app, selected)
+            if (not _schema_receipt(private, intent) or private['schema_migration']['preview_digest'] != preview_digest
+                    or intent['pair'] != pair or intent['operation_key_digest'] != digest(operation_key)
+                    or intent['actor'] != {'issuer': principal.issuer, 'subject': principal.subject}):
+                fail('schema_migration_reconcile_mismatch')
+            _controller(private, config); validate_snapshot(app, check=lease.assert_current)
+            return {**_public(app, selected), 'schema_version': 3, 'migration_reconciled': True, 'work_admitted': selected['phase'] == 'admitted'}
+        repo = sorted(r['id'] for r in app.jobs.repositories())[0]
+        # Reuse only the existing exact managed intent namespace. In schema2,
+        # its versioned receipt selects genuine OLD2 S0 for crash reconciliation.
+        resumed = _preanchor_intent(app, config, lease, repo, actor, digest(operation_key), pair,
+            schema_preview_digest=preview_digest,target_binding=binding)
+        if resumed is None:
+            preview, before, previous = _schema_preview(app, config, lease, principal, source, target, binding, source_root, operation_key)
+            if digest(preview) != preview_digest: fail('schema_migration_preview_stale')
+            update_id = digest([SCHEMA_MIGRATION_PROFILE, preview_digest])[:32]
+            s0 = _schema3_inventory(before)
+            record = {'schema_version': 1, 'profile': PROFILE, 'record_type': 'intent', 'update_id': update_id, 'phase': None,
+                'actor': {'issuer': principal.issuer, 'subject': principal.subject}, 'operation_key_digest': digest(operation_key),
+                'deployment_identity': preview['deployment_identity'], 'pair': pair, 's0_digest': digest(s0), 's1_digest': None,
+                'intent_reference': None, 'previous_reference': None, 'checkpoint': None, 'restore': None}
+            private = {'pair': pair, 'source_root': str(Path(source_root).resolve()), 'target_root': str(Path(target_root).resolve()),
+                'trust_registry': str(Path(trust_registry).resolve()), 'target_binding': binding, 's0': s0, 'issuer': principal.issuer,
+                'critical_config_digest': preview['critical_config_digest'], 'previous_anchor': deepcopy(previous),
+                'schema_migration': {'profile': SCHEMA_MIGRATION_PROFILE, 'from_schema': 2, 'to_schema': 3,
+                    'preview': preview, 'preview_digest': preview_digest, 'old_s0': before,
+                    'old_rows_digest': preview['old_rows_digest'], 'previous_anchor_digest': digest(previous)}}
+            _schema_receipt(private, record)
+            # Recheck before any immutable source publication.
+            if _inventory(app, config, lease) != before or digest(_schema_rows(app)) != preview['old_rows_digest']:
+                fail('schema_migration_preview_stale')
+            ref = _put(app, repo, update_id, 'intent', {'record': record, 'private': private})
+        else:
+            record, private, ref = resumed
+            if (not _schema_receipt(private, record) or private['schema_migration']['preview_digest'] != preview_digest
+                    or private['target_binding'] != binding): fail('schema_migration_reconcile_mismatch')
+            before = private['schema_migration']['old_s0']; previous = private['previous_anchor']; update_id = record['update_id']
+            if digest(_schema_rows(app)) != private['schema_migration']['old_rows_digest']: fail('schema_migration_preview_stale')
+        blocked = {**record, 'record_type': 'transition', 'phase': 'blocked', 'intent_reference': ref, 'previous_reference': ref}
+        transition = _put(app, repo, update_id, 'transition:blocked', blocked)
+        selected = _anchor(blocked, ref, transition, previous, binding, private['s0']['jobs'],
+            {identifier: row['marker_prefix_digest'] for identifier, row in private['s0']['jobs'].items()})
+        frontier, files = _verify_pre_gate(app, config, lease, before, [ref, transition])
+        _authority(config, actor); recovery.assert_package(binding)
+        if recovery.source_binding(config, lease) != record['deployment_identity']: fail('deployment_changed')
+        with app.jobs.store.transaction() as session:
+            if session.dialect == 'postgresql': session.execute('SELECT pg_advisory_xact_lock(19800817,1)')
+            version = session.execute('SELECT version FROM axiom_runtime_schema WHERE singleton=1').fetchone()
+            if version is None or version['version'] != 2: fail('schema_migration_source_version')
+            if _frontier(app, session=session) != frontier: fail('schema_migration_preview_stale')
+            for statement in PROOF_SCHEMA: session.execute(statement)
+            if session.execute('UPDATE axiom_runtime_schema SET version=3 WHERE singleton=1 AND version=2').rowcount != 1:
+                fail('schema_migration_source_version')
+            app.jobs.store.schema_version = 3
+            _write_anchor(app, previous, selected, actor=actor, initial=True, frontier=frontier, files=files, _session=session)
+        return {**_public(app, selected), 'schema_version': 3, 'migration_reconciled': False, 'work_admitted': False}
+
+
+def _schema_preflight_files(app,lease,before,record,intent_ref):
+    """Check OLD2 files before reconciling any exact owned immutable alias."""
+    import stat
+    evidence=app.evidence;repo=sorted(r['id'] for r in app.jobs.repositories())[0]
+    own={};seen=set()
+    prefix='evidence/receipts/'+hashlib.sha512(repo.encode()).hexdigest()+'/'
+    expected_blocked={**record,'record_type':'transition','phase':'blocked','intent_reference':intent_ref,'previous_reference':intent_ref}
+    for receipt,value in _slot_candidates(app,repo):
+        meta=receipt['metadata']
+        if meta['update_id']!=record['update_id'] or meta['slot'] not in ('intent','transition:blocked'):continue
+        if meta['slot']=='intent':
+            if value.get('record')!=record:fail('intent_scope_invalid',503)
+        elif value!=expected_blocked:fail('intent_scope_invalid',503)
+        directory=evidence._receipts(repo,create=False);blobs=evidence._storage('blobs')
+        try:
+            pairs=((directory,prefix,receipt['id']+'.receipt',2*1024**2),
+                (blobs,'evidence/blobs/',receipt['content_digest']['value']+'.blob',MAX_RECORD_BYTES+32))
+            for fd,folder,name,limit in pairs:
+                _,alias=evidence._deterministic_read(fd,name,limit)
+                info=os.stat(name,dir_fd=fd,follow_symlinks=False);identity=(info.st_dev,info.st_ino)
+                own[folder+name]=identity
+                if alias is not None:own[folder+alias[1]]=identity
+        finally:os.close(directory);os.close(blobs)
+    for top in ('evidence','originals'):
+        for path,dirs,files,fd in os.fwalk(top,topdown=True,follow_symlinks=False,dir_fd=lease.root_fd):
+            from .snapshots import _private
+            _private(os.fstat(fd),directory=True)
+            if (path not in ('evidence','originals','evidence/blobs','evidence/receipts','originals/objects','originals/receipts','originals/staging')
+                    and not re.fullmatch(r'(?:evidence|originals)/receipts/[a-f0-9]{128}',path)):
+                fail('schema_migration_preview_stale')
+            for name in dirs:_private(os.stat(name,dir_fd=fd,follow_symlinks=False),directory=True)
+            for name in files:
+                relative=path+'/'+name;info=os.stat(name,dir_fd=fd,follow_symlinks=False)
+                if name in ('.write.lock','.quota.lock'):
+                    _private(info)
+                    if info.st_size!=0:fail('schema_migration_preview_stale')
+                    continue
+                if relative in before:
+                    _private(info);h=hashlib.sha512()
+                    rawfd=os.open(name,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0),dir_fd=fd)
+                    with os.fdopen(rawfd,'rb') as stream:
+                        if (os.fstat(stream.fileno()).st_dev,os.fstat(stream.fileno()).st_ino)!=(info.st_dev,info.st_ino):fail('schema_migration_preview_stale')
+                        while raw:=stream.read(1024**2):h.update(raw)
+                    if before[relative]!={'size':info.st_size,'sha512':h.hexdigest()}:fail('schema_migration_preview_stale')
+                    seen.add(relative)
+                elif relative in own:
+                    if (not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or stat.S_IMODE(info.st_mode)&0o077
+                            or info.st_nlink not in (1,2) or (info.st_dev,info.st_ino)!=own[relative]):fail('schema_migration_preview_stale')
+                else:fail('schema_migration_preview_stale')
+    if seen!=set(before):fail('schema_migration_preview_stale')
+    lease.assert_current()

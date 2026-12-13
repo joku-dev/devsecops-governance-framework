@@ -42,7 +42,7 @@ export function hasNativeReport(job: RuntimeJob): boolean {
       || (value as Record<string, unknown>).profile === domainReportProfile);
 }
 
-export type RuntimeJobKind = 'intake_native_result' | 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci' | 'assess_evidence' | 'compare_sources' | 'record_source_review' | 'verify_evidence' | 'import_original' | 'capture_ci_facts' | 'capture_scm_source' | 'collect_ci_originals' | 'assess_measured' | 'assess_consolidated';
+export type RuntimeJobKind = 'verify_assurance_proof' | 'intake_native_result' | 'intake_source' | 'intake_evidence' | 'evaluate' | 'prepare_proposal' | 'apply_proposal' | 'inspect_ci' | 'catalog_ci' | 'collect_ci' | 'assess_evidence' | 'compare_sources' | 'record_source_review' | 'verify_evidence' | 'import_original' | 'capture_ci_facts' | 'capture_scm_source' | 'collect_ci_originals' | 'assess_measured' | 'assess_consolidated';
 
 export type ProposalReview = {
   version: 1;
@@ -114,6 +114,7 @@ export function canReviewRecoveredJob(job: RuntimeJob): boolean {
 }
 
 export const runtimeJobLabels: Record<RuntimeJobKind, string> = {
+  verify_assurance_proof: 'Signatur- und Wiederverwendungsbeleg prüfen',
   import_original: 'Originaldatei aufnehmen',
   capture_ci_facts: 'CI-Lauffakten bewahren',
   capture_scm_source: 'Repository-Original aufnehmen',

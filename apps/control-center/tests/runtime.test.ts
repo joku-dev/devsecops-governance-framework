@@ -14,7 +14,8 @@ test('uncertain outcomes and cancellation requests never imply success', () => {
   assert.match(jobStateLabel('outcome_unknown'), /ungewiss/);
   assert.match(jobStateLabel('cancellation_requested'), /angefordert/);
   assert.match(jobStateLabel('cancelled'), /bestätigt/);
-  assert.equal(Object.keys(runtimeJobLabels).length, 19);
+  assert.equal(Object.keys(runtimeJobLabels).length, 20);
+  assert.equal(Object.hasOwn(runtimeJobLabels, 'verify_assurance_proof'), true);
   assert.equal(runtimeJobLabels.inspect_ci, 'CI-Lauf prüfen');
   assert.equal(runtimeJobLabels.intake_native_result, 'L1-Bewertungsbericht dauerhaft aufnehmen');
 });

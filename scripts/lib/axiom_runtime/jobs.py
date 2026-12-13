@@ -234,6 +234,9 @@ class RuntimeJobs:
         job = dict(row)
         for key in ("payload", "result"):
             job[key] = self.store.decode_document(job[key], table="jobs", column=key, record_id=job["id"]) if job[key] is not None else None
+        if row['kind'] == 'verify_assurance_proof' and row['state'] == 'succeeded':
+            from .assurance_proofs import validate_public_job
+            validate_public_job(self, session, job)
         for key in ("created_at", "updated_at"):
             job[key] = _iso(job[key])
         job["cancellation_requested"] = bool(job["cancellation_requested"])
@@ -331,6 +334,7 @@ class RuntimeJobs:
         session.execute("INSERT INTO axiom_runtime_events(job_id,sequence,timestamp,kind,actor,data) VALUES (?,?,?,?,?,?)",
                         (job_id, sequence, at, kind, actor, raw))
         self._seal_state(session, job_id)
+        return sequence
 
     def get(self, job_id):
         with self.store.transaction(write=False) as session:
@@ -608,7 +612,9 @@ class RuntimeJobs:
             session.execute('UPDATE axiom_runtime_jobs SET lease_until=?,updated_at=? WHERE id=?',
                             (until, self.clock(), job_id))
             self._seal_state(session, job_id)
-            yield {'lease_until': until, 'cancellation_requested': False}
+            session.publication_job_id = job_id
+            session.publication_actor = row['actor']
+            yield {'lease_until': until, 'cancellation_requested': False, 'session': session}
             if self.clock() >= until:
                 raise RuntimeFault('worker_lease_lost', 409)
 
@@ -651,7 +657,7 @@ class RuntimeJobs:
             return self._heartbeat(job["id"], token, lease_seconds)
 
         @contextmanager
-        def publication_guard():
+        def publication_session():
             if getattr(publication_scope, 'fence', None) is not None:
                 raise RuntimeFault('publication_guard_nested', 409)
             if lost.is_set():
@@ -661,12 +667,19 @@ class RuntimeJobs:
                 try:
                     if cancellation_check():
                         raise JobCancelled(cleanup_confirmed=True)
-                    yield
+                    yield fence['session']
                 finally:
                     del publication_scope.fence
 
+        @contextmanager
+        def publication_guard():
+            # Preserve the existing no-value publication capability contract.
+            with publication_session():
+                yield
+
         # Trusted in-process capability, never included in a job or HTTP body.
         cancellation_check.publication_guard = publication_guard
+        cancellation_check.publication_session = publication_session
 
         def heartbeat():
             while not stop.wait(min(lease_seconds / 3, 10)):

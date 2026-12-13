@@ -25,6 +25,12 @@ def validate_native_report(application, job, *, originals_allowed=True):
 
 
 def validate_closure(application, job):
+    if job['kind'] == 'verify_assurance_proof':
+        from .assurance_proofs import validate_snapshot
+        return validate_snapshot(application, job)
+    if job['kind'] == 'assess_evidence':
+        from .source_lineage import validate_job
+        return validate_job(application, job)
     if job['kind'] == 'intake_native_result':
         from .native_result_intake import validate_snapshot
         return validate_snapshot(application, job)

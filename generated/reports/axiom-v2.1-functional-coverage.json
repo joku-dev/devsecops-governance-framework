@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "af36bbb7bc967796daba0dc4543fb1727a451059139d5bc5ea35435dcbc9f3c7",
+  "coverage_canonical_sha256": "fce5d76862b5f0559dbf6f2c53ed6ba7818bb074607ffd18e78355a55ad78c5b",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -12662,14 +12662,14 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "8675540770618223a609563d431d0b3a476e6b4bfbb6d8e6c9c7f47f18a73b7b",
+      "current_sha256": "3c7c75947041b6f57907af31da0c87e431b98d7c6c43a50d9386fb789f6ac42c",
       "current_source_binding": {
-        "binding_revision": 5,
-        "change_note": "GCR-2026-238: give the existing sequential disposable Ubuntu qualification 120 minutes instead of 60 after a real source-bound timeout; retain every install/update/rollback/restore and same-host consumer check, source/fixture boundaries and cancel-in-progress:false. New current hosted execution remains pending, no acceptance promotion.",
+        "binding_revision": 6,
+        "change_note": "GCR-2026-239: explicitly qualify the controlled schema2-to-schema3 package successor with the retained A package; retain the complete 120-minute disposable-host budget, installation/rollback/restore/consumer checks and cancel-in-progress:false. New current package execution remains pending; no acceptance promotion.",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "8675540770618223a609563d431d0b3a476e6b4bfbb6d8e6c9c7f47f18a73b7b"
+        "sha256": "3c7c75947041b6f57907af31da0c87e431b98d7c6c43a50d9386fb789f6ac42c"
       },
       "gap_ids": [
         "GAP-packaging"

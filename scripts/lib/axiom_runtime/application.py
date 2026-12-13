@@ -103,6 +103,7 @@ class RuntimeApplication:
         self.assert_operating_lease()
         repository = self.jobs.repository(repository_id)
         allowed = {
+            'verify_assurance_proof': ({'profile', 'subject_kind', 'service', 'run_facts_job_id', 'source_job_id', 'attestation', 'subject'}, {'profile', 'subject_kind', 'run_facts_job_id', 'source_job_id', 'attestation', 'subject'}),
             'intake_native_result': ({'profile', 'report_job_id'}, {'profile', 'report_job_id'}),
             'capture_ci_facts': ({'run_id', 'attempt', 'revision'}, {'run_id', 'attempt', 'revision'}),
             'capture_scm_source': ({'commit', 'path'}, {'commit', 'path'}),
@@ -163,6 +164,9 @@ class RuntimeApplication:
         if kind == 'collect_ci_originals':
             from .ci_original_jobs import prepare
             prepared = prepare(self, repository_id, payload)
+        if kind == 'verify_assurance_proof':
+            from .assurance_proofs import prepare
+            prepared = prepare(self, repository_id, payload, actor=actor)
         if kind == 'assess_measured':
             from .measured_jobs import prepare
             prepared = prepare(self, repository_id, payload, actor=actor)
@@ -189,7 +193,19 @@ class RuntimeApplication:
                 raise RuntimeFault('assessment_bundle_invalid') from None
             from .evidence_context import verify_acquired_context
             verify_acquired_context(bundle, receipt, self.jobs)
-            prepared['binding'] = prepare_assessment(bundle, repository, opa=self.opa)
+            def lineage_check():
+                # Preparing a working-model binding now captures immutable
+                # lineage. Recheck the existing configured operator before
+                # every shared-store publication; never infer authority from
+                # a caller-supplied lineage field or an earlier browser role.
+                self.assert_operating_lease()
+                if not callable(self.authorize):
+                    raise RuntimeFault('assessment_preparation_authority_required', 503)
+                self.authorize({'kind': kind, 'repository_id': repository_id, 'actor': actor})
+                return False
+            prepared['binding'] = prepare_assessment(bundle, repository, opa=self.opa,
+                cancelled=lineage_check if bundle.get('profile') == 'repository-model' else lambda: False,
+                lineage_store=self.evidence)
         if kind == 'evaluate':
             raw, receipt = self.evidence.get(repository_id, payload['evidence_id'])
             try:
@@ -238,11 +254,22 @@ class RuntimeApplication:
 
     def get_evidence(self, repository_id, evidence_id):
         self.assert_operating_lease()
-        return self.evidence.get(repository_id, evidence_id)[1]
+        receipt = self.evidence.get(repository_id, evidence_id)[1]
+        metadata = receipt['metadata']
+        reserved = metadata.get('_deterministic_receipt')
+        from .source_lineage import PROFILE, MANIFEST_PURPOSE, validate_manifest_retained
+        if ((type(reserved) is dict and reserved.get('purpose') == MANIFEST_PURPOSE)
+                or (metadata.get('profile') == PROFILE and metadata.get('kind') == 'manifest')):
+            # The existing authenticated metadata route is also lineage
+            # navigation. Missing child bodies must not look like a complete
+            # retained chain merely because this manifest itself survived.
+            validate_manifest_retained(self.evidence, repository_id, evidence_id,
+                                       check=self.assert_operating_lease)
+        return receipt
 
     @property
     def handlers(self):
-        return {name: self.execute for name in ('intake_evidence', 'intake_source', 'intake_native_result', 'evaluate',
+        return {name: self.execute for name in ('verify_assurance_proof', 'intake_evidence', 'intake_source', 'intake_native_result', 'evaluate',
                                                 'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci', 'assess_evidence', 'compare_sources', 'record_source_review', 'verify_evidence', 'import_original', 'capture_ci_facts', 'capture_scm_source', 'collect_ci_originals', 'assess_measured', 'assess_consolidated')}
 
     def execute(self, job, cancelled):
@@ -283,6 +310,9 @@ class RuntimeApplication:
         if job['kind'] == 'collect_ci_originals':
             from .ci_original_jobs import execute
             return execute(self, job, cancelled)
+        if job['kind'] == 'verify_assurance_proof':
+            from .assurance_proofs import execute
+            return execute(self, job, cancelled)
         if job['kind'] == 'assess_measured':
             from .measured_jobs import execute
             return execute(self, job, cancelled)
@@ -315,7 +345,8 @@ class RuntimeApplication:
             bundle = strict_json(content)
             verify_acquired_context(bundle, receipt, self.jobs)
             result = assess(bundle, self.jobs.repository(repository_id), opa=self.opa,
-                            expected_binding=payload['binding'], cancelled=cancelled)
+                            expected_binding=payload['binding'], cancelled=cancelled,
+                            lineage_store=self.evidence)
             self.assert_operating_lease()
             return result
         if job['kind'] == 'evaluate':

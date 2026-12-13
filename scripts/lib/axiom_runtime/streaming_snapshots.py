@@ -92,20 +92,22 @@ def _original_options(config):
     return value
 
 
-def snapshot_context(config,*,deployment_id,runtime_revision,snapshot_id,signing_key_id):
+def snapshot_context(config,*,deployment_id,runtime_revision,snapshot_id,signing_key_id,schema_version=SCHEMA_VERSION,
+                     closure_profiles=legacy.DEFAULT_CLOSURE_PROFILES):
     original=_original_options(config)
     return {**legacy.snapshot_context(config,deployment_id=deployment_id,runtime_revision=runtime_revision,
-                snapshot_id=snapshot_id,signing_key_id=signing_key_id),
-            'profile':PROFILE,'schema_digest':legacy.SCHEMA_DIGEST,
+                snapshot_id=snapshot_id,signing_key_id=signing_key_id,schema_version=schema_version,closure_profiles=closure_profiles),
+            'profile':PROFILE,'schema_digest':legacy.schema_for(schema_version)[2],
             'original_profile':'axiom-original-stream-v1',
             'original_deployment_id':original['deployment_id'],'original_key_id':original['key_id']}
 
 
-def _checkpoint_target_context(config, *, deployment_id, runtime_revision, snapshot_id, signing_key_id, source_identity, state_digest):
+def _checkpoint_target_context(config, *, deployment_id, runtime_revision, snapshot_id, signing_key_id, source_identity, state_digest,schema_version=SCHEMA_VERSION,package_binding=None,
+                               closure_profiles=legacy.DEFAULT_CLOSURE_PROFILES):
     value=snapshot_context(config,deployment_id=deployment_id,runtime_revision=runtime_revision,
-        snapshot_id=snapshot_id,signing_key_id=signing_key_id)
+        snapshot_id=snapshot_id,signing_key_id=signing_key_id,schema_version=schema_version,closure_profiles=closure_profiles)
     value.update(profile=recovery.PROFILE,job_policy='preserve_pending_gated',
-        package_binding=recovery.package_binding(),source_binding=source_identity,source_state_digest=state_digest,original_options=_original_options(config))
+        package_binding=recovery.package_binding() if package_binding is None else package_binding,source_binding=source_identity,source_state_digest=state_digest,original_options=_original_options(config))
     return value
 
 
@@ -144,8 +146,8 @@ def _aad(header):
     return canonical_bytes({key:header[key] for key in ('profile','context','stream_id','encryption','nonce')})
 
 
-def _rows(connection,table,limits,driver,queue=False):
-    columns=legacy.TABLES[table]
+def _rows(connection,table,limits,driver,queue=False,*,schema_version=SCHEMA_VERSION):
+    columns=legacy.schema_for(schema_version)[1][table]
     query='SELECT '+','.join(columns)+' FROM '+table+' ORDER BY '+','.join(columns[:2] if table=='axiom_runtime_events' else columns[:1])
     cursor=connection.cursor(name='snapshot_'+uuid.uuid4().hex) if driver=='postgresql' else connection.cursor()
     try:
@@ -237,8 +239,9 @@ def _copy(source,target,check,*,maximum=None):
 class _ReadOnlyValidationStore(BaseStore):
     dialect='sqlite'
 
-    def __init__(self,path,key):
+    def __init__(self,path,key,version=SCHEMA_VERSION):
         self.path=path.as_uri()+'?mode=ro&immutable=1'
+        self.schema_version=version
         self._configure_codec(key)
 
     @contextmanager
@@ -254,20 +257,22 @@ class _ReadOnlyValidationStore(BaseStore):
     def close(self):pass
 
 
-def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=False,context=None):
+def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=False,context=None,*,_migration=False):
+    version=context.get('schema_version',SCHEMA_VERSION) if context else SCHEMA_VERSION
+    _,tables,_=legacy.schema_for(version)
     key=base64.b64decode(config['evidence_key_base64'],validate=True)
     dbkey=HKDF(algorithm=hashes.SHA512(),length=32,salt=None,info=b'axiom-runtime/database/v1').derive(key)
     # Admission is read-only and precedes any runtime codec composition. Never
     # let startup migration repair a missing serialized schema row or table.
     raw=sqlite3.connect((folder/'runtime.sqlite3').as_uri()+'?mode=ro&immutable=1',uri=True)
     try:
-        legacy._check_database_layout(raw,'sqlite')
-        if raw.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()!=[(1,SCHEMA_VERSION)]:_error('schema_mismatch')
+        legacy._check_database_layout(raw,'sqlite',version)
+        if raw.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()!=[(1,version)]:_error('schema_mismatch')
         if raw.execute('SELECT 1 FROM axiom_runtime_sessions LIMIT 1').fetchone():_error('sessions_present')
         if raw.execute('PRAGMA quick_check').fetchall()!=[('ok',)] or raw.execute('PRAGMA foreign_key_check').fetchone():_error('database_integrity_failed')
     finally:raw.close()
-    store=_ReadOnlyValidationStore(folder/'runtime.sqlite3',dbkey)
-    records=EvidenceStore(folder/'evidence',key)
+    store=_ReadOnlyValidationStore(folder/'runtime.sqlite3',dbkey,version)
+    records=EvidenceStore(folder/'evidence',key,create=False)
     originals=OriginalStore(folder/'originals',key,create=False,**_original_options(config))
     application=SimpleNamespace(jobs=RuntimeJobs(store),evidence=records,originals=originals)
     try:
@@ -277,8 +282,8 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
         if sorted(repo['id'] for repo in application.jobs.repositories())!=expected:_error('repository_mismatch')
         raw=sqlite3.connect((folder/'runtime.sqlite3').as_uri()+'?mode=ro&immutable=1',uri=True)
         try:
-            legacy._check_database_layout(raw,'sqlite')
-            if raw.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()!=[(1,SCHEMA_VERSION)]:_error('schema_mismatch')
+            legacy._check_database_layout(raw,'sqlite',version)
+            if raw.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()!=[(1,version)]:_error('schema_mismatch')
             if raw.execute('SELECT 1 FROM axiom_runtime_sessions LIMIT 1').fetchone():_error('sessions_present')
             for row in raw.execute('SELECT id,identity,document FROM axiom_runtime_repositories'):
                 identity=store.decode_document(row[1],table='repositories',column='identity',record_id=row[0])
@@ -288,6 +293,7 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                 if context and context.get('profile')==UPDATE_PROFILE and (selected is None or selected.get('profile')!='axiom-runtime-package-update-v1'):_error('update_anchor_required')
                 if not queue and selected is not None:_error('queue_checkpoint_profile_required')
                 if selected is not None and selected.get('profile')=='axiom-runtime-package-update-v1':
+                    if _migration: continue
                     if not context or context.get('profile')!=UPDATE_PROFILE:_error('package_update_checkpoint_profile_required')
                     if (selected['phase']!='blocked' or selected['update_id']!=context['update_id'] or selected['intent_reference']!=context['intent_reference']
                             or selected['record']['s0_digest']!=context['s0_digest'] or selected['record']['pair']!=context['pair']
@@ -295,7 +301,9 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
             objects=set()
             for repo in expected:
                 check()
-                for receipt in records.list(repo):records.get(repo,receipt['id'])
+                for receipt in records.list(repo):
+                    legacy.require_closure_features(context,metadata=receipt['metadata'])
+                    records.get(repo,receipt['id'])
                 for identifier in originals.receipt_ids(repo):
                     check();receipt=originals.verify_closure(repo,identifier,check=check);objects.add(receipt['object_id']+'.blob')
             if queue:
@@ -333,6 +341,11 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                     validate_snapshot(application,job)
                 elif kind in ('evaluate','assess_evidence'):
                     records.get(repo,request['evidence_id'])
+                    if kind == 'assess_evidence':
+                        from .source_lineage import validate_job
+                        legacy.require_closure_features(context,job=job)
+                        validate_job(application,job,check=check)
+                        native_checked=True
                 elif kind in ('prepare_proposal','apply_proposal'):
                     parent=application.jobs.get(request['evaluation_job_id' if kind=='prepare_proposal' else 'proposal_job_id'])
                     if parent['repository_id']!=repo:_error('parent_job_mismatch')
@@ -340,6 +353,10 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                     native_checked=validate_native_report(application,job)
                 elif kind=='intake_native_result':
                     from .native_result_intake import validate_snapshot
+                    validate_snapshot(application,job,check=check);native_checked=True
+                elif kind=='verify_assurance_proof':
+                    if version!=3:_error('assurance_proof_schema_version')
+                    from .assurance_proofs import validate_snapshot
                     validate_snapshot(application,job,check=check);native_checked=True
                 elif kind=='intake_evidence' and job['state']=='succeeded':records.get(repo,result['id'])
                 elif kind=='collect_ci' and job['state']=='succeeded':
@@ -355,17 +372,22 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                     # default adapter; custom operator callbacks still run.
                     if not native_checked or validate_closure is not default_closure:
                         validate_closure(application,job)
+            if version == 3:
+                from .assurance_proofs import validate_store_snapshot
+                validate_store_snapshot(application,check=check)
         finally:raw.close()
     finally:originals.close();records.close();store.close()
 
 
 def _parse_payload(source,config,folder,limits,validate_closure,check,queue=False,context=None):
+    version=context.get('schema_version',SCHEMA_VERSION) if context else SCHEMA_VERSION
+    schema,tables,_=legacy.schema_for(version)
     db=folder/'runtime.sqlite3';connection=sqlite3.connect(db)
-    total=0;seen=set();rows={table:0 for table in legacy.TABLES};files=0
+    total=0;seen=set();rows={table:0 for table in tables};files=0
     for folder_name in ('evidence','evidence/blobs','evidence/receipts','originals','originals/objects','originals/receipts','originals/staging'):(folder/folder_name).mkdir(mode=0o700,parents=True,exist_ok=True)
     try:
         connection.execute('PRAGMA foreign_keys=ON')
-        for statement in SCHEMA:connection.execute(statement)
+        for statement in schema:connection.execute(statement)
         while True:
             check();length=struct.unpack('>I',_read_exact(source,4))[0]
             if not 1<=length<=MAX_HEADER_BYTES:_error('frame_header_limit')
@@ -374,12 +396,12 @@ def _parse_payload(source,config,folder,limits,validate_closure,check,queue=Fals
                 if set(header)!={'kind','rows','files'} or header['rows']!=rows or header['files']!=files or source.read(1):_error('end_manifest_invalid')
                 break
             if kind=='row':
-                if set(header)!={'kind','table','size'} or header['table'] not in legacy.TABLES or header['table']=='axiom_runtime_sessions':_error('table_invalid')
+                if set(header)!={'kind','table','size'} or header['table'] not in tables or header['table']=='axiom_runtime_sessions':_error('table_invalid')
                 size=header['size'];table=header['table']
                 if type(size) is not int or not 1<=size<=limits['max_row_bytes']:_error('row_byte_limit')
                 total+=size;rows[table]+=1
                 if rows[table]>limits['max_rows_per_table'] or total>limits['max_bytes']:_error('row_limit')
-                row=_json(_read_exact(source,size));columns=legacy.TABLES[table]
+                row=_json(_read_exact(source,size));columns=tables[table]
                 if type(row) is not list or len(row)!=len(columns) or any(type(v) not in (str,int,float,type(None)) for v in row):_error('row_invalid')
                 connection.execute('INSERT INTO '+table+'('+','.join(columns)+') VALUES ('+','.join('?' for _ in columns)+')',row)
             elif kind=='file':
@@ -523,6 +545,7 @@ def backup_runtime(config,destination,*,deployment_id,runtime_revision,snapshot_
 
 
 def _publish_staged(config,folder,stats,context,queue=False):
+    schema,tables,_=legacy.schema_for(context.get('schema_version',SCHEMA_VERSION))
     with legacy.RuntimeLease(config['state_root'],exclusive=True,database=config['database']) as lease:
         if set(os.listdir(lease.root_fd))!={legacy.LEASE_NAME}:_error('fresh_destination_required')
         connection=None;published=[]
@@ -536,10 +559,10 @@ def _publish_staged(config,folder,stats,context,queue=False):
             with os.fdopen(fd,'wb') as marker:marker.write(b'AXIOM streaming restore incomplete; do not activate\n');marker.flush();os.fsync(marker.fileno())
             os.fsync(lease.root_fd)
             if connection is not None:
-                for statement in SCHEMA:connection.execute(statement)
+                for statement in schema:connection.execute(statement)
                 source=sqlite3.connect(folder/'runtime.sqlite3')
                 try:
-                    for table,columns in legacy.TABLES.items():
+                    for table,columns in tables.items():
                         for row in source.execute('SELECT '+','.join(columns)+' FROM '+table):
                             lease.assert_current();connection.execute('INSERT INTO '+table+'('+','.join(columns)+') VALUES ('+','.join('%s' for _ in columns)+')',row)
                 finally:source.close()
@@ -582,6 +605,10 @@ def restore_runtime(config,bundle_path,*,expected_context,encryption_key,verifie
         limits=_limits(config)
         context_builder=_checkpoint_target_context if queue else snapshot_context
         extra={'source_identity':expected_context['source_binding'],'state_digest':expected_context['source_state_digest']} if queue else {}
+        extra['schema_version']=expected_context['schema_version']
+        if queue and not update and expected_context['schema_version'] == 2:
+            extra['package_binding'] = _historical_package_binding(expected_context['package_binding'])
+        extra['closure_profiles']=legacy.declared_closure_profiles(expected_context)
         actual=validate_update_context(config,expected_context) if update else context_builder(config,**extra,**{key:expected_context[key] for key in ('deployment_id','runtime_revision','snapshot_id','signing_key_id')})
         if canonical_bytes(actual)!=canonical_bytes(expected_context):_error('restore_context_mismatch')
         if encryption_key==base64.b64decode(config['evidence_key_base64'],validate=True):_error('separate_backup_key_required')
@@ -625,12 +652,23 @@ def update_checkpoint_context(config, *, update_anchor, state_digest, signing_ke
     return validate_update_context(config,context)
 
 
+def _historical_package_binding(value):
+    # Authenticated schema-2 restore preserves its old content gate. It cannot
+    # admit work under the current package or invent a successor binding.
+    if (type(value) is not dict or set(value) != {'profile', 'kind', 'digest'}
+            or value.get('profile') != 'axiom-runtime-content-binding-v1'
+            or value.get('kind') not in ('installed-manifest-content', 'development-content')
+            or type(value.get('digest')) is not str or not re.fullmatch('[a-f0-9]{128}', value['digest'])):
+        _error('historical_package_binding_invalid')
+    return value
+
+
 def validate_update_context(config,context):
     from .package_updates import CHECKPOINT_PROFILE,_hex
     if type(context) is not dict or context.get('profile')!=CHECKPOINT_PROFILE:_error('update_context_invalid')
     extras={'update_id','pair','s0_digest','intent_reference','package_binding','source_binding',
         'source_state_digest','original_options','state_source','capture_reader','target'}
-    base=snapshot_context(config,**{key:context[key] for key in ('deployment_id','runtime_revision','snapshot_id','signing_key_id')})
+    base=snapshot_context(config,schema_version=context['schema_version'],closure_profiles=legacy.declared_closure_profiles(context),**{key:context[key] for key in ('deployment_id','runtime_revision','snapshot_id','signing_key_id')})
     expected={**base,'profile':UPDATE_PROFILE,'job_policy':'preserve_all_work_gated',**{k:context[k] for k in extras}}
     if (canonical_bytes(expected)!=canonical_bytes(context) or context['update_id']!=context['snapshot_id']
             or not _hex(context['update_id'],32) or not _hex(context['source_state_digest'])
@@ -640,7 +678,10 @@ def validate_update_context(config,context):
             or context['capture_reader']!=context['pair']['target']['release_id']
             or context['target']!=context['capture_reader'] or context['state_source']==context['target']):
         _error('update_context_invalid')
-    recovery.assert_package(context['package_binding'])
+    if context['schema_version'] == 2:
+        _historical_package_binding(context['package_binding'])
+    else:
+        recovery.assert_package(context['package_binding'])
     return context
 
 

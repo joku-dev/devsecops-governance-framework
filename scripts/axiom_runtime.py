@@ -41,13 +41,13 @@ def public_failure_reason(error):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    submissions = ('intake-native-result', 'inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence', 'import-original', 'recover-original', 'capture-ci-facts', 'capture-scm-source', 'collect-ci-originals', 'assess-measured', 'assess-consolidated')
+    submissions = ('verify-assurance-proof', 'intake-native-result', 'inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence', 'import-original', 'recover-original', 'capture-ci-facts', 'capture-scm-source', 'collect-ci-originals', 'assess-measured', 'assess-consolidated')
     snapshots = ('backup-runtime', 'restore-runtime')
     recoveries = ('recovery-inventory', 'recovery-resume', 'recovery-discard-attempt')
-    update_actions = ('package-update-plan', 'package-update-capture', 'package-update-verify-restore',
+    update_actions = ('package-update-schema-preview', 'package-update-migrate-schema', 'package-update-plan', 'package-update-capture', 'package-update-verify-restore',
                       'package-update-activate', 'package-update-admit', 'package-update-status',
                       'package-update-reprepare', 'package-update-abort')
-    parser.add_argument('action', choices=('check-config', 'serve', 'worker', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
+    parser.add_argument('action', choices=('check-config', 'serve', 'worker', 'migrate-assurance-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
@@ -55,7 +55,7 @@ def main(argv=None):
     parser.add_argument('--tls-cert-file', type=Path)
     parser.add_argument('--tls-key-file', type=Path)
     for flag in ('repository-id', 'run-id', 'revision', 'job-id', 'artifact-id', 'evidence-id',
-                 'snapshot-file', 'backup-key-file', 'backup-trust-registry', 'backup-signing-key',
+                 'snapshot-context-file', 'snapshot-file', 'backup-key-file', 'backup-trust-registry', 'backup-signing-key',
                  'backup-signing-key-id', 'deployment-id', 'snapshot-id', 'runtime-revision', 'idempotency-key', 'old-source-job-id', 'new-source-job-id',
                  'comparison-job-id', 'comparison-digest', 'decision', 'rationale', 'decision-ref',
                  'scan-evidence-id', 'subject-evidence-id', 'original-file', 'staged-id', 'source-path', 'request-file', 'attempt-id', 'source-config', 'checkpoint-id', 'inventory-digest', 'input-actor'):
@@ -86,6 +86,13 @@ def main(argv=None):
     if args.action == 'check-config':
         print('AXIOM runtime configuration valid; database and service health not tested.')
         return 0
+    if args.action == 'migrate-assurance-state':
+        if not args.subject:
+            parser.error('migrate-assurance-state requires configured operator subject')
+        from lib.axiom_runtime.assurance_proofs import migrate_state
+        print(json.dumps(migrate_state(config, subject=args.subject))); return 0
+    if args.snapshot_context_file and (args.action != 'restore-runtime'):
+        parser.error('snapshot-context-file is only admitted for explicit historical restore')
     if args.action in update_actions:
         if not args.subject or not args.request_file:
             parser.error('package-update actions require subject and an absolute bounded private JSON request-file')
@@ -159,8 +166,8 @@ def main(argv=None):
             idempotency_key=args.idempotency_key, staged_id=args.staged_id)))
         return 0
     if args.action in snapshots:
-        if args.action == 'restore-runtime' and args.snapshot_profile == 'queue-v1' and not args.source_config:
-            parser.error('restore-runtime with queue-v1 requires the private source-config')
+        if args.action == 'restore-runtime' and args.snapshot_profile == 'queue-v1' and not args.source_config and not args.snapshot_context_file:
+            parser.error('restore-runtime with queue-v1 requires private source-config or explicit historical context')
         required = ('snapshot_file', 'backup_key_file', 'backup_trust_registry', 'backup_signing_key_id',
                     'deployment_id', 'snapshot_id', 'runtime_revision')
         if not all(getattr(args, field) for field in required) or args.action == 'backup-runtime' and not args.backup_signing_key:
@@ -182,7 +189,7 @@ def main(argv=None):
         elif args.action == 'intake-native-result':
             if not args.report_job_id:
                 parser.error('intake-native-result requires report-job-id')
-        elif args.action in ('assess-measured', 'assess-consolidated'):
+        elif args.action in ('verify-assurance-proof', 'assess-measured', 'assess-consolidated'):
             if not args.request_file:
                 parser.error(args.action + ' requires request-file with the public original-reference request')
         elif args.action == 'assess-evidence':
@@ -235,7 +242,7 @@ def main(argv=None):
                         actor=principal.actor, idempotency_key=args.idempotency_key)}
             if kind == 'capture_scm_source':
                 payload = {'commit': args.revision, 'path': args.source_path}
-            elif kind in ('assess_measured', 'assess_consolidated'):
+            elif kind in ('verify_assurance_proof', 'assess_measured', 'assess_consolidated'):
                 from lib.axiom_runtime.original_operator import read_request_file
                 payload = read_request_file(args.request_file)
             if kind == 'verify_evidence':
