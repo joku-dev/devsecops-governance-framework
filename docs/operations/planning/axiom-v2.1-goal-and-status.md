@@ -73,6 +73,15 @@ synthetisch. Drei tatsächlich ausgeführte spezialisierte Read-only-Reviews
 prüfen Transport, Evidenz und Governance; zwei Befunde sind behoben. Die neuen
 privilegierten systemd-HTTPS-Profile und frische signierte Installationen bleiben
 eigene ausstehende Nachweise; alte HTTP-Läufe werden dafür nicht umgedeutet.
+Das anschließend aus dem signierten Commit `4b11c148` gebaute vollständige
+Testpaket enthält 1.747 Nutzlastdateien und besteht unverändert denselben echten
+installierten HTTPS-/Worker-/Neustarttest auf Mac und Linux. Testsignatur und
+Identitäten sind synthetisch; reale IdP- und privilegierte Betriebsabnahme
+folgen daraus nicht. Die vier neuen verwalteten Profile in `49063079163`
+scheitern an mehrzeiligem Ansible-JSON im Gegenproben-Prüfhelfer vor der
+Installation. Dieser Fehler ist am echten gepinnten Callback reproduziert; die
+begrenzte Parserkorrektur erhält alle Ablehnungsbedingungen. Ein neuer tatsächlicher
+verwalteter Lauf muss die spätere Installation und HTTPS-Ausführung noch beweisen.
 
 Der Maintainer hat am 13. Dezember den Wechsel zu report-only beauftragt.
 `ha-CPsWMS/main` ist über Consumer-PR #31 umgestellt; alle fünf neuen Main-Läufe

@@ -47,14 +47,28 @@ def require_task_refusal(log: Path, expected: str) -> None:
     """Secret TLS diagnostics stay private; require the exact failing boundary."""
     import re
     task = None
-    for line in log.read_text(errors='replace').splitlines():
+    lines = log.read_text(errors='replace').splitlines()
+    for index, line in enumerate(lines):
         match = re.match(r'TASK \[([^]]+)\]', line)
         if match:
             task = match[1]
-        if 'FAILED!' in line and task == expected:
-            details = json.loads(line.split('=>', 1)[1])
-            if (details.get('censored') or details.get('evaluated_to') is False
-                    or (type(details.get('rc')) is int and details['rc'] != 0)):
+        failed = re.match(r'^fatal: \[[^\]\r\n]+\]: FAILED! =>\s*(.*)$', line)
+        if failed and task == expected:
+            # The pinned Ansible callback emits assertion objects across lines.
+            # Decode one complete object, without accepting source text, later
+            # task output or malformed data as proof of the required refusal.
+            following = []
+            for continuation in lines[index+1:]:
+                if re.match(r'TASK \[', continuation):
+                    break
+                following.append(continuation)
+            raw = (failed[1]+'\n'+'\n'.join(following)).lstrip()
+            try:
+                details, _ = json.JSONDecoder().raw_decode(raw)
+            except json.JSONDecodeError:
+                continue
+            if (type(details) is dict and (details.get('censored') or details.get('evaluated_to') is False
+                    or (type(details.get('rc')) is int and details['rc'] != 0))):
                 return
     raise AssertionError('expected_tls_boundary_refusal_missing')
 

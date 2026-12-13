@@ -37,16 +37,22 @@ class NativeSecurityRefusalTests(unittest.TestCase):
 
 class NativeTlsRefusalTests(unittest.TestCase):
     def test_exact_failed_boundary_accepts_hidden_or_assertion_diagnostics(self):
-        for details in ({'censored': 'SYNTHETIC hidden output'}, {'evaluated_to': False}):
-            with tempfile.TemporaryDirectory() as temporary:
-                path = Path(temporary)/'SYNTHETIC.log'
-                path.write_text('TASK [selected TLS boundary]\nfatal: [localhost]: FAILED! => '+json.dumps(details)+'\n')
-                qualification.require_task_refusal(path, 'selected TLS boundary')
+        for details in ({'censored': 'SYNTHETIC hidden output'}, {'evaluated_to': False}, {'rc': 2}):
+            for indent in (None, 4):
+                with self.subTest(details=details, indent=indent), tempfile.TemporaryDirectory() as temporary:
+                    path = Path(temporary)/'SYNTHETIC.log'
+                    path.write_text('TASK [selected TLS boundary]\nfatal: [localhost]: FAILED! => '+json.dumps(details,indent=indent)+'\n\nPLAY RECAP\n')
+                    qualification.require_task_refusal(path, 'selected TLS boundary')
 
     def test_other_boundary_or_source_text_cannot_claim_tls_refusal(self):
         for text in ('TASK [another boundary]\nfatal: [localhost]: FAILED! => {"evaluated_to": false}\n',
-                     'TASK [selected TLS boundary]\nok: [localhost] => {"stdout": "FAILED!"}\n'):
+                     'TASK [selected TLS boundary]\nok: [localhost] => {"stdout": "FAILED!"}\n',
+                     'TASK [selected TLS boundary]\nok: [localhost] => {"stdout": "FAILED!", "rc": 2}\n',
+                     'TASK [selected TLS boundary]\nfatal: [localhost]: FAILED! => {"rc": 0, "evaluated_to": true}\n',
+                     'TASK [selected TLS boundary]\nfatal: [localhost]: FAILED! => [false]\n',
+                     'TASK [selected TLS boundary]\nfatal: [localhost]: FAILED! => {\n malformed\n',
+                     'TASK [selected TLS boundary]\nfatal: [localhost]: FAILED! => {\nTASK [another boundary]\n"evaluated_to": false}\n'):
             with tempfile.TemporaryDirectory() as temporary:
                 path = Path(temporary)/'SYNTHETIC.log';path.write_text(text)
-                with self.assertRaises((AssertionError, ValueError)):
+                with self.assertRaisesRegex(AssertionError, '^expected_tls_boundary_refusal_missing$'):
                     qualification.require_task_refusal(path, 'selected TLS boundary')
