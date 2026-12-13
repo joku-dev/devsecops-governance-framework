@@ -59,6 +59,45 @@ class MeasurementTests(unittest.TestCase):
                 'actor_kind':'test','started_at':None,'first_observed_at':self.start.isoformat(),
                 'profile':'local','synthetic':True,**({'verification_origin':'new_work'} if kind=='technically_verified' else {}),**change}
 
+    def test_cli_reports_its_own_validation_scope_without_rewriting_history(self):
+        """SYNTHETIC checkpoint; external skill presence is not recorder evidence."""
+        baseline_before = BASELINE.read_bytes()
+        installation_path = ROOT / 'measurements/axiom-v2.1/installation.json'
+        installation_before = installation_path.read_bytes()
+
+        def cli(*args):
+            completed = subprocess.run(
+                [sys.executable, str(ROOT / 'scripts/axiom_measurements.py'),
+                 '--store', str(self.store.path), *args],
+                cwd=ROOT, capture_output=True, text=True, check=True)
+            return json.loads(completed.stdout)
+
+        inputs = self.folder / 'inputs'
+        result = cli('profile-inputs', '--output-dir', str(inputs))
+        self.assertEqual(result['original_skill_validation'], 'not_run_by_project_recorder')
+        for profile in ('local', 'full'):
+            data = json.loads((inputs / (profile + '.json')).read_text())
+            self.assertEqual(data['original_skill_validation'], 'not_run_by_project_recorder')
+            self.assertEqual(data['baseline_id'], self.baseline['baseline_id'])
+            self.assertEqual(len(data['original_outcome_ids']), 32)
+        result = cli('checkpoint', '--id', 'SYNTHETIC-recorder-scope',
+                     '--cutoff', now())
+        self.assertEqual(result['original_skill_validation'], 'not_run_by_project_recorder')
+        self.assertEqual(set(result['snapshots']), {'local', 'full'})
+        for path in result['snapshots'].values():
+            self.assertTrue(Path(path).is_file())
+        probe = self.folder / 'SYNTHETIC-probe'
+        subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/qualify_axiom_measurements.py'),
+                        '--output', str(probe)], cwd=ROOT, capture_output=True,
+                       text=True, check=True, timeout=120)
+        qualification = json.loads((probe / 'qualification.json').read_text())
+        self.assertEqual(qualification['original_skill_validation'], 'not_run_by_project_recorder')
+        self.assertTrue(qualification['synthetic_fixture'])
+        self.assertEqual(qualification['real_model_calls'], 0)
+        self.assertIn(124, [step['actual_exit'] for step in qualification['cli_steps']])
+        self.assertEqual(BASELINE.read_bytes(), baseline_before)
+        self.assertEqual(installation_path.read_bytes(), installation_before)
+
     def test_baseline_ids_profiles_inventory_and_frozen_weights(self):
         validate_baseline(self.baseline)
         self.assertEqual(len(self.baseline['outcomes']),32)

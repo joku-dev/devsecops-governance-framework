@@ -8,11 +8,27 @@ und die Gate-IDs bleiben stabil. Lokal sind 29 Outcomes erforderlich, vollständ
 sind Referenzwerte des vorgeschlagenen Vertragsmodells, keine aktuelle
 Fertigstellungs-, Aufwands- oder Zeitquote.
 
-Die Implementierung heißt `axiom-measurement-infrastructure/1.0`. Der ursprüngliche
-Skill `measure-development-progress` 0.2.0 und seine Skripte/sein Schema fehlen.
-**Es wurde keine Skill-Validierung ausgeführt.** `profile-inputs`, `snapshot`,
-`compare` und `calibration` sind eigene Projektfunktionen. Ihre Eingaben sind
-ausdrücklich keine behauptet validierten Original-Skill-Snapshots.
+Die Implementierung heißt `axiom-measurement-infrastructure/1.0`. Bei ihrer
+Einrichtung fehlten der ursprüngliche Skill `measure-development-progress`
+0.2.0 und seine Originalskripte. `installation.json` und frühere Messstände
+bewahren diesen historischen Befund unverändert.
+
+`profile-inputs`, `snapshot`, `compare` und `calibration` sind eigene
+Projektfunktionen. Der Recorder führt keine Originalskripte aus und prüft nicht,
+ob der Skill auf dem jeweiligen Rechner installiert ist. Neue Profileingaben,
+die CLI-Zusammenfassungen von `profile-inputs` und `checkpoint` sowie neue
+Einrichtungsproben melden deshalb
+`original_skill_validation: not_run_by_project_recorder`. Das bezeichnet den
+Ausführungsumfang des Recorders; es behauptet weder aktuelle Nichtverfügbarkeit
+noch eine ausgeführte Skill-Validierung.
+
+Eine gesonderte Ausführung der Originalskripte benötigt ihren eigenen Nachweis
+mit Methoden-/Skriptversion, Eingabe- und Quellenbindung sowie tatsächlichen
+Befehlen und Ergebnissen. Eine strukturelle Prüfung übersetzter Eingaben
+bestätigt deren Konsistenz, authentifiziert aber keine zugrunde liegenden
+Testnachweise. Sie schreibt frühere Snapshots und deren damaligen
+Validierungsstatus nicht um. Die Installation des Skills allein startet keine
+Erfassung oder automatische Validierung.
 
 ## Einmal starten
 
@@ -211,7 +227,7 @@ trennen Implementierung und tatsächlich ausgeführte Infrastrukturprüfungen:
 
 | MC | Eingerichteter Weg und gezielter Nachweis | Grenze |
 | --- | --- | --- |
-| MC-01 | Unveränderte Baseline, 32 Outcomes, 65 Kriterien, 210 Inventar-IDs; Referenzaudit und getrennte Profile | Original-Skill-Konsistenzprüfung fehlt |
+| MC-01 | Unveränderte Baseline, 32 Outcomes, 65 Kriterien, 210 Inventar-IDs; Referenzaudit und getrennte Profile | Original-Skill-Prüfung ist eine gesondert nachzuweisende Ausführung |
 | MC-02 | Kriterienreceipts, CI-Export, Versuchs-/Source-Auswahl, getrennte Fixtureangaben und sichtbare ausgewählte Evidenz | Fachliche Zuordnung benötigt Prüfung; kein automatisches CI-Polling |
 | MC-03 | Start, Blockierung, Fortsetzung, Verifikation und verknüpftes Reopen; unbekannter Altstart bleibt unbekannt | Manuelle Arbeitsgrenzen brauchen Ereignisse |
 | MC-04 | Prozesswrapper und Reviewhook sichern empfangene Usage vor Antwortvalidierung; Fehler, Timeout, SIGINT und Recorderabbruch geprüft | Nicht gesendete Usage bleibt unbekannt |
@@ -230,6 +246,8 @@ trennen Implementierung und tatsächlich ausgeführte Infrastrukturprüfungen:
 - Der CI-Collector braucht explizite Exporte/Receipts und fachliche Kriterien-
   Zuordnungen; er verfolgt keine neuen Runs im Hintergrund. Manuelle Nachweise
   bleiben deklarierte, zu prüfende Evidenz.
-- Die extern referenzierten Scratchdateien, ursprünglichen getrennten Skill-
-  Snapshotdateien und Original-Skill-Skripte fehlen. Der Importaudit zeigt sie.
-  Original-Schema-/Skill-Konsistenzprüfung und statistische Kalibrierung bleiben offen.
+- Historische Baseline-Verweise können auf externe Scratch- und ursprüngliche
+  Snapshotdateien zeigen. Der Referenzaudit benennt deren Verfügbarkeit zum
+  jeweiligen Prüfzeitpunkt. Der Einrichtungsnachweis dokumentiert die damals
+  fehlenden Originalskripte; spätere Installation oder gesonderte Ausführung
+  erhalten einen eigenen Nachweis. Statistische Kalibrierung bleibt offen.

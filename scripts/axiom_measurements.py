@@ -12,7 +12,7 @@ from pathlib import Path
 import sys
 import uuid
 
-from lib.axiom_measurements.core import Store, audit_references, canonical, digest, now, source_context, validate_baseline
+from lib.axiom_measurements.core import ORIGINAL_SKILL_VALIDATION, Store, audit_references, canonical, digest, now, source_context, validate_baseline
 from lib.axiom_measurements.capture import Capture, run_process
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,12 +104,12 @@ def main(argv=None):
             path = store.path.parent / 'snapshots' / (key + '-' + profile + '.json')
             output(store.snapshot(ROOT, profile, cutoff, key + '-' + profile), path)
             paths[profile] = str(path)
-        output({'cutoff_at':cutoff, 'snapshots':paths, 'original_skill_validation':'not_run_unavailable'})
+        output({'cutoff_at':cutoff, 'snapshots':paths, 'original_skill_validation':ORIGINAL_SKILL_VALIDATION})
     elif a.action == 'profile-inputs':
         from lib.axiom_measurements.core import profile_input
         for profile in ('local','full'):
             output(profile_input(store.baseline(),profile),a.output_dir/(profile+'.json'))
-        output({'profiles':['local','full'],'original_skill_validation':'not_run_unavailable'})
+        output({'profiles':['local','full'],'original_skill_validation':ORIGINAL_SKILL_VALIDATION})
     elif a.action == 'usage-report':
         output(store.usage_summary())
     elif a.action == 'calibration':

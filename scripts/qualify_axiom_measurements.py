@@ -12,7 +12,7 @@ import subprocess
 import sys
 import uuid
 
-from lib.axiom_measurements.core import Store, now
+from lib.axiom_measurements.core import ORIGINAL_SKILL_VALIDATION, Store, now
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT/'scripts/axiom_measurements.py'
@@ -97,7 +97,7 @@ def main():
     assert summary['aggregation_levels']['turn']['unknown_counts']['output_tokens']==1
     assert summary['open_execution_ids']==[]
     result={'schema_version':'axiom-measurement-qualification/1','synthetic_fixture':True,'real_model_calls':0,
-        'original_skill_validation':'not_run_unavailable','cli_steps':steps,'usage':summary,
+        'original_skill_validation':ORIGINAL_SKILL_VALIDATION,'cli_steps':steps,'usage':summary,
         'profiles':{'local':{'outcomes':29,'milestone_ready':local['milestone_ready']},'full':{'outcomes':32,'milestone_ready':full['milestone_ready']}},
         'first_start_unknown_preserved':local['outcomes'][26]['age_seconds'] is None,
         'zero_complete_periods':len(local['periods']), 'blocked_token_reasons':local['readiness']['tokens']['reasons'],

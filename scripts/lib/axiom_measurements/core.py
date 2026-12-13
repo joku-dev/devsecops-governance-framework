@@ -20,6 +20,8 @@ from urllib.parse import unquote, urlparse
 
 VERSION = '1.0'
 METHOD = 'axiom-measurement-infrastructure/1.0'
+# This recorder does not invoke or discover an external skill installation.
+ORIGINAL_SKILL_VALIDATION = 'not_run_by_project_recorder'
 RESULTS = {'pass', 'fail', 'skip', 'unknown'}
 STATES = {'ready': 'ready', 'started': 'active', 'continued': 'active', 'blocked': 'blocked',
           'unblocked': 'active', 'candidate': 'candidate', 'technically_verified': 'verified',
@@ -110,12 +112,12 @@ def validate_baseline(baseline):
 
 
 def profile_input(baseline, profile):
-    """Project-local input contract; NOT the unavailable original skill schema."""
+    """Project-local input contract; external skill validation is a separate action."""
     validate_baseline(baseline)
     if profile not in ('local', 'full'):
         raise ValueError('unknown endpoint')
     return {'schema_version':'axiom-measurement-input/1', 'method':METHOD,
-            'original_skill_validation':'not_run_unavailable',
+            'original_skill_validation':ORIGINAL_SKILL_VALIDATION,
             'baseline_id':baseline['baseline_id'], 'baseline_version':baseline['baseline_version'],
             'baseline_digest':digest(baseline), 'end_point':profile,
             'original_outcome_ids':[r['id'] for r in baseline['outcomes']],
