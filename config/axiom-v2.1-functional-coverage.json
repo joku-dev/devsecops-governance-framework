@@ -4989,6 +4989,69 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py",
       "symbol": "SourceBlockJobTests.test_resigned_source_v2_without_declared_reader_feature_refuses_before_target",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-1068b7e4b6a3d07f",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_empty_original_counterprobe_refuses_without_creating_outputs",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-d19eb7da80285a1a",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_valid_supplied_pass_and_optional_metadata_are_preserved",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-77561c7afcc17c47",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_findings_remain_report_only_and_dominate_the_combination",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-9fba4446abc99d7e",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_missing_malformed_and_contradictory_domain_results_refuse",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-032b9ad4f0e894d5",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_mismatched_target_and_missing_identity_cannot_join",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-16dec3b500f47afe",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_invalid_input_never_overwrites_existing_output_pair",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-912947baa5f8e8a5",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_duplicate_json_keys_and_nonfinite_constants_refuse",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-06eba9d3bd29455d",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_output_aliases_cannot_overwrite_inputs_or_each_other",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-2c066154719ce55f",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_existing_demo_contract_keeps_identical_combined_json",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -7187,21 +7250,30 @@
       ],
       "positive_evidence_ids": [
         "TEST-b88f066e2856e2da",
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-d19eb7da80285a1a",
+        "TEST-77561c7afcc17c47",
+        "TEST-2c066154719ce55f"
       ],
       "negative_evidence_ids": [
         "TEST-a466c7491be2bf8b",
-        "TEST-ef07d49a86992e45"
+        "TEST-ef07d49a86992e45",
+        "TEST-1068b7e4b6a3d07f",
+        "TEST-9fba4446abc99d7e",
+        "TEST-032b9ad4f0e894d5",
+        "TEST-16dec3b500f47afe",
+        "TEST-912947baa5f8e8a5",
+        "TEST-06eba9d3bd29455d"
       ],
       "gap_ids": [
         "GAP-controls"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "75fe2b4712a17455892fa70e17fc47648c1861aeb1d49d216a70eaacab5bf26f",
+        "binding_revision": 2,
+        "sha256": "7d90bb914d80791268e04716edb64c6243c2ddc199604f8582a2572c2c3c50b7",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-242: refuse incomplete, contradictory or cross-target supplied reports before output; preserve valid report-only JSON semantics and scope Markdown to supplied policy results.",
         "semantic_qualification": "pending"
       }
     },

@@ -16,9 +16,9 @@
 
 ## Interpretation
 
-The target repository currently satisfies the governance gates for both architecture runtime governance and DevSecOps release governance.
+Both supplied domain reports contain no gate findings for their matching repository, commit and release context.
 
-This does not mean the system is production-certified. It means that the required evidence is present, machine-readable, and accepted by the current governance policies.
+This summary records the supplied policy results. Evidence provenance, governance acceptance and production authorization require their own checks.
 
 ## Architecture Findings
 

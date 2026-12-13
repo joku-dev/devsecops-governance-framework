@@ -13,8 +13,8 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | ci_workflows | 37 | 34 | 3 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **161**. Intentional changes with qualification pending: **11**.
-Referenced test definitions: **562**; this ledger makes **no test-execution claim**.
+Current source bindings checked: **172**. Historical byte/mode equality: **160**. Intentional changes with qualification pending: **12**.
+Referenced test definitions: **571**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -114,7 +114,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-031` | `scripts/generate_document_consistency_review_manifest.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
 | `EP-032` | `scripts/generate_document_consistency_review_model.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
 | `EP-033` | `scripts/generate_document_control_matrix.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
-| `EP-034` | `scripts/generate_end_to_end_governance_report.py` | SVC-controls | partial | 2/2 | GAP-controls |
+| `EP-034` | `scripts/generate_end_to_end_governance_report.py` | SVC-controls | partial | 5/8 | GAP-controls |
 | `EP-035` | `scripts/generate_evidence_agent_provenance_index.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-036` | `scripts/generate_governance_change_impact_report.py` | SVC-source-reports | partial | 1/1 | GAP-source-reports |
 | `EP-037` | `scripts/generate_governance_compliance_result.py` | SVC-controls | partial | 6/11 | GAP-controls |
@@ -844,6 +844,15 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-51dbe8eb20912819`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockVersionTests.test_new_helper_loaded_body_and_alias_drift_refuse_before_context_observation` — execution not claimed.
 - `TEST-947642b464f350d1`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockVersionTests.test_signed_reader_feature_is_required_in_every_job_state_and_cannot_be_substituted` — execution not claimed.
 - `TEST-072e6e9b466b0942`: `tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py:SourceBlockJobTests.test_resigned_source_v2_without_declared_reader_feature_refuses_before_target` — execution not claimed.
+- `TEST-1068b7e4b6a3d07f`: `tests/test_end_to_end_governance_report.py:EndToEndGovernanceReportTests.test_empty_original_counterprobe_refuses_without_creating_outputs` — execution not claimed.
+- `TEST-d19eb7da80285a1a`: `tests/test_end_to_end_governance_report.py:EndToEndGovernanceReportTests.test_valid_supplied_pass_and_optional_metadata_are_preserved` — execution not claimed.
+- `TEST-77561c7afcc17c47`: `tests/test_end_to_end_governance_report.py:EndToEndGovernanceReportTests.test_findings_remain_report_only_and_dominate_the_combination` — execution not claimed.
+- `TEST-9fba4446abc99d7e`: `tests/test_end_to_end_governance_report.py:EndToEndGovernanceReportTests.test_missing_malformed_and_contradictory_domain_results_refuse` — execution not claimed.
+- `TEST-032b9ad4f0e894d5`: `tests/test_end_to_end_governance_report.py:EndToEndGovernanceReportTests.test_mismatched_target_and_missing_identity_cannot_join` — execution not claimed.
+- `TEST-16dec3b500f47afe`: `tests/test_end_to_end_governance_report.py:EndToEndGovernanceReportTests.test_invalid_input_never_overwrites_existing_output_pair` — execution not claimed.
+- `TEST-912947baa5f8e8a5`: `tests/test_end_to_end_governance_report.py:EndToEndGovernanceReportTests.test_duplicate_json_keys_and_nonfinite_constants_refuse` — execution not claimed.
+- `TEST-06eba9d3bd29455d`: `tests/test_end_to_end_governance_report.py:EndToEndGovernanceReportTests.test_output_aliases_cannot_overwrite_inputs_or_each_other` — execution not claimed.
+- `TEST-2c066154719ce55f`: `tests/test_end_to_end_governance_report.py:EndToEndGovernanceReportTests.test_existing_demo_contract_keeps_identical_combined_json` — execution not claimed.
 
 ## Open mapping questions
 

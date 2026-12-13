@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "3ebed0fcca1631fa64db317671118ee948e8c794f6e0de7f083c20c32437f939",
+  "coverage_canonical_sha256": "e74a7846071caf25080887d893ce72de971005a8dab64d0024bf058ddb1c920d",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -3941,6 +3941,69 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_source_blocks_v2.py",
       "symbol": "SourceBlockJobTests.test_resigned_source_v2_without_declared_reader_feature_refuses_before_target"
+    },
+    {
+      "evidence_id": "TEST-1068b7e4b6a3d07f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_empty_original_counterprobe_refuses_without_creating_outputs"
+    },
+    {
+      "evidence_id": "TEST-d19eb7da80285a1a",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_valid_supplied_pass_and_optional_metadata_are_preserved"
+    },
+    {
+      "evidence_id": "TEST-77561c7afcc17c47",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_findings_remain_report_only_and_dominate_the_combination"
+    },
+    {
+      "evidence_id": "TEST-9fba4446abc99d7e",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_missing_malformed_and_contradictory_domain_results_refuse"
+    },
+    {
+      "evidence_id": "TEST-032b9ad4f0e894d5",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_mismatched_target_and_missing_identity_cannot_join"
+    },
+    {
+      "evidence_id": "TEST-16dec3b500f47afe",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_invalid_input_never_overwrites_existing_output_pair"
+    },
+    {
+      "evidence_id": "TEST-912947baa5f8e8a5",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_duplicate_json_keys_and_nonfinite_constants_refuse"
+    },
+    {
+      "evidence_id": "TEST-06eba9d3bd29455d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_output_aliases_cannot_overwrite_inputs_or_each_other"
+    },
+    {
+      "evidence_id": "TEST-2c066154719ce55f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_end_to_end_governance_report.py",
+      "symbol": "EndToEndGovernanceReportTests.test_existing_demo_contract_keeps_identical_combined_json"
     }
   ],
   "functional_acceptance": false,
@@ -7522,23 +7585,29 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "75fe2b4712a17455892fa70e17fc47648c1861aeb1d49d216a70eaacab5bf26f",
+      "current_sha256": "7d90bb914d80791268e04716edb64c6243c2ddc199604f8582a2572c2c3c50b7",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-242: refuse incomplete, contradictory or cross-target supplied reports before output; preserve valid report-only JSON semantics and scope Markdown to supplied policy results.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "75fe2b4712a17455892fa70e17fc47648c1861aeb1d49d216a70eaacab5bf26f"
+        "sha256": "7d90bb914d80791268e04716edb64c6243c2ddc199604f8582a2572c2c3c50b7"
       },
       "gap_ids": [
         "GAP-controls"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-a466c7491be2bf8b",
-        "TEST-ef07d49a86992e45"
+        "TEST-ef07d49a86992e45",
+        "TEST-1068b7e4b6a3d07f",
+        "TEST-9fba4446abc99d7e",
+        "TEST-032b9ad4f0e894d5",
+        "TEST-16dec3b500f47afe",
+        "TEST-912947baa5f8e8a5",
+        "TEST-06eba9d3bd29455d"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/33",
@@ -7546,7 +7615,10 @@
       "original_sha256": "75fe2b4712a17455892fa70e17fc47648c1861aeb1d49d216a70eaacab5bf26f",
       "positive_evidence_ids": [
         "TEST-b88f066e2856e2da",
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-d19eb7da80285a1a",
+        "TEST-77561c7afcc17c47",
+        "TEST-2c066154719ce55f"
       ],
       "service_ids": [
         "SVC-controls"
@@ -13873,12 +13945,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 161,
-    "intentional_source_changes_qualification_pending": 11,
+    "historical_byte_and_mode_equal": 160,
+    "intentional_source_changes_qualification_pending": 12,
     "partial": 181,
     "pending": 29,
     "subjects": 210,
-    "test_definitions_referenced": 562,
+    "test_definitions_referenced": 571,
     "test_execution_claims": 0
   }
 }

@@ -111,6 +111,16 @@ Leseprofil vor Anlage eines Zielverzeichnisses. Die
 Altversions- und Ableitungsgrenzen. Vollständige aktuelle Pflichtvalidierung,
 revisiongebundene Reviews und die übrige V2.1-Abnahme bleiben gesonderte Schritte.
 
+## Eingabeprüfung des kombinierten Legacyberichts
+
+[GCR-2026-242](../../governance/change-requests/GCR-2026-242-v2.1-combined-report-input-admission.md)
+korrigiert den kombinierten Bericht `EP-034`: Leere oder widersprüchliche
+Domänenberichte und unterschiedliche Repository-/Commit-/Releasekontexte dürfen
+keinen gemeinsamen Pass erzeugen. Ungültige Eingaben werden vor dem Schreiben
+zurückgewiesen; gültige Findings bleiben report-only. Die Zusammenfassung beschreibt
+die gelieferten Policyresultate und erteilt keine Evidenz-, Quellen- oder
+Produktionsfreigabe. Der native konsolidierte Bewertungsweg ist separat.
+
 ## Native Lineage und Assurance-Proofs
 
 [GCR-2026-239](../../governance/change-requests/GCR-2026-239-v2.1-recorded-lineage-and-assurance-proofs.md)
