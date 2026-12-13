@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "2e5da1801817cd678ae5d62d60e8112100f5b69407c3823cfcafc260e2543896",
+  "coverage_canonical_sha256": "6595f98216dd5cffdc7f7421273cdda507915bc904b06023c4e896a1654c93d1",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -3542,6 +3542,83 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_measured_assurance.py",
       "symbol": "MeasuredAssuranceTests.test_full105_oci_originals_use_the_shared_verifier_without_inventing_custody"
+    },
+    {
+      "evidence_id": "TEST-4354eb95362f92df",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_explicit_skip_never_invokes_tests_and_is_not_pass"
+    },
+    {
+      "evidence_id": "TEST-ced2befba241b487",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_actual_success_has_nonempty_observed_summary"
+    },
+    {
+      "evidence_id": "TEST-bd41444380034a89",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_actual_failure_keeps_exit_and_failure_counts"
+    },
+    {
+      "evidence_id": "TEST-e0dabd3d407c43ff",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_actual_empty_or_skipped_suite_cannot_pass"
+    },
+    {
+      "evidence_id": "TEST-52d2493cab250dc6",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_stdout_or_invalid_summary_cannot_claim_execution_pass"
+    },
+    {
+      "evidence_id": "TEST-5753a1de2deb391b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_summary_is_bounded_and_inconsistent_success_is_refused"
+    },
+    {
+      "evidence_id": "TEST-94c5b742bea0bb83",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_only_complete_actual_unit_execution_can_make_whole_report_pass"
+    },
+    {
+      "evidence_id": "TEST-37026604922038a2",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_new_schema_rejects_false_pass_and_legacy_use_of_new_statuses"
+    },
+    {
+      "evidence_id": "TEST-69f111a03b3bda12",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_existing_historical_artifacts_still_validate"
+    },
+    {
+      "evidence_id": "TEST-4852cad322ff2cae",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_repo_validation.py",
+      "symbol": "RepoValidationTests.test_extended_governance_compliance_result_is_generated"
+    },
+    {
+      "evidence_id": "TEST-ac8b85ff1cf5dfed",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_owned_unit_process_abort_keeps_signal_and_unknown_summary"
     }
   ],
   "functional_acceptance": false,
@@ -7170,23 +7247,32 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "0ad7904e4eba93bac6f742f0094fa2b8b2e7145c37f0c05feabb41abadbfbfef",
+      "current_sha256": "3b433ae2ccb396ccf6e1f3c5c83d16f7716779c86a1140c72a6bdf1826acf567",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 4,
+        "change_note": "GCR-2026-231: major result profile2.0.0 requires actual complete unittest execution and a successful, valid nonempty integration result. Failed, omitted, incomplete or invalid phases cannot pass. Legacy1.0 and releases retained; semantic qualification pending.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "0ad7904e4eba93bac6f742f0094fa2b8b2e7145c37f0c05feabb41abadbfbfef"
+        "sha256": "3b433ae2ccb396ccf6e1f3c5c83d16f7716779c86a1140c72a6bdf1826acf567"
       },
       "gap_ids": [
         "GAP-controls"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-a466c7491be2bf8b",
-        "TEST-ef07d49a86992e45"
+        "TEST-ef07d49a86992e45",
+        "TEST-4354eb95362f92df",
+        "TEST-bd41444380034a89",
+        "TEST-e0dabd3d407c43ff",
+        "TEST-52d2493cab250dc6",
+        "TEST-5753a1de2deb391b",
+        "TEST-94c5b742bea0bb83",
+        "TEST-37026604922038a2",
+        "TEST-4852cad322ff2cae",
+        "TEST-ac8b85ff1cf5dfed"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/36",
@@ -7194,7 +7280,11 @@
       "original_sha256": "0ad7904e4eba93bac6f742f0094fa2b8b2e7145c37f0c05feabb41abadbfbfef",
       "positive_evidence_ids": [
         "TEST-b88f066e2856e2da",
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-ced2befba241b487",
+        "TEST-94c5b742bea0bb83",
+        "TEST-69f111a03b3bda12",
+        "TEST-4852cad322ff2cae"
       ],
       "service_ids": [
         "SVC-controls"
@@ -13348,12 +13438,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 164,
-    "intentional_source_changes_qualification_pending": 8,
+    "historical_byte_and_mode_equal": 163,
+    "intentional_source_changes_qualification_pending": 9,
     "partial": 181,
     "pending": 29,
     "subjects": 210,
-    "test_definitions_referenced": 505,
+    "test_definitions_referenced": 516,
     "test_execution_claims": 0
   }
 }

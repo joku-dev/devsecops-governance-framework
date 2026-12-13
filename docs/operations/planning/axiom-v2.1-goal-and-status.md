@@ -25,6 +25,25 @@ bindet Consumer-PR #31 und den zentralen Registerabgleich. Der abgelaufene
 Blocking-Risikoeintrag bleibt unverändert archiviert; alte fehlgeschlagene Läufe
 bleiben Nachweise. Quellenfreigaben, Blocking-Abnahme und Gesamtgoal bleiben offen.
 
+## Aktueller Quellkandidat: wahrheitsgemäße Testergebnisse
+
+[GCR-2026-231](../../governance/change-requests/GCR-2026-231-v2.1-truthful-unit-execution.md)
+behebt das als `pass` ausgewiesene Überspringen von Unittests im erweiterten
+Ergebnisgenerator. Ergebnisschema `2.0.0` führt Ausführung, Exitcode und beobachtete Zahlen;
+übersprungene, leere oder unvollständige Suiten ermöglichen keinen Gesamterfolg.
+Die verschachtelte Artefaktprüfung erwartet deshalb ausdrücklich einen nicht
+bestandenen Bericht, statt den äußeren Testlauf erneut zu starten. Historische
+Artefakte und veröffentlichte Schemakopien bleiben erhalten. Neue Pflichtfelder
+und die geänderte Skip-Semantik begründen eine Major-Version des Ergebnisformats;
+das Produkt bleibt AXIOM V2.1. Die Report-only-Entscheidung ist in GCR-2026-232
+bereits dokumentiert; das Gesamtgoal bleibt offen.
+
+Der isolierte Quellstand besteht 1.382 Pflichtprüfungen ohne Skips. Auch der echte
+Default-Generator führt diese 1.382 Tests aus. Der Gesamtbericht bleibt mit den
+unveränderten Standardeingaben korrekt nicht bestanden: Sechs Controls brauchen
+explizite Nachweise. Der tatsächliche Skip-Lauf meldet ebenfalls keinen Erfolg.
+Alle zehn gezielten Prüfungen bestehen zusätzlich auf der Linux-VM.
+
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 
 [GCR-2026-228](../../governance/change-requests/GCR-2026-228-v2.1-preserve-running-vm-qualification.md)

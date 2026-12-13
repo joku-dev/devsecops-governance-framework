@@ -1224,7 +1224,7 @@
       "path": "schemas/axiom-v2.1-functional-coverage.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "d02eacf1e3f825761197d3bfd9fbb27ae3066a83e5b260242e60366cc2e1c8b4",
+      "sha256": "0248c0d62470615e86808004df6e92985ddefd6ac4ab7fe2a30a607de58959e1",
       "source_basis": null
     },
     {
@@ -1504,7 +1504,7 @@
       "path": "schemas/governance-compliance-result.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "2fba6acb9c61f159f8a0075f6b77f0895c23e481c34b4219570ff0cfdefae47d",
+      "sha256": "0914a56d4115d87d264cfeebddfa2d94b0ca834c3f5c1d25323b1955318f4c31",
       "source_basis": null
     },
     {

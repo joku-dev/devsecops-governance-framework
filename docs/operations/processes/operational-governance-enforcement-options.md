@@ -84,6 +84,37 @@ python3 scripts/generate_governance_compliance_result.py \
   --output-file governance-compliance-result.json
 ```
 
+The current generator emits candidate result profile `2.0.0`. Its unit-test
+record names the governance repository as its scope and includes whether the
+command executed, its actual exit code and its observed terminal unittest
+summary. Raw test output and test names are not included. `pass` requires a
+nonempty successful suite with no skips, expected failures or reported errors.
+Missing summaries and partial suites are `incomplete`; a nonzero test-command
+exit remains `fail`. These states prevent an overall `pass`.
+The integration scanner must also complete successfully and return a nonempty,
+consistent check set. Failed commands and invalid responses produce a fixed
+nonpassing execution check; private scanner output is excluded from that check.
+
+`--skip-unit-tests` is intended for nested artifact-generation tests. It emits
+`status: skipped`, `executed: false`, null exit/summary and an overall `fail`
+with exit1 even when all other checks pass. It never imports an earlier test
+result or recursively starts the outer suite. To obtain execution evidence,
+run the generator normally with the pinned validation environment.
+
+The central schema also accepts existing `1.0.0` artifacts under their retained
+contract. Such schema validity does not prove that historical tests executed;
+inspect their command and source-bound evidence. Released schema copies remain
+unchanged. New required execution fields and the changed skip outcome require
+a major format version under the repository's
+[release model](../../releases/release-and-migration-model.md). Product and branch
+remain AXIOM V2.1. Profile-aware consumers must select `2.0.0` and this updated
+central schema together; unsupported version labels are rejected. An old released
+schema may accept extra fields without checking this execution contract, so its
+validation alone is insufficient. Old schemas and `1.0.0` history remain retained.
+The
+[skipped-test example](../../examples/governance-compliance-result.skipped.example.json)
+is a synthetic contract example, not an executed assessment.
+
 ### 3. Integration Scanner
 
 This repository provides a scanner script that can check whether a target repository appears to use the governance pipeline integration:

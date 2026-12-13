@@ -15,6 +15,7 @@ themselves. They make the active schemas easier to understand, test and adopt.
 | `docs/examples/governance-run-input.example.json` | Example input facts for a governance evaluation run. | `schemas/governance-run-input.schema.json` |
 | `docs/examples/governance-compliance-result.example.json` | Minimal example governance compliance result. | `schemas/governance-compliance-result.schema.json` |
 | `docs/examples/governance-compliance-result.extended.example.json` | Extended example governance compliance result with execution, policy and control evaluation details. | `schemas/governance-compliance-result.schema.json` |
+| `docs/examples/governance-compliance-result.skipped.example.json` | Synthetic profile 2.0.0 example: skipped unit tests cannot pass the overall result. | `schemas/governance-compliance-result.schema.json` |
 | `docs/examples/artifact-intake-classification.example.md` | Worked examples for classifying new artifacts before intake. | not applicable |
 | `docs/examples/artifact-intake-checklist.template.md` | Reusable checklist template for artifact intake decisions. | not applicable |
 

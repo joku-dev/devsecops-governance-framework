@@ -13,8 +13,8 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | ci_workflows | 37 | 34 | 3 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **164**. Intentional changes with qualification pending: **8**.
-Referenced test definitions: **505**; this ledger makes **no test-execution claim**.
+Current source bindings checked: **172**. Historical byte/mode equality: **163**. Intentional changes with qualification pending: **9**.
+Referenced test definitions: **516**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -117,7 +117,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-034` | `scripts/generate_end_to_end_governance_report.py` | SVC-controls | partial | 2/2 | GAP-controls |
 | `EP-035` | `scripts/generate_evidence_agent_provenance_index.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-036` | `scripts/generate_governance_change_impact_report.py` | SVC-source-reports | partial | 1/1 | GAP-source-reports |
-| `EP-037` | `scripts/generate_governance_compliance_result.py` | SVC-controls | partial | 2/2 | GAP-controls |
+| `EP-037` | `scripts/generate_governance_compliance_result.py` | SVC-controls | partial | 6/11 | GAP-controls |
 | `EP-038` | `scripts/generate_governance_graph.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
 | `EP-039` | `scripts/generate_governance_lifecycle_exceptions.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-040` | `scripts/generate_governance_lifecycle_index.py` | SVC-lifecycle | partial | 2/1 | GAP-lifecycle |
@@ -787,6 +787,17 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-39cba3e14d4cb8ce`: `tests/test_container_typed_evidence.py:ContainerTypedTests.test_all_five_oci_images_keep_separate_sbom_scan_and_conservative_trust` — execution not claimed.
 - `TEST-929be9a1324f2161`: `tests/test_container_typed_evidence.py:ContainerTypedTests.test_new_config_claim_cannot_be_inconsistent_or_null` — execution not claimed.
 - `TEST-1d597bb51db6e84e`: `tests/axiom_runtime/test_axiom_runtime_measured_assurance.py:MeasuredAssuranceTests.test_full105_oci_originals_use_the_shared_verifier_without_inventing_custody` — execution not claimed.
+- `TEST-4354eb95362f92df`: `tests/test_compliance_execution.py:ComplianceExecution.test_explicit_skip_never_invokes_tests_and_is_not_pass` — execution not claimed.
+- `TEST-ced2befba241b487`: `tests/test_compliance_execution.py:ComplianceExecution.test_actual_success_has_nonempty_observed_summary` — execution not claimed.
+- `TEST-bd41444380034a89`: `tests/test_compliance_execution.py:ComplianceExecution.test_actual_failure_keeps_exit_and_failure_counts` — execution not claimed.
+- `TEST-e0dabd3d407c43ff`: `tests/test_compliance_execution.py:ComplianceExecution.test_actual_empty_or_skipped_suite_cannot_pass` — execution not claimed.
+- `TEST-52d2493cab250dc6`: `tests/test_compliance_execution.py:ComplianceExecution.test_stdout_or_invalid_summary_cannot_claim_execution_pass` — execution not claimed.
+- `TEST-5753a1de2deb391b`: `tests/test_compliance_execution.py:ComplianceExecution.test_summary_is_bounded_and_inconsistent_success_is_refused` — execution not claimed.
+- `TEST-94c5b742bea0bb83`: `tests/test_compliance_execution.py:ComplianceExecution.test_only_complete_actual_unit_execution_can_make_whole_report_pass` — execution not claimed.
+- `TEST-37026604922038a2`: `tests/test_compliance_execution.py:ComplianceExecution.test_new_schema_rejects_false_pass_and_legacy_use_of_new_statuses` — execution not claimed.
+- `TEST-69f111a03b3bda12`: `tests/test_compliance_execution.py:ComplianceExecution.test_existing_historical_artifacts_still_validate` — execution not claimed.
+- `TEST-4852cad322ff2cae`: `tests/test_repo_validation.py:RepoValidationTests.test_extended_governance_compliance_result_is_generated` — execution not claimed.
+- `TEST-ac8b85ff1cf5dfed`: `tests/test_compliance_execution.py:ComplianceExecution.test_owned_unit_process_abort_keeps_signal_and_unknown_summary` — execution not claimed.
 
 ## Open mapping questions
 
