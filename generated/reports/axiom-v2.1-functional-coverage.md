@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **163**. Intentional changes with qualification pending: **9**.
-Referenced test definitions: **537**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **544**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -263,7 +263,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 
 | Subject | Original item | Service mapping | State | Test definitions (+/−) | Open questions |
 | --- | --- | --- | --- | --- | --- |
-| `OP-install` | `install` | SVC-packaging | partial | 14/13 | GAP-packaging |
+| `OP-install` | `install` | SVC-packaging | partial | 15/19 | GAP-packaging |
 | `OP-repeat-install` | `repeat-install` | SVC-packaging | partial | 2/3 | GAP-packaging |
 | `OP-start-stop-restart` | `start-stop-restart` | SVC-operations | partial | 12/26 | GAP-operations |
 | `OP-paused-shadow-collect` | `paused-shadow-collect` | SVC-collector | partial | 2/3 | GAP-collector |
@@ -273,7 +273,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 28/48 | GAP-operations |
 | `OP-restore-inactive` | `restore-inactive` | SVC-operations | partial | 28/44 | GAP-operations |
 | `OP-compatible-state-cutover` | `compatible-state-cutover` | SVC-operations | partial | 19/36 | GAP-operations |
-| `OP-credential-isolation-rotation` | `credential-isolation-rotation` | SVC-operations | partial | 13/27 | GAP-operations |
+| `OP-credential-isolation-rotation` | `credential-isolation-rotation` | SVC-operations | partial | 14/33 | GAP-operations |
 | `OP-rollback` | `rollback` | SVC-operations | partial | 4/21 | GAP-operations |
 | `OP-source-authoring-review` | `source-authoring-review` | SVC-requirements-dcr | partial | 31/66 | GAP-requirements-dcr |
 | `OP-release-candidate-publish` | `release-candidate-publish` | SVC-packaging | partial | 2/3 | GAP-packaging |
@@ -819,6 +819,13 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-eb1d5dbea615717a`: `tests/test_vm_validation_diagnostics.py:PrivateValidationDiagnostics.test_concurrent_log_owner_refuses_before_validation_without_truncating` — execution not claimed.
 - `TEST-a5244f7d3bd97f59`: `tests/test_native_tls.py:NativeTLSUnitTemplateTests.test_tls_parent_guard_refuses_unsafe_existing_paths_before_installation` — execution not claimed.
 - `TEST-911011ff55eadf43`: `tests/axiom_runtime/test_axiom_runtime_permissions.py:PrivateConfigurationTests.test_foreign_owner_refuses_even_when_mode_bits_are_private` — execution not claimed.
+- `TEST-de6604342b5f9094`: `tests/test_native_linux_qualification.py:NativeCredentialBindingTests.test_exact_api_and_worker_maps_on_both_introspected_versions` — execution not claimed.
+- `TEST-225c00e3f61374f5`: `tests/test_native_linux_qualification.py:NativeCredentialBindingTests.test_missing_extra_wrong_or_duplicate_bindings_refuse` — execution not claimed.
+- `TEST-8106f31d445e59df`: `tests/test_native_linux_qualification.py:NativeCredentialBindingTests.test_worker_cannot_receive_api_private_key` — execution not claimed.
+- `TEST-42e3a1c3d7407f9f`: `tests/test_native_linux_qualification.py:NativeCredentialBindingTests.test_all_alternate_sources_refuse_without_disclosing_secret_values` — execution not claimed.
+- `TEST-09a8d293f729cf35`: `tests/test_native_linux_qualification.py:NativeCredentialBindingTests.test_invalid_shapes_types_and_relative_sources_refuse` — execution not claimed.
+- `TEST-8d3b806d926dad2c`: `tests/test_native_linux_qualification.py:NativeCredentialBindingTests.test_missing_or_wrong_schema_and_invalid_unit_resolution_refuse` — execution not claimed.
+- `TEST-078aff47de0f5bdc`: `tests/test_native_linux_qualification.py:NativeCredentialBindingTests.test_failed_queries_cannot_establish_absence` — execution not claimed.
 
 ## Open mapping questions
 

@@ -73,6 +73,86 @@ def require_task_refusal(log: Path, expected: str) -> None:
     raise AssertionError('expected_tls_boundary_refusal_missing')
 
 
+def require_loaded_credentials(unit: str, expected: dict[str, str]) -> list[str]:
+    """Check effective manager bindings, never systemctl's unprintable text.
+
+    Query only this unit's credential properties. SetCredential values may be
+    secret: raw D-Bus responses and subprocess errors must never be projected.
+    Delivery/readability and actual TLS remain separate runtime checks below.
+    """
+    import xml.etree.ElementTree as ET
+    reason = 'systemd_credential_bindings_invalid'
+
+    def query(*args):
+        try:
+            raw = subprocess.check_output(['busctl', '--system', '--json=short', *args],
+                stderr=subprocess.DEVNULL, timeout=10)
+            if len(raw) > 2 * 1024 * 1024:
+                raise ValueError()
+            value = json.loads(raw)
+            if type(value) is not dict or set(value) != {'type', 'data'} or type(value['data']) is not list:
+                raise ValueError()
+            return value
+        except (OSError, ValueError, subprocess.SubprocessError):
+            raise AssertionError(reason) from None
+
+    if (type(unit) is not str or not unit.endswith('.service') or unit.startswith('-')
+            or type(expected) is not dict or any(type(k) is not str or not k or type(v) is not str
+                or not v.startswith('/') or '\0' in k+v for k, v in expected.items())):
+        raise AssertionError(reason)
+    address = query('call', 'org.freedesktop.systemd1', '/org/freedesktop/systemd1',
+        'org.freedesktop.systemd1.Manager', 'GetUnit', 's', unit)
+    if (address['type'] != 'o' or len(address['data']) != 1 or type(address['data'][0]) is not str
+            or not address['data'][0].startswith('/org/freedesktop/systemd1/unit/')):
+        raise AssertionError(reason)
+    path = address['data'][0]
+    schema = query('call', 'org.freedesktop.systemd1', path,
+        'org.freedesktop.DBus.Introspectable', 'Introspect')
+    if schema['type'] != 's' or len(schema['data']) != 1 or type(schema['data'][0]) is not str:
+        raise AssertionError(reason)
+    try:
+        interfaces = [node for node in ET.fromstring(schema['data'][0]).findall('interface')
+            if node.get('name') == 'org.freedesktop.systemd1.Service']
+        if len(interfaces) != 1:
+            raise ValueError()
+        properties = {}
+        for node in interfaces[0].findall('property'):
+            name = node.get('name')
+            if name in properties:
+                raise ValueError()
+            properties[name] = node.get('type')
+    except (ET.ParseError, ValueError):
+        raise AssertionError(reason) from None
+    required = {'LoadCredential': 'a(ss)', 'LoadCredentialEncrypted': 'a(ss)',
+        'SetCredential': 'a(say)', 'SetCredentialEncrypted': 'a(say)', 'ImportCredential': 'as'}
+    # ImportCredentialEx is absent in systemd 255, present in 259. Absence is
+    # established by introspection; a failed property query is never ignored.
+    if 'ImportCredentialEx' in properties:
+        required['ImportCredentialEx'] = 'a(ss)'
+    loaded = None
+    for name, signature in required.items():
+        if properties.get(name) != signature:
+            raise AssertionError(reason)
+        value = query('get-property', 'org.freedesktop.systemd1', path,
+            'org.freedesktop.systemd1.Service', name)
+        if value['type'] != signature:
+            raise AssertionError(reason)
+        if name != 'LoadCredential':
+            if value['data']:
+                raise AssertionError(reason)
+            continue
+        loaded = {}
+        for row in value['data']:
+            if (type(row) is not list or len(row) != 2 or any(type(v) is not str for v in row)
+                    or not row[0] or not row[1].startswith('/') or '\0' in row[0]+row[1]
+                    or row[0] in loaded):
+                raise AssertionError(reason)
+            loaded[row[0]] = row[1]
+    if loaded != expected:
+        raise AssertionError(reason)
+    return sorted(loaded)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--disposable-machine-id', required=True)
@@ -323,17 +403,19 @@ def main():
             run(['runuser', '-u', prefix, '--', 'test', '!', '-r', config_dir/'runtime.json'], 'private-config-boundary')
             run(['systemctl', 'is-active', *units], 'services-active')
             properties = subprocess.check_output(['systemctl', 'show', units[0], '-p', 'User', '-p', 'ProtectSystem',
-                '-p', 'ProtectHome', '-p', 'PrivateTmp', '-p', 'NoNewPrivileges', '-p', 'LoadCredential'], text=True)
+                '-p', 'ProtectHome', '-p', 'PrivateTmp', '-p', 'NoNewPrivileges'], text=True)
             assert 'User='+prefix in properties and 'ProtectSystem=strict' in properties
             assert 'ProtectHome=yes' in properties and 'PrivateTmp=yes' in properties and 'NoNewPrivileges=yes' in properties
             record['service_properties'] = properties
-            assert 'server-private-key.pem:' in properties and 'server-certificate.pem:' in properties
-            worker_credentials = subprocess.check_output(['systemctl', 'show', units[1], '-p', 'LoadCredential'], text=True)
-            assert 'server-private-key.pem' not in worker_credentials
             transport = config_dir/'transport'
             bundles = list(transport.iterdir())
             assert len(bundles) == 1 and bundles[0].is_dir()
             active_bundle = bundles[0]
+            record['credential_ids'] = {
+                'api': require_loaded_credentials(units[0], {'runtime.json': str(config_dir/'runtime.json'),
+                    'server-private-key.pem': str(active_bundle/'server-private-key.pem'),
+                    'server-certificate.pem': str(active_bundle/'server-certificate.pem')}),
+                'worker': require_loaded_credentials(units[1], {'runtime.json': str(config_dir/'runtime.json')})}
             run(['runuser', '-u', prefix, '--', 'test', '!', '-r', active_bundle/'server-private-key.pem'],
                 'private-tls-key-boundary')
             context = ssl.create_default_context(cafile=ca)

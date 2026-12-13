@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('native_linux_qualification', ROOT/'tests/native_linux/qualify.py')
@@ -56,3 +57,95 @@ class NativeTlsRefusalTests(unittest.TestCase):
                 path = Path(temporary)/'SYNTHETIC.log';path.write_text(text)
                 with self.assertRaisesRegex(AssertionError, '^expected_tls_boundary_refusal_missing$'):
                     qualification.require_task_refusal(path, 'selected TLS boundary')
+
+
+class NativeCredentialBindingTests(unittest.TestCase):
+    """SYNTHETIC D-Bus responses; actual manager reads qualify separately."""
+    expected = {'runtime.json': '/etc/SYNTHETIC/runtime.json',
+        'server-certificate.pem': '/etc/SYNTHETIC/transport/bundle/server-certificate.pem',
+        'server-private-key.pem': '/etc/SYNTHETIC/transport/bundle/server-private-key.pem'}
+
+    def observe(self, rows=None, *, extra=False, override=None, declared=None, expected=None):
+        signatures = {'LoadCredential': 'a(ss)', 'LoadCredentialEncrypted': 'a(ss)',
+            'SetCredential': 'a(say)', 'SetCredentialEncrypted': 'a(say)', 'ImportCredential': 'as'}
+        if extra:signatures['ImportCredentialEx'] = 'a(ss)'
+        schema = ('<node><interface name="org.freedesktop.systemd1.Service">'+''.join(
+            '<property name="'+name+'" type="'+kind+'" access="read"/>'
+            for name, kind in (declared if declared is not None else signatures).items())+'</interface></node>')
+        responses = {'GetUnit': {'type': 'o', 'data': ['/org/freedesktop/systemd1/unit/SYNTHETIC_2dapi_2eservice']},
+            'Introspect': {'type': 's', 'data': [schema]}}
+        responses.update({name: {'type': kind, 'data': []} for name, kind in signatures.items()})
+        responses['LoadCredential']['data'] = list(self.expected.items()) if rows is None else rows
+        responses.update(override or {})
+        calls = []
+        def execute(argv, **kwargs):
+            self.assertEqual(argv[:3], ['busctl', '--system', '--json=short'])
+            self.assertEqual(kwargs, {'stderr': qualification.subprocess.DEVNULL, 'timeout': 10})
+            calls.append(argv)
+            name = 'GetUnit' if 'GetUnit' in argv else 'Introspect' if 'Introspect' in argv else argv[-1]
+            value = responses[name]
+            if isinstance(value, BaseException):raise value
+            return value if isinstance(value, bytes) else json.dumps(value).encode()
+        with patch.object(qualification.subprocess, 'check_output', side_effect=execute):
+            result = qualification.require_loaded_credentials('SYNTHETIC-api.service',
+                self.expected if expected is None else expected)
+        return result, calls
+
+    def test_exact_api_and_worker_maps_on_both_introspected_versions(self):
+        for extra in (False, True):
+            with self.subTest(import_ex=extra):
+                ids, calls = self.observe(extra=extra)
+                self.assertEqual(ids, sorted(self.expected));self.assertFalse(any('LoadUnit' in c for c in calls))
+                self.assertEqual(len(calls), 8 if extra else 7)
+                worker = {'runtime.json': self.expected['runtime.json']}
+                ids, _ = self.observe(rows=list(worker.items()), extra=extra, expected=worker)
+                self.assertEqual(ids, ['runtime.json'])
+
+    def test_missing_extra_wrong_or_duplicate_bindings_refuse(self):
+        rows = list(self.expected.items())
+        for data in (rows[:-1], rows+[('unselected', '/etc/SYNTHETIC/other')],
+                rows+[rows[0]], [('runtime.json', '/etc/SYNTHETIC/incorrect')]+rows[1:]):
+            with self.subTest(rows=data), self.assertRaisesRegex(AssertionError, '^systemd_credential_bindings_invalid$'):
+                self.observe(rows=data)
+
+    def test_worker_cannot_receive_api_private_key(self):
+        worker = {'runtime.json': self.expected['runtime.json']}
+        with self.assertRaisesRegex(AssertionError, '^systemd_credential_bindings_invalid$'):
+            self.observe(expected=worker)
+
+    def test_all_alternate_sources_refuse_without_disclosing_secret_values(self):
+        secret = 'SYNTHETIC-PRIVATE-DO-NOT-PROJECT'
+        for name, kind, value in (('LoadCredentialEncrypted', 'a(ss)', [['extra', '/private/SYNTHETIC']]),
+                ('SetCredential', 'a(say)', [['extra', list(secret.encode())]]),
+                ('SetCredentialEncrypted', 'a(say)', [['extra', list(secret.encode())]]),
+                ('ImportCredential', 'as', ['*']), ('ImportCredentialEx', 'a(ss)', [['*', 'renamed']])):
+            with self.subTest(property=name), self.assertRaisesRegex(AssertionError, '^systemd_credential_bindings_invalid$'):
+                self.observe(extra=True, override={name: {'type': kind, 'data': value}})
+
+    def test_invalid_shapes_types_and_relative_sources_refuse(self):
+        bad = [b'LoadCredential=[unprintable]', b'not-json', {'type': 's', 'data': []},
+            {'type': 'a(ss)', 'data': {}}, {'type': 'a(ss)', 'data': [None]},
+            {'type': 'a(ss)', 'data': [['runtime.json', 12]]},
+            {'type': 'a(ss)', 'data': [['runtime.json', 'relative']]},
+            {'type': 'a(ss)', 'data': [['runtime.json', '/etc/path\0suffix']]}]
+        for value in bad:
+            with self.subTest(value=value), self.assertRaisesRegex(AssertionError, '^systemd_credential_bindings_invalid$'):
+                self.observe(override={'LoadCredential': value})
+
+    def test_missing_or_wrong_schema_and_invalid_unit_resolution_refuse(self):
+        for override in ({'GetUnit': {'type': 'o', 'data': []}},
+                {'GetUnit': {'type': 's', 'data': ['/org/freedesktop/systemd1/unit/wrong']}},
+                {'GetUnit': {'type': 'o', 'data': ['/unrelated/path']}},
+                {'Introspect': {'type': 's', 'data': ['<invalid']}},
+                {'Introspect': {'type': 's', 'data': ['<node/>']}}):
+            with self.subTest(value=override), self.assertRaisesRegex(AssertionError, '^systemd_credential_bindings_invalid$'):
+                self.observe(override=override)
+        for declared in ({'LoadCredential': 'a(ss)'}, {'LoadCredential': 's'}):
+            with self.subTest(schema=declared), self.assertRaisesRegex(AssertionError, '^systemd_credential_bindings_invalid$'):
+                self.observe(declared=declared)
+
+    def test_failed_queries_cannot_establish_absence(self):
+        for name in ('GetUnit', 'Introspect', 'LoadCredential', 'ImportCredentialEx'):
+            failure = qualification.subprocess.CalledProcessError(1, ['busctl'], output=b'SYNTHETIC PRIVATE')
+            with self.subTest(property=name), self.assertRaisesRegex(AssertionError, '^systemd_credential_bindings_invalid$'):
+                self.observe(extra=True, override={name: failure})

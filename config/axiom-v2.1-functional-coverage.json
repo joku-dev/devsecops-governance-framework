@@ -4803,6 +4803,55 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_permissions.py",
       "symbol": "PrivateConfigurationTests.test_foreign_owner_refuses_even_when_mode_bits_are_private",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-de6604342b5f9094",
+      "kind": "test_definition",
+      "path": "tests/test_native_linux_qualification.py",
+      "symbol": "NativeCredentialBindingTests.test_exact_api_and_worker_maps_on_both_introspected_versions",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-225c00e3f61374f5",
+      "kind": "test_definition",
+      "path": "tests/test_native_linux_qualification.py",
+      "symbol": "NativeCredentialBindingTests.test_missing_extra_wrong_or_duplicate_bindings_refuse",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-8106f31d445e59df",
+      "kind": "test_definition",
+      "path": "tests/test_native_linux_qualification.py",
+      "symbol": "NativeCredentialBindingTests.test_worker_cannot_receive_api_private_key",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-42e3a1c3d7407f9f",
+      "kind": "test_definition",
+      "path": "tests/test_native_linux_qualification.py",
+      "symbol": "NativeCredentialBindingTests.test_all_alternate_sources_refuse_without_disclosing_secret_values",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-09a8d293f729cf35",
+      "kind": "test_definition",
+      "path": "tests/test_native_linux_qualification.py",
+      "symbol": "NativeCredentialBindingTests.test_invalid_shapes_types_and_relative_sources_refuse",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-8d3b806d926dad2c",
+      "kind": "test_definition",
+      "path": "tests/test_native_linux_qualification.py",
+      "symbol": "NativeCredentialBindingTests.test_missing_or_wrong_schema_and_invalid_unit_resolution_refuse",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-078aff47de0f5bdc",
+      "kind": "test_definition",
+      "path": "tests/test_native_linux_qualification.py",
+      "symbol": "NativeCredentialBindingTests.test_failed_queries_cannot_establish_absence",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -11258,7 +11307,8 @@
         "TEST-6a1743ec80669c47",
         "TEST-868fede2df425c5c",
         "TEST-3b1c3e37ed49d2e7",
-        "TEST-a5244f7d3bd97f59"
+        "TEST-a5244f7d3bd97f59",
+        "TEST-de6604342b5f9094"
       ],
       "negative_evidence_ids": [
         "TEST-a46fd7eae0392eec",
@@ -11273,7 +11323,13 @@
         "TEST-509ddf43537d8cbd",
         "TEST-eb1d5dbea615717a",
         "TEST-a5244f7d3bd97f59",
-        "TEST-911011ff55eadf43"
+        "TEST-911011ff55eadf43",
+        "TEST-225c00e3f61374f5",
+        "TEST-8106f31d445e59df",
+        "TEST-42e3a1c3d7407f9f",
+        "TEST-09a8d293f729cf35",
+        "TEST-8d3b806d926dad2c",
+        "TEST-078aff47de0f5bdc"
       ],
       "gap_ids": [
         "GAP-packaging"
@@ -11850,7 +11906,8 @@
         "TEST-33ccc22272843877",
         "TEST-45819cd130459890",
         "TEST-c08a3a9f5b41a6d1",
-        "TEST-a5244f7d3bd97f59"
+        "TEST-a5244f7d3bd97f59",
+        "TEST-de6604342b5f9094"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
@@ -11879,7 +11936,13 @@
         "TEST-667e669e6b1b2746",
         "TEST-a40bc343689e0c41",
         "TEST-a5244f7d3bd97f59",
-        "TEST-911011ff55eadf43"
+        "TEST-911011ff55eadf43",
+        "TEST-225c00e3f61374f5",
+        "TEST-8106f31d445e59df",
+        "TEST-42e3a1c3d7407f9f",
+        "TEST-09a8d293f729cf35",
+        "TEST-8d3b806d926dad2c",
+        "TEST-078aff47de0f5bdc"
       ],
       "gap_ids": [
         "GAP-operations"

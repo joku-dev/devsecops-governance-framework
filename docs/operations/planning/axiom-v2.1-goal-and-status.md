@@ -82,6 +82,19 @@ scheitern an mehrzeiligem Ansible-JSON im Gegenproben-Prüfhelfer vor der
 Installation. Dieser Fehler ist am echten gepinnten Callback reproduziert; die
 begrenzte Parserkorrektur erhält alle Ablehnungsbedingungen. Ein neuer tatsächlicher
 verwalteter Lauf muss die spätere Installation und HTTPS-Ausführung noch beweisen.
+Im Nachfolger `49064173928` bestehen inzwischen alle vier Profile die Installation,
+die private Konfigurationsgrenze und aktive API-/Worker-Dienste. Sie scheitern
+danach an der Credential-Textdarstellung des Prüfhelfers. Die neue Gegenprobe
+vergleicht stattdessen die tatsächlich geladenen D-Bus-Zuordnungen exakt und
+verweigert zusätzliche verschlüsselte, gesetzte oder importierte Credentials.
+Der echte rein lesende VM-Nachweis prüft eine nichtleere bestehende Zuordnung
+und die Ablehnung eines falschen Quellpfads; zwölf gezielte Tests bestehen dort
+ohne Skips. Die Testantworten sind synthetisch, die bestehenden Dienste bleiben
+unverändert. Neue vollständige verwaltete HTTPS-Läufe stehen weiterhin aus.
+Der strikte Credential-Prüfkandidat besteht die vollständige gepinnte Prüfung
+mit 1.410 Tests ohne Skips sowie Demo und strikten Dokumentationsbau. Alle
+bisherigen 537 Definitionen bleiben erhalten; die sieben Ergänzungen ergeben
+544 beschreibende Referenzen ohne neue Ausführungs- oder Abnahmeclaims.
 
 Der Maintainer hat am 13. Dezember den Wechsel zu report-only beauftragt.
 `ha-CPsWMS/main` ist über Consumer-PR #31 umgestellt; alle fünf neuen Main-Läufe
