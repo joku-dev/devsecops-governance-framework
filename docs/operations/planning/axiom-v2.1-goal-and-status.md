@@ -3,6 +3,47 @@
 Stand: 13. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## Aktuelle Qualifikationsgrenzen am 13. Dezember
+
+Integrationsbranch bleibt `feat/axiom-v2.1`; der Integrations-PR
+[#450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+ist noch keine Freigabe. Für `4702b34e` bestanden der
+[Paketwechsel und beide weiteren VM-Jobs](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49134754483),
+die [Katalogpublikation](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49134754502)
+und der [gesonderte Doc-as-Code-Pilot](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49134754551).
+Die Word-/PDF-Artefakte beider Publikationen wurden getrennt ausgelesen und
+gerendert. Ihre Quellenmetadaten erteilen keine neue normative oder menschliche Freigabe.
+
+Der Runtime-Gesamtnachweis bleibt offen: Ein PostgreSQL-Abbruchtest erreichte
+seine beobachtete Aufrufgrenze nicht; ein weiterer Ubuntu-Lauf scheiterte in elf
+Fällen an einem fehlenden `opa` im Suchpfad formaler Unterprozesse. Dieses
+Inkrement verwendet einen lokalen Beobachter am unveränderten Originalaufruf
+und stellt ausschließlich das bereits prüfsummenverifizierte OPA im Suchpfad
+bereit. Runtime-Python, echte Worker-/Leaseprüfungen und Produktfristen bleiben
+erhalten. Die PostgreSQL-Wiederholung und neue vollständige Hosted-Läufe bleiben
+bis zu ihren tatsächlichen Ergebnissen offen.
+
+Eine tatsächliche Git-Gegenprobe hat außerdem die Modusprüfung der Quellbindung
+korrigiert: Maßgeblich ist das Ausführungsbit des Dateieigentümers. Andere
+Ausführungsbits dürfen einen Git-Moduswechsel unter restriktiver Umask nicht
+verdecken. Die Regression prüft beide Klassifikationen direkt gegen Git.
+
+Die Authoring-Prüfung umfasst die historischen zwölf und sechzehn Folien,
+das achtseitige Whitepaper sowie aktuelle Governance- und Doc-as-Code-Ausgaben.
+Eine unbekannte späte Folienreferenz konnte das vorherige Whitepaper vor dem
+Fehlerausgang ersetzen. Die Korrektur löst alle Referenzen vor dem Schreiben auf;
+gezielte Prüfungen erhalten alle drei vorhandenen Ausgaben. Die vollständige
+O29-Ausgabematrix enthält weitere Workbook-, CSV-, Portfolio-, Report- und
+Demoableitungen; diese Teilnachweise schließen O29 oder das Gesamtgoal nicht.
+
+Der kriteriumsbezogene Messstand bewertet weiterhin `6e7ab960`: lokal 23/29,
+vollständig 21/32 Ergebnisverträge; Gesamtquote und Prognosen sind nicht bestimmt.
+Neuere Quellen und private Integrationskandidaten erhalten dadurch keinen
+automatischen Credit. Der ursprünglich fehlende Measurement-Skill ist in dieser
+Entwicklungsumgebung inzwischen verfügbar; seine nachträgliche strukturelle
+Snapshotprüfung authentifiziert keine fachliche Evidenz. Vorgehen und Grenzen
+stehen in der [Messanleitung](../agents/axiom-v2.1-measurement.md).
+
 ## Native Lineage und Assurance-Proofs
 
 [GCR-2026-239](../../governance/change-requests/GCR-2026-239-v2.1-recorded-lineage-and-assurance-proofs.md)
@@ -76,14 +117,16 @@ Ausführungsnachweise. Das ist der Anschluss für AX21-O14, keine pauschale
 Kriteriumsabnahme. Unabhängige Producer-, Replay- und Attestationsnachweise sowie
 das Gesamtgoal bleiben offen.
 
-Der zuletzt gelieferte Quellstand `9e1123c8` besteht inzwischen alle 15
+Der damalige gelieferte Quellstand `9e1123c8` bestand alle 15
 gehosteten Workflows. Runtime-Lauf `49070505736` hat zehn erfolgreiche Jobs,
 VM-Lauf `49070505723` drei. Diese Beobachtung ergänzt den vorher nur auf vier
 Linuxprofile begrenzten Nachweis; sie qualifiziert keine danach geänderten
 Fachquellen. Inventarzuordnung und Testzahlen sind weiterhin kein gemessener
 Fertigstellungsgrad. Aktuelle Messstände müssen die stabilen Outcome-/Kriteriums-
 IDs der Messbaseline, ihre Pflichtgates und die konkrete Quellanwendbarkeit
-auswerten. Der ursprüngliche Measurement-Skill bleibt nicht verfügbar.
+auswerten. Zum damaligen Erfassungszeitpunkt war der ursprüngliche
+Measurement-Skill noch nicht verfügbar; den aktuellen Methodenstand beschreibt
+der Abschnitt zu den heutigen Qualifikationsgrenzen oben.
 
 ## Report-only-Entscheidung vom 13. Dezember
 

@@ -38,7 +38,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
       - name: Prepare the checksum-pinned OPA toolchain
-        run: PYTHON_BIN=python VALIDATION_VENV="$RUNNER_TEMP/axiom-validation" ./scripts/bootstrap_validation_env.sh
+        run: |
+          PYTHON_BIN=python VALIDATION_VENV="$RUNNER_TEMP/axiom-validation" ./scripts/bootstrap_validation_env.sh
+          # Expose only OPA; the validation venv must not replace runtime Python.
+          mkdir -p "$RUNNER_TEMP/axiom-opa-bin"
+          ln -s "$RUNNER_TEMP/axiom-validation/bin/opa" "$RUNNER_TEMP/axiom-opa-bin/opa"
+          echo "$RUNNER_TEMP/axiom-opa-bin" >> "$GITHUB_PATH"
       - run: python -m unittest discover -s tests/axiom_runtime
         env:
           AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
@@ -68,7 +73,11 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
       - name: Prepare checksum-pinned OPA for actual general-domain PostgreSQL reports
-        run: PYTHON_BIN=python VALIDATION_VENV="$RUNNER_TEMP/axiom-validation" ./scripts/bootstrap_validation_env.sh
+        run: |
+          PYTHON_BIN=python VALIDATION_VENV="$RUNNER_TEMP/axiom-validation" ./scripts/bootstrap_validation_env.sh
+          mkdir -p "$RUNNER_TEMP/axiom-opa-bin"
+          ln -s "$RUNNER_TEMP/axiom-validation/bin/opa" "$RUNNER_TEMP/axiom-opa-bin/opa"
+          echo "$RUNNER_TEMP/axiom-opa-bin" >> "$GITHUB_PATH"
       - run: python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_jobs.py
       - run: python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_sessions.py
       - name: Prepare disposable snapshot source and target databases
