@@ -196,7 +196,7 @@ def build_report(root=ROOT):
             binding = mapping['current_source_binding']
             path = _path(root, subject['original_path'])
             actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()
-            actual_mode = '100755' if path.stat().st_mode & 0o111 else '100644'
+            actual_mode = '100755' if path.stat().st_mode & stat.S_IXUSR else '100644'
             if (actual_sha, actual_mode) != (binding['sha256'], binding['git_mode']):
                 raise CoverageError('current_source_binding_drift')
             same = (actual_sha, actual_mode) == (subject['original_sha256'], subject['original_git_mode'])

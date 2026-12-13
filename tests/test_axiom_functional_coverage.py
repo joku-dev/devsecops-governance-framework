@@ -3,8 +3,10 @@ from copy import deepcopy
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -105,10 +107,42 @@ class FunctionalCoverageTests(unittest.TestCase):
         path=self.root/subject['original_path'];raw=path.read_bytes();mode=path.stat().st_mode
         path.write_bytes(raw+b'\n# Unexpected fixture drift\n')
         with self.assertRaisesRegex(coverage.CoverageError,'current_source_binding_drift'):coverage.build_report(self.root)
-        path.write_bytes(raw);path.chmod((mode&0o777)^0o111)
-        with self.assertRaisesRegex(coverage.CoverageError,'current_source_binding_drift'):coverage.build_report(self.root)
+        path.write_bytes(raw)
+        # Git uses the owner's execute bit. In a private checkout the XOR
+        # deliberately changes 0700 to 0611: group/other bits must not hide
+        # the owner's executable-mode drift.
+        executable = bool(mode & 0o100)
+        valid_modes = (0o700, 0o755) if executable else (0o600, 0o644)
+        for valid_mode in valid_modes:
+            path.chmod(valid_mode)
+            coverage.build_report(self.root)
+            path.chmod(valid_mode ^ 0o111)
+            with self.subTest(mode=oct(valid_mode)), self.assertRaisesRegex(
+                    coverage.CoverageError,'current_source_binding_drift'):
+                coverage.build_report(self.root)
         path.unlink()
         with self.assertRaisesRegex(coverage.CoverageError,'source_file_missing'):coverage.build_report(self.root)
+
+    def test_current_source_executable_mode_matches_actual_git_under_private_umask(self):
+        subject=next(row for row in self.original['subjects'] if row['kind']=='entrypoints')
+        self.assertEqual(subject['original_git_mode'],'100755')
+        path=self.root/subject['original_path'];path.chmod(0o700)
+        environment={**os.environ,'GIT_CONFIG_GLOBAL':os.devnull,'GIT_CONFIG_NOSYSTEM':'1'}
+        def git(*args):
+            return subprocess.run(['git','-c','core.filemode=true',*args],cwd=self.root,
+                env=environment,capture_output=True,text=True)
+        self.assertEqual(git('init','-q').returncode,0)
+        self.assertEqual(git('add','--',subject['original_path']).returncode,0)
+        for mode in (0o700,0o611,0o755,0o644):
+            with self.subTest(physical_mode=oct(mode)):
+                path.chmod(mode)
+                observed=git('diff','--quiet','--',subject['original_path'])
+                self.assertIn(observed.returncode,(0,1),observed.stderr)
+                if observed.returncode==0:
+                    coverage.build_report(self.root)
+                else:
+                    with self.assertRaisesRegex(coverage.CoverageError,'current_source_binding_drift'):
+                        coverage.build_report(self.root)
 
     def test_intentional_versioned_helper_change_keeps_reference_and_qualification_open(self):
         subject=next(row for row in self.original['subjects'] if row['kind']=='entrypoints')
