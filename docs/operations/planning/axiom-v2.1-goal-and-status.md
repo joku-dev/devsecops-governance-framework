@@ -5,6 +5,15 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Ergebnis-Historie und aktuelle Nachweisgrenzen
 
+[GCR-2026-237](../../governance/change-requests/GCR-2026-237-v2.1-native-assessment-publication.md)
+verbindet die native Working-Model-Bewertung mit der bestehenden Publication-
+Sperre und Journalprüfung. Vorbereitung und tatsächliche Ausführung verweigern
+aktive oder unterbrochene Veröffentlichungen und Zustandswechsel; reine Leser
+erzeugen keinen Authoringzustand. Releaseprofile behalten ihre Manifestprüfung.
+22 gezielte Prüfungen ohne Skips belegen diese Verbindung und die bestehenden
+Bewertungen. Konkrete normative Owner-/Ableitungsfreigaben, weitere fachliche
+Ableitungen, vollständiges O08 und das Gesamtgoal bleiben offen.
+
 [GCR-2026-236](../../governance/change-requests/GCR-2026-236-v2.1-api-test-token-lifetime.md)
 erhält den fehlgeschlagenen tatsächlichen VM-Lauf: zehn von elf Fällen
 bestehen, ein API-Fall verwendet nach langen Report-/Workerabläufen ein

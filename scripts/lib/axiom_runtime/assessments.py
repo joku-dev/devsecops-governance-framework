@@ -8,6 +8,7 @@ No code, paths, OPA arguments, authorities or enforcement modes come from input.
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import contextmanager, ExitStack
 from copy import deepcopy
 import hashlib
 import json
@@ -25,6 +26,7 @@ from generate_architecture_governance_report import (
     GATES, detailed_evidence_advisories, match_remediations,
 )
 from lib.portable.runtime import approved_opa_hashes
+from lib.requirement_publication import Publication
 from .contracts import JobCancelled, RuntimeFault, canonical_json, digest, repository_identity
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -42,7 +44,41 @@ HELPERS = ('scripts/lib/axiom_runtime/assessments.py', 'scripts/lib/axiom_runtim
            'scripts/control_evaluation.py', 'scripts/generate_architecture_governance_report.py',
            'scripts/lib/portable/runtime.py', 'scripts/validation-toolchain.env',
            'config/portable-runtime-compatibility.json', 'services/control-center-api/requirements-runtime.lock',
-           'requirements-validation.lock')
+           'requirements-validation.lock', 'scripts/lib/requirement_publication.py')
+
+
+@contextmanager
+def _publication_read(profile):
+    """Keep working-tree reads inside the existing authoring transaction boundary."""
+    if profile == 'released-l1':
+        yield
+        return
+    reader = Publication(ROOT, read_only=True)
+    with ExitStack() as stack:
+        try:
+            reader.path(reader.state / 'lock')
+            present = reader.state.exists()
+            if present:
+                stack.enter_context(reader)
+        except BlockingIOError:
+            raise RuntimeFault('assessment_authoring_writer_active', 409) from None
+        except (OSError, ValueError):
+            raise RuntimeFault('assessment_authoring_state_invalid', 503) from None
+        if present:
+            try:
+                reader.require_clean()
+            except (OSError, ValueError):
+                raise RuntimeFault('assessment_authoring_incomplete', 409) from None
+        yield
+        try:
+            reader.path(reader.state / 'lock')
+            if present:
+                reader.require_clean()
+            appeared = not present and reader.state.exists()
+        except (OSError, ValueError):
+            raise RuntimeFault('assessment_authoring_state_invalid', 503) from None
+        if appeared:
+            raise RuntimeFault('assessment_authoring_state_changed', 409)
 
 
 def _cancel(cancelled):
@@ -180,6 +216,12 @@ def _admit(bundle, repository):
 
 
 def prepare_assessment(bundle, repository, *, opa, cancelled=lambda: False):
+    normalized, _ = _admit(bundle, repository)
+    with _publication_read(normalized['profile']):
+        return _prepare_assessment(normalized, repository, opa=opa, cancelled=cancelled)
+
+
+def _prepare_assessment(bundle, repository, *, opa, cancelled):
     """Admit declared input and freeze all effective model/policy/evaluator bytes."""
     normalized, identity = _admit(bundle, repository)
     _, controls, schema, source = _source_profile(normalized['domain'], normalized['profile'])
@@ -313,7 +355,13 @@ def _architecture(payload, controls, queries, source):
 def assess(bundle, repository, *, opa, expected_binding=None, cancelled=lambda: False):
     """Execute every selected V1 evaluator without granting Trust or approval."""
     _cancel(cancelled)
-    binding = prepare_assessment(bundle, repository, opa=opa, cancelled=cancelled)
+    normalized, _ = _admit(bundle, repository)
+    with _publication_read(normalized['profile']):
+        return _assess(normalized, repository, opa=opa, expected_binding=expected_binding, cancelled=cancelled)
+
+
+def _assess(bundle, repository, *, opa, expected_binding, cancelled):
+    binding = _prepare_assessment(bundle, repository, opa=opa, cancelled=cancelled)
     if expected_binding is not None and binding != expected_binding:
         raise RuntimeFault('assessment_binding_changed', 409)
     normalized, _ = _admit(bundle, repository)
@@ -331,7 +379,7 @@ def assess(bundle, repository, *, opa, expected_binding=None, cancelled=lambda: 
     _cancel(cancelled)
     # Source, model, input and operator-selected OPA bytes must remain the same
     # throughout the assessment. This also prevents post-prepare profile drift.
-    if prepare_assessment(normalized, repository, opa=opa, cancelled=cancelled) != binding:
+    if _prepare_assessment(normalized, repository, opa=opa, cancelled=cancelled) != binding:
         raise RuntimeFault('assessment_binding_changed', 409)
     try:
         result = (_devsecops(normalized['payload'], controls, observed) if binding['domain'] == 'devsecops'
