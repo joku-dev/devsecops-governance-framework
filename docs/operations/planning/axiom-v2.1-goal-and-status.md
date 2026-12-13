@@ -5,6 +5,20 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Ergebnis-Historie und aktuelle Nachweisgrenzen
 
+[GCR-2026-238](../../governance/change-requests/GCR-2026-238-v2.1-ci-qualification-boundaries.md)
+erhält zwei tatsächliche CI-Grenzen des Stands `96927fb0`: Der
+Ubuntu/Python-3.12-Lauf hat einen zu engen Parallelitätsassert; die sichere
+Bestandsänderungs-Verweigerung kann beim Start- oder Record-Schritt auftreten.
+Die neue Gegenprobe steuert zwei echte Worker bis zum Record-Preflight und
+prüft unverändert genau einen Datensatz, fehlende FINISHED-/History-Zulassung
+des verweigerten Jobs und explizite Duplicate-Redelivery. Die bestehende
+Produktionslogik bleibt erhalten. Der separate Disposable-VM-Lauf wird nach
+60 Minuten während fortschreitender Prüfung abgebrochen. Sein Zeitfenster
+wird auf 120 Minuten gesetzt; alle Installations-, Rückfall-, Restore- und
+Consumerprüfungen bleiben erhalten. Fehlgeschlagene Läufe bleiben historische
+Fehler; gezielte Gegenproben und die Budgetanpassung ergeben keinen bestandenen
+aktuellen Gesamtlauf. Neue gehostete Qualifikation bleibt erforderlich.
+
 [GCR-2026-237](../../governance/change-requests/GCR-2026-237-v2.1-native-assessment-publication.md)
 verbindet die native Working-Model-Bewertung mit der bestehenden Publication-
 Sperre und Journalprüfung. Vorbereitung und tatsächliche Ausführung verweigern

@@ -62,7 +62,8 @@ jobs:
         run: sudo --preserve-env=GITHUB_ACTIONS .venv-deployment/bin/python tests/integration/run_portable_consumer_intake.py --allow-disposable-host
   disposable-ubuntu:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Observed timings project about 76–78 minutes for the full sequence.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -11249,11 +11249,11 @@
         "GAP-packaging"
       ],
       "current_source_binding": {
-        "binding_revision": 4,
-        "sha256": "50cc176edaca7f4361e3e598b6a833466bf5587a05c28aab9458f92a270f3fb8",
+        "binding_revision": 5,
+        "sha256": "8675540770618223a609563d431d0b3a476e6b4bfbb6d8e6c9c7f47f18a73b7b",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
-        "change_note": "GCR-2026-228: retain active source-bound VM qualification and queue the latest pending revision in the same PR/ref group; jobs, timeouts, assertions and GCR211 signed-pair update remain unchanged. Actual cloud preservation and new profile execution require separate source-bound proof; no acceptance promotion.",
+        "change_note": "GCR-2026-238: give the existing sequential disposable Ubuntu qualification 120 minutes instead of 60 after a real source-bound timeout; retain every install/update/rollback/restore and same-host consumer check, source/fixture boundaries and cancel-in-progress:false. New current hosted execution remains pending, no acceptance promotion.",
         "semantic_qualification": "pending"
       }
     },
