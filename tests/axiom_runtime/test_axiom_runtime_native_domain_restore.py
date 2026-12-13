@@ -29,6 +29,84 @@ PROFILES = (('devsecops', 'repository-model', 46),
             ('architecture', 'repository-model', 11))
 
 
+@contextmanager
+def observe_original_call(function, action):
+    """Observe one original Python call without profiling its full closure.
+
+    Runtime Python is 3.12+. Local monitoring leaves product code, source
+    binding, cancellation callbacks and independent worker clocks unchanged.
+    """
+    import sys
+    import threading
+    monitor = sys.monitoring
+    code = function.__code__
+    owner = threading.get_ident()
+    tool = None
+    for candidate in reversed(range(6)):
+        try:
+            monitor.use_tool_id(candidate, 'axiom-test-original-call')
+        except ValueError:
+            continue
+        tool = candidate
+        break
+    if tool is None:
+        raise RuntimeError('No free monitoring tool for the explicit test observer')
+    fired = False
+    def started(observed, offset):
+        nonlocal fired
+        if observed is code and threading.get_ident() == owner and not fired:
+            fired = True
+            action()
+    try:
+        monitor.register_callback(tool, monitor.events.PY_START, started)
+        monitor.set_local_events(tool, code, monitor.events.PY_START)
+        yield
+    finally:
+        monitor.set_local_events(tool, code, 0)
+        monitor.register_callback(tool, monitor.events.PY_START, None)
+        monitor.free_tool_id(tool)
+
+
+class OriginalCallObserverTests(unittest.TestCase):
+    def test_exact_original_boundary_is_once_and_leaves_profiler_untouched(self):
+        import sys
+        calls = []
+        def original():
+            calls.append('body')
+        def unrelated():
+            calls.append('unrelated')
+        previous = sys.getprofile()
+        with observe_original_call(original, lambda: calls.append('boundary')):
+            unrelated(); original(); original()
+        original()
+        self.assertEqual(calls, ['unrelated', 'boundary', 'body', 'body', 'body'])
+        self.assertIs(sys.getprofile(), previous)
+
+    def test_other_thread_cannot_fire_the_invoking_threads_boundary(self):
+        import threading
+        calls = []
+        def original():
+            calls.append('body')
+        with observe_original_call(original, lambda: calls.append('boundary')):
+            worker = threading.Thread(target=original)
+            worker.start(); worker.join(5); self.assertFalse(worker.is_alive())
+            self.assertEqual(calls, ['body'])
+            original()
+        self.assertEqual(calls, ['body', 'boundary', 'body'])
+
+    def test_callback_failure_releases_monitor_for_another_observation(self):
+        def original():
+            return True
+        def fail():
+            raise RuntimeError('SYNTHETIC-observer-failure')
+        with self.assertRaisesRegex(RuntimeError, 'SYNTHETIC-observer-failure'):
+            with observe_original_call(original, fail):original()
+        seen = []
+        with observe_original_call(original, lambda: seen.append(True)):
+            self.assertTrue(original())
+        self.assertEqual(seen, [True])
+
+
 class NativeDomainRestoreFixture(retained_fixture.NativeResultRestoreFixture):
     """Reuse the existing signed codec/full physical-state comparison helpers."""
     def configure_domain(self, fixture):
@@ -117,6 +195,38 @@ class NativeDomainSQLiteRestoreTests(NativeDomainRestoreFixture, unittest.TestCa
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
         self.configure_domain(fixture)
+
+    def test_local_observer_reaches_real_cancellation_and_deadline_boundaries(self):
+        import threading
+        from types import SimpleNamespace
+        report = self.fixture.create_report(domain='architecture', profile='repository-model')
+        first = self.fixture.run_intake(report)
+        history = intake.history(self.app, self.repo, profile=core.PROFILE)
+        queued = self.fixture.enqueue_intake(report)
+        stop = threading.Event(); observed = []
+        def cancel():
+            observed.append('cancel'); stop.set()
+        with observe_original_call(intake._prior_owned, cancel):
+            cancelled = self.app.jobs.run_one(self.app.handlers, stop_event=stop, lease_seconds=3)
+        self.assertEqual(observed, ['cancel'], cancelled)
+        self.assertEqual(cancelled['id'], queued['id'])
+        self.assertEqual(cancelled['state'], 'cancelled', cancelled.get('error'))
+        self.assertIsNone(cancelled['result'])
+        queued = self.fixture.enqueue_intake(report)
+        actual_time = intake.time; offset = [0]
+        def expire():
+            observed.append('deadline'); offset[0] = 100
+        clock = SimpleNamespace(monotonic=lambda: actual_time.monotonic() + offset[0])
+        with observe_original_call(intake._prior_owned, expire), patch.object(intake, 'time', clock):
+            expired = self.app.jobs.run_one(self.app.handlers, lease_seconds=3)
+        self.assertEqual(observed, ['cancel', 'deadline'], expired)
+        self.assertEqual(expired['id'], queued['id'])
+        self.assertEqual(expired['state'], 'failed', expired.get('error'))
+        self.assertIn('deadline_exceeded', expired['error'])
+        self.assertIsNone(expired['result'])
+        self.assertEqual(intake.history(self.app, self.repo, profile=core.PROFILE), history)
+        self.assertEqual(intake.read(self.app, first['id']), history['entries'][0])
+        self.assertEqual(self.fixture.wire.writes, [])
 
     def test_all_three_domain_profiles_and_old16_exact_signed_sqlite_historical_restore(self):
         chains = self.create_three_profiles()
@@ -564,20 +674,19 @@ class NativeDomainPostgreSQLRestoreTests(NativeDomainRestoreFixture, unittest.Te
             # Cancellation travels through run_one's real callback while the
             # prior-owned scan is active; no inert lambda replaces it.
             cancelled_job = self.fixture.enqueue_intake(report)
-            import sys
             stop = threading.Event(); entered_prior = []
-            previous_profiler = sys.getprofile()
-            def cancel_during_prior(frame, event, argument):
-                if event == 'call' and frame.f_code is intake._prior_owned.__code__:
-                    entered_prior.append(True); stop.set()
+            def cancel_during_prior():
+                entered_prior.append(True); stop.set()
             # Observe the real call boundary without replacing a source-bound
             # product helper (which must correctly fail its reload guard).
-            sys.setprofile(cancel_during_prior)
-            try:
+            with observe_original_call(intake._prior_owned, cancel_during_prior):
                 cancelled = app.jobs.run_one(app.handlers, stop_event=stop, lease_seconds=3)
-            finally:
-                sys.setprofile(previous_profiler)
-            self.assertTrue(entered_prior)
+            self.assertTrue(entered_prior, {
+                'phase': 'cancellation_boundary_not_reached',
+                'claimed_expected_job': cancelled is not None and cancelled['id'] == cancelled_job['id'],
+                'state': cancelled.get('state') if cancelled is not None else None,
+                'error': cancelled.get('error') if cancelled is not None else None,
+            })
             self.assertEqual(cancelled['id'], cancelled_job['id'])
             self.assertEqual(cancelled['state'], 'cancelled', cancelled.get('error'))
             self.assertIsNone(cancelled['result'])
@@ -587,15 +696,14 @@ class NativeDomainPostgreSQLRestoreTests(NativeDomainRestoreFixture, unittest.Te
             # it must not manufacture a terminal result from a lost lease.
             lost_job = self.fixture.enqueue_intake(report)
             fail_renewal = threading.Event(); renewal_failed = threading.Event()
-            entered_loss = []; previous_profiler = sys.getprofile()
+            entered_loss = []
             def failed_renewal(*args, **kwargs):
                 if threading.current_thread().name == 'axiom-job-lease' and fail_renewal.is_set():
                     renewal_failed.set(); raise OSError('SYNTHETIC-heartbeat-unavailable')
                 return actual_heartbeat(*args, **kwargs)
-            def lose_at_prior(frame, event, argument):
-                if event == 'call' and frame.f_code is intake._prior_owned.__code__:
-                    entered_loss.append(True); fail_renewal.set()
-                    self.assertTrue(renewal_failed.wait(5))
+            def lose_at_prior():
+                entered_loss.append(True); fail_renewal.set()
+                self.assertTrue(renewal_failed.wait(5))
             # This scenario proves lease loss at the real publication path.
             # Keep its independent handler deadline from expiring before the
             # injection on a slow/profiling-heavy host. Worker/PG lease clocks,
@@ -604,12 +712,10 @@ class NativeDomainPostgreSQLRestoreTests(NativeDomainRestoreFixture, unittest.Te
             from types import SimpleNamespace
             lease_observed_at = intake.time.monotonic()
             lease_clock = SimpleNamespace(monotonic=lambda: lease_observed_at)
-            sys.setprofile(lose_at_prior)
-            try:
+            with observe_original_call(intake._prior_owned, lose_at_prior):
                 with patch.object(app.jobs,'_heartbeat',side_effect=failed_renewal), \
                         patch.object(intake, 'time', lease_clock):
                     lost = app.jobs.run_one(app.handlers,lease_seconds=3)
-            finally: sys.setprofile(previous_profiler)
             self.assertTrue(entered_loss, {
                 'phase': 'loss_injection_boundary_not_reached',
                 'claimed_expected_job': lost is not None and lost['id'] == lost_job['id'],
@@ -633,14 +739,11 @@ class NativeDomainPostgreSQLRestoreTests(NativeDomainRestoreFixture, unittest.Te
             deadline_job=self.fixture.enqueue_intake(report)
             actual_time=intake.time;offset=[0];entered_deadline=[]
             proxy=SimpleNamespace(monotonic=lambda:actual_time.monotonic()+offset[0])
-            def expire_at_prior(frame,event,argument):
-                if event=='call' and frame.f_code is intake._prior_owned.__code__:
-                    entered_deadline.append(True);offset[0]=100
-            previous_profiler=sys.getprofile();sys.setprofile(expire_at_prior)
-            try:
+            def expire_at_prior():
+                entered_deadline.append(True);offset[0]=100
+            with observe_original_call(intake._prior_owned, expire_at_prior):
                 with patch.object(intake,'time',proxy):
                     expired=app.jobs.run_one(app.handlers,lease_seconds=3)
-            finally:sys.setprofile(previous_profiler)
             self.assertTrue(entered_deadline)
             self.assertEqual(expired['id'],deadline_job['id']);self.assertEqual(expired['state'],'failed')
             self.assertIn('deadline_exceeded',expired['error']);self.assertIsNone(expired['result'])
