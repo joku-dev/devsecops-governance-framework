@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "fce5d76862b5f0559dbf6f2c53ed6ba7818bb074607ffd18e78355a55ad78c5b",
+  "coverage_canonical_sha256": "43e74d0ad12d60fa930ab0a25d1269824b459179e22de2c375f596f03642e66c",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -10224,19 +10224,19 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "8b7bffd393a81656875addb833cadf4563e04e5f8f6a7d4532fa2fbb65058815",
+      "current_sha256": "e44bece12a5348b00092a43638ec0441b301a44eec08b408d698c37f899ebaf9",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "Resolve all slide/source references before writing the three whitepaper outputs; invalid late references preserve preceding publications. Valid historical content is unchanged; semantic qualification remains separately evidenced.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "8b7bffd393a81656875addb833cadf4563e04e5f8f6a7d4532fa2fbb65058815"
+        "sha256": "e44bece12a5348b00092a43638ec0441b301a44eec08b408d698c37f899ebaf9"
       },
       "gap_ids": [
         "GAP-authoring-communication"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [],
       "original_git_mode": "100644",
@@ -13718,8 +13718,8 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 163,
-    "intentional_source_changes_qualification_pending": 9,
+    "historical_byte_and_mode_equal": 162,
+    "intentional_source_changes_qualification_pending": 10,
     "partial": 181,
     "pending": 29,
     "subjects": 210,
