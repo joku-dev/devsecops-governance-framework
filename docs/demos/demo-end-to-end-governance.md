@@ -10,8 +10,9 @@ ha-CPsWMS results are from 2 October 2026; no newer producer mainline runs were
 found during the 9 October documentation readback. For current operations, use
 the [operations handbook](../operations/guides/governance-repository-operations-handbook.md)
 and [current platform status](../operations/status/current-governance-platform-state.md).
-The existing ha-CPsWMS DevSecOps integration is a preserved legacy blocking risk,
-with review due 12 December 2026; see [mode alignment](../operations/status/blocking-mode-alignment.md).
+The maintainer selected report-only for the ha-CPsWMS DevSecOps integration
+on 13 December 2026 (GCR-2026-232); the expired legacy risk remains historical
+evidence. See [mode alignment](../operations/status/blocking-mode-alignment.md).
 Explicitly select report-only for a diagnostic demonstration and inspect the
 consumer trigger configuration before starting a live run. This runbook does not
 authorize changing its registered mode or introducing new blocking.
@@ -401,7 +402,7 @@ In `joku-dev/ha-CPsWMS`, show these GitHub Actions workflows:
 | Workflow | Purpose | Expected demo behavior |
 |---|---|---|
 | `DevSecOps Baseline` | Runs the released DevSecOps baseline | Passes on mainline |
-| `DevSecOps Governance` | Runs DevSecOps governance with selectable mode | Explicit report-only for diagnostics; inspect the actual main-push mode |
+| `DevSecOps Governance` | Runs DevSecOps governance | Report-only for push, PR and manual runs after the 13 December 2026 transition |
 | `Architecture Runtime Governance` | Runs architecture governance against `architecture-baseline-l1-v0.1.0` | Passes on mainline |
 
 Explain:

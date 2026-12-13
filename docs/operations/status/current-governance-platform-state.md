@@ -216,9 +216,10 @@ wrapper still defaults to blocking if the mode is omitted. Copy the current
 reviewed [adoption guidance](../../onboarding/public-repo-quickstart.md) and record
 its revision separately from the frozen baseline pin.
 
-The preexisting `ha-CPsWMS` blocking integration remains a recorded legacy risk,
-with review due 12 December 2026, 23:59:59 Europe/Berlin. It does not authorize
-new blocking. [Blocking alignment](blocking-mode-alignment.md) and the
+The maintainer selected report-only for `ha-CPsWMS` on 13 December 2026
+([GCR-2026-232](../../governance/change-requests/GCR-2026-232-ha-cpswms-report-only.md)).
+The expired legacy blocking-risk record remains historical evidence; the mode
+change neither extends its deadline nor grants new blocking approval. [Blocking alignment](blocking-mode-alignment.md) and the
 [readiness assessment](blocking-readiness.md) explain the decision boundary.
 
 ## Accepted Mainline Results After Consumer Revalidation

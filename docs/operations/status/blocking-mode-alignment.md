@@ -16,12 +16,27 @@ report schemas.
 
 | State | Count |
 |---|---:|
-| Non-blocking integrations | 2 |
+| Non-blocking integrations | 3 |
 | Blocking and fully aligned | 0 |
-| Preexisting blocking under active risk review | 1 |
+| Preexisting blocking under active risk review | 0 |
 | Unsafe blocking registrations | 0 |
 
-`joku-dev/ha-CPsWMS` has been registered as `block-on-error` since commit
+On 13 December 2026 the maintainer selected the report-only transition for
+`joku-dev/ha-CPsWMS` in
+[GCR-2026-232](../../governance/change-requests/GCR-2026-232-ha-cpswms-report-only.md).
+The consumer workflows explicitly select report-only for automatic and manual
+runs. Findings and evidence remain visible; execution failures still fail.
+The active registry has no legacy blocking records. Mode selection does not
+approve evidence, clear readiness gaps or authorize future blocking.
+
+## Historical Legacy Risk
+
+The previous registry is retained byte-for-byte in
+[`2026-12-13-blocking-mode-transition.yaml`](../reference-runs/2026-12-13-blocking-mode-transition.yaml).
+Its deadline was not extended and expired-period validations remain failed.
+The historical description and decisions follow.
+
+`joku-dev/ha-CPsWMS` was registered as `block-on-error` from commit
 `38abeba851a964a428a2e4a4ea2cfac414a33862` on 15 July 2026. That predates the
 Blocking Readiness model. The alignment registry therefore records, but does
 not approve, this preexisting mode.
@@ -87,6 +102,10 @@ Source and outputs:
 - report schema: `schemas/blocking-mode-alignment.schema.json`
 
 ## Required Review Outcome
+
+The maintainer selected outcome 2 below on 13 December 2026. A later return to
+blocking requires the readiness and approval procedure; it cannot reuse the
+expired record.
 
 Before the review due date, accountable reviewers must choose and record one of
 these outcomes through a separate GCR:
