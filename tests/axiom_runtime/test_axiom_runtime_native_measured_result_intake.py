@@ -145,6 +145,7 @@ class NativeMeasuredIntakeTests(MeasuredIntakeFixture):
         self.signed_restore()
 
     def test_existing_authenticated_job_and_history_routes_accept_both_profiles_and_enforce_current_read_acl(self):
+        import time
         from fastapi import FastAPI
         from axiom_control_center.runtime_api import create_runtime_api
         from axiom_control_center.runtime_auth import AccessPolicy, JwtAccessVerifier
@@ -154,10 +155,15 @@ class NativeMeasuredIntakeTests(MeasuredIntakeFixture):
         verifier = JwtAccessVerifier(issuer=issuer, audience='axiom', jwks_url=issuer+'/jwks',
             policy=AccessPolicy(grants), jwks_loader=signing.jwks)
         api = FastAPI(); api.include_router(create_runtime_api(self.app.jobs, verifier, application=self.app))
-        token = signing.token(issuer=issuer, audience='axiom', subject='operator')
+        def call(path, *, subject='operator', **kwargs):
+            # Real report/job work can outlive the fixture's normal token TTL.
+            # Authenticate each request afresh so ACL assertions test authority,
+            # while the separate expired-token assertion still tests expiry.
+            token = signing.token(issuer=issuer, audience='axiom', subject=subject)
+            return request(api, path, token=token, **kwargs)
         for i, kind in enumerate(('assess_measured', 'assess_consolidated')):
             report = self.report(kind, full=kind == 'assess_consolidated')
-            answer = request(api, '/jobs', method='POST', token=token,
+            answer = call('/jobs', method='POST',
                 headers={'Idempotency-Key': 'SYNTHETIC-measured-api-'+str(i)},
                 body={'kind': intake.KIND, 'repository_id': self.repo,
                     'payload': {'profile': core.PROFILE, 'report_job_id': report['id']}})
@@ -165,30 +171,33 @@ class NativeMeasuredIntakeTests(MeasuredIntakeFixture):
             result = self.app.jobs.run_one(self.app.handlers)
             self.assertEqual(result['state'], 'succeeded', result.get('error'))
             self.assertEqual(answer.json()['job']['id'], result['id'])
-            saved = request(api, '/jobs/'+report['id']+'/native-result', token=token)
+            saved = call('/jobs/'+report['id']+'/native-result')
             self.assertEqual(saved.status_code, 200, saved.text)
             self.assertEqual(saved.json()['native_result_candidates'][0]['recorded_projection']['source_kind'], kind)
         # The historical actor may retire, but today's requesting principal must
         # independently retain current read access to this repository.
         self.config['oidc']['grants'].pop('operator')
         verifier.policy = AccessPolicy({'current-reader': {self.repo: ['viewer']}})
-        reader = signing.token(issuer=issuer, audience='axiom', subject='current-reader')
         history_path = '/repositories/'+self.repo+'/native-manual-results?profile='+core.PROFILE
-        page = request(api, history_path, token=reader)
+        page = call(history_path, subject='current-reader')
         self.assertEqual(page.status_code, 200, page.text)
         self.assertEqual({row['recorded_projection']['source_kind'] for row in page.json()['entries']},
             {'assess_measured', 'assess_consolidated'})
         self.assertFalse(page.json()['official_latest'])
-        self.assertEqual(request(api, history_path, token=token).status_code, 404)
-        unknown = signing.token(issuer=issuer, audience='axiom', subject='ungranted')
-        self.assertEqual(request(api, history_path, token=unknown).status_code, 404)
+        self.assertEqual(call(history_path).status_code, 404)
+        self.assertEqual(call(history_path, subject='ungranted').status_code, 404)
         foreign = self.app.jobs.register_repository({**self.repository, 'native_id': 'foreign-api'})['id']
-        self.assertEqual(request(api, history_path.replace(self.repo, foreign), token=reader).status_code, 404)
-        denied = request(api, '/jobs', method='POST', token=reader,
+        self.assertEqual(call(history_path.replace(self.repo, foreign), subject='current-reader').status_code, 404)
+        denied = call('/jobs', method='POST', subject='current-reader',
             headers={'Idempotency-Key': 'SYNTHETIC-viewer-cannot-intake'},
             body={'kind': intake.KIND, 'repository_id': self.repo,
                 'payload': {'profile': core.PROFILE, 'report_job_id': report['id']}})
         self.assertEqual(denied.status_code, 403)
+        expired = signing.token(issuer=issuer, audience='axiom', subject='current-reader',
+            expires=int(time.time()) - 60)
+        rejected = request(api, history_path, token=expired)
+        self.assertEqual(rejected.status_code, 401)
+        self.assertEqual(rejected.json()['detail']['code'], 'invalid_access_token')
 
     def test_actual_measured94_and_consolidated105_reports_enter_durable_16_plus16_history(self):
         for kind, full in (('assess_measured', False), ('assess_consolidated', True)):

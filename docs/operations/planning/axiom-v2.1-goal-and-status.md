@@ -5,6 +5,15 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Ergebnis-Historie und aktuelle Nachweisgrenzen
 
+[GCR-2026-236](../../governance/change-requests/GCR-2026-236-v2.1-api-test-token-lifetime.md)
+erhält den fehlgeschlagenen tatsächlichen VM-Lauf: zehn von elf Fällen
+bestehen, ein API-Fall verwendet nach langen Report-/Workerabläufen ein
+abgelaufenes 600-Sekunden-Testtoken. Der Test authentifiziert künftig jede
+HTTP-Anfrage frisch und prüft abgelaufene Tokens separat auf 401. Aktuelle
+Rollen-, Repository- und Lesergrenzen bleiben echte Gegenproben; Produktions-
+authentifizierung und Tokenlaufzeiten bleiben unverändert. Ein gezielter neuer
+Nachweis ersetzt weder den alten Fehler noch eine vollständige VM-Suite.
+
 [GCR-2026-235](../../governance/change-requests/GCR-2026-235-v2.1-measured-history-control-center.md)
 schließt die Auswahl und typisierte Anzeige gemessener und konsolidierter
 Kandidaten im vorhandenen Control Center an. Alle aufgezeichneten 16 technischen
