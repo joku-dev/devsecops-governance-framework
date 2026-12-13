@@ -67,8 +67,9 @@ Bitbucket Data Center/Bamboo implementation waits for actual company versions.
 
 - Review candidate source replacement and verification requirements with the
   accountable source owners before deriving or replacing approved artifacts.
-- Complete the ha-CPsWMS legacy-blocking risk review by 12 December 2026,
-  23:59:59 Europe/Berlin. New pilots remain report-only. New blocking needs
+- Maintain the report-only ha-CPsWMS transition selected on 13 December 2026
+  (GCR-2026-232); retain the expired legacy risk record as history. New pilots
+  remain report-only. New blocking needs
   technical readiness, accountable approval and a separate consumer migration;
   currently none of the three consumers meets the readiness bar.
 - Establish production issuer/key lifecycle and producer emission before

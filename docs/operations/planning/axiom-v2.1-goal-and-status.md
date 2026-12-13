@@ -1,7 +1,15 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
-Stand: 12. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
+Stand: 13. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
+
+## Report-only-Entscheidung vom 13. Dezember
+
+Der Maintainer hat für `ha-CPsWMS` den Wechsel zu report-only beauftragt.
+[GCR-2026-232](../../governance/change-requests/GCR-2026-232-ha-cpswms-report-only.md)
+bindet Consumer-PR #31 und den zentralen Registerabgleich. Der abgelaufene
+Blocking-Risikoeintrag bleibt unverändert archiviert; alte fehlgeschlagene Läufe
+bleiben Nachweise. Quellenfreigaben, Blocking-Abnahme und Gesamtgoal bleiben offen.
 
 ## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
 

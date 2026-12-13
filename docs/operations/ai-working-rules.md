@@ -149,10 +149,10 @@ Blocking means:
 - the same evidence and policy logic are used
 - enforcement is stricter, but the governance model is not different
 
-ha-CPsWMS retains its preexisting DevSecOps blocking as a documented legacy
-risk until accountable review, due 12 December 2026, 23:59:59 Europe/Berlin.
-Its passing controls do not clear its separate replay finding. Architecture
-remains report-only. New blocking also needs the readiness assessment and
+ha-CPsWMS uses report-only for DevSecOps following the maintainer's
+13 December 2026 decision in GCR-2026-232. The expired legacy blocking-risk
+record remains historical evidence; mode selection does not clear readiness
+gaps or approve evidence. Architecture remains report-only. New blocking also needs the readiness assessment and
 accountable approval before the separate consumer configuration change.
 Only change enforcement behavior within that explicitly authorized scope.
 

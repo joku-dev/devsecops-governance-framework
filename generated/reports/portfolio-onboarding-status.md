@@ -1,10 +1,10 @@
 # Portfolio Onboarding Status
 
-Generated: `2026-11-06T09:22:37Z`
+Generated: `2026-12-13T00:54:22Z`
 
 | Repository | Owner | State | DevSecOps | Architecture | Stale | Next action |
 |---|---|---|---|---|---|---|
-| `joku-dev/ha-CPsWMS` | Repository Owner | `active` | `pass` | `pass` | `True` | Maintain accepted mainline evidence |
+| `joku-dev/ha-CPsWMS` | Repository Owner | `pilot` | `pass` | `pass` | `True` | Review report-only findings |
 | `joku-dev/ai-native-engineering-factory` | Repository Owner | `pilot` | `fail` | `not in scope` | `True` | Review report-only findings |
 | `joku-dev/governance-framework-demo-consumer` | Repository Owner | `pilot` | `pass` | `findings` | `True` | Review report-only findings |
 

@@ -135,7 +135,7 @@ Die gespeicherte Bewertung sieht keine der drei Integrationen bereit
 
 - **Verantwortliche Freigabe:** Ausnahmen und Rücknahmeweg vor einer Aktivierung festlegen
 
-- **Bestehendes Risiko:** Älterer ha-CPsWMS-Modus mit Überprüfung bis 12. Dezember 2026
+- **Betriebsmodus:** ha-CPsWMS seit der Maintainerentscheidung vom 13. Dezember 2026 report-only; abgelaufener Blocking-Risikoeintrag bleibt archiviert (GCR-2026-232)
 
 ### Sprechernotizen
 

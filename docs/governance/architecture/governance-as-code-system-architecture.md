@@ -93,7 +93,7 @@ The implementation follows these repository guardrails:
 | Preserve approved and released identities | [Agent rules](https://github.com/joku-dev/devsecops-governance-framework/blob/adc4643bb7a5c962e4efb1525298ad9e652c73d2/AGENTS.md), release packages/checksums and the 24-file operating-acceptance manifest; use additive successors where required |
 | Human decisions stay explicit | Source/requirement approval, role authority, release, waiver and blocking remain separate governed operations |
 | Source, baseline, runtime and adapter versions differ | Consumer pins select frozen packages; prepared runtime/VM updates bind a reviewed full commit |
-| Existing consumer scope remains | ha-CPsWMS retains its recorded legacy blocking risk; new pilots explicitly select report-only |
+| Existing consumer scope remains | ha-CPsWMS uses report-only by the 13 December 2026 maintainer decision; the expired legacy blocking record remains history |
 | Portable evaluator has bounded scope | Five mapped pipeline-L1 controls; eleven L1 controls remain `not_evaluated`; no full-baseline claim |
 | Protect private state | Workbench uploads/keys, collector raw data/SQLite and provider credentials remain outside public projections |
 | Separate technical description from normative architecture governance | This reorganization changes no architecture marker, gate, source decision or architecture baseline |
@@ -639,8 +639,8 @@ are in the [collector](../../operations/guides/portable-consumer-service.md) and
 
 New portable candidates and new consumer pilots explicitly use report-only.
 The released legacy DevSecOps wrapper defaults to blocking if its mode is
-omitted; the preexisting ha-CPsWMS integration is a separately recorded legacy
-blocking risk, with review due 12 December 2026, 23:59:59 Europe/Berlin.
+omitted. The maintainer moved ha-CPsWMS to report-only on 13 December 2026
+(GCR-2026-232); the expired legacy blocking-risk record is archived unchanged.
 Architecture evaluation remains report-only.
 Findings remain visible in artifacts, indexes, portfolio views, and the viewer.
 Blocking requires an explicit workflow or policy decision and must include the
