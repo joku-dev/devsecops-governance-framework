@@ -108,6 +108,15 @@ alle zwölf gezielten VM-Fälle. Demo und strikte Dokumentation bestehen ebenfal
 Alle vier alten Jobs sind an derselben Beobachterstelle fehlgeschlagen; ihr
 Checkout-Baum entspricht exakt `7675ce04`. Die historischen Fehler bleiben
 Fehler; neue vollständige verwaltete Profile benötigen eigene bestandene Läufe.
+Diese neuen Läufe liegen jetzt vor: Auf dem signierten Quellstand `2c01102b`
+bestehen alle vier nativen HTTPS-Profile in Lauf `49067673306` jeweils sämtliche
+31 protokollierten Prüf-/Betriebsschritte. Der tatsächliche Checkout hat exakt
+denselben Quellbaum. Der versionierte Nachweis unter
+`measurements/axiom-v2.1/evidence/native-https-2c01102b-20261213.json`
+belegt den benannten Linux-Installationsumfang. Testsignatur, Identitäten und
+Evidenz sind synthetisch; reale Dienste, TLS, Datenbankarbeit und Restart sind
+geprüft. Gesamt-CI, weitere Fach-/Betriebsverträge und menschliche Abnahme
+bleiben offen; historische Fehler werden nicht umgewertet.
 
 Der Maintainer hat am 13. Dezember den Wechsel zu report-only beauftragt.
 `ha-CPsWMS/main` ist über Consumer-PR #31 umgestellt; alle fünf neuen Main-Läufe
