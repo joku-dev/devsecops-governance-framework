@@ -14,6 +14,14 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Install locked publication readback dependency
+      shell: bash
+      run: python3 -m pip install --require-hashes -r doc-as-code/requirements.lock
+
+    - name: Check publication failure boundaries
+      shell: bash
+      run: python3 doc-as-code/tests/check_publication_boundaries.py -v
+
     - name: Install verified Pandoc release
       shell: bash
       run: |
