@@ -4,7 +4,7 @@
   "status": "review_required",
   "summary": {
     "source_requirements": 867,
-    "artifact_records": 546,
+    "artifact_records": 547,
     "requirements_with_candidates": 824,
     "requirements_without_candidates": 43,
     "confirmed_register_entries": 19,
@@ -14,7 +14,7 @@
       "platform": 74,
       "policies": 14,
       "releases": 201,
-      "schemas": 158,
+      "schemas": 159,
       "workflows": 39
     }
   },
@@ -1179,6 +1179,13 @@
       "source_basis": null
     },
     {
+      "path": "schemas/axiom-native-manual-measured-result.schema.json",
+      "type": "schemas",
+      "artifact_id": null,
+      "sha256": "132b56160101a84a969229955c94d551c782ccd35cb6b8e181596b91149c9369",
+      "source_basis": null
+    },
+    {
       "path": "schemas/axiom-native-manual-result.schema.json",
       "type": "schemas",
       "artifact_id": null,
@@ -2211,7 +2218,7 @@
       "path": ".github/workflows/axiom-runtime.yml",
       "type": "workflows",
       "artifact_id": null,
-      "sha256": "56d81f943d4c72ac5c6ed133c2366cfb338b0f42326a4a8b35af77e757f9d581",
+      "sha256": "2e74f486214428708ac289f01b73b0539b310377b4887d389ee4c3bf22c00134",
       "source_basis": null
     },
     {

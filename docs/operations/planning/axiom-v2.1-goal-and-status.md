@@ -3,6 +3,29 @@
 Stand: 13. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## Ergebnis-Historie und aktuelle Nachweisgrenzen
+
+[GCR-2026-234](../../governance/change-requests/GCR-2026-234-v2.1-measured-result-history.md)
+verbindet vorhandene gemessene und konsolidierte L1-Exporte mit denselben
+dauerhaften Intake-, Attempt-, Konflikt-, Historien- und Leserouten. Das neue
+ausdrückliche Kandidatenprofil erhält alle 16 technischen und 16 Assurancezeilen
+mit ihrer aufgezeichneten Semantik. Aktuelle Leser brauchen weiterhin aktuelle
+Repositoryberechtigung; historische Bewertung wird nicht unter heutigen Modellen
+oder den späteren Grants des ursprünglichen Actors neu interpretiert. SQLite,
+PostgreSQL, API und signierte Wiederherstellung benötigen eigene quellgebundene
+Ausführungsnachweise. Das ist der Anschluss für AX21-O14, keine pauschale
+Kriteriumsabnahme. Unabhängige Producer-, Replay- und Attestationsnachweise sowie
+das Gesamtgoal bleiben offen.
+
+Der zuletzt gelieferte Quellstand `9e1123c8` besteht inzwischen alle 15
+gehosteten Workflows. Runtime-Lauf `49070505736` hat zehn erfolgreiche Jobs,
+VM-Lauf `49070505723` drei. Diese Beobachtung ergänzt den vorher nur auf vier
+Linuxprofile begrenzten Nachweis; sie qualifiziert keine danach geänderten
+Fachquellen. Inventarzuordnung und Testzahlen sind weiterhin kein gemessener
+Fertigstellungsgrad. Aktuelle Messstände müssen die stabilen Outcome-/Kriteriums-
+IDs der Messbaseline, ihre Pflichtgates und die konkrete Quellanwendbarkeit
+auswerten. Der ursprüngliche Measurement-Skill bleibt nicht verfügbar.
+
 ## Report-only-Entscheidung vom 13. Dezember
 
 [GCR-2026-233](../../governance/change-requests/GCR-2026-233-v2.1-oci-container-identities.md)

@@ -16,6 +16,7 @@ import re
 import time
 
 from lib import native_manual_result as core, native_manual_domain_result as domain_core
+from lib import native_manual_measured_result as measured_core
 from . import native_report_jobs as reports, domain_report_parents as parents
 from .contracts import JobCancelled, RuntimeFault, canonical_json, digest, repository_identity
 
@@ -31,8 +32,9 @@ CURSOR_COLUMN = 'position'
 MAX_SCAN = 5000
 SCAN_BYTES = 16 * 1024 * 1024
 CODE_FILES = ('scripts/lib/native_manual_result.py', 'scripts/lib/axiom_runtime/native_result_intake.py',
-    'scripts/lib/portable_intake/candidate_index.py', 'scripts/lib/native_manual_domain_result.py')
-SOURCE_FILES = (*CODE_FILES, core.SCHEMA, domain_core.SCHEMA)
+    'scripts/lib/portable_intake/candidate_index.py', 'scripts/lib/native_manual_domain_result.py',
+    'scripts/lib/native_manual_measured_result.py')
+SOURCE_FILES = (*CODE_FILES, core.SCHEMA, domain_core.SCHEMA, measured_core.SCHEMA)
 _LOADED = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in CODE_FILES}
 
 
@@ -53,12 +55,13 @@ def _check(check=None):
 def _profile_core(profile):
     if type(profile) is str and profile == PROFILE: return core
     if type(profile) is str and profile == domain_core.PROFILE: return domain_core
+    if type(profile) is str and profile == measured_core.PROFILE: return measured_core
     core.fail('request_invalid', 400)
 
 
 def _request(payload, *, prepared=False):
     expected = PUBLIC_FIELDS | ({'intake_binding'} if prepared else set())
-    if (type(payload) is not dict or set(payload) != expected or payload.get('profile') not in (PROFILE, domain_core.PROFILE)
+    if (type(payload) is not dict or set(payload) != expected or payload.get('profile') not in (PROFILE, domain_core.PROFILE, measured_core.PROFILE)
             or type(payload.get('report_job_id')) is not str
             or not re.fullmatch('job_[a-f0-9]{32}', payload['report_job_id'])):
         core.fail('request_invalid', 400)
@@ -104,8 +107,28 @@ def _job_metadata(application, identifier, repo, kind, check=None):
 
 
 def _recorded_graph(application, repo, bound, check=None, budget=None):
-    if type(bound) is not dict or set(bound) != {'report_job_id', 'report_result_digest', 'report_payload_digest', 'parent',
-            'record_digest', 'semantic_digest', 'job_metadata'}: core.fail('graph_binding_invalid')
+    keys = {'report_job_id', 'report_result_digest', 'report_payload_digest', 'parent',
+            'record_digest', 'semantic_digest', 'job_metadata'}
+    if type(bound) is not dict or type(bound.get('parent')) is not dict: core.fail('graph_binding_invalid')
+    measured = bound['parent'].get('kind') in measured_core.PARENTS
+    if set(bound) != keys | ({'assessment_receipt'} if measured else set()): core.fail('graph_binding_invalid')
+    if measured:
+        expected_ids = {bound['report_job_id']: 'prepare_proposal', bound['parent']['job_id']: bound['parent']['kind']}
+        if len(bound['job_metadata']) != len(expected_ids): core.fail('graph_binding_invalid')
+        for value in bound['job_metadata']:
+            if expected_ids.pop(value['job_id'], None) != value['kind']: core.fail('graph_binding_invalid')
+            if _job_metadata(application, value['job_id'], repo, value['kind'], check) != value: core.fail('source_changed')
+        # Authenticate recorded parent/job and assessment receipt commitments
+        # without reopening its private assessment or upstream original bodies.
+        # Intake and signed snapshot/restore perform the full physical closure.
+        expected = bound['assessment_receipt']
+        receipt = application.evidence._record(repo, expected['reference']['id'])
+        if budget is not None: budget(len(canonical_json(receipt).encode()))
+        if (_assessment_reference(receipt) != expected
+                or receipt['content_digest'] != bound['parent']['assessment_content_digest']
+                or _receipt_digest(receipt) != bound['parent']['assessment_receipt_digest']): core.fail('source_changed')
+        _check(check)
+        return
     expected_ids = {bound['report_job_id']: 'prepare_proposal', bound['parent']['job_id']: 'assess_evidence'}
     capture = bound['parent']['ci_capture']
     if capture is not None: expected_ids[capture['job_id']] = 'collect_ci'
@@ -126,18 +149,19 @@ def _recorded_graph(application, repo, bound, check=None, budget=None):
 def _graph(application, repo, identifier, *, verify_originals=False, check=None, profile=PROFILE):
     core = _profile_core(profile)
     _check(check); report = reports._proposal(application, application.jobs.get(identifier))
-    if report['repository_id'] != repo or report['payload'].get('export_profile') != parents.PROFILE:
+    export_profile = measured_core.EXPORT_PROFILE if profile == measured_core.PROFILE else parents.PROFILE
+    if report['repository_id'] != repo or report['payload'].get('export_profile') != export_profile:
         core.fail('report_profile_invalid')
-    parent, actual = parents.load(application, repo, report['payload']['evaluation_job_id'],
-        verify_originals=False, check=check, validate_shape=False)
-    value = parent['result']['evaluation']; binding = value['binding']
+    parent, actual = reports._parent(application, repo, report['payload']['evaluation_job_id'],
+        verify_originals=False, check=check, validate_shape=False, profile=export_profile)
     if profile == PROFILE:
+        value = parent['result']['evaluation']; binding = value['binding']
         if (binding['domain'] != 'devsecops' or binding['profile'] != 'released-l1'
                 or type(binding['selected_item_count']) is not int or binding['selected_item_count'] != 16
                 or binding['baseline'] != core.BASELINE or binding['authority'] != 'released_snapshot'):
             core.fail('source_profile_unsupported')
     manifest = report['result'].get('native_export')
-    if (type(manifest) is not dict or manifest.get('profile') != parents.PROFILE
+    if (type(manifest) is not dict or manifest.get('profile') != export_profile
             or manifest.get('classification') != 'derived_report'
             or manifest.get('parent') != actual or manifest.get('binding') != report['payload']['export_binding']
             or actual != report['payload']['export_binding']['parent']
@@ -162,8 +186,11 @@ def _graph(application, repo, identifier, *, verify_originals=False, check=None,
         'report_payload_digest': digest(report['payload']), 'parent': deepcopy(actual),
         'record_digest': digest(record), 'semantic_digest': record['source']['semantic_digest'],
         'job_metadata': [_job_metadata(application, report['id'], repo, 'prepare_proposal', check),
-                         _job_metadata(application, parent['id'], repo, 'assess_evidence', check)]}
-    if actual['ci_capture'] is not None:
+                         _job_metadata(application, parent['id'], repo, parent['kind'], check)]}
+    if profile == measured_core.PROFILE:
+        receipt = application.evidence._record(repo, parent['result']['assessment_evidence_id'])
+        bound['assessment_receipt'] = _assessment_reference(receipt)
+    if profile != measured_core.PROFILE and actual['ci_capture'] is not None:
         bound['job_metadata'].append(_job_metadata(application, actual['ci_capture']['job_id'], repo, 'collect_ci', check))
     _check(check)
     return report, parent, record, bound
@@ -187,6 +214,12 @@ def _receipt_digest(receipt):
 def _ref(receipt):
     return {'profile': 'axiom-evidence-v1', 'id': receipt['id'],
         'content_digest': deepcopy(receipt['content_digest']), 'receipt_digest': _receipt_digest(receipt)}
+
+
+def _assessment_reference(receipt):
+    if type(receipt.get('size_bytes')) is not int or not 0 <= receipt['size_bytes'] <= measured_core.ASSESSMENT_BYTES:
+        core.fail('source_limit', 413)
+    return {'reference': _ref(receipt), 'size_bytes': receipt['size_bytes']}
 
 
 def _slot_id(repo, purpose, key):
@@ -482,7 +515,8 @@ def read(application, intake_job, *, verify_originals=False, check=None, _budget
 
 def _cursor(store, repo, value=None, *, position=None, profile=PROFILE):
     selected = _profile_core(profile)
-    table = CURSOR_TABLE if profile == PROFILE else 'native-manual-domain-history-cursors-v1'
+    table = (CURSOR_TABLE if profile == PROFILE else 'native-manual-measured-history-cursors-v1'
+        if profile == measured_core.PROFILE else 'native-manual-domain-history-cursors-v1')
     if store.encrypted is not True: core.fail('encrypted_store_required', 503)
     if position is not None:
         return store.encode_document({'profile': selected.PROFILE, 'repository_id': repo, 'position': list(position)},
@@ -539,7 +573,7 @@ def history(application, repository_id, *, limit=20, cursor=None, profile=PROFIL
         # read() reauthenticates actual source metadata but no raw/derived bodies.
         entry = read(application, job, _budget=budget)
         _bind_admission_entry(job, entry)
-        budget(len(core.encoded(entry, 128 * 1024)))
+        budget(len(_profile_core(job['payload']['profile']).encoded(entry, _profile_core(job['payload']['profile']).CAPS['record'])))
         if job['payload']['profile'] != selected.PROFILE: continue
         if consumed > SCAN_BYTES: core.fail('history_scan_limit', 413)
         unique = (entry['record_reference']['id'], entry['conflict_reference']['id'] if entry['conflict_reference'] else None)
@@ -552,7 +586,8 @@ def history(application, repository_id, *, limit=20, cursor=None, profile=PROFIL
                 break
             seen.add(unique); entries.append(entry)
         last_position = (row['created_at'], row['id'])
-    project = project_native_manual if profile == PROFILE else project_native_manual_domain
+    project = (project_native_manual if profile == PROFILE else measured_core.project_history
+        if profile == measured_core.PROFILE else project_native_manual_domain)
     return project(entries, repository_id=repository_id, next_cursor=next_cursor)
 
 
