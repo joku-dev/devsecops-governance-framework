@@ -5,6 +5,15 @@ Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4
 
 ## Ergebnis-Historie und aktuelle Nachweisgrenzen
 
+[GCR-2026-235](../../governance/change-requests/GCR-2026-235-v2.1-measured-history-control-center.md)
+schließt die Auswahl und typisierte Anzeige gemessener und konsolidierter
+Kandidaten im vorhandenen Control Center an. Alle aufgezeichneten 16 technischen
+und 16 Assurancezeilen je Ergebnis bleiben sichtbar; aktuelle Leserrechte,
+Sitzungsgrenzen, alte Profilgrenzen und historische Semantik bleiben erhalten.
+59 Frontendfälle, Typprüfung, Build und tatsächliche Backend-/Client-
+Interoperabilität mit beiden synthetischen Testfamilien bestehen. Das ersetzt
+keine visuelle, Producer-, Quellen- oder menschliche Gesamtfreigabe.
+
 [GCR-2026-234](../../governance/change-requests/GCR-2026-234-v2.1-measured-result-history.md)
 verbindet vorhandene gemessene und konsolidierte L1-Exporte mit denselben
 dauerhaften Intake-, Attempt-, Konflikt-, Historien- und Leserouten. Das neue

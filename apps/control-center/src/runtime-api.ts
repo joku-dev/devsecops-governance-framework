@@ -2,6 +2,7 @@ import { validateUpdatePage, validateUpdateStatus, validateReplacement } from '.
 import type { UpdateSelection } from './package-update-types.ts';
 import { validateNativeManualHistory } from './native-manual-result-types.ts';
 import { nativeManualDomainProfile, validateNativeManualDomainHistory } from './native-manual-domain-result-types.ts';
+import { nativeManualMeasuredProfile, nativeManualMeasuredHistoryBytes, validateNativeManualMeasuredHistory } from './native-manual-measured-result-types.ts';
 import { validateProposalReferencePage, validateProposalReferenceJob } from './proposal-reference-types.ts';
 import type { ProposalReference } from './proposal-reference-types.ts';
 import { validateSourceCase } from './source-case-types.ts';
@@ -173,6 +174,10 @@ export const runtimeApi = {
   nativeManualDomainResults: async (repository: string, cursor: string | null = null, signal?: AbortSignal) => {
     const query = '?limit=20&profile=' + encodeURIComponent(nativeManualDomainProfile) + (cursor === null ? '' : '&cursor=' + encodeURIComponent(cursor));
     return validateNativeManualDomainHistory(await referenceJson('/repositories/' + encodeURIComponent(repository) + '/native-manual-results' + query, 128 * 1024, signal), repository);
+  },
+  nativeManualMeasuredResults: async (repository: string, cursor: string | null = null, signal?: AbortSignal) => {
+    const query = '?limit=20&profile=' + encodeURIComponent(nativeManualMeasuredProfile) + (cursor === null ? '' : '&cursor=' + encodeURIComponent(cursor));
+    return validateNativeManualMeasuredHistory(await referenceJson('/repositories/' + encodeURIComponent(repository) + '/native-manual-results' + query, nativeManualMeasuredHistoryBytes, signal), repository);
   },
   nativeManualResults: async (repository: string, cursor: string | null = null, signal?: AbortSignal) => {
     const query = '?limit=20' + (cursor === null ? '' : '&cursor=' + encodeURIComponent(cursor));
