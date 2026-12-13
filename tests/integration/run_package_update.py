@@ -197,8 +197,9 @@ def own_unit_status(prefix, *, env=None):
 
 
 
-# These are the identical literal public CLI reasons of actual A59 and current B.
+# Current B's literal public CLI reasons, including the retained A59 subset.
 PUBLIC_STARTUP_REASONS = frozenset((
+    'native_tls_absolute_files_required', 'native_tls_material_invalid', 'native_tls13_unavailable',
     'runtime_configuration_requires_private_regular_file', 'runtime_configuration_incomplete',
     'runtime_configuration_types_invalid', 'repositories_list_required', 'duplicate_repository',
     'absolute_state_root_required', 'aes256_key_required', 'database_driver_invalid',

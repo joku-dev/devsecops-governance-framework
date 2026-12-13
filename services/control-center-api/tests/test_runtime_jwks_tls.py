@@ -49,6 +49,8 @@ def make_tls(root, hostname='localhost'):
     key_path.write_bytes(server_key.private_bytes(serialization.Encoding.PEM,
                         serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
     key_path.chmod(0o600)
+    ca_path.chmod(0o644)
+    cert_path.chmod(0o644)
     return ca_path, cert_path, key_path
 
 

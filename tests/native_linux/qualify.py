@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import platform
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -40,6 +41,22 @@ def require_security_probe_refusal(log: Path, reason: str) -> None:
                 and 'AssertionError: '+reason in str(details.get('stderr', ''))):
             return
     raise AssertionError('expected_systemd_security_probe_refusal_missing')
+
+
+def require_task_refusal(log: Path, expected: str) -> None:
+    """Secret TLS diagnostics stay private; require the exact failing boundary."""
+    import re
+    task = None
+    for line in log.read_text(errors='replace').splitlines():
+        match = re.match(r'TASK \[([^]]+)\]', line)
+        if match:
+            task = match[1]
+        if 'FAILED!' in line and task == expected:
+            details = json.loads(line.split('=>', 1)[1])
+            if (details.get('censored') or details.get('evaluated_to') is False
+                    or (type(details.get('rc')) is int and details['rc'] != 0)):
+                return
+    raise AssertionError('expected_tls_boundary_refusal_missing')
 
 
 def main():
@@ -92,6 +109,7 @@ def main():
               'source_bindings': {name: hashlib.sha512((ROOT/name).read_bytes()).hexdigest() for name in (
                   'infra/ansible/runtime.yml', 'infra/ansible/templates/runtime.service.j2',
                   'scripts/lib/axiom_runtime/bootstrap.py',
+                  'scripts/lib/axiom_runtime/native_tls.py', 'scripts/axiom_runtime.py',
                   'services/control-center-api/axiom_control_center/runtime_auth.py',
                   'services/control-center-api/tests/test_runtime_jwks_tls.py', 'tests/native_linux/qualify.py')},
               'checks': {}, 'initial_failed_units': subprocess.getoutput('systemctl --failed --no-legend --plain')}
@@ -153,7 +171,7 @@ def main():
     from lib.axiom_runtime.crypto import CryptographySigner
     from lib.axiom_runtime.packaging import build_package, load_trust_registry, verify_installed
     from test_runtime_api import SigningFixture, AUDIENCE
-    from test_runtime_jwks_tls import jwks_server
+    from test_runtime_jwks_tls import jwks_server, make_tls
     import httpx
 
     material = MLDSA65PrivateKey.generate()
@@ -180,8 +198,12 @@ def main():
         'axiom_v2_config_dir': str(config_dir), 'axiom_v2_database_name': db_name, 'axiom_v2_port': 18768}
     vars_path = work/'deployment.json'
 
-    def play(name, extra=None, *, success=True, check=False):
-        vars_path.write_text(json.dumps({**variables, **(extra or {})})); vars_path.chmod(0o600)
+    def play(name, extra=None, *, success=True, check=False, omit_tls=False):
+        selected = {**variables, **(extra or {})}
+        if omit_tls:
+            for key in ('axiom_v2_tls_certificate', 'axiom_v2_tls_private_key', 'axiom_v2_tls_ca_certificate'):
+                selected.pop(key, None)
+        vars_path.write_text(json.dumps(selected)); vars_path.chmod(0o600)
         argv = [args.ansible_playbook, '-i', inventory, ROOT/'infra/ansible/runtime.yml', '-e', '@'+str(vars_path)]
         if check:
             argv.append('--check')
@@ -193,6 +215,9 @@ def main():
     save()
     try:
         with jwks_server(work, signing) as (origin, ca, visits):
+            variables.update(axiom_v2_tls_certificate=str(work/'server.pem'),
+                             axiom_v2_tls_private_key=str(work/'server-key.pem'),
+                             axiom_v2_tls_ca_certificate=str(ca))
             trust_dir = Path('/etc')/(prefix+'-trust')
             trust_dir.mkdir(mode=0o755)
             selected_ca = trust_dir/'ca.pem'
@@ -212,6 +237,25 @@ def main():
             # A different selected archive digest must be rejected before apt or activation.
             play('wrong-archive-digest', {'axiom_v2_archive_sha512': '0'*128}, success=False)
             assert not base.exists()
+            alternative = work/'SYNTHETIC-rotation'
+            alternative.mkdir(mode=0o700)
+            rotated_ca, rotated_cert, rotated_key = make_tls(alternative)
+            play('mismatched-tls-key', {'axiom_v2_tls_private_key': str(rotated_key)}, success=False, check=True)
+            require_task_refusal(work/'mismatched-tls-key.log', 'Validate operator TLS material with the trusted controller')
+            key_path = work/'server-key.pem'
+            key_path.chmod(0o644)
+            try:
+                play('public-tls-key', success=False, check=True)
+                require_task_refusal(work/'public-tls-key.log', 'Validate operator TLS material with the trusted controller')
+            finally:
+                key_path.chmod(0o600)
+            os.chown(key_path,65534,65534)
+            try:
+                play('foreign-owned-tls-key',success=False,check=True)
+                require_task_refusal(work/'foreign-owned-tls-key.log','Validate operator TLS material with the trusted controller')
+            finally:
+                os.chown(key_path,0,0)
+            assert not any(path.exists() for path in (base, state, config_dir))
             # Weaken only this fresh transient probe, never host-wide defaults or
             # another installation. Require each actual assertion to refuse before
             # package publication, account/database creation or API activation.
@@ -241,6 +285,20 @@ def main():
                 drop_dir.rmdir()
                 run(['systemctl', 'daemon-reload'], 'remove-test-drop-in')
             assert not drop_dir.exists()
+            # An owned fixture symlink must refuse before any installation writes,
+            # without chmod/copy through the link into its preserved target.
+            sentinel_dir=work/'SYNTHETIC-transport-sentinel';sentinel_dir.mkdir(mode=0o755);sentinel_dir.chmod(0o755)
+            sentinel=sentinel_dir/'preserved';sentinel.write_bytes(b'SYNTHETIC preserved transport target')
+            config_dir.mkdir(mode=0o700)
+            linked=config_dir/'transport';linked.symlink_to(sentinel_dir,target_is_directory=True)
+            try:
+                play('unsafe-tls-parent',success=False)
+                require_task_refusal(work/'unsafe-tls-parent.log','Require a private root-owned TLS credential parent')
+                assert sentinel.read_bytes()==b'SYNTHETIC preserved transport target'
+                assert sentinel_dir.stat().st_mode & 0o777==0o755
+                assert not base.exists() and not state.exists()
+            finally:
+                linked.unlink();config_dir.rmdir()
             play('install')
             installed = base/'releases'/package['release_id']
             verify_installed(installed, registry, expected_release_id=package['release_id'])
@@ -255,8 +313,37 @@ def main():
             assert 'User='+prefix in properties and 'ProtectSystem=strict' in properties
             assert 'ProtectHome=yes' in properties and 'PrivateTmp=yes' in properties and 'NoNewPrivileges=yes' in properties
             record['service_properties'] = properties
-            # Tokens are sent only over local loopback; remote plaintext binds stay forbidden.
-            client = httpx.Client(base_url='http://127.0.0.1:18768', trust_env=False, timeout=15)
+            assert 'server-private-key.pem:' in properties and 'server-certificate.pem:' in properties
+            worker_credentials = subprocess.check_output(['systemctl', 'show', units[1], '-p', 'LoadCredential'], text=True)
+            assert 'server-private-key.pem' not in worker_credentials
+            transport = config_dir/'transport'
+            bundles = list(transport.iterdir())
+            assert len(bundles) == 1 and bundles[0].is_dir()
+            active_bundle = bundles[0]
+            run(['runuser', '-u', prefix, '--', 'test', '!', '-r', active_bundle/'server-private-key.pem'],
+                'private-tls-key-boundary')
+            context = ssl.create_default_context(cafile=ca)
+            with socket.create_connection(('127.0.0.1',18768), timeout=5) as raw:
+                with context.wrap_socket(raw, server_hostname='localhost') as secured:
+                    assert secured.version() == 'TLSv1.3'
+            for url in ('http://127.0.0.1:18768', 'https://localhost:18768'):
+                try:
+                    httpx.get(url+'/api/runtime/v1/health', trust_env=False, timeout=5)
+                except httpx.HTTPError:
+                    pass
+                else:
+                    raise AssertionError('plaintext_or_untrusted_tls_accepted')
+            old = ssl.create_default_context(cafile=ca)
+            old.maximum_version = ssl.TLSVersion.TLSv1_2
+            with socket.create_connection(('127.0.0.1',18768), timeout=5) as raw:
+                try:
+                    old.wrap_socket(raw, server_hostname='localhost')
+                except ssl.SSLError:
+                    pass
+                else:
+                    raise AssertionError('tls12_accepted')
+            record['checks']['native-https-tls13-and-refusals'] = {'passed': True, 'synthetic_ca': True}
+            client = httpx.Client(base_url='https://localhost:18768', verify=context, trust_env=False, timeout=15)
             token = signing.token(issuer=origin)
             headers = {'Authorization': 'Bearer '+token}
             path = '/api/runtime/v1'
@@ -292,6 +379,20 @@ def main():
             play('idempotent-reapply')
             after_pid = subprocess.check_output(['systemctl', 'show', units[0], '-p', 'MainPID', '--value'], text=True)
             assert before_pid == after_pid, 'unchanged_install_restarted_service'
+            unit_before = (Path('/etc/systemd/system')/units[0]).read_bytes()
+            play('implicit-tls-disable', omit_tls=True, success=False)
+            require_task_refusal(work/'implicit-tls-disable.log', 'Preserve an existing TLS endpoint unless explicitly disabled')
+            assert (Path('/etc/systemd/system')/units[0]).read_bytes() == unit_before
+            assert subprocess.check_output(['systemctl','show',units[0],'-p','MainPID','--value'],text=True) == before_pid
+            play('stage-rotated-tls-without-switch', {'axiom_v2_stage_only': True,
+                'axiom_v2_tls_certificate': str(rotated_cert), 'axiom_v2_tls_private_key': str(rotated_key),
+                'axiom_v2_tls_ca_certificate': str(rotated_ca)})
+            assert (Path('/etc/systemd/system')/units[0]).read_bytes() == unit_before
+            assert subprocess.check_output(['systemctl','show',units[0],'-p','MainPID','--value'],text=True) == before_pid
+            assert len(list(transport.iterdir())) == 2
+            with httpx.Client(base_url='https://localhost:18768', verify=context, trust_env=False, timeout=5) as fresh:
+                assert fresh.get(path+'/health').status_code == 200
+            record['checks']['staged-tls-keeps-active-material'] = {'passed': True}
             run(['systemctl', 'restart', *units], 'restart')
             for _ in range(60):
                 try:

@@ -25,7 +25,7 @@ bindet Consumer-PR #31 und den zentralen Registerabgleich. Der abgelaufene
 Blocking-Risikoeintrag bleibt unverändert archiviert; alte fehlgeschlagene Läufe
 bleiben Nachweise. Quellenfreigaben, Blocking-Abnahme und Gesamtgoal bleiben offen.
 
-## Aktueller Quellkandidat: wahrheitsgemäße Testergebnisse
+## Aktueller Quellkandidat und offene Abnahme
 
 [GCR-2026-231](../../governance/change-requests/GCR-2026-231-v2.1-truthful-unit-execution.md)
 behebt das als `pass` ausgewiesene Überspringen von Unittests im erweiterten
@@ -44,7 +44,42 @@ unveränderten Standardeingaben korrekt nicht bestanden: Sechs Controls brauchen
 explizite Nachweise. Der tatsächliche Skip-Lauf meldet ebenfalls keinen Erfolg.
 Alle zehn gezielten Prüfungen bestehen zusätzlich auf der Linux-VM.
 
-## Aktueller Quellkandidat: gebundene Requirement-Aktivierung
+[GCR-2026-230](../../governance/change-requests/GCR-2026-230-v2.1-private-validation-diagnostics.md)
+ergänzt begrenzte Diagnosedaten für die private Validierung vorbereiteter
+VM-Kandidaten. Ein Fehler erhält seinen Exitcode; nur feste beobachtete
+Kategorien und gegebenenfalls Unittest-Zahlen verlassen das private Protokoll.
+Unsichere Protokolldateien verweigern vor Ausführung. Der alte VM-Rollbackfehler
+bleibt ohne dessen private Originalausgabe ungeklärt; der zeitliche Zusammenhang
+mit dem Fristablauf ist keine bewiesene Ursache. Der bisherige Runtime-Lauf
+`49034122894` auf `3e0853d9` ist inzwischen mit allen zehn Jobs erfolgreich
+abgeschlossen. Dieser Nachweis gilt seinem damaligen Quellstand und Profil.
+
+[GCR-2026-229](../../governance/change-requests/GCR-2026-229-v2.1-native-https.md)
+schließt optionales natives TLS 1.3 an denselben API-Dienst an. Geprüfte private
+Credential-Bundles, verifizierte HTTPS-Healthchecks, explizite Rückkehr zu HTTP
+und unveränderter aktiver Betrieb beim Staging neuer Zertifikate gehören zum
+Deploymentvertrag. Echte lokale TLS-Verbindungen sowie API-/Worker-/Neustart
+werden mit kurzlebigen Testidentitäten geprüft; die neue systemd-Ausführung
+braucht einen eigenen quellgebundenen Nachweis. Die vier Profile 24.04/26.04
+amd64/arm64 bestehen bereits alle 22 vorigen nativen Prüfungen auf `3e0853d9`
+einschließlich der vier Härtungs-Gegenproben je Profil. Ihr API-Transport war
+HTTP auf Loopback. Dieser Nachweis gilt nicht automatisch für den HTTPS-Umbau.
+Reale IdP-Abnahme, PQ-Transport, vollständige Betriebsabnahme und Goal bleiben offen.
+Der kombinierte HTTPS-/Diagnostikkandidat besteht aktuell die gepinnte vollständige
+Validierung mit 1.403 Tests ohne Skips. Zusätzlich bestehen alle 26 gezielten
+Prüfungen auf der Linux-VM ohne Skips, einschließlich echtem HTTPS-API-/Worker-/
+Neustartablauf. Kurzlebige Zertifikate, Identitäten und Validatorausgaben sind
+synthetisch. Drei tatsächlich ausgeführte spezialisierte Read-only-Reviews
+prüfen Transport, Evidenz und Governance; zwei Befunde sind behoben. Die neuen
+privilegierten systemd-HTTPS-Profile und frische signierte Installationen bleiben
+eigene ausstehende Nachweise; alte HTTP-Läufe werden dafür nicht umgedeutet.
+
+Der Maintainer hat am 13. Dezember den Wechsel zu report-only beauftragt.
+`ha-CPsWMS/main` ist über Consumer-PR #31 umgestellt; alle fünf neuen Main-Läufe
+bestehen. Der zentrale Abgleich liegt zusätzlich in PR #451 und benötigt
+das reguläre Codeowner-Review. Die frühere Frist und fehlgeschlagene Läufe
+bleiben historische Nachweise; Quellen-, Blocking- und Releasefreigaben
+folgen daraus nicht. Die TLS- und Ergebnisprofil-Arbeiten bleiben separat offen.
 
 [GCR-2026-228](../../governance/change-requests/GCR-2026-228-v2.1-preserve-running-vm-qualification.md)
 erhält laufende VM-Qualifikationen und stellt den jüngsten Folgestand in die

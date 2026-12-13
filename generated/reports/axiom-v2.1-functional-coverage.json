@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "6595f98216dd5cffdc7f7421273cdda507915bc904b06023c4e896a1654c93d1",
+  "coverage_canonical_sha256": "f202ca8e96b9cd449b7a79a404fecbf0f9f5806ba2a0381eb3339933c99febfa",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -3425,6 +3425,167 @@
       "symbol": "GovernanceDocumentRenderingTests.test_restrictive_umask_preserves_existing_output_permissions"
     },
     {
+      "evidence_id": "TEST-cc4a2fd678917ecf",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_native_tls.py",
+      "symbol": "NativeTLSTests.test_real_verified_tls13_connection"
+    },
+    {
+      "evidence_id": "TEST-60ae14506f1eb9b0",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_native_tls.py",
+      "symbol": "NativeTLSTests.test_tls12_cannot_negotiate"
+    },
+    {
+      "evidence_id": "TEST-582a6c7defd901ef",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_native_tls.py",
+      "symbol": "NativeTLSTests.test_wrong_trust_and_hostname_are_refused"
+    },
+    {
+      "evidence_id": "TEST-667e669e6b1b2746",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_native_tls.py",
+      "symbol": "NativeTLSTests.test_public_key_file_and_symlinks_are_refused"
+    },
+    {
+      "evidence_id": "TEST-a40bc343689e0c41",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_native_tls.py",
+      "symbol": "NativeTLSTests.test_mismatched_and_encrypted_keys_refuse_without_prompting"
+    },
+    {
+      "evidence_id": "TEST-403a80e2f22bf185",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_native_tls.py",
+      "symbol": "NativeTLSTests.test_checked_bytes_are_not_reopened_by_ssl"
+    },
+    {
+      "evidence_id": "TEST-8cb5d748396b4f44",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_native_tls.py",
+      "symbol": "NativeTLSTests.test_deployment_identity_binds_health_ca_and_material"
+    },
+    {
+      "evidence_id": "TEST-68ec70eee637254d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_native_tls.py",
+      "symbol": "NativeTLSTests.test_deployment_snapshot_copies_the_checked_descriptor_bytes"
+    },
+    {
+      "evidence_id": "TEST-988111e036b67f52",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_native_tls.py",
+      "symbol": "NativeTLSTests.test_cli_preflight_validates_tls_before_state_and_redacts_errors"
+    },
+    {
+      "evidence_id": "TEST-33ccc22272843877",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_native_tls.py",
+      "symbol": "NativeTLSUnitTemplateTests.test_api_receives_tls_credentials_and_worker_does_not"
+    },
+    {
+      "evidence_id": "TEST-45819cd130459890",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_native_tls.py",
+      "symbol": "NativeTLSUnitTemplateTests.test_existing_http_profile_needs_no_tls_variables"
+    },
+    {
+      "evidence_id": "TEST-c08a3a9f5b41a6d1",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_native_tls.py",
+      "symbol": "NativeHttpsIntegrationTests.test_https_authenticated_job_restart_and_no_plaintext_fallback"
+    },
+    {
+      "evidence_id": "TEST-4354eb95362f92df",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_explicit_skip_never_invokes_tests_and_is_not_pass"
+    },
+    {
+      "evidence_id": "TEST-ced2befba241b487",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_actual_success_has_nonempty_observed_summary"
+    },
+    {
+      "evidence_id": "TEST-bd41444380034a89",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_actual_failure_keeps_exit_and_failure_counts"
+    },
+    {
+      "evidence_id": "TEST-e0dabd3d407c43ff",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_actual_empty_or_skipped_suite_cannot_pass"
+    },
+    {
+      "evidence_id": "TEST-52d2493cab250dc6",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_stdout_or_invalid_summary_cannot_claim_execution_pass"
+    },
+    {
+      "evidence_id": "TEST-5753a1de2deb391b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_summary_is_bounded_and_inconsistent_success_is_refused"
+    },
+    {
+      "evidence_id": "TEST-94c5b742bea0bb83",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_only_complete_actual_unit_execution_can_make_whole_report_pass"
+    },
+    {
+      "evidence_id": "TEST-37026604922038a2",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_new_schema_rejects_false_pass_and_legacy_use_of_new_statuses"
+    },
+    {
+      "evidence_id": "TEST-69f111a03b3bda12",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_existing_historical_artifacts_still_validate"
+    },
+    {
+      "evidence_id": "TEST-4852cad322ff2cae",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_repo_validation.py",
+      "symbol": "RepoValidationTests.test_extended_governance_compliance_result_is_generated"
+    },
+    {
+      "evidence_id": "TEST-ac8b85ff1cf5dfed",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_compliance_execution.py",
+      "symbol": "ComplianceExecution.test_owned_unit_process_abort_keeps_signal_and_unknown_summary"
+    },
+    {
       "evidence_id": "TEST-b12faf1362dbc7d5",
       "execution": "not_claimed",
       "kind": "test_definition",
@@ -3544,81 +3705,67 @@
       "symbol": "MeasuredAssuranceTests.test_full105_oci_originals_use_the_shared_verifier_without_inventing_custody"
     },
     {
-      "evidence_id": "TEST-4354eb95362f92df",
+      "evidence_id": "TEST-6a1743ec80669c47",
       "execution": "not_claimed",
       "kind": "test_definition",
-      "path": "tests/test_compliance_execution.py",
-      "symbol": "ComplianceExecution.test_explicit_skip_never_invokes_tests_and_is_not_pass"
+      "path": "tests/test_vm_validation_diagnostics.py",
+      "symbol": "PrivateValidationDiagnostics.test_failed_validation_retains_private_bytes_and_exit_without_disclosing_them"
     },
     {
-      "evidence_id": "TEST-ced2befba241b487",
+      "evidence_id": "TEST-868fede2df425c5c",
       "execution": "not_claimed",
       "kind": "test_definition",
-      "path": "tests/test_compliance_execution.py",
-      "symbol": "ComplianceExecution.test_actual_success_has_nonempty_observed_summary"
+      "path": "tests/test_vm_validation_diagnostics.py",
+      "symbol": "PrivateValidationDiagnostics.test_success_stays_quiet_and_does_not_change_validation"
     },
     {
-      "evidence_id": "TEST-bd41444380034a89",
+      "evidence_id": "TEST-3b1c3e37ed49d2e7",
       "execution": "not_claimed",
       "kind": "test_definition",
-      "path": "tests/test_compliance_execution.py",
-      "symbol": "ComplianceExecution.test_actual_failure_keeps_exit_and_failure_counts"
+      "path": "tests/test_vm_validation_diagnostics.py",
+      "symbol": "PrivateValidationDiagnostics.test_tail_and_metadata_are_bounded_and_unknown_text_is_never_returned"
     },
     {
-      "evidence_id": "TEST-e0dabd3d407c43ff",
+      "evidence_id": "TEST-9b723c4f17288581",
       "execution": "not_claimed",
       "kind": "test_definition",
-      "path": "tests/test_compliance_execution.py",
-      "symbol": "ComplianceExecution.test_actual_empty_or_skipped_suite_cannot_pass"
+      "path": "tests/test_vm_validation_diagnostics.py",
+      "symbol": "PrivateValidationDiagnostics.test_missing_or_invalid_unit_counts_remain_unknown"
     },
     {
-      "evidence_id": "TEST-52d2493cab250dc6",
+      "evidence_id": "TEST-2a146ea3a23c6cd7",
       "execution": "not_claimed",
       "kind": "test_definition",
-      "path": "tests/test_compliance_execution.py",
-      "symbol": "ComplianceExecution.test_stdout_or_invalid_summary_cannot_claim_execution_pass"
+      "path": "tests/test_vm_validation_diagnostics.py",
+      "symbol": "PrivateValidationDiagnostics.test_unsafe_log_paths_refuse_before_validation_and_preserve_existing_bytes"
     },
     {
-      "evidence_id": "TEST-5753a1de2deb391b",
+      "evidence_id": "TEST-509ddf43537d8cbd",
       "execution": "not_claimed",
       "kind": "test_definition",
-      "path": "tests/test_compliance_execution.py",
-      "symbol": "ComplianceExecution.test_summary_is_bounded_and_inconsistent_success_is_refused"
+      "path": "tests/test_vm_validation_diagnostics.py",
+      "symbol": "PrivateValidationDiagnostics.test_changed_log_name_does_not_redirect_diagnostic_reads"
     },
     {
-      "evidence_id": "TEST-94c5b742bea0bb83",
+      "evidence_id": "TEST-eb1d5dbea615717a",
       "execution": "not_claimed",
       "kind": "test_definition",
-      "path": "tests/test_compliance_execution.py",
-      "symbol": "ComplianceExecution.test_only_complete_actual_unit_execution_can_make_whole_report_pass"
+      "path": "tests/test_vm_validation_diagnostics.py",
+      "symbol": "PrivateValidationDiagnostics.test_concurrent_log_owner_refuses_before_validation_without_truncating"
     },
     {
-      "evidence_id": "TEST-37026604922038a2",
+      "evidence_id": "TEST-a5244f7d3bd97f59",
       "execution": "not_claimed",
       "kind": "test_definition",
-      "path": "tests/test_compliance_execution.py",
-      "symbol": "ComplianceExecution.test_new_schema_rejects_false_pass_and_legacy_use_of_new_statuses"
+      "path": "tests/test_native_tls.py",
+      "symbol": "NativeTLSUnitTemplateTests.test_tls_parent_guard_refuses_unsafe_existing_paths_before_installation"
     },
     {
-      "evidence_id": "TEST-69f111a03b3bda12",
+      "evidence_id": "TEST-911011ff55eadf43",
       "execution": "not_claimed",
       "kind": "test_definition",
-      "path": "tests/test_compliance_execution.py",
-      "symbol": "ComplianceExecution.test_existing_historical_artifacts_still_validate"
-    },
-    {
-      "evidence_id": "TEST-4852cad322ff2cae",
-      "execution": "not_claimed",
-      "kind": "test_definition",
-      "path": "tests/test_repo_validation.py",
-      "symbol": "RepoValidationTests.test_extended_governance_compliance_result_is_generated"
-    },
-    {
-      "evidence_id": "TEST-ac8b85ff1cf5dfed",
-      "execution": "not_claimed",
-      "kind": "test_definition",
-      "path": "tests/test_compliance_execution.py",
-      "symbol": "ComplianceExecution.test_owned_unit_process_abort_keeps_signal_and_unknown_summary"
+      "path": "tests/axiom_runtime/test_axiom_runtime_permissions.py",
+      "symbol": "PrivateConfigurationTests.test_foreign_owner_refuses_even_when_mode_bits_are_private"
     }
   ],
   "functional_acceptance": false,
@@ -4253,6 +4400,15 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/package_source_identity.py",
           "symbol": "VerifiedInstalledSourceContext.from_installed"
+        },
+        {
+          "kind": "shared_service",
+          "path": "infra/ansible/prepare.yml"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/permissions.py",
+          "symbol": "read_private_configuration"
         }
       ],
       "service_id": "SVC-packaging"
@@ -4365,6 +4521,11 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/original_intake.py",
           "symbol": "restage_retained"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/permissions.py",
+          "symbol": "read_private_configuration"
         }
       ],
       "service_id": "SVC-operations"
@@ -5798,7 +5959,11 @@
         "TEST-a05f021573164143",
         "TEST-e184a5152eb2a0ee",
         "TEST-948ee1e7432a8c43",
-        "TEST-c1d26fffe6a85ce0"
+        "TEST-c1d26fffe6a85ce0",
+        "TEST-60ae14506f1eb9b0",
+        "TEST-582a6c7defd901ef",
+        "TEST-667e669e6b1b2746",
+        "TEST-a40bc343689e0c41"
       ],
       "original_json_pointer": "/areas/18",
       "positive_evidence_ids": [
@@ -5814,7 +5979,15 @@
         "TEST-fdbe83f00e78b1f7",
         "TEST-80613b890f619539",
         "TEST-6972cc9cb4e567f0",
-        "TEST-0e08e2825ba6b71a"
+        "TEST-0e08e2825ba6b71a",
+        "TEST-cc4a2fd678917ecf",
+        "TEST-403a80e2f22bf185",
+        "TEST-8cb5d748396b4f44",
+        "TEST-68ec70eee637254d",
+        "TEST-988111e036b67f52",
+        "TEST-33ccc22272843877",
+        "TEST-45819cd130459890",
+        "TEST-c08a3a9f5b41a6d1"
       ],
       "service_ids": [
         "SVC-operations",
@@ -12457,7 +12630,11 @@
       "negative_evidence_ids": [
         "TEST-a46fd7eae0392eec",
         "TEST-15dd04d13f93452e",
-        "TEST-f557e9a0105aae91"
+        "TEST-f557e9a0105aae91",
+        "TEST-9b723c4f17288581",
+        "TEST-2a146ea3a23c6cd7",
+        "TEST-509ddf43537d8cbd",
+        "TEST-eb1d5dbea615717a"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/ci_workflows/35",
@@ -12465,7 +12642,10 @@
       "original_sha256": "15dc6c233839f388a549ecd342bfe9f27ffc615e92f1dd889786c07468747ec5",
       "positive_evidence_ids": [
         "TEST-86050194f17426e9",
-        "TEST-d6242b927b9fb074"
+        "TEST-d6242b927b9fb074",
+        "TEST-6a1743ec80669c47",
+        "TEST-868fede2df425c5c",
+        "TEST-3b1c3e37ed49d2e7"
       ],
       "service_ids": [
         "SVC-packaging"
@@ -12519,12 +12699,34 @@
       "negative_evidence_ids": [
         "TEST-a46fd7eae0392eec",
         "TEST-15dd04d13f93452e",
-        "TEST-f557e9a0105aae91"
+        "TEST-f557e9a0105aae91",
+        "TEST-60ae14506f1eb9b0",
+        "TEST-582a6c7defd901ef",
+        "TEST-667e669e6b1b2746",
+        "TEST-a40bc343689e0c41",
+        "TEST-9b723c4f17288581",
+        "TEST-2a146ea3a23c6cd7",
+        "TEST-509ddf43537d8cbd",
+        "TEST-eb1d5dbea615717a",
+        "TEST-a5244f7d3bd97f59",
+        "TEST-911011ff55eadf43"
       ],
       "original_json_pointer": "/operating_workflows/0",
       "positive_evidence_ids": [
         "TEST-86050194f17426e9",
-        "TEST-d6242b927b9fb074"
+        "TEST-d6242b927b9fb074",
+        "TEST-cc4a2fd678917ecf",
+        "TEST-403a80e2f22bf185",
+        "TEST-8cb5d748396b4f44",
+        "TEST-68ec70eee637254d",
+        "TEST-988111e036b67f52",
+        "TEST-33ccc22272843877",
+        "TEST-45819cd130459890",
+        "TEST-c08a3a9f5b41a6d1",
+        "TEST-6a1743ec80669c47",
+        "TEST-868fede2df425c5c",
+        "TEST-3b1c3e37ed49d2e7",
+        "TEST-a5244f7d3bd97f59"
       ],
       "service_ids": [
         "SVC-packaging"
@@ -13138,14 +13340,29 @@
         "TEST-a05f021573164143",
         "TEST-e184a5152eb2a0ee",
         "TEST-948ee1e7432a8c43",
-        "TEST-c1d26fffe6a85ce0"
+        "TEST-c1d26fffe6a85ce0",
+        "TEST-60ae14506f1eb9b0",
+        "TEST-582a6c7defd901ef",
+        "TEST-667e669e6b1b2746",
+        "TEST-a40bc343689e0c41",
+        "TEST-a5244f7d3bd97f59",
+        "TEST-911011ff55eadf43"
       ],
       "original_json_pointer": "/operating_workflows/10",
       "positive_evidence_ids": [
         "TEST-116ab8f8d03197dc",
         "TEST-450ec7898de56e15",
         "TEST-6bded1febd0f1707",
-        "TEST-c558f82651a8f144"
+        "TEST-c558f82651a8f144",
+        "TEST-cc4a2fd678917ecf",
+        "TEST-403a80e2f22bf185",
+        "TEST-8cb5d748396b4f44",
+        "TEST-68ec70eee637254d",
+        "TEST-988111e036b67f52",
+        "TEST-33ccc22272843877",
+        "TEST-45819cd130459890",
+        "TEST-c08a3a9f5b41a6d1",
+        "TEST-a5244f7d3bd97f59"
       ],
       "service_ids": [
         "SVC-operations"
@@ -13443,7 +13660,7 @@
     "partial": 181,
     "pending": 29,
     "subjects": 210,
-    "test_definitions_referenced": 516,
+    "test_definitions_referenced": 537,
     "test_execution_claims": 0
   }
 }

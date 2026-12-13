@@ -49,6 +49,8 @@ def read_private_configuration(path: Path, *, maximum_bytes: int | None = None) 
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
     with os.fdopen(descriptor, 'rb') as stream:
         info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid not in {0, os.geteuid()}:
+            raise ValueError(PRIVATE_CONFIGURATION_REQUIRED)
         private = not info.st_mode & 0o077
         if not private:
             try:

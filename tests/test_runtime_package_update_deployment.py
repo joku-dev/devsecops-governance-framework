@@ -315,10 +315,10 @@ class SafeOwnServiceJournalReasons(unittest.TestCase):
         tree=ast.parse((ROOT/'scripts/axiom_runtime.py').read_text())
         assignment=next(n for n in tree.body if isinstance(n,ast.Assign)and any(isinstance(v,ast.Name)and v.id=='PUBLIC_FAILURE_REASONS'for v in n.targets))
         self.assertEqual(update.PUBLIC_STARTUP_REASONS,frozenset(ast.literal_eval(assignment.value.args[0])))
-        self.assertEqual(len(update.PUBLIC_STARTUP_REASONS),20)
+        self.assertEqual(len(update.PUBLIC_STARTUP_REASONS),23)
         codes=sorted(update.PUBLIC_STARTUP_REASONS)+['runtime_configuration_or_operation_failed','runtime_os_error_0','runtime_os_error_4095']
         result=self.parse(b''.join(self.row(self.message(code))for code in codes))
-        self.assertEqual(result['reason_codes'],sorted(codes));self.assertEqual(result['matched_messages'],23)
+        self.assertEqual(result['reason_codes'],sorted(codes));self.assertEqual(result['matched_messages'],26)
         self.assertFalse(result['truncated'])
 
     def test_wrong_units_private_messages_and_nonstring_fields_are_never_exported(self):
@@ -902,7 +902,7 @@ class CheckpointSignerAndCaptureDiagnostics(unittest.TestCase):
             self.assertNotIn(secret,json.dumps(result)); self.assertNotIn('package_update_private_secret',json.dumps(result))
             log.write_bytes(b''.join(line(code) for code in sorted(update.PUBLIC_STARTUP_REASONS)))
             result = update.capture_cli_failure_codes(log)
-            self.assertEqual(len(result['reason_codes']),8); self.assertEqual(result['matched_messages'],20)
+            self.assertEqual(len(result['reason_codes']),8); self.assertEqual(result['matched_messages'],23)
             log.write_bytes(line(known[0])+b'private\n'*64)
             result = update.capture_cli_failure_codes(log)
             self.assertTrue(result['truncated']); self.assertEqual(result['reason_codes'],[])

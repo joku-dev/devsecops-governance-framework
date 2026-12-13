@@ -364,6 +364,30 @@ using the same interpreter and package entrypoint. Keep runtime state outside th
 release. Configure PostgreSQL for shared operation; SQLite remains a local
 reference backend and does not disable authentication.
 
+For native HTTPS, pass the same absolute `--tls-cert-file` and `--tls-key-file`
+paths to both `check-config` and `serve`. The certificate file contains the
+server chain; its matching unencrypted PEM key must be private. Provision both
+outside the package and runtime data. The server requires TLS 1.3, verifies
+material before opening runtime state and refuses invalid or partial TLS
+selection without falling back to HTTP. It remains bound to loopback; a tunnel
+must preserve the certificate hostname and clients must trust its actual CA.
+No TLS flags retain the explicitly local HTTP profile. The worker takes no TLS
+flags. Native API shutdown allows 20 seconds for existing connections before
+cancelling outstanding server tasks; durable submitted jobs remain in storage.
+
+For example, append these flags to the two commands above:
+
+```bash
+--tls-cert-file /absolute/private/server-chain.pem \
+--tls-key-file /absolute/private/server-key.pem
+```
+
+The runtime checks and loads the same descriptor bytes, using private unlinked
+temporary descriptors. Certificates must be regular files owned by root or the
+reader and not writable by group/others; keys use the private-file/ACL rules
+below. Do not copy test CAs into system trust or use clients with verification
+disabled. TLS 1.3 alone establishes neither PQ key exchange nor BSI conformity.
+
 Configuration is an operator-owned regular JSON file with mode `0600`. It
 contains an absolute `state_root`, `database` (`driver`: `postgresql`, `dsn`),
 `evidence_key_base64` (a randomly generated 32-byte AES key), `repositories` and
@@ -431,8 +455,9 @@ after a protected identity error. The standalone snapshot app still requires an
 explicit `AXIOM_AUTH_MODE=public` or complete `oidc` environment profile.
 
 The [internal HTTPS profile](control-center-internal-https.md) from PR447 is retained.
-Native reverse-proxy/service rollout and real enterprise IdP acceptance remain
-separate operating work. The local browser test uses an ephemeral localhost CA
+Native HTTPS is now available directly through the pinned Uvicorn context
+factory. Its systemd rollout still needs matching source-bound execution;
+real enterprise IdP acceptance remains separate. The local browser test uses an ephemeral localhost CA
 and test IdP, rather than a production identity or certificate.
 
 ## Automated Linux VM installation
@@ -456,6 +481,11 @@ enabled. Private deployment variables include:
   environments separate. Combining the locks cannot provide the required signer.
 - `axiom_v2_local_postgres`: defaults to true; false selects an explicitly
   managed external PostgreSQL instance.
+- `axiom_v2_tls_certificate` and `axiom_v2_tls_private_key`: optional paired
+  absolute controller paths selecting native TLS 1.3. Optional
+  `axiom_v2_tls_ca_certificate` selects the CA for the verified target health
+  request; otherwise system trust applies. `axiom_v2_tls_health_host` is
+  `localhost` by default, optionally `127.0.0.1`; provision a matching SAN.
 
 ```bash
 ansible-playbook -i /private/inventory.yml infra/ansible/runtime.yml \
@@ -464,7 +494,8 @@ ansible-playbook -i /private/inventory.yml infra/ansible/runtime.yml \
   -e @/private/axiom-runtime-deployment.json
 ```
 
-Check mode verifies the signed package on the controller and then ends. It does
+Check mode verifies the signed package and selected TLS material on the controller,
+checks existing target TLS-parent metadata without following the final link, and then ends. It does
 not simulate installation or prove database migrations, remote dependencies or
 service health. Normal execution first executes a transient service to prove
 credentials, no-new-privileges, private temporary storage and read-only system
@@ -478,6 +509,23 @@ systemd credentials. Credentials are snapshots taken at service start: apply
 configuration/grant changes through the playbook so both services restart with
 the new credentials. Editing `/etc/.../runtime.json` alone does not hot-reload
 the credential copies of already running services.
+
+The controller snapshots the checked TLS bytes under `no_log`; the target
+publishes a complete content-addressed root-owned `0700` bundle with `0600`
+files below the configuration directory's `transport` directory. Existing
+transport parents must already be private root-owned directories without a
+symlink; the preflight refuses an unsafe parent before installation writes.
+Existing bundles are verified, never repaired or replaced. Only the API unit receives
+certificate/key credentials. Rotation changes the unit's selected bundle and
+restarts it; stage-only preparation retains the active unit and credentials.
+Old bundles remain retained. Activation failure stops services and requires the
+controlled recovery path; it does not automatically restore earlier units or
+credentials. Omitting TLS
+from an already managed HTTPS endpoint refuses before activation; disabling it
+requires the explicit boolean `axiom_v2_allow_tls_disable: true`. Health requests
+verify CA and hostname and ignore proxy environment settings. TLS keys and CA
+provisioning remain an external secret-management/backup responsibility; runtime
+snapshots do not contain them. The real IdP decision remains a later acceptance.
 
 The local database uses the `axiom-v2` role and `axiom_v2` database with DSN
 `postgresql:///axiom_v2?host=/var/run/postgresql` and peer authentication.
@@ -554,10 +602,14 @@ in its private receipt. A runner label alone is not target-profile evidence.
 Those matrix entries configure execution; until their source-bound jobs pass,
 they do not extend the qualified profiles below. The harness checks signed
 admission, private credentials, actual HTTPS JWKS, unauthorized/viewer rejection,
-API submission into the systemd worker and PostgreSQL, immutable integrity,
+native TLS 1.3 API submission into the systemd worker and PostgreSQL, immutable integrity,
 restart/idempotence, conflicting-unit refusal and tamper rejection. Detailed
 private evidence stays on each test host; the workflow uploads no package or
 operating-log artifacts. A configured job is not a passing execution.
+The HTTPS extension also tests mismatched/public keys, plaintext/untrusted/TLS1.2
+refusal, API-only key credentials, implicit downgrade rejection and a staged
+certificate rotation that preserves the active endpoint. These new checks need
+their own terminal run; earlier HTTP API proofs do not establish HTTPS rollout.
 
 The 8 December OrbStack attempt revealed a global service drop-in disabling
 credentials and hardening; it failed service activation and was stopped. It is
@@ -569,21 +621,26 @@ does not prove PQ transport or formal BSI conformity.
 
 ### Confirmed disposable Ubuntu profiles
 
-The source tree `9b758378` passed the complete native harness in
-[run48025358833](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48025358833):
+Source `3e0853d9` passed all four pre-HTTPS native profiles in
+[run49034122894](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49034122894).
+Its observed merge checkout `ab4518d5` has the exact same Git tree. Each profile
+passed 22 checks, including four genuine transient-service hardening refusals.
+This retains the earlier two-profile `9b758378` proof as historical evidence.
 
 | Profile | Native installation result | Job |
 | --- | --- | --- |
-| Ubuntu24.04 amd64 / system Python3.12 | Passed | `147336521481` |
-| Ubuntu24.04 arm64 / system Python3.12 | Passed | `147336521268` |
+| Ubuntu24.04 amd64 / system Python3.12 | Passed | `150824796100` |
+| Ubuntu24.04 arm64 / system Python3.12 | Passed | `150824796138` |
+| Ubuntu26.04 amd64 | Passed | `150824796197` |
+| Ubuntu26.04 arm64 | Passed | `150824796065` |
 
-Both use separate Python3.13 runtime-crypto/Ansible controllers, a test-only
+All use separate Python3.13 runtime-crypto/Ansible controllers, a test-only
 ML-DSA-65 signer, actual local PostgreSQL/service identities and an ephemeral
 trusted HTTPS JWKS. They exercise API/worker/evidence and restart/idempotence,
-not only liveness. PR merge context `e80287ac` has the exact same Git tree as
-`9b758378`; package metadata retains the observed merge revision. These selected
+not only liveness; their API transport was loopback HTTP. Package metadata
+retains the observed merge revision. These selected
 profile proofs do not establish real enterprise IdP/SCM/CI qualification,
-Ubuntu26.04, native reverse proxy/PQ transport, controlled update/recovery,
+the new native HTTPS increment/PQ transport, controlled update/recovery,
 actual backup/restore, release publication or complete product acceptance.
 
 ## Quellenworkflow in V2.1

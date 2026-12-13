@@ -27,6 +27,7 @@ PUBLIC_FAILURE_REASONS = frozenset((
     'session_aes256_key_required', 'shared_identity_callback_migration_required',
     'package_web_root_escapes_release', 'built_control_center_required',
     'identity_ca_absolute_path_required', 'identity_ca_unavailable',
+    'native_tls_absolute_files_required', 'native_tls_material_invalid', 'native_tls13_unavailable',
 ))
 
 
@@ -51,6 +52,8 @@ def main(argv=None):
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
     parser.add_argument('--once', action='store_true')
+    parser.add_argument('--tls-cert-file', type=Path)
+    parser.add_argument('--tls-key-file', type=Path)
     for flag in ('repository-id', 'run-id', 'revision', 'job-id', 'artifact-id', 'evidence-id',
                  'snapshot-file', 'backup-key-file', 'backup-trust-registry', 'backup-signing-key',
                  'backup-signing-key-id', 'deployment-id', 'snapshot-id', 'runtime-revision', 'idempotency-key', 'old-source-job-id', 'new-source-job-id',
@@ -72,6 +75,14 @@ def main(argv=None):
         parser.error('port must be between1024 and65535')
     from lib.axiom_runtime.bootstrap import load_config, create_runtime, create_api
     config = load_config(args.config)
+    native_tls = None
+    if args.tls_cert_file is not None or args.tls_key_file is not None:
+        if args.action not in ('serve', 'check-config'):
+            parser.error('server TLS options require serve or check-config')
+        if args.tls_cert_file is None or args.tls_key_file is None:
+            parser.error('server TLS requires both tls-cert-file and tls-key-file')
+        from lib.axiom_runtime.native_tls import load_server_tls
+        native_tls = load_server_tls(args.tls_cert_file, args.tls_key_file)
     if args.action == 'check-config':
         print('AXIOM runtime configuration valid; database and service health not tested.')
         return 0
@@ -245,8 +256,10 @@ def main(argv=None):
             print(json.dumps({'job_id': job['id'], 'state': job['state']}))
         elif args.action == 'serve':
             import uvicorn
+            transport = ({'ssl_context_factory': lambda *_: native_tls.context} if native_tls else {})
             uvicorn.run(create_api(config, application), host=args.host, port=args.port,
-                        access_log=False, proxy_headers=False)
+                        access_log=False, proxy_headers=False, workers=1,
+                        timeout_graceful_shutdown=20, **transport)
         else:
             from lib.axiom_runtime.contracts import RuntimeFault
             stopped = threading.Event()

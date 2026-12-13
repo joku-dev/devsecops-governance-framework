@@ -33,3 +33,20 @@ class NativeSecurityRefusalTests(unittest.TestCase):
                          ('Execute required security controls in a real transient service', 0)):
             with self.subTest(task=task, rc=rc), self.assertRaises(AssertionError):
                 self.check(task, {'rc': rc, 'stderr': 'AssertionError: private_tmp_not_enforced'})
+
+
+class NativeTlsRefusalTests(unittest.TestCase):
+    def test_exact_failed_boundary_accepts_hidden_or_assertion_diagnostics(self):
+        for details in ({'censored': 'SYNTHETIC hidden output'}, {'evaluated_to': False}):
+            with tempfile.TemporaryDirectory() as temporary:
+                path = Path(temporary)/'SYNTHETIC.log'
+                path.write_text('TASK [selected TLS boundary]\nfatal: [localhost]: FAILED! => '+json.dumps(details)+'\n')
+                qualification.require_task_refusal(path, 'selected TLS boundary')
+
+    def test_other_boundary_or_source_text_cannot_claim_tls_refusal(self):
+        for text in ('TASK [another boundary]\nfatal: [localhost]: FAILED! => {"evaluated_to": false}\n',
+                     'TASK [selected TLS boundary]\nok: [localhost] => {"stdout": "FAILED!"}\n'):
+            with tempfile.TemporaryDirectory() as temporary:
+                path = Path(temporary)/'SYNTHETIC.log';path.write_text(text)
+                with self.assertRaises((AssertionError, ValueError)):
+                    qualification.require_task_refusal(path, 'selected TLS boundary')

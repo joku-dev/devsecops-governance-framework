@@ -19,6 +19,9 @@
     axiom_v2_verifier: '{{ playbook_dir }}/../../scripts/package_axiom_runtime.py'
     # Staging verifies B and prepares its environment without touching A services.
     axiom_v2_stage_only: false
+    axiom_v2_tls_enabled: '{{ axiom_v2_tls_certificate is defined and axiom_v2_tls_private_key is defined }}'
+    axiom_v2_allow_tls_disable: false
+    axiom_v2_tls_health_host: localhost
     axiom_v2_update_proof_check: |
       import json,re,sys
       raw=sys.stdin.buffer.read(1048577)
@@ -84,6 +87,14 @@
           - axiom_v2_user is match('^[a-z][a-z0-9_-]{0,30}$')
           - axiom_v2_base is match('^/opt/[a-zA-Z0-9_-]+$')
           - axiom_v2_state is match('^/var/lib/[a-zA-Z0-9_-]+$')
+          - (axiom_v2_tls_certificate is defined) == (axiom_v2_tls_private_key is defined)
+          - axiom_v2_tls_enabled | type_debug == 'bool'
+          - axiom_v2_tls_enabled == (axiom_v2_tls_certificate is defined and axiom_v2_tls_private_key is defined)
+          - axiom_v2_allow_tls_disable | type_debug == 'bool'
+          - axiom_v2_tls_health_host in ['localhost', '127.0.0.1']
+          - axiom_v2_tls_ca_certificate is not defined or axiom_v2_tls_enabled
+          - not axiom_v2_tls_enabled or (axiom_v2_tls_certificate is string and axiom_v2_tls_certificate.startswith('/') and axiom_v2_tls_private_key is string and axiom_v2_tls_private_key.startswith('/'))
+          - axiom_v2_tls_ca_certificate is not defined or (axiom_v2_tls_ca_certificate is string and axiom_v2_tls_ca_certificate.startswith('/'))
         fail_msg: Supply a signed package, its SHA512, external pinned trust registry and private configuration.
     - name: Verify signature and every archived file using the checked-in controller verifier
       ansible.builtin.command:
@@ -122,6 +133,45 @@
       changed_when: false
       check_mode: false
       no_log: true
+    - name: Validate operator TLS material with the trusted controller
+      ansible.builtin.command:
+        argv:
+          - '{{ axiom_v2_controller_python }}'
+          - -I
+          - -c
+          - |
+            import json,sys
+            sys.path.insert(0,sys.argv[1])
+            from lib.axiom_runtime.native_tls import deployment_material
+            print(json.dumps(deployment_material(sys.argv[2],sys.argv[3],sys.argv[4] or None)))
+          - '{{ playbook_dir }}/../../scripts'
+          - '{{ axiom_v2_tls_certificate }}'
+          - '{{ axiom_v2_tls_private_key }}'
+          - '{{ axiom_v2_tls_ca_certificate | default("") }}'
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+      no_log: true
+      register: axiom_v2_tls_verified
+      when: axiom_v2_tls_enabled
+    - name: Bind immutable private TLS material selection
+      ansible.builtin.set_fact:
+        axiom_v2_tls_bundle_id: '{{ (axiom_v2_tls_verified.stdout | from_json).bundle_id }}'
+      no_log: true
+      when: axiom_v2_tls_enabled
+    - name: Inspect an existing TLS credential parent without following links
+      ansible.builtin.stat:
+        path: '{{ axiom_v2_config_dir }}/transport'
+        follow: false
+      register: axiom_v2_tls_parent
+      when: axiom_v2_tls_enabled
+    - name: Require a private root-owned TLS credential parent
+      ansible.builtin.assert:
+        that:
+          - not axiom_v2_tls_parent.stat.exists or (axiom_v2_tls_parent.stat.isdir and not axiom_v2_tls_parent.stat.islnk and axiom_v2_tls_parent.stat.uid == 0 and axiom_v2_tls_parent.stat.mode == '0700')
+        fail_msg: Existing TLS credential parent must be a private root-owned directory without a symlink.
+      when: axiom_v2_tls_enabled
     - name: Explain check mode boundary
       ansible.builtin.debug:
         msg: Signature and archived content verified; check mode does not install, migrate, activate or test service health.
@@ -183,6 +233,13 @@
              'ReadWritePaths=/var/lib/axiom-v2' in (item.content | b64decode).splitlines() and
              'LoadCredential=runtime.json:/etc/axiom-v2/runtime.json' in (item.content | b64decode).splitlines())
         fail_msg: Existing units belong to another or unmanaged installation and were preserved. Select a distinct unit prefix, paths, account and database or perform an explicit reviewed migration.
+      loop: '{{ axiom_v2_existing_unit_contents.results }}'
+      when: item.content is defined
+    - name: Preserve an existing TLS endpoint unless explicitly disabled
+      ansible.builtin.assert:
+        that:
+          - axiom_v2_tls_enabled or axiom_v2_allow_tls_disable or '--tls-key-file' not in (item.content | b64decode)
+        fail_msg: Supply the TLS material or explicitly authorize disabling this managed TLS endpoint.
       loop: '{{ axiom_v2_existing_unit_contents.results }}'
       when: item.content is defined
     - name: Require a concrete controlled update reference before changing a managed release
@@ -502,6 +559,74 @@
         virtualenv_command: /usr/bin/python3 -m venv
         extra_args: --require-hashes --disable-pip-version-check
         umask: '0022'
+    - name: Prepare the private TLS bundle parent
+      ansible.builtin.file:
+        path: '{{ axiom_v2_config_dir }}/transport'
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+      when: axiom_v2_tls_enabled
+    - name: Publish only a complete verified TLS credential bundle
+      when: axiom_v2_tls_enabled
+      block:
+        - name: Create this private TLS staging directory
+          ansible.builtin.tempfile:
+            state: directory
+            path: '{{ axiom_v2_config_dir }}/transport'
+            prefix: candidate-
+          register: axiom_v2_tls_staging
+        - name: Copy the checked TLS bytes rather than reopening source paths
+          ansible.builtin.copy:
+            content: '{{ item.content_base64 | b64decode }}'
+            dest: '{{ axiom_v2_tls_staging.path }}/{{ item.name }}'
+            owner: root
+            group: root
+            mode: '0600'
+          loop: '{{ (axiom_v2_tls_verified.stdout | from_json).files }}'
+          loop_control:
+            label: '{{ item.name }}'
+          no_log: true
+        - name: Verify and publish a new TLS bundle without replacing an earlier one
+          ansible.builtin.command:
+            argv:
+              - /usr/bin/python3
+              - -I
+              - -c
+              - |
+                import hashlib,json,os,pathlib,re,stat,sys
+                manifest=json.load(sys.stdin)
+                assert manifest['profile']=='axiom-native-tls13-v1'
+                assert re.fullmatch('[a-f0-9]{128}',manifest['bundle_id'])
+                source,destination=map(pathlib.Path,sys.argv[1:])
+                assert destination.name==manifest['bundle_id'] and source.parent==destination.parent
+                entries={r['name']:r for r in manifest['files']}
+                assert len(entries)==len(manifest['files']) and set(entries)==({'server-certificate.pem','server-private-key.pem','health-ca.pem'} if manifest['health_ca_provided'] else {'server-certificate.pem','server-private-key.pem'})
+                def verify(root):
+                    info=root.lstat()
+                    assert stat.S_ISDIR(info.st_mode) and info.st_uid==0 and stat.S_IMODE(info.st_mode)==0o700
+                    assert {p.name for p in root.iterdir()}==set(entries)
+                    for name,row in entries.items():
+                        fd=os.open(root/name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
+                        with os.fdopen(fd,'rb') as stream:
+                            info=os.fstat(stream.fileno())
+                            assert stat.S_ISREG(info.st_mode) and info.st_uid==0 and stat.S_IMODE(info.st_mode)==0o600 and info.st_nlink==1
+                            assert 0<info.st_size==row['size_bytes']<=512*1024
+                            assert hashlib.sha512(stream.read(512*1024+1)).hexdigest()==row['sha512']
+                verify(source)
+                if destination.exists() or destination.is_symlink():verify(destination)
+                else:os.rename(source,destination)
+                verify(destination)
+              - '{{ axiom_v2_tls_staging.path }}'
+              - '{{ axiom_v2_config_dir }}/transport/{{ axiom_v2_tls_bundle_id }}'
+            stdin: '{{ axiom_v2_tls_verified.stdout }}'
+          no_log: true
+      always:
+        - name: Remove only this TLS staging directory
+          ansible.builtin.file:
+            path: '{{ axiom_v2_tls_staging.path }}'
+            state: absent
+          when: axiom_v2_tls_staging.path is defined
     - name: Stage private candidate configuration
       ansible.builtin.copy:
         src: '{{ axiom_v2_runtime_config }}'
@@ -512,7 +637,7 @@
       no_log: true
     - name: Validate configuration before any service switch
       ansible.builtin.command:
-        argv: ['{{ axiom_v2_base }}/environments/{{ axiom_v2_package.release_id }}/bin/python', '{{ axiom_v2_release }}/scripts/axiom_runtime.py', check-config, --config, '{{ axiom_v2_config_dir }}/runtime.candidate.json']
+        argv: '{{ [axiom_v2_base + "/environments/" + axiom_v2_package.release_id + "/bin/python", axiom_v2_release + "/scripts/axiom_runtime.py", "check-config", "--config", axiom_v2_config_dir + "/runtime.candidate.json"] + (["--tls-cert-file", axiom_v2_config_dir + "/transport/" + axiom_v2_tls_bundle_id + "/server-certificate.pem", "--tls-key-file", axiom_v2_config_dir + "/transport/" + axiom_v2_tls_bundle_id + "/server-private-key.pem"] if axiom_v2_tls_enabled else []) }}'
       environment:
         PYTHONDONTWRITEBYTECODE: '1'
       changed_when: false
@@ -678,7 +803,10 @@
           loop: [api, worker]
         - name: Check actual API liveness
           ansible.builtin.uri:
-            url: 'http://127.0.0.1:{{ axiom_v2_port }}/api/runtime/v1/health'
+            url: '{{ ("https://" + axiom_v2_tls_health_host) if axiom_v2_tls_enabled else "http://127.0.0.1" }}:{{ axiom_v2_port }}/api/runtime/v1/health'
+            ca_path: '{{ (axiom_v2_config_dir + "/transport/" + axiom_v2_tls_bundle_id + "/health-ca.pem") if axiom_v2_tls_enabled and axiom_v2_tls_ca_certificate is defined else omit }}'
+            validate_certs: true
+            use_proxy: false
             status_code: 200
             return_content: true
           register: axiom_v2_health

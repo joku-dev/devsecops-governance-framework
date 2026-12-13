@@ -11,12 +11,16 @@ User={{ axiom_v2_user }}
 Group={{ axiom_v2_user }}
 WorkingDirectory={{ axiom_v2_base }}/current
 LoadCredential=runtime.json:{{ axiom_v2_config_dir }}/runtime.json
+{% if item == 'api' and axiom_v2_tls_enabled | default(false) %}
+LoadCredential=server-certificate.pem:{{ axiom_v2_config_dir }}/transport/{{ axiom_v2_tls_bundle_id }}/server-certificate.pem
+LoadCredential=server-private-key.pem:{{ axiom_v2_config_dir }}/transport/{{ axiom_v2_tls_bundle_id }}/server-private-key.pem
+{% endif %}
 Environment=AXIOM_RUNTIME_CONFIG=%d/runtime.json
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONPATH={{ axiom_v2_base }}/current/scripts:{{ axiom_v2_base }}/current/services/control-center-api
 {% if item == 'api' %}
-ExecStart={{ axiom_v2_base }}/current-env/bin/python scripts/axiom_runtime.py serve --host 127.0.0.1 --port {{ axiom_v2_port }}
+ExecStart={{ axiom_v2_base }}/current-env/bin/python scripts/axiom_runtime.py serve --host 127.0.0.1 --port {{ axiom_v2_port }}{{ ' --tls-cert-file %d/server-certificate.pem --tls-key-file %d/server-private-key.pem' if (axiom_v2_tls_enabled | default(false)) else '' }}
 {% else %}
 ExecStart={{ axiom_v2_base }}/current-env/bin/python scripts/axiom_runtime.py worker
 {% endif %}

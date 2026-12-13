@@ -6,6 +6,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'scripts'))
 from lib.axiom_runtime.permissions import _private_access_acl, read_private_configuration
@@ -57,6 +58,17 @@ class PrivateConfigurationTests(unittest.TestCase):
             path.chmod(0o600);link=root/'linked';link.symlink_to(path)
             for candidate in (link,root):
                 with self.assertRaises(ValueError):read_private_configuration(candidate)
+
+    def test_foreign_owner_refuses_even_when_mode_bits_are_private(self):
+        with tempfile.TemporaryDirectory(prefix='SYNTHETIC-foreign-owner-') as temporary:
+            path=Path(temporary)/'credential';path.write_bytes(b'SYNTHETIC private bytes');path.chmod(0o600)
+            actual=os.fstat
+            def foreign(fd):
+                fields=list(actual(fd));fields[4]=os.geteuid()+1000
+                return os.stat_result(fields)
+            with patch('os.fstat',side_effect=foreign),self.assertRaisesRegex(ValueError,'runtime_configuration_requires_private_regular_file'):
+                read_private_configuration(path)
+            self.assertEqual(read_private_configuration(path),b'SYNTHETIC private bytes')
 
     @unittest.skipUnless(sys.platform=='linux', 'actual Linux POSIX ACL xattr required')
     def test_genuine_kernel_acl_is_checked_on_the_read_descriptor(self):
