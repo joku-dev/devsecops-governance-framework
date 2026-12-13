@@ -32,6 +32,7 @@ from lib.axiom_runtime.snapshots import RuntimeLease
 TABLES = (
     'axiom_runtime_schema', 'axiom_runtime_repositories', 'axiom_runtime_jobs',
     'axiom_runtime_events', 'axiom_runtime_approvals', 'axiom_runtime_sessions',
+    'axiom_runtime_assurance_proofs', 'axiom_runtime_assurance_replay',
 )
 PAGE_WHERE = 'FROM axiom_runtime_jobs j WHERE j.repository_id=? AND j.kind=? AND j.state=?'
 
@@ -171,6 +172,70 @@ class ProposalReferencesPostgreSQLTests(unittest.TestCase):
                 side_effect=AssertionError('List-time native classification')))
             yield body_reads
         self.assertEqual(body_reads, [])
+
+    def test_reset_refuses_unknown_table_preserving_rows_and_missing_table_semantics(self):
+        from psycopg import sql
+
+        # Genuine sealed job/event rows coexist with explicitly SYNTHETIC raw
+        # proof/replay sentinels. The latter prove reset preservation only;
+        # they are never read as authenticated runtime assurance proofs.
+        self.fixture.synthetic_references(1)
+        self.app.close()
+        sentinel = 'axiom_runtime_unexpected_fixture_sentinel'
+        created = False
+        with self.connection() as db:
+            def table_names():
+                return {row[0] for row in db.execute(
+                    "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname='public'").fetchall()}
+
+            def rows(names):
+                return {name: db.execute(sql.SQL(
+                    'SELECT to_jsonb(t)::text FROM {} AS t ORDER BY 1'
+                ).format(sql.Identifier(name))).fetchall() for name in sorted(names)}
+
+            self.assertEqual(table_names(), set(TABLES))
+            self.assertNotIn(sentinel, table_names())
+            proof = 'SYNTHETIC-reset-preservation-proof'
+            db.execute('INSERT INTO axiom_runtime_assurance_proofs '
+                '(id,repository_id,request_digest,document) VALUES (%s,%s,%s,%s)',
+                (proof, self.fixture.repo, '0' * 128, 'SYNTHETIC reset sentinel'))
+            db.execute('INSERT INTO axiom_runtime_assurance_replay '
+                '(repository_id,execution_key,first_proof_id,claim_digest,document) '
+                'VALUES (%s,%s,%s,%s,%s)', (self.fixture.repo,
+                    'SYNTHETIC-reset-execution', proof, '0' * 128, 'SYNTHETIC reset sentinel'))
+            try:
+                db.execute(sql.SQL('CREATE TABLE {} (value TEXT NOT NULL)').format(
+                    sql.Identifier(sentinel)))
+                created = True
+                db.execute(sql.SQL('INSERT INTO {} (value) VALUES (%s)').format(
+                    sql.Identifier(sentinel)), ('SYNTHETIC foreign-table sentinel',))
+                for missing in (False, True):
+                    with self.subTest(missing_known_table=missing):
+                        if missing:
+                            self.assertEqual(db.execute(
+                                'SELECT COUNT(*) FROM axiom_runtime_sessions').fetchone()[0], 0)
+                            db.execute('DROP TABLE axiom_runtime_sessions')
+                        names = table_names()
+                        before = rows(names)
+                        self.assertTrue(before['axiom_runtime_jobs'])
+                        self.assertTrue(before['axiom_runtime_events'])
+                        self.assertTrue(before['axiom_runtime_assurance_proofs'])
+                        self.assertTrue(before['axiom_runtime_assurance_replay'])
+                        with self.assertRaisesRegex(RuntimeError,
+                                '^unexpected_table_in_disposable_runtime_database$'):
+                            self.reset_database()
+                        self.assertEqual(table_names(), names)
+                        self.assertEqual(rows(names), before)
+            finally:
+                # Remove only this test's known sentinel, never an arbitrary
+                # unexpected table discovered by the fixture safety guard.
+                if created:
+                    db.execute(sql.SQL('DROP TABLE {}').format(sql.Identifier(sentinel)))
+            self.assertEqual(table_names(), set(TABLES) - {'axiom_runtime_sessions'})
+            self.reset_database()
+            self.assertEqual(table_names(), set())
+            self.reset_database()
+            self.assertEqual(table_names(), set())
 
     def test_real_native_report_older_than101_jobs_metadata_only_browse_and_strong_selection(self):
         opa = os.environ.get('AXIOM_RUNTIME_TEST_OPA')
