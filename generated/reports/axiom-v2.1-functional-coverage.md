@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **157**. Intentional changes with qualification pending: **15**.
-Referenced test definitions: **867**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **872**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -54,12 +54,12 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 
 | Subject | Original item | Service mapping | State | Test definitions (+/−) | Open questions |
 | --- | --- | --- | --- | --- | --- |
-| `FP-01` | `Governance-Quellen verwalten` | SVC-source, SVC-requirements-dcr | partial | 22/30 | GAP-source, GAP-requirements-dcr |
+| `FP-01` | `Governance-Quellen verwalten` | SVC-source, SVC-requirements-dcr | partial | 24/31 | GAP-source, GAP-requirements-dcr |
 | `FP-02` | `Änderungen an Vorgaben vorbereiten` | SVC-requirements-dcr, SVC-source-reports | partial | 32/67 | GAP-requirements-dcr, GAP-source-reports |
-| `FP-03` | `Herkunft und Zusammenhänge nachweisen` | SVC-source-reports, SVC-models-reports | partial | 2/2 | GAP-source-reports, GAP-models-reports |
+| `FP-03` | `Herkunft und Zusammenhänge nachweisen` | SVC-source-reports, SVC-models-reports | partial | 4/3 | GAP-source-reports, GAP-models-reports |
 | `FP-04` | `DevSecOps-Kontrollen modellieren` | SVC-models-reports, SVC-controls | partial | 16/26 | GAP-models-reports, GAP-controls |
-| `FP-05` | `DevSecOps-Kontrollen auswerten` | SVC-controls, SVC-measured-typed | partial | 24/27 | GAP-controls, GAP-measured-typed |
-| `FP-06` | `OPA-Prüfregeln ausführen` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
+| `FP-05` | `DevSecOps-Kontrollen auswerten` | SVC-controls, SVC-measured-typed | partial | 26/28 | GAP-controls, GAP-measured-typed |
+| `FP-06` | `OPA-Prüfregeln ausführen` | SVC-opa-validation | partial | 3/2 | GAP-opa-validation |
 | `FP-07` | `Architektur-Governance modellieren` | SVC-models-reports, SVC-architecture | partial | 9/13 | GAP-models-reports, GAP-architecture |
 | `FP-08` | `Architektur-Bereitschaft bewerten` | SVC-architecture | partial | 4/2 | GAP-architecture |
 | `FP-09` | `Nachweise sammeln und vereinheitlichen` | SVC-ci-evidence, SVC-measured-typed | partial | 29/43 | GAP-ci-evidence, GAP-measured-typed |
@@ -71,8 +71,8 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-15` | `Sammlungsfehler behandeln` | SVC-collector | partial | 2/3 | GAP-collector |
 | `FP-16` | `Operative Änderungen über PRs veröffentlichen` | SVC-scm-publication | partial | 6/8 | GAP-scm-publication |
 | `FP-17` | `Status anzeigen und untersuchen` | SVC-viewer, SVC-results | partial | 32/66 | GAP-viewer, GAP-results |
-| `FP-18` | `Einführung und Betriebsreife bewerten` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
-| `FP-19` | `Betrieb und eigene Sicherheit überwachen` | SVC-operations, SVC-security | partial | 21/31 | GAP-operations, GAP-security |
+| `FP-18` | `Einführung und Betriebsreife bewerten` | SVC-readiness-capacity | partial | 4/4 | GAP-readiness-capacity |
+| `FP-19` | `Betrieb und eigene Sicherheit überwachen` | SVC-operations, SVC-security | partial | 24/34 | GAP-operations, GAP-security |
 | `FP-20` | `Reviews, Validierung und Kommunikation unterstützen` | SVC-review, SVC-opa-validation, SVC-authoring-communication | partial | 5/9 | GAP-review, GAP-opa-validation, GAP-authoring-communication |
 | `FP-21` | `Findings, Entscheidungen und Maßnahmen im Lifecycle verfolgen` | SVC-lifecycle | partial | 5/4 | GAP-lifecycle |
 | `FP-22` | `Dokumentation nach Implementierungs-Merges abgleichen` | SVC-documentation | pending | 1/0 | GAP-documentation |
@@ -265,17 +265,17 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | --- | --- | --- | --- | --- | --- |
 | `OP-install` | `install` | SVC-packaging | partial | 15/19 | GAP-packaging |
 | `OP-repeat-install` | `repeat-install` | SVC-packaging | partial | 2/3 | GAP-packaging |
-| `OP-start-stop-restart` | `start-stop-restart` | SVC-operations | partial | 12/26 | GAP-operations |
+| `OP-start-stop-restart` | `start-stop-restart` | SVC-operations | partial | 15/29 | GAP-operations |
 | `OP-paused-shadow-collect` | `paused-shadow-collect` | SVC-collector | partial | 2/3 | GAP-collector |
 | `OP-publication-reconcile` | `publication-reconcile` | SVC-scm-publication | partial | 6/8 | GAP-scm-publication |
 | `OP-update` | `update` | SVC-operations | partial | 46/96 | GAP-operations |
 | `OP-failed-activation-recover` | `failed-activation-recover` | SVC-operations | partial | 4/21 | GAP-operations |
-| `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 36/56 | GAP-operations |
-| `OP-restore-inactive` | `restore-inactive` | SVC-operations | partial | 36/52 | GAP-operations |
+| `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 38/56 | GAP-operations |
+| `OP-restore-inactive` | `restore-inactive` | SVC-operations | partial | 38/52 | GAP-operations |
 | `OP-compatible-state-cutover` | `compatible-state-cutover` | SVC-operations | partial | 27/44 | GAP-operations |
 | `OP-credential-isolation-rotation` | `credential-isolation-rotation` | SVC-operations | partial | 14/33 | GAP-operations |
 | `OP-rollback` | `rollback` | SVC-operations | partial | 4/21 | GAP-operations |
-| `OP-source-authoring-review` | `source-authoring-review` | SVC-requirements-dcr | partial | 31/66 | GAP-requirements-dcr |
+| `OP-source-authoring-review` | `source-authoring-review` | SVC-requirements-dcr | partial | 33/67 | GAP-requirements-dcr |
 | `OP-release-candidate-publish` | `release-candidate-publish` | SVC-packaging | partial | 2/3 | GAP-packaging |
 | `OP-accepted-result-intake` | `accepted-result-intake` | SVC-results | partial | 5/27 | GAP-results |
 | `OP-lifecycle-consent-action-close-reopen` | `lifecycle-consent-action-close-reopen` | SVC-lifecycle | partial | 3/3 | GAP-lifecycle |
@@ -1149,6 +1149,11 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-8f50e1b87296b4f8`: `tests/test_ci_artifact_qualification.py:NegativeArtifactQualificationTests.test_unexpected_exceptions_propagate_and_are_sanitized_without_secret_output` — execution not claimed.
 - `TEST-d5d99d4df88d4327`: `tests/test_ci_artifact_qualification.py:NegativeArtifactQualificationTests.test_matching_refusal_with_evidence_side_effect_is_not_a_pass` — execution not claimed.
 - `TEST-5a0e80fcc2172ce8`: `tests/test_ci_artifact_qualification.py:NegativeArtifactQualificationTests.test_existing_application_registry_and_adapter_emit_exact_reasons_with_gets_only` — execution not claimed.
+- `TEST-c917a9f3edcd0e76`: `tests/axiom_runtime/test_axiom_runtime_source_bridge_operating.py:SourceBridgeOperatingTests.test_source_owner_policy_worker_findings_and_original_graph_are_readable_after_fresh_restore` — execution not claimed.
+- `TEST-d63954d8518195dc`: `tests/axiom_runtime/test_axiom_runtime_source_bridge_postgresql.py:SourceBridgePostgreSQLTests.test_source_owner_policy_api_graph_survives_signed_fresh_postgresql_restore` — execution not claimed.
+- `TEST-fe954bae77a313b5`: `tests/axiom_runtime/test_axiom_runtime_operating_profile.py:OperatingProfileQualificationTests.test_private_check_config_is_not_database_health_and_db_failure_is_bounded` — execution not claimed.
+- `TEST-67ba2878fe862bb4`: `tests/axiom_runtime/test_axiom_runtime_operating_profile.py:OperatingProfileQualificationTests.test_authenticated_profile_separate_cli_worker_and_liveness_during_db_service_failure` — execution not claimed.
+- `TEST-e69dc84d2483949f`: `tests/axiom_runtime/test_axiom_runtime_operating_profile.py:OperatingProfileQualificationTests.test_named_configured_original_object_limit_is_actual_and_staging_is_not_completion` — execution not claimed.
 
 ## Open mapping questions
 

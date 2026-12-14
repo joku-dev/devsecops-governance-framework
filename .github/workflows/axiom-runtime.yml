@@ -192,6 +192,32 @@ jobs:
           path = Path(os.environ['RUNNER_TEMP']) / 'axiom-streaming-test.json'
           path.write_text(json.dumps(settings)); path.chmod(0o600)
           PYDB
+      - name: Qualify Source2 owner-policy graph through API and fresh PostgreSQL restore
+        run: |
+          python - <<'PYBRIDGE'
+          import sys, unittest
+          sys.path.insert(0, 'tests/axiom_runtime')
+          suite = unittest.defaultTestLoader.loadTestsFromName(
+              'test_axiom_runtime_source_bridge_postgresql.SourceBridgePostgreSQLTests')
+          if suite.countTestCases() != 1:
+              raise RuntimeError('source_bridge_postgres_case_missing')
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if (not result.wasSuccessful() or result.testsRun != 1 or result.skipped
+                  or result.expectedFailures):
+              raise SystemExit(1)
+          PYBRIDGE
+        env:
+          AXIOM_STREAM_SNAPSHOT_TEST_CONFIG: ${{ runner.temp }}/axiom-streaming-test.json
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+          AXIOM_SOURCE_BRIDGE_OPERATING_EVIDENCE_DIR: ${{ runner.temp }}/source-bridge-postgres-evidence
+      - name: Retain synthetic Source2 operating observations
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: synthetic-source-bridge-postgresql
+          path: ${{ runner.temp }}/source-bridge-postgres-evidence/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Qualify real PostgreSQL capture, restore and transaction fencing
         run: |
           python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_snapshots.py

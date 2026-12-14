@@ -3,6 +3,30 @@
 Stand: 14. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## Quellenfall über API und frische Wiederherstellung
+
+[GCR-2026-249](../../governance/change-requests/GCR-2026-249-v2.1-source-bridge-operating-qualification.md)
+ergänzt den tatsächlich signierten synthetischen Quellen-/Owner-/Policyweg um
+reguläre authentifizierte ASGI-Lesepfade und getrennte CLI-Worker. Derselbe Input
+liefert nach der kontrollierten Policyänderung ein sichtbares report-only Finding;
+Original, Version, Fall, Manifestkinder und historische Ergebnisse bleiben nach
+einem signierten frischen SQLite-Restore lesbar. Die getrennte PostgreSQL-
+Komposition benötigt ihren eigenen tatsächlichen Hosted-Nachweis ohne Skips.
+
+Gezielte lokale Betreiberprofilprüfungen verbinden echte HTTPS-/Capabilities-
+und Workerwirkungen mit einer ausdrücklich64-Byte-Objektgrenze und gestörten
+Abhängigkeiten. Dabei wurde ein echter CLI-Fehler behoben: Eine beschädigte
+SQLite-Datei führt jetzt zum begrenzten vorhandenen Fehlercode und Exit2;
+private Pfade und rohe Datenbanktracebacks werden nicht ausgegeben. Liveness,
+Konfigurationsprüfung und tatsächliche Abhängigkeitsgesundheit bleiben getrennt.
+Installierte aktuelle Pakete sowie weitere erforderliche Grenzen brauchen ihre
+jeweiligen Ausführungsbelege. Messstichtag und Zähler bleiben erhalten; diese
+gezielten Wirkungen schließen nicht automatisch O15/O20/O26/O28 vollständig.
+
+GitLab bleibt laut Nutzer ausdrücklich als Zielentscheidung offen; die echte
+IdP-Entscheidung erfolgt später. Die persönliche VM bleibt vorerst nicht
+verfügbar. Unabhängige lokale und Hosted-Arbeit wird fortgesetzt.
+
 ## Reale CI-Gegenproben und konkrete Zielbindung
 
 [GCR-2026-248](../../governance/change-requests/GCR-2026-248-v2.1-real-ci-refusal-qualification.md)

@@ -29,7 +29,8 @@
     "Versioned native source-block imports retain actual declared fragments and OPC part bindings for newly prepared jobs while keeping exact documents-v1 records and old queued parser semantics. These definition mappings cover the native shared service only; they do not upgrade retained standalone derivation/report CLIs, approve sources, execute tests or complete FP-01 or O08.",
     "GCR-2026-241: schema4 joined assurance/history and explicit2/3-to4 operator definitions extend existing service mappings and preserve the original592 test-definition prefix. New support workflow axiom-runtime.yml is outside the frozen37 CI subjects; no38th subject or acceptance is invented. Current105/119/SYN receiving/browser/PG component evidence remains execution-specific outside this definition ledger; opaque legacy/current authority/target/native installed package qualification and full Goal remain separate.",
     "GCR-2026-247: cumulative operating selection, one full PR reference and three genuine smokes; full platform and exact supplied-candidate signature/install/update qualification remain distinct. Added supporting CI routes and test definitions confer no execution or acceptance; original37 CI subjects retained.",
-    "GCR-2026-248: existing real GitHub acquisition qualification adds exact read-only refusal definitions for wrong revision, absent actual artifact and rejected synthetic bearer; test definitions are not live execution/target acceptance. O30/O31/O32/G06-C2 remain open until required real profiles are selected and qualified; stable original210subjects and prior850definitions retained."
+    "GCR-2026-248: existing real GitHub acquisition qualification adds exact read-only refusal definitions for wrong revision, absent actual artifact and rejected synthetic bearer; test definitions are not live execution/target acceptance. O30/O31/O32/G06-C2 remain open until required real profiles are selected and qualified; stable original210subjects and prior850definitions retained.",
+    "GCR-2026-249: Source2 signed-owner/policy pilot definitions now traverse authenticated ASGI readers, separate CLI workers and fresh same-backend SQLite/PostgreSQL recovery; local operating-profile definitions cover real HTTPS, declared capabilities, separate work, a named64-byte object budget and redacted SQLite/service failures. Definitions confer no execution, producer/source/human authority, all-limits/profile completion or acceptance. PostgreSQL execution and installed-current-package qualification require their own original receipts; all210subjects and prior867definitions retained."
   ],
   "services": [
     {
@@ -7252,6 +7253,41 @@
       "path": "tests/test_ci_artifact_qualification.py",
       "symbol": "NegativeArtifactQualificationTests.test_existing_application_registry_and_adapter_emit_exact_reasons_with_gets_only",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c917a9f3edcd0e76",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_bridge_operating.py",
+      "symbol": "SourceBridgeOperatingTests.test_source_owner_policy_worker_findings_and_original_graph_are_readable_after_fresh_restore",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-d63954d8518195dc",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_bridge_postgresql.py",
+      "symbol": "SourceBridgePostgreSQLTests.test_source_owner_policy_api_graph_survives_signed_fresh_postgresql_restore",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-fe954bae77a313b5",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_operating_profile.py",
+      "symbol": "OperatingProfileQualificationTests.test_private_check_config_is_not_database_health_and_db_failure_is_bounded",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-67ba2878fe862bb4",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_operating_profile.py",
+      "symbol": "OperatingProfileQualificationTests.test_authenticated_profile_separate_cli_worker_and_liveness_during_db_service_failure",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e69dc84d2483949f",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_operating_profile.py",
+      "symbol": "OperatingProfileQualificationTests.test_named_configured_original_object_limit_is_actual_and_staging_is_not_completion",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -7402,7 +7438,9 @@
         "TEST-c6ec716b7f61b72b",
         "TEST-411d94d91cd839aa",
         "TEST-3c473519ce8d13c8",
-        "TEST-5478799cdb26ae3a"
+        "TEST-5478799cdb26ae3a",
+        "TEST-c917a9f3edcd0e76",
+        "TEST-d63954d8518195dc"
       ],
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
@@ -7434,7 +7472,8 @@
         "TEST-f6657346dcc8baa7",
         "TEST-346548adecc0f5c3",
         "TEST-34796014e40f391b",
-        "TEST-27b48453f4081688"
+        "TEST-27b48453f4081688",
+        "TEST-c917a9f3edcd0e76"
       ],
       "gap_ids": [
         "GAP-source",
@@ -7567,11 +7606,14 @@
       ],
       "positive_evidence_ids": [
         "TEST-b88f066e2856e2da",
-        "TEST-e41cc35e18c4dcde"
+        "TEST-e41cc35e18c4dcde",
+        "TEST-c917a9f3edcd0e76",
+        "TEST-d63954d8518195dc"
       ],
       "negative_evidence_ids": [
         "TEST-38a84ec1b80e3db0",
-        "TEST-76567d29d2ab902c"
+        "TEST-76567d29d2ab902c",
+        "TEST-c917a9f3edcd0e76"
       ],
       "gap_ids": [
         "GAP-source-reports",
@@ -7669,7 +7711,9 @@
         "TEST-97d265b214fac5ba",
         "TEST-84ae0cd691b488fc",
         "TEST-39cba3e14d4cb8ce",
-        "TEST-1d597bb51db6e84e"
+        "TEST-1d597bb51db6e84e",
+        "TEST-c917a9f3edcd0e76",
+        "TEST-d63954d8518195dc"
       ],
       "negative_evidence_ids": [
         "TEST-1099373b1a5627c7",
@@ -7698,7 +7742,8 @@
         "TEST-64e72748370b3c8d",
         "TEST-01d802977770d3ac",
         "TEST-fd3711151d451d90",
-        "TEST-929be9a1324f2161"
+        "TEST-929be9a1324f2161",
+        "TEST-c917a9f3edcd0e76"
       ],
       "gap_ids": [
         "GAP-controls",
@@ -7713,10 +7758,13 @@
         "SVC-opa-validation"
       ],
       "positive_evidence_ids": [
-        "TEST-b88f066e2856e2da"
+        "TEST-b88f066e2856e2da",
+        "TEST-c917a9f3edcd0e76",
+        "TEST-d63954d8518195dc"
       ],
       "negative_evidence_ids": [
-        "TEST-ae8335e103c31687"
+        "TEST-ae8335e103c31687",
+        "TEST-c917a9f3edcd0e76"
       ],
       "gap_ids": [
         "GAP-opa-validation"
@@ -8728,10 +8776,16 @@
         "SVC-readiness-capacity"
       ],
       "positive_evidence_ids": [
-        "TEST-19c62c8a26547f38"
+        "TEST-19c62c8a26547f38",
+        "TEST-fe954bae77a313b5",
+        "TEST-67ba2878fe862bb4",
+        "TEST-e69dc84d2483949f"
       ],
       "negative_evidence_ids": [
-        "TEST-0fd8bb06595cf176"
+        "TEST-0fd8bb06595cf176",
+        "TEST-fe954bae77a313b5",
+        "TEST-67ba2878fe862bb4",
+        "TEST-e69dc84d2483949f"
       ],
       "gap_ids": [
         "GAP-readiness-capacity"
@@ -8766,7 +8820,10 @@
         "TEST-988111e036b67f52",
         "TEST-33ccc22272843877",
         "TEST-45819cd130459890",
-        "TEST-c08a3a9f5b41a6d1"
+        "TEST-c08a3a9f5b41a6d1",
+        "TEST-fe954bae77a313b5",
+        "TEST-67ba2878fe862bb4",
+        "TEST-e69dc84d2483949f"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
@@ -8799,7 +8856,10 @@
         "TEST-60ae14506f1eb9b0",
         "TEST-582a6c7defd901ef",
         "TEST-667e669e6b1b2746",
-        "TEST-a40bc343689e0c41"
+        "TEST-a40bc343689e0c41",
+        "TEST-fe954bae77a313b5",
+        "TEST-67ba2878fe862bb4",
+        "TEST-e69dc84d2483949f"
       ],
       "gap_ids": [
         "GAP-operations",
@@ -14430,7 +14490,10 @@
         "TEST-fdbe83f00e78b1f7",
         "TEST-80613b890f619539",
         "TEST-6972cc9cb4e567f0",
-        "TEST-0e08e2825ba6b71a"
+        "TEST-0e08e2825ba6b71a",
+        "TEST-fe954bae77a313b5",
+        "TEST-67ba2878fe862bb4",
+        "TEST-e69dc84d2483949f"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
@@ -14458,7 +14521,10 @@
         "TEST-a05f021573164143",
         "TEST-e184a5152eb2a0ee",
         "TEST-948ee1e7432a8c43",
-        "TEST-c1d26fffe6a85ce0"
+        "TEST-c1d26fffe6a85ce0",
+        "TEST-fe954bae77a313b5",
+        "TEST-67ba2878fe862bb4",
+        "TEST-e69dc84d2483949f"
       ],
       "gap_ids": [
         "GAP-operations"
@@ -14753,7 +14819,9 @@
         "TEST-6fcfff83613efad2",
         "TEST-eb790683b674fe76",
         "TEST-02ed7d108779f7aa",
-        "TEST-009e564998fed285"
+        "TEST-009e564998fed285",
+        "TEST-c917a9f3edcd0e76",
+        "TEST-d63954d8518195dc"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
@@ -14860,7 +14928,9 @@
         "TEST-6fcfff83613efad2",
         "TEST-eb790683b674fe76",
         "TEST-02ed7d108779f7aa",
-        "TEST-009e564998fed285"
+        "TEST-009e564998fed285",
+        "TEST-c917a9f3edcd0e76",
+        "TEST-d63954d8518195dc"
       ],
       "negative_evidence_ids": [
         "TEST-1d2b74f66c840031",
@@ -15146,7 +15216,9 @@
         "TEST-85c571e52b61e6fb",
         "TEST-0ac5c0b35a4a7140",
         "TEST-f86e3443b3d1fc33",
-        "TEST-fd3ca5daaf3e02b0"
+        "TEST-fd3ca5daaf3e02b0",
+        "TEST-c917a9f3edcd0e76",
+        "TEST-d63954d8518195dc"
       ],
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
@@ -15214,7 +15286,8 @@
         "TEST-2de452ebb741fc4f",
         "TEST-f86e3443b3d1fc33",
         "TEST-e47adb0ba45041d3",
-        "TEST-1c15345ff48a39aa"
+        "TEST-1c15345ff48a39aa",
+        "TEST-c917a9f3edcd0e76"
       ],
       "gap_ids": [
         "GAP-requirements-dcr"

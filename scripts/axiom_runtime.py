@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import sqlite3
 import sys
 import threading
 
@@ -297,7 +298,7 @@ def main(argv=None):
 if __name__ == '__main__':
     try:
         raise SystemExit(main())
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, sqlite3.Error) as error:
         print('AXIOM runtime configuration or operation failed; inspect private operator configuration. '
               '[reason=' + public_failure_reason(error) + ']', file=sys.stderr)
         raise SystemExit(2)
