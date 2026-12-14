@@ -1,5 +1,25 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 14. Dezember — Zwei Schema4-Paketwechsel-Gegenproben korrigiert
+
+[GCR-2026-252](../../governance/change-requests/GCR-2026-252-v2.1-schema4-update-test-target.md)
+setzt ausschließlich in zwei bestehenden Testaufrufen das explizite Schema4-Ziel.
+Der echte6a-Referenzlauf bleibt mit1.003Tests, zwei Fehlern und82Skips fehlgeschlagen;
+seine folgende API-Stufe wurde nicht ausgeführt. Beide Gegenproben bestehen jetzt
+mit einem gemeinsamen tatsächlich installierten signierten A2/B4-Fixture
+(2Tests/13.880s/0Skip). Controller-, Authority-, Fence- und Integritätsguards,
+API-Default3 und sämtliche Assertions bleiben unverändert. Die aktuelle
+Pflichtvalidierung und der passende Quellen-/Nachweisverbund bleiben erforderlich.
+
+Die endliche Zuordnungsprüfung an `aaf1a080` verbindet inzwischen alle210
+Gegenstände (22/135/37/16),0partiell, weiterhin210`accepted=false`; der private
+aktuelle Goal-Checkpoint führt den additiven Original-/Reviewnachweis. Das ist
+technische Nachweiszuordnung, keine Gesamtfertigstellungsquote. Die drei echten
+6a-Control-Center-Jobs und die Hosted-Wegwerf-VM sind erfolgreich. Aktuelle
+Runtime-/PG-/Security-/Gesamtliefer- und reale Authority-/Ziel-/Humanbedingungen
+bleiben getrennt; GitLab-Zielwahl offen, echte IdP-Wahl später, persönlicheVM
+vorerst nicht verfügbar. Frühere Abschnitte behalten ihren datierten Scope.
+
 Stand: 14. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 

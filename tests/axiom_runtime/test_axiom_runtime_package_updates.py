@@ -337,7 +337,7 @@ def observe(frame,event,arg):
         if re.search(r'\\b(?:j\\.)?(?:payload|result)\\b',query,re.I) or re.search(r'SELECT\\s+\\*\\s+FROM\\s+axiom_runtime_jobs',query,re.I):trace['inside_body_selects'].append(query)
 sys.setprofile(observe)
 try:
-    fields={'source_root':data['a'],'target_root':data['b'],'trust_registry':data['trust'],'operation_key':'large-metadata'}
+    fields={'source_root':data['a'],'target_root':data['b'],'trust_registry':data['trust'],'operation_key':'large-metadata','target_schema':4}
     preview=updates.schema_preview(config,actor=actor,**fields)
     planned=updates.migrate_schema(config,actor=actor,preview_digest=preview['preview_digest'],**fields)
 finally:sys.setprofile(None)
@@ -356,7 +356,7 @@ def observe(frame,event,arg):
 sys.setprofile(observe)
 try:
     try:
-        fields={'source_root':data['a'],'target_root':data['b'],'trust_registry':data['trust'],'operation_key':'late-file'}
+        fields={'source_root':data['a'],'target_root':data['b'],'trust_registry':data['trust'],'operation_key':'late-file','target_schema':4}
         preview=updates.schema_preview(config,actor=actor,**fields)
         updates.migrate_schema(config,actor=actor,preview_digest=preview['preview_digest'],**fields)
     except RuntimeFault as error:code=error.code
