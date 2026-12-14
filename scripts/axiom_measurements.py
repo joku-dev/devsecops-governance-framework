@@ -42,6 +42,12 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--store', default=os.environ.get('AXIOM_MEASUREMENT_STORE', str(ROOT / '.axiom-measurements/ledger.sqlite3')))
     sub = p.add_subparsers(dest='action', required=True)
+    diagnostic = sub.add_parser('diagnose', help='Summarize an existing test log privately; no provider, test or ledger write')
+    diagnostic.add_argument('--log', required=True, type=Path)
+    diagnostic.add_argument('--phase', required=True)
+    diagnostic.add_argument('--command-file', type=Path, help='Existing JSON argv array; never executed')
+    diagnostic.add_argument('--include-private-excerpt', action='store_true')
+    diagnostic.add_argument('--output', required=True, type=Path, help='New private JSON file outside the checkout')
     init = sub.add_parser('init'); init.add_argument('--baseline', type=Path, default=BASELINE)
     init.add_argument('--boundary', type=Path, required=True)
     audit = sub.add_parser('audit'); audit.add_argument('--baseline', type=Path, default=BASELINE); audit.add_argument('--output')
@@ -66,6 +72,15 @@ def main(argv=None):
     run.add_argument('--client-version')
     run.add_argument('command', nargs=argparse.REMAINDER)
     a = p.parse_args(argv)
+    if a.action == 'diagnose':
+        from lib.axiom_measurements.diagnostics import summarize
+        from lib.agent_receipts import private_destination, write_private_artifact
+        target = private_destination(ROOT, a.output)
+        value = summarize(a.log, a.phase, command_file=a.command_file, private_excerpt=a.include_private_excerpt)
+        target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        write_private_artifact(target, value)
+        output({'diagnostic': str(target), 'private': True, 'execution_performed': False, 'ledger_modified': False})
+        return 0
     if a.action == 'audit':
         output(audit_references(ROOT, validate_baseline(load(a.baseline))), a.output); return 0
     if a.action == 'compare':

@@ -6,6 +6,16 @@ fallback:
   path_prefixes: [.agents/, .codex/, .github/, scripts/, model/, tests/, apps/]
   agents: [governance-analyst]
 rules:
+  - path_prefix: scripts/lib/axiom_runtime/store.py
+    agents: [governance-analyst, architecture-runtime-governance, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/private_credentials.py
+    agents: [governance-analyst, architecture-runtime-governance, devsecops-baseline, evidence-and-intake, release-manager]
+  - path_prefix: tests/axiom_runtime/schema4_postgres_fixture.py
+    agents: [governance-analyst, architecture-runtime-governance, evidence-and-intake, release-manager]
+  - path_prefix: scripts/lib/axiom_measurements/
+    agents: [governance-analyst, evidence-and-intake]
+  - path_prefix: scripts/axiom_measurements.py
+    agents: [governance-analyst, evidence-and-intake]
   - path_prefix: scripts/lib/axiom_runtime/recovery
     agents: [governance-analyst, architecture-runtime-governance, evidence-and-intake, release-manager]
   - path_prefix: scripts/lib/axiom_runtime/bootstrap.py
