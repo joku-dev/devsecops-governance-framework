@@ -2113,14 +2113,14 @@
       "path": "schemas/requirement-lifecycle-case.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "b90069f4d18736c7a98396065321e8d752a12e84bcb01540e903923f6abe1b66",
+      "sha256": "43ba97ce7dcbe5b0c3b71ca69482442370c6f7cb661a97be904fab0663de94ec",
       "source_basis": null
     },
     {
       "path": "schemas/requirement-owner-approval.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "d48c1ef39355c99119cf778cd35e729d4a93efa6fd0306336d6b7610185f37fd",
+      "sha256": "829f96fd0b8c7b352828c5343cf7d69610c79e9ca1d99b10a6a56d1da7084612",
       "source_basis": null
     },
     {
