@@ -21,6 +21,10 @@ Authority modes are `external_authoritative`, `migration_in_progress`, `git_auth
 1. Classify and register the document as a candidate through Source Document Intake.
 2. Obtain the separate source approval required by the intake process.
 3. Run `import-source`; this creates one proposal per extracted requirement and opens ledger coverage.
+   For an explicitly reviewed structural Markdown/text/DOCX interpretation, use
+   `--source-adapter documents-v2`; the default remains `documents-v1` for existing
+   workflows. The [versioned import guide](../guides/versioned-source-import.md#explicit-formal-operator-bridge)
+   explains preserved clauses, projection bindings and visible parser warnings.
 4. Run `reanalyze-all`; the deterministic review suggests `duplicate`, `new`, or `change` and lists likely matches.
 5. A responsible human records one decision per proposal. The complete decision vocabulary is `duplicate`, `new`, `extend`, `change`, `supersede`, and `conflict`.
 6. Resolve conflicts. An approved unresolved conflict cannot be activated.

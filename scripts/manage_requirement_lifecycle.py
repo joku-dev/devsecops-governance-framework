@@ -24,6 +24,7 @@ from lib.requirement_lifecycle import (
     activate_case, analyze_statement, build_native_case, build_source_case, digest,
     parse_native_requirement, shortlist_candidates,
     record_decision, render_requirement_markdown, load_yaml as _load_yaml,
+    validate_case_extraction,
 )
 from lib.requirement_publication import Publication
 from lib import requirement_owner as owner_approval
@@ -108,6 +109,7 @@ def validate_case_source(case: dict) -> None:
     source_path = checked_file(bound['source_path'])
     if digest(source_path) != bound['source_sha256']:
         raise ValueError('lifecycle source changed since intake')
+    validate_case_extraction(case, source_path)
     decision_file(bound['decision_ref'])
     if case['intake_type'] == 'source_document':
         source = source_entry(bound['source_id'])
@@ -143,14 +145,15 @@ def import_source(args) -> None:
         raise ValueError(f"authority ledger already contains {source['id']}")
     if case_path(args.case_id).exists():
         raise ValueError(f"lifecycle case already exists: {args.case_id}")
-    case = build_source_case(case_id=args.case_id, source=source, source_path=source_path, catalog=catalog)
+    case = build_source_case(case_id=args.case_id, source=source, source_path=source_path,
+                             catalog=catalog, source_adapter=args.source_adapter)
     write_json(case_path(args.case_id), case)
     total = len(case["proposals"])
     ledger["sources"].append({
         "source_id": source["id"],
         "source_version": source["version"],
         "source_path": source["source_path"],
-        "document_sha256": digest(source_path),
+        "document_sha256": case['source']['source_sha256'],
         "authority_mode": "migration_in_progress",
         "owner": source["owner"],
         "decision_ref": "docs/governance/change-requests/GCR-2026-143-hybrid-requirement-lifecycle.md",
@@ -206,6 +209,11 @@ def action_plan(case, catalog, actor, purpose, request, effect, proposal_ids, ex
         matches = []
         for path in CASE_ROOT.glob('*.json'):
             other = owner_approval.strict_json(owner_read(path))
+            if (any(p['proposal_id'] == target_id for p in other['proposals'])
+                    and 'extraction' in other['source']):
+                # Retained target content must match its recorded V2 parser.
+                # Its historical approval is not today's source admission.
+                validate_case_extraction(other, checked_file(other['source']['source_path']))
             matches.extend({'case_id': other['case_id'], 'source': other['source'], 'proposal': p}
                            for p in other['proposals'] if p['proposal_id'] == target_id)
         if len(matches) != 1:
@@ -544,6 +552,8 @@ def parser() -> argparse.ArgumentParser:
     source = commands.add_parser("import-source")
     source.add_argument("--case-id", required=True)
     source.add_argument("--source-id", required=True)
+    source.add_argument('--source-adapter', choices=['documents-v1', 'documents-v2'],
+                        default='documents-v1', help='Explicit parsing contract for this new case; existing cases stay unchanged')
     source.set_defaults(handler=import_source)
     native = commands.add_parser("start-native")
     native.add_argument("--case-id", required=True)

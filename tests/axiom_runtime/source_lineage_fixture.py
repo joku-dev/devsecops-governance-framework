@@ -57,6 +57,10 @@ try:
     'metadata':{'origin':'SYNTHETIC signed-authoring/native join'}})
   result=app.jobs.run_one(app.handlers,worker_id='SYNTHETIC-native-join')
   assert result['id']==queued['id']
+ elif operation=='source_import':
+  queued=enqueue('intake_source',request['payload'])
+  result=app.jobs.run_one(app.handlers,worker_id='SYNTHETIC-native-source-join')
+  assert result['id']==queued['id']
  elif operation in ('queue','assess'):
   result=enqueue('assess_evidence',{'evidence_id':request['evidence_id']})
   if operation=='assess':

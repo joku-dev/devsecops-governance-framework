@@ -71,6 +71,56 @@ def parse_requirement_table(path: Path) -> list[dict]:
     return requirements
 
 
+def structural_source_requirements(path: Path):
+    """Use the native v2 adapter; source approval stays with the formal operator.
+
+    Only the parsed projection is compared across native/formal imports. Their
+    caller-declared source identities/statuses need not be the same.
+    """
+    from .axiom_runtime.sources import (
+        MAX_SOURCE_BYTES, DocumentSourceAdapterV2, SourceReference, import_source,
+    )
+    from .axiom_runtime.crypto import canonical_bytes
+
+    with path.open('rb') as stream:
+        raw = stream.read(MAX_SOURCE_BYTES + 1)
+    record = import_source(SourceReference('formal-extraction', path.name), raw,
+                           DocumentSourceAdapterV2())
+    parsed = record.as_dict()['parsed']
+    rows = [{'source_requirement_id': item['identifier'],
+             'normative_strength': item['declared_strength'] or 'REQUIREMENT',
+             'context': item['context'] or item['identifier'],
+             'statement': item['statement']} for item in parsed['requirements']]
+    identifiers = [row['source_requirement_id'] for row in rows]
+    if not rows or len(set(identifiers)) != len(identifiers):
+        raise ValueError('structural source requires unique explicit requirement identifiers')
+    binding = {'adapter_id': 'documents-v2',
+               'parsed_sha256': sha256(canonical_bytes(parsed)).hexdigest(),
+               'warnings': parsed['warnings']}
+    return rows, binding, record.source_sha256
+
+
+def validate_case_extraction(case: dict, path: Path) -> None:
+    """Reopen only explicitly selected v2 cases; never reinterpret old v1 cases."""
+    binding = case['source'].get('extraction')
+    if binding is None and 'extraction' not in case['source']:
+        return
+    if (case['intake_type'] != 'source_document' or type(binding) is not dict
+            or set(binding) != {'adapter_id', 'parsed_sha256', 'warnings'}
+            or binding['adapter_id'] != 'documents-v2'):
+        raise ValueError('unsupported lifecycle source extraction binding')
+    rows, expected, source_sha256 = structural_source_requirements(path)
+    if expected != binding or source_sha256 != case['source']['source_sha256']:
+        raise ValueError('lifecycle structural source projection changed since intake')
+    proposals = case['proposals']
+    if len(rows) != len(proposals) or any(
+        (row['source_requirement_id'], row['statement'], row['normative_strength'], row['context']) !=
+        (proposal['source_requirement_id'], proposal['statement'], proposal['normative_strength'], proposal['title'])
+        for row, proposal in zip(rows, proposals)
+    ):
+        raise ValueError('lifecycle proposals differ from the bound structural source')
+
+
 def parse_native_requirement(path: Path) -> dict:
     content = path.read_text(encoding="utf-8")
     match = re.match(r"\A---\s*\n(.*?)\n---\s*(?:\n|$)(.*)\Z", content, re.DOTALL)
@@ -146,9 +196,16 @@ def shortlist_candidates(statement: str, candidates: list[tuple[str, str]], limi
     return exact + [(item[1], item[2]) for item in ranked[:limit]]
 
 
-def build_source_case(*, case_id: str, source: dict, source_path: Path, catalog: dict) -> dict:
+def build_source_case(*, case_id: str, source: dict, source_path: Path, catalog: dict,
+                      source_adapter: str = 'documents-v1') -> dict:
+    if source_adapter == 'documents-v1':
+        rows, extraction, source_sha256 = parse_requirement_table(source_path), None, digest(source_path)
+    elif source_adapter == 'documents-v2':
+        rows, extraction, source_sha256 = structural_source_requirements(source_path)
+    else:
+        raise ValueError('unsupported lifecycle source adapter')
     proposals = []
-    for position, row in enumerate(parse_requirement_table(source_path), start=1):
+    for position, row in enumerate(rows, start=1):
         proposals.append({
             "proposal_id": f"{case_id}-P{position:04d}",
             "source_requirement_id": row["source_requirement_id"],
@@ -160,7 +217,7 @@ def build_source_case(*, case_id: str, source: dict, source_path: Path, catalog:
             "decision": None,
             "activation": None,
         })
-    return {
+    case = {
         "schema_version": "1.0.0",
         "case_id": case_id,
         "intake_type": "source_document",
@@ -169,12 +226,15 @@ def build_source_case(*, case_id: str, source: dict, source_path: Path, catalog:
         "source": {
             "source_id": source["id"],
             "source_path": source["source_path"],
-            "source_sha256": digest(source_path),
+            "source_sha256": source_sha256,
             "owner": source["owner"],
             "decision_ref": "docs/governance/change-requests/GCR-2026-143-hybrid-requirement-lifecycle.md",
         },
         "proposals": proposals,
     }
+    if extraction is not None:
+        case['source']['extraction'] = extraction
+    return case
 
 
 def build_native_case(*, case_id: str, source_id: str, source_path: Path, owner: str, domain: str,

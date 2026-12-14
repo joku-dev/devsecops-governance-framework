@@ -431,6 +431,12 @@ def _main(*, pending_derivation=()) -> int:
             import hashlib
             if hashlib.sha256(source_path.read_bytes()).hexdigest() != case["source"]["source_sha256"]:
                 errors.append(f"lifecycle source hash changed: {case['case_id']}")
+            if 'extraction' in case['source']:
+                try:
+                    from lib.requirement_lifecycle import validate_case_extraction
+                    validate_case_extraction(case, source_path)
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    errors.append(f"lifecycle structural extraction invalid: {case['case_id']}: {exc}")
         decision_ref = ROOT / case["source"]["decision_ref"]
         if not decision_ref.is_file() or not decision_ref.resolve().is_relative_to((ROOT / "docs/governance/change-requests").resolve()):
             errors.append(f"lifecycle decision reference is invalid: {case['case_id']}")

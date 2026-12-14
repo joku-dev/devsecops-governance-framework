@@ -34,9 +34,44 @@ these as explicit versions; do not overwrite old originals or recommendations.
 
 New parsed structured JSON contains `explicit-declaration-blocks-v2` with ordered
 fragments and `source_parts`. Runtime/API source results expose this record.
-The historical direct parser and standalone derivation/report CLIs retain their
-v1 contract. This increment does not silently change approved catalogs or their
-derivation. A later explicit normative/operator integration must review that delta.
+The historical direct parser and default standalone import retain their v1
+contract. The formal operator now offers the explicit bridge below; selecting
+it does not change existing cases, approved catalogs or their derivation.
+
+## Explicit formal operator bridge
+
+After the separate source review has approved the registered document, create a
+new formal case with the same structural adapter used by native import:
+
+```bash
+python3 scripts/manage_requirement_lifecycle.py import-source \
+  --case-id RLC-EXAMPLE-STRUCTURAL --source-id EXAMPLE-REQ-001 \
+  --source-adapter documents-v2
+```
+
+The finite option accepts `documents-v1` (the unchanged default) or `documents-v2`.
+V2 supports Markdown, text and DOCX; an explicit V2 PDF request refuses. The case
+records `source.extraction`: adapter ID, SHA-256 of the canonical native parsed
+projection and its visible review warnings. That projection includes complete
+clauses, declaration/fragment locators, heading context and consumed DOCX part
+hashes. Native/formal source IDs or candidate/approved status may differ; compare
+the original digest and parsed projection rather than the whole import envelope.
+
+Before a new decision, activation or migration completion, the operator reopens
+the selected V2 projection and checks every proposal's identifier, full statement,
+strength and context. The lifecycle validator also checks marked V2 cases.
+Missing clauses, changed digests/warnings, unsupported profiles, duplicate IDs and
+unsupported input refuse. Existing unmarked V1 cases are never reparsed as V2.
+An older formal reader/schema rejects the added extraction binding; do not strip
+it to force compatibility. Use a new reviewed case for a changed interpretation.
+
+The existing signed owner plans include this binding and all proposal content.
+Keep the separate source approval, exact owner decision/activation, signed policy
+derivation and report-only assessment steps in the
+[hybrid lifecycle](../processes/hybrid-requirement-lifecycle.md). Neither a native
+candidate import nor this explicit parser choice performs those authorizations.
+Historical signed decisions and originals remain unchanged. See
+[GCR-246](../../governance/change-requests/GCR-2026-246-v2.1-formal-structural-source-import.md).
 
 ## Backup and update readers
 

@@ -7,6 +7,66 @@ from source_lineage_fixture import NativeLineageFixture, OPA
 
 
 class NativeSourceLineageTests(NativeLineageFixture):
+    def test_structural_source_import_signed_owner_policy_and_native_effect_are_one_causal_chain(self):
+        import base64
+        import hashlib
+        from lib.axiom_runtime.crypto import canonical_bytes
+
+        initial = self.assess('pass')
+        raw = (b'[DSCB-L1-REQ-003] Branch protection MUST retain:\n'
+               b'- two reviewers\n- an immutable receipt\n')
+        source_id = 'SYNTHETIC-STRUCTURAL-001'
+        path = 'docs/governance/source-documents/SYNTHETIC-structural.md'
+        imported = self.native('source_import', payload={'source_id': source_id, 'format': 'markdown',
+            'source_path': path, 'version': '1', 'content_base64': base64.b64encode(raw).decode()})['job']
+        self.assertEqual(imported['state'], 'succeeded', imported)
+        self.assertEqual(imported['result']['authority'], 'candidate')
+        self.assertFalse(imported['result']['derivation_authorized'])
+        self.history.append(imported)
+        # A separate, explicitly synthetic reviewed register input. Candidate
+        # runtime import itself has no source-promotion or policy authority.
+        self.f.write(path, raw.decode())
+        register = self.f.load(self.f.register)
+        register['documents'].append({'id': source_id, 'status': 'approved', 'source_path': path,
+            'owner': 'SYNTHETIC-owner', 'version': '1', 'governance_domains': ['devsecops']})
+        self.f.save(self.f.register, register)
+        identity = 'RLC-SYNTHETIC-STRUCTURAL'
+        self.f.call('import-source', '--case-id', identity, '--source-id', source_id,
+                    '--source-adapter', 'documents-v2')
+        case_name = 'model/requirements/lifecycle-cases/' + identity + '.json'
+        case = self.f.load(case_name)
+        parsed = imported['result']['source']['parsed']
+        self.assertEqual(case['source']['source_sha256'], imported['result']['source']['source_sha256'])
+        self.assertEqual(case['source']['extraction']['parsed_sha256'], hashlib.sha256(canonical_bytes(parsed)).hexdigest())
+        self.assertEqual(case['proposals'][0]['statement'], parsed['requirements'][0]['statement'])
+        decision = ['decide', '--case-id', identity, '--proposal-id', identity + '-P0001',
+            '--disposition', 'approve', '--classification', 'change', '--target', 'GRQ-000001',
+            '--decided-by', 'SYNTHETIC-owner', '--decision-role', 'governance-owner',
+            '--rationale', 'SYNTHETIC owner reviews every structural clause', '--authorized-derivation', 'policies']
+        self.f.call(*decision)
+        self.f.call(*self.activation(identity))
+        self.assertEqual(self.f.load(self.f.catalog)['requirements'][0]['revisions'][-1]['statement'],
+                         parsed['requirements'][0]['statement'])
+        self.apply(self.formal.signed(self.formal.packet('OPA-SYNTHETIC-STRUCTURAL', ref='GRQ-000001@rev3')))
+        changed = self.assess('fail')
+        manifest = self.native('manifest', evidence_id=changed['payload']['binding']['lineage']['manifest_reference'])['job']
+        origin = manifest['metadata']['lineage']['edges'][0]['origins'][0]
+        self.assertEqual(origin['case_id'], identity)
+        self.assertEqual(origin['source_id'], source_id)
+        self.assertEqual(origin['source_sha256'], case['source']['source_sha256'])
+        self.assertEqual(origin['version_basis'], 'signed_admission')
+        # The lifecycle validator reopens marked v2 cases, rather than accepting
+        # a shortened projection merely because its original-file digest matches.
+        valid = (self.f.root / case_name).read_bytes()
+        case = self.f.load(case_name)
+        case['proposals'][0]['statement'] = 'Branch protection MUST retain:'
+        self.f.write(case_name, json.dumps(case))
+        self.formal.validate(expected=1)
+        (self.f.root / case_name).write_bytes(valid)
+        self.formal.validate()
+        for job in (initial, changed): self.native('snapshot_closure', job_id=job['id'])
+        self.preserved_jobs()
+
     def test_signed_derivation_of_legacy_canonical_basis_remains_explicitly_incomplete(self):
         # Reconstruct the fixture's historical adopted revision before any new
         # owner action. The derivation below is then genuinely signed/executed.

@@ -114,6 +114,32 @@
                 "decision_ref": {
                   "type": "string",
                   "minLength": 1
+                },
+                "extraction": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "adapter_id",
+                    "parsed_sha256",
+                    "warnings"
+                  ],
+                  "properties": {
+                    "adapter_id": {
+                      "const": "documents-v2"
+                    },
+                    "parsed_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "maxItems": 10000,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
                 }
               }
             },
@@ -412,6 +438,32 @@
                       "decision_ref": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "extraction": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "adapter_id",
+                          "parsed_sha256",
+                          "warnings"
+                        ],
+                        "properties": {
+                          "adapter_id": {
+                            "const": "documents-v2"
+                          },
+                          "parsed_sha256": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
+                          "warnings": {
+                            "type": "array",
+                            "maxItems": 10000,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
                       }
                     }
                   },

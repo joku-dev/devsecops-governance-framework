@@ -3,6 +3,19 @@
 Stand: 14. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## Strukturierter Quellenimport im formalen Ownerweg
+
+[GCR-2026-246](../../governance/change-requests/GCR-2026-246-v2.1-formal-structural-source-import.md)
+schließt den vorhandenen nativen Strukturparser ausdrücklich an den formalen
+Importoperator an. `--source-adapter documents-v2` erhält angehängte Klauseln und
+bindet die native Parserprojektion samt sichtbaren Warnungen an Fall und
+Ownerfreigabe. Alte Fälle und der V1-Standard bleiben unverändert. Gezielte
+synthetische CLI-/Signatur-/OPA-/Workerprüfungen verbinden Originalaufnahme,
+gesonderten genehmigten Testregistereintrag, effektive Revision, Policyänderung
+und lesbares natives Ergebnis. Das schließt weder reale Quellenfreigaben noch
+die vollständige Bedien-, Betriebs- oder V2.1-Abnahme ab; Messzähler behalten
+ihren ursprünglichen Stichtag.
+
 ## Native4: gemeinsame Assurance- und Historienwirkung
 
 [GCR-2026-241](../../governance/change-requests/GCR-2026-241-v2.1-native-joined-assurance-history.md)
