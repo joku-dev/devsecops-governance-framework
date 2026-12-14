@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "e74a7846071caf25080887d893ce72de971005a8dab64d0024bf058ddb1c920d",
+  "coverage_canonical_sha256": "0c1c0ae6e6a0c7704b9d4c28c4863b0d72bfa2e0046abaf4cb62a54ea526cefb",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -4004,6 +4004,41 @@
       "kind": "test_definition",
       "path": "tests/test_end_to_end_governance_report.py",
       "symbol": "EndToEndGovernanceReportTests.test_existing_demo_contract_keeps_identical_combined_json"
+    },
+    {
+      "evidence_id": "TEST-4f3407f1a3edb5aa",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_matching_short_or_full_architecture_commit_keeps_report_only_readiness"
+    },
+    {
+      "evidence_id": "TEST-a6016a7881b7642d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_missing_empty_or_nonstring_matching_commits_do_not_establish_identity"
+    },
+    {
+      "evidence_id": "TEST-058ca3e18c425b62",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_missing_or_different_typed_commit_is_not_current"
+    },
+    {
+      "evidence_id": "TEST-11b6dd10031483d3",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_existing_architecture_result_requires_same_explicit_commit"
+    },
+    {
+      "evidence_id": "TEST-4dce3c61b828e378",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_recorded_approval_does_not_override_commit_mismatch"
     }
   ],
   "functional_acceptance": false,
@@ -7342,29 +7377,34 @@
     {
       "accepted": false,
       "current_git_mode": "100755",
-      "current_sha256": "557e690d5024a8a531a82b66ac4760dfe3420db27f30f9e3d2178c59ccc05aac",
+      "current_sha256": "5149c75abbce45d063b001c44c09922b58bfa7456fbd34684c767e1e89b58c41",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-243: explicit matching nonblank commits for typed evidence and existing architecture results; report-only and approval boundary retained. Historical short identities allowed; no provenance assertion.",
         "git_mode": "100755",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "557e690d5024a8a531a82b66ac4760dfe3420db27f30f9e3d2178c59ccc05aac"
+        "sha256": "5149c75abbce45d063b001c44c09922b58bfa7456fbd34684c767e1e89b58c41"
       },
       "gap_ids": [
         "GAP-readiness-capacity"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-0fd8bb06595cf176"
+        "TEST-0fd8bb06595cf176",
+        "TEST-a6016a7881b7642d",
+        "TEST-058ca3e18c425b62",
+        "TEST-11b6dd10031483d3",
+        "TEST-4dce3c61b828e378"
       ],
       "original_git_mode": "100755",
       "original_json_pointer": "/entrypoints/26",
       "original_path": "scripts/generate_blocking_readiness.py",
       "original_sha256": "557e690d5024a8a531a82b66ac4760dfe3420db27f30f9e3d2178c59ccc05aac",
       "positive_evidence_ids": [
-        "TEST-19c62c8a26547f38"
+        "TEST-19c62c8a26547f38",
+        "TEST-4f3407f1a3edb5aa"
       ],
       "service_ids": [
         "SVC-readiness-capacity"
@@ -13945,12 +13985,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 160,
-    "intentional_source_changes_qualification_pending": 12,
+    "historical_byte_and_mode_equal": 159,
+    "intentional_source_changes_qualification_pending": 13,
     "partial": 181,
     "pending": 29,
     "subjects": 210,
-    "test_definitions_referenced": 571,
+    "test_definitions_referenced": 576,
     "test_execution_claims": 0
   }
 }

@@ -24,6 +24,12 @@ def repo_map(index: dict) -> dict[str, dict]:
     return {item["repository_id"]: item for item in index.get("repositories", [])}
 
 
+def same_commit(first, second) -> bool:
+    """Compare explicit index identities without inventing revision verification."""
+    return (isinstance(first, str) and isinstance(second, str)
+            and bool(first.strip()) and bool(second.strip()) and first == second)
+
+
 def assess(*, integrations: dict, devsecops: dict, architecture: dict, typed: dict,
            health: dict, model: dict, conflict_root: Path) -> dict:
     dev_map, arch_map, typed_map = repo_map(devsecops), repo_map(architecture), repo_map(typed)
@@ -47,6 +53,8 @@ def assess(*, integrations: dict, devsecops: dict, architecture: dict, typed: di
         conflicts = [path for path in conflict_root.rglob("*.json") if encoded in path.as_posix()] if conflict_root.exists() else []
         open_attempts = health.get("summary", {}).get("collection_attempts", {}).get("open", 0)
         has_architecture = bool(arch_latest)
+        typed_same_commit = same_commit(typed_latest.get("commit_id"), latest.get("commit_id"))
+        architecture_same_commit = same_commit(arch_latest.get("commit_id"), latest.get("commit_id"))
         checks = [
             criterion("released_baseline_pinned", "pass" if baseline.startswith("l1-baseline-v") else "fail", baseline, "l1-baseline-v*", "status/repository-results-index.json"),
             criterion("latest_devsecops_result_clean", "pass" if latest.get("status") == "pass" else "fail", latest.get("status"), "pass", "status/repository-results-index.json"),
@@ -54,8 +62,8 @@ def assess(*, integrations: dict, devsecops: dict, architecture: dict, typed: di
             criterion("minimum_trust_level", "pass" if ranks.get(trust.get("effective_level"), 0) >= ranks[threshold["minimum_trust_level"]] else "fail", trust.get("effective_level", "unverified"), threshold["minimum_trust_level"], "status/repository-results-index.json"),
             criterion("trust_checks_clean", "pass" if trust.get("check_summary", {}).get("fail", 0) == 0 else "fail", trust.get("check_summary", {}).get("fail", 0), 0, "status/repository-results-index.json"),
             criterion("replay_check_clean", "pass" if trust.get("replay") == "pass" else "fail", trust.get("replay", "not_evaluated"), "pass", "status/repository-results-index.json"),
-            criterion("typed_evidence_current_and_clean", "pass" if typed_latest and typed_latest.get("commit_id") == latest.get("commit_id") and typed_latest.get("collector_status") == "collected" and typed_latest.get("freshness") == "pass" and typed_latest.get("content_integrity") == "pass" and typed_latest.get("replay") == "pass" else "fail", {"available": bool(typed_latest), "same_commit": bool(typed_latest) and typed_latest.get("commit_id") == latest.get("commit_id"), "freshness": typed_latest.get("freshness")}, {"available": True, "same_commit": True, "freshness": "pass"}, "status/typed-evidence-results-index.json"),
-            criterion("architecture_result_clean", "pass" if has_architecture and arch_latest.get("status") == "pass" else ("fail" if has_architecture else "not_applicable"), arch_latest.get("status") if has_architecture else None, "pass", "status/architecture-results-index.json", required=has_architecture),
+            criterion("typed_evidence_current_and_clean", "pass" if typed_latest and typed_same_commit and typed_latest.get("collector_status") == "collected" and typed_latest.get("freshness") == "pass" and typed_latest.get("content_integrity") == "pass" and typed_latest.get("replay") == "pass" else "fail", {"available": bool(typed_latest), "same_commit": typed_same_commit, "freshness": typed_latest.get("freshness")}, {"available": True, "same_commit": True, "freshness": "pass"}, "status/typed-evidence-results-index.json"),
+            criterion("architecture_result_clean", "pass" if has_architecture and arch_latest.get("status") == "pass" and architecture_same_commit else ("fail" if has_architecture else "not_applicable"), {"status": arch_latest.get("status"), "same_commit": architecture_same_commit} if has_architecture else None, {"status": "pass", "same_commit": True}, "status/architecture-results-index.json", required=has_architecture),
             criterion("intake_observation_sample", "pass" if metrics.get("total", 0) >= threshold["minimum_intake_events"] and metrics.get("success_rate_pct", 0) >= threshold["minimum_intake_success_rate_pct"] else "fail", {"events": metrics.get("total", 0), "success_rate_pct": metrics.get("success_rate_pct", 0)}, {"minimum_events": threshold["minimum_intake_events"], "minimum_success_rate_pct": threshold["minimum_intake_success_rate_pct"]}, "status/intake-health.json"),
             criterion("no_intake_conflicts", "pass" if not conflicts else "fail", len(conflicts), 0, "status/intake-conflicts/"),
             criterion("no_open_collection_attempts_global", "pass" if open_attempts == 0 else "fail", open_attempts, 0, "status/intake-health.json"),

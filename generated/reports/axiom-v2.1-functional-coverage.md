@@ -13,8 +13,8 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | ci_workflows | 37 | 34 | 3 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **160**. Intentional changes with qualification pending: **12**.
-Referenced test definitions: **571**; this ledger makes **no test-execution claim**.
+Current source bindings checked: **172**. Historical byte/mode equality: **159**. Intentional changes with qualification pending: **13**.
+Referenced test definitions: **576**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -107,7 +107,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-024` | `scripts/generate_architecture_traceability_csv.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
 | `EP-025` | `scripts/generate_automation_report.py` | SVC-models-reports | partial | 4/5 | GAP-models-reports |
 | `EP-026` | `scripts/generate_blocking_mode_alignment.py` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
-| `EP-027` | `scripts/generate_blocking_readiness.py` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
+| `EP-027` | `scripts/generate_blocking_readiness.py` | SVC-readiness-capacity | partial | 2/5 | GAP-readiness-capacity |
 | `EP-028` | `scripts/generate_control_coverage_report.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
 | `EP-029` | `scripts/generate_control_evaluation_report.py` | SVC-controls | partial | 2/2 | GAP-controls |
 | `EP-030` | `scripts/generate_devsecops_governance_report.py` | SVC-controls | partial | 2/2 | GAP-controls |
@@ -853,6 +853,11 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-912947baa5f8e8a5`: `tests/test_end_to_end_governance_report.py:EndToEndGovernanceReportTests.test_duplicate_json_keys_and_nonfinite_constants_refuse` — execution not claimed.
 - `TEST-06eba9d3bd29455d`: `tests/test_end_to_end_governance_report.py:EndToEndGovernanceReportTests.test_output_aliases_cannot_overwrite_inputs_or_each_other` — execution not claimed.
 - `TEST-2c066154719ce55f`: `tests/test_end_to_end_governance_report.py:EndToEndGovernanceReportTests.test_existing_demo_contract_keeps_identical_combined_json` — execution not claimed.
+- `TEST-4f3407f1a3edb5aa`: `tests/test_blocking_readiness.py:BlockingReadinessTests.test_matching_short_or_full_architecture_commit_keeps_report_only_readiness` — execution not claimed.
+- `TEST-a6016a7881b7642d`: `tests/test_blocking_readiness.py:BlockingReadinessTests.test_missing_empty_or_nonstring_matching_commits_do_not_establish_identity` — execution not claimed.
+- `TEST-058ca3e18c425b62`: `tests/test_blocking_readiness.py:BlockingReadinessTests.test_missing_or_different_typed_commit_is_not_current` — execution not claimed.
+- `TEST-11b6dd10031483d3`: `tests/test_blocking_readiness.py:BlockingReadinessTests.test_existing_architecture_result_requires_same_explicit_commit` — execution not claimed.
+- `TEST-4dce3c61b828e378`: `tests/test_blocking_readiness.py:BlockingReadinessTests.test_recorded_approval_does_not_override_commit_mismatch` — execution not claimed.
 
 ## Open mapping questions
 

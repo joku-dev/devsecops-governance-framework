@@ -1,7 +1,18 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
-Stand: 13. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
+Stand: 14. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
+
+## Kontextbindung der Readiness-Entscheidung
+
+[GCR-2026-243](../../governance/change-requests/GCR-2026-243-v2.1-readiness-revision-context.md)
+korrigiert EP-027: Fehlende oder leere Commit-IDs können keine Übereinstimmung
+zwischen DevSecOps und typed evidence begründen. Ein vorhandenes Architektur-PASS
+muss denselben expliziten Commit bezeichnen. Die reine Indexprüfung bestätigt
+keine unabhängige Provenienz. Historische kurze Commit-IDs und die bestehende
+optionale Architekturregel bleiben zulässig; report-only und die gesonderte
+menschliche Entscheidung bleiben erhalten. Die vollständige Betriebsgrenzenmatrix
+und das Gesamtgoal bleiben offen.
 
 ## Aktuelle Qualifikationsgrenzen am 13. Dezember
 
@@ -85,10 +96,14 @@ Sieben gezielte CLI-Prüfungen belegen diese Ableitung und die Verweigerung leer
 unvollständiger oder ungültiger Eingaben unter Erhalt des vorherigen Berichts. EP-025 erhält eine
 versionierte Quellbindung mit unverändert offener fachlicher Gesamtqualifikation.
 
-Der kriteriumsbezogene Messstand bewertet weiterhin `6e7ab960`: lokal 23/29,
-vollständig 21/32 Ergebnisverträge; Gesamtquote und Prognosen sind nicht bestimmt.
-Neuere Quellen und private Integrationskandidaten erhalten dadurch keinen
-automatischen Credit. Der ursprünglich fehlende Measurement-Skill ist in dieser
+Der kriteriumsbezogene Messstand vom 14. Dezember, 01:06:39 Europe/Berlin,
+bewertet `1a228fa1`: lokal 23/29, vollständig 21/32 Ergebnisverträge;
+Gesamtquote und Prognosen sind nicht bestimmt. Nach diesem Stichtag wurde der
+Readiness-Kontextfehler von GCR-243 tatsächlich reproduziert. Der gespeicherte
+Messstand wird dadurch nicht rückwirkend umgeschrieben; der Befund und die
+Nachfolgekorrektur benötigen ihren eigenen aktuellen Anwendbarkeitsnachweis.
+Neuere Quellen und private Integrationskandidaten erhalten keinen automatischen
+Credit. Der ursprünglich fehlende Measurement-Skill ist in dieser
 Entwicklungsumgebung inzwischen verfügbar; seine nachträgliche strukturelle
 Snapshotprüfung authentifiziert keine fachliche Evidenz. Vorgehen und Grenzen
 stehen in der [Messanleitung](../agents/axiom-v2.1-measurement.md).

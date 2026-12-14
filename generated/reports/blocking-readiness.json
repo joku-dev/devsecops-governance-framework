@@ -108,7 +108,10 @@
           "status": "not_applicable",
           "required": false,
           "observed": null,
-          "expected": "pass",
+          "expected": {
+            "status": "pass",
+            "same_commit": true
+          },
           "evidence_refs": [
             "status/architecture-results-index.json"
           ]
@@ -278,8 +281,14 @@
           "id": "architecture_result_clean",
           "status": "fail",
           "required": true,
-          "observed": "findings",
-          "expected": "pass",
+          "observed": {
+            "status": "findings",
+            "same_commit": true
+          },
+          "expected": {
+            "status": "pass",
+            "same_commit": true
+          },
           "evidence_refs": [
             "status/architecture-results-index.json"
           ]
@@ -449,8 +458,14 @@
           "id": "architecture_result_clean",
           "status": "pass",
           "required": true,
-          "observed": "pass",
-          "expected": "pass",
+          "observed": {
+            "status": "pass",
+            "same_commit": true
+          },
+          "expected": {
+            "status": "pass",
+            "same_commit": true
+          },
           "evidence_refs": [
             "status/architecture-results-index.json"
           ]
