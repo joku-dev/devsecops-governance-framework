@@ -1,54 +1,110 @@
 name: VM installation
 
 on:
+  # Always reach the planner, including unknown/package/shared input roots.
   pull_request:
-    paths:
-      - 'infra/ansible/**'
-      - 'scripts/deploy_vm.*'
-      - 'scripts/lib/vm_deployment.py'
-      - 'scripts/lib/consumer*.py'
-      - 'scripts/lib/portable_intake/**'
-      - 'scripts/portable_consumer_intake.py'
-      - 'scripts/intake_portable_evidence.py'
-      - 'config/portable-*.json'
-      - 'tests/test_portable_*.py'
-      - 'tests/integration/run_portable_consumer_intake.py'
-      - 'scripts/lib/private_credentials.py'
-      - 'scripts/consumer_intake.py'
-      - 'tests/test_consumer*.py'
-      - 'tests/test_private_credentials.py'
-      - 'tests/integration/run_consumer_intake.py'
-      - 'scripts/serve_governance_workbench.py'
-      - 'tests/test_vm_deployment.py'
-      - 'tests/integration/run_vm_deployment.py'
-      - 'tests/integration/run_package_update.py'
-      - 'tests/test_runtime_package_update_deployment.py'
-      - 'scripts/axiom_runtime.py'
-      - 'scripts/package_axiom_runtime.py'
-      - 'scripts/lib/axiom_runtime/**'
-      - 'scripts/lib/package_update_work.py'
-      - 'schemas/axiom-runtime-package-update.schema.json'
-      - 'apps/control-center/**'
-      - 'requirements-deployment.*'
-      - '.github/workflows/vm-installation.yml'
   workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact source commit; empty uses the selected workflow ref
+        type: string
+        default: ''
+      qualification_mode:
+        type: choice
+        options: [full, release]
+        default: full
+      candidate_artifact_sha256:
+        description: SHA256 of candidate.tar.gz inside the Actions artifact
+        type: string
+        default: ''
+      candidate_artifact_id:
+        description: Same-repository artifact ID; required for release
+        type: string
+        default: ''
+      candidate_trust_registry:
+        description: Reviewed repository-relative public trust profile; required for release
+        type: string
+        default: ''
+      candidate_packet_id:
+        description: Admitted artifact ID from this same full-qualification run
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      source_sha:
+        required: true
+        type: string
+      qualification_mode:
+        type: string
+        default: full
+      candidate_artifact_sha256:
+        type: string
+        default: ''
+      candidate_artifact_id:
+        type: string
+        default: ''
+      candidate_trust_registry:
+        type: string
+        default: ''
+      candidate_packet_id:
+        type: string
+        default: ''
+    outputs:
+      candidate_binding:
+        value: ${{ jobs.native-package-update.outputs.candidate_binding }}
 
 permissions:
   contents: read
 
 concurrency:
-  group: vm-installation-${{ github.event.pull_request.number || github.ref }}
-  # Retain active source-bound qualification; the latest pending revision waits.
+  group: vm-installation-${{ github.event_name == 'pull_request' && 'development' || 'qualification' }}-${{ github.event.pull_request.number || github.run_id }}
+  # Qualification run IDs also protect pending full/release runs from replacement.
   cancel-in-progress: false
 
 jobs:
+  test-plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      source_sha: ${{ steps.select.outputs.source_sha }}
+      plan: ${{ steps.select.outputs.plan }}
+      matrix: ${{ steps.select.outputs.matrix }}
+      runtime: ${{ steps.select.outputs.runtime }}
+      postgres: ${{ steps.select.outputs.postgres }}
+      update: ${{ steps.select.outputs.update }}
+      long_vm: ${{ steps.select.outputs.long_vm }}
+      full_matrix: ${{ steps.select.outputs.full_matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        name: Resolve exact source and conservatively select required tests
+        env:
+          REQUESTED_SOURCE_SHA: ${{ inputs.source_sha || '' }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          QUALIFICATION_MODE: ${{ inputs.qualification_mode || 'full' }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_artifact_sha256 || '' }}
+          CANDIDATE_ARTIFACT_ID: ${{ inputs.candidate_artifact_id || '' }}
+          CANDIDATE_TRUST_PROFILE: ${{ inputs.candidate_trust_registry || '' }}
+          CANDIDATE_PACKET_ID: ${{ inputs.candidate_packet_id || '' }}
+        run: python3 scripts/ci/axiom_test_plan.py plan --family vm
   consumer-service-smoke:
+    needs: test-plan
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.test-plan.outputs.source_sha }}
           persist-credentials: false
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.13'
@@ -61,14 +117,22 @@ jobs:
       - name: Exercise portable collector credentials and projection on the disposable host
         run: sudo --preserve-env=GITHUB_ACTIONS .venv-deployment/bin/python tests/integration/run_portable_consumer_intake.py --allow-disposable-host
   disposable-ubuntu:
+    needs: test-plan
+    if: ${{ needs.test-plan.outputs.long_vm == 'true' }}
     runs-on: ubuntu-24.04
     # Observed timings project about 76–78 minutes for the full sequence.
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.test-plan.outputs.source_sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.13'
@@ -84,6 +148,10 @@ jobs:
         run: sudo --preserve-env=GITHUB_ACTIONS .venv-deployment/bin/python tests/integration/run_portable_consumer_intake.py --allow-disposable-host
 
   native-package-update:
+    needs: test-plan
+    outputs:
+      candidate_binding: ${{ steps.rc-update.outputs.binding }}
+    if: ${{ needs.test-plan.outputs.update == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -91,8 +159,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ needs.test-plan.outputs.source_sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
       - name: Read the actual retained A source separately
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -114,36 +188,67 @@ jobs:
           python -m venv "$RUNNER_TEMP/update-ansible"
           "$RUNNER_TEMP/update-ansible/bin/python" -m pip install --require-hashes -r requirements-deployment.lock
           PYTHON_BIN=python VALIDATION_VENV="$RUNNER_TEMP/update-validation" ./scripts/bootstrap_validation_env.sh
-      - name: Build each package's own Control Center
+      - name: Receive the independently admitted RC from this run
+        if: ${{ inputs.qualification_mode == 'release' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ inputs.candidate_packet_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/rc-input
+      - name: Independently reverify RC and reviewed source public roots
+        if: ${{ inputs.qualification_mode == 'release' }}
+        env:
+          CANDIDATE_ARTIFACT_ID: ${{ inputs.candidate_artifact_id }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_artifact_sha256 }}
+          CANDIDATE_TRUST_PROFILE: ${{ inputs.candidate_trust_registry }}
+          SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          CANDIDATE_DIR: ${{ runner.temp }}/rc-input
+        run: '"$RUNNER_TEMP/update-runtime/bin/python" scripts/ci/axiom_test_plan.py use-candidate'
+      - name: Build retained A and source-mode B Control Centers
+        env:
+          RELEASE_MODE: ${{ inputs.qualification_mode }}
         run: |
           npm --prefix .package-update-a/apps/control-center ci --ignore-scripts
           npm --prefix .package-update-a/apps/control-center run build
-          npm --prefix apps/control-center ci --ignore-scripts
-          npm --prefix apps/control-center run build
-      - name: Create two distinct test-signed archives from actual A and B
+          if [ "$RELEASE_MODE" != release ]; then
+            npm --prefix apps/control-center ci --ignore-scripts
+            npm --prefix apps/control-center run build
+          fi
+      - name: Prepare retained A and selected B without resigning an RC
         env:
           PYTHONPATH: scripts
+          RELEASE_MODE: ${{ inputs.qualification_mode }}
         run: |
           "$RUNNER_TEMP/update-runtime/bin/python" - <<'PYPAIR'
           from dataclasses import asdict
-          import hashlib, json, os, subprocess
+          import hashlib, json, os, subprocess, uuid
           from pathlib import Path
           from cryptography.hazmat.primitives import serialization
           from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
           from lib.axiom_runtime.crypto import TrustKey
+          from lib.axiom_runtime.packaging import load_trust_registry, verify_package
           root=Path(os.environ['GITHUB_WORKSPACE']); work=Path(os.environ['RUNNER_TEMP'])/'update-pair'
           work.mkdir(mode=0o700); key=MLDSA65PrivateKey.generate()
           private=work/'test-only-private.pem'; public=work/'test-only-public.pem'
           private.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption())); private.chmod(0o600)
           public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo)); public.chmod(0o600)
-          row=asdict(TrustKey('update-ci-test',public,'2020-01-01T00:00:00Z','2100-01-01T00:00:00Z',public_key_sha512=hashlib.sha512(public.read_bytes()).hexdigest())); row['public_key_path']=str(public)
-          trust=work/'public-trust.json'; trust.write_text(json.dumps({'schema_version':1,'keys':[row]})); trust.chmod(0o600)
+          release=os.environ['RELEASE_MODE']=='release'
+          key_id='retained-a-'+uuid.uuid4().hex if release else 'update-ci-test'
+          row=asdict(TrustKey(key_id,public,'2020-01-01T00:00:00Z','2100-01-01T00:00:00Z',public_key_sha512=hashlib.sha512(public.read_bytes()).hexdigest())); row['public_key_path']=str(public)
+          roots=json.loads(Path(os.environ['CANDIDATE_REGISTRY']).read_text())['keys'] if release else []
+          assert all(item['key_id']!=key_id for item in roots)
+          trust=work/'public-trust.json'; trust.write_text(json.dumps({'schema_version':1,'keys':[row,*roots]})); trust.chmod(0o600)
           summaries={}
-          for name,source in (('A',root/'.package-update-a'),('B',root)):
-              command=[str(Path(os.environ['RUNNER_TEMP'])/'update-runtime/bin/python'),str(source/'scripts/package_axiom_runtime.py'),'build','--source-root',str(source),'--archive',str(work/(name+'.tar.gz')),'--trust-registry',str(trust),'--key-id','update-ci-test','--private-key',str(private),'--web-dist',str(source/'apps/control-center/dist')]
+          sources=(('A',root/'.package-update-a'),) if release else (('A',root/'.package-update-a'),('B',root))
+          archives={'A':work/'A.tar.gz','B':Path(os.environ['CANDIDATE_ARCHIVE']) if release else work/'B.tar.gz'}
+          for name,source in sources:
+              command=[str(Path(os.environ['RUNNER_TEMP'])/'update-runtime/bin/python'),str(source/'scripts/package_axiom_runtime.py'),'build','--source-root',str(source),'--archive',str(archives[name]),'--trust-registry',str(trust),'--key-id',key_id,'--private-key',str(private),'--web-dist',str(source/'apps/control-center/dist')]
               result=subprocess.run(command,check=True,capture_output=True,text=True); summaries[name]=json.loads(result.stdout)
+          if release:
+              assert hashlib.sha512(archives['B'].read_bytes()).hexdigest()==os.environ['CANDIDATE_SHA512']
+              summaries['B']=verify_package(archives['B'],load_trust_registry(trust))
           assert summaries['A']['release_id'] != summaries['B']['release_id']
-          metadata={'test_signer_only':True,'packages':summaries,'archive_sha512':{name:hashlib.sha512((work/(name+'.tar.gz')).read_bytes()).hexdigest() for name in ('A','B')}}
+          metadata={'test_signer_only':True,'packages':summaries,'archive_sha512':{name:hashlib.sha512(archives[name].read_bytes()).hexdigest() for name in ('A','B')}}
           (work/'pair.json').write_text(json.dumps(metadata)); (work/'pair.json').chmod(0o600)
           PYPAIR
       - name: Bind this fresh disposable runner before any system mutation
@@ -156,17 +261,21 @@ jobs:
           fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
           with os.fdopen(fd,'w') as stream: json.dump(value,stream)
           PYMARKER
-      - name: Qualify retained A work through actual B activation, admission and failed rollback
+      - name: Qualify retained A work through the actual selected B archive
+        env:
+          RELEASE_MODE: ${{ inputs.qualification_mode }}
         run: |
+          target_archive="$RUNNER_TEMP/update-pair/B.tar.gz"
+          if [ "$RELEASE_MODE" = release ]; then target_archive="$CANDIDATE_ARCHIVE"; fi
           source_hash=$(sha512sum "$RUNNER_TEMP/update-pair/A.tar.gz" | cut -d ' ' -f1)
-          target_hash=$(sha512sum "$RUNNER_TEMP/update-pair/B.tar.gz" | cut -d ' ' -f1)
+          target_hash=$(sha512sum "$target_archive" | cut -d ' ' -f1)
           target_revision=$(git rev-parse HEAD)
           sudo --preserve-env=GITHUB_ACTIONS,GITHUB_REPOSITORY,GITHUB_RUN_ID "$RUNNER_TEMP/update-runtime/bin/python" tests/integration/run_package_update.py \
             --disposable-machine-id "$(cat /etc/machine-id)" \
             --ansible-playbook "$RUNNER_TEMP/update-ansible/bin/ansible-playbook" \
             --runtime-python "$RUNNER_TEMP/update-runtime/bin/python" \
             --source-archive "$RUNNER_TEMP/update-pair/A.tar.gz" --source-archive-sha512 "$source_hash" \
-            --target-archive "$RUNNER_TEMP/update-pair/B.tar.gz" --target-archive-sha512 "$target_hash" \
+            --target-archive "$target_archive" --target-archive-sha512 "$target_hash" \
             --target-revision "$target_revision" --trust-registry "$RUNNER_TEMP/update-pair/public-trust.json" \
             --state-schema-transition=2-to-4 \
             --opa "$RUNNER_TEMP/update-validation/bin/opa" --output "$RUNNER_TEMP/native-package-update.json"
@@ -185,6 +294,15 @@ jobs:
           finally: os.close(fd)
           PYREAD
           fi
+      - name: Bind actual RC update and recovery summary
+        id: rc-update
+        if: ${{ inputs.qualification_mode == 'release' }}
+        env:
+          SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_artifact_sha256 }}
+          CANDIDATE_DIR: ${{ runner.temp }}/rc-input
+          CANDIDATE_SUMMARY: ${{ runner.temp }}/native-package-update.json
+        run: '"$RUNNER_TEMP/update-runtime/bin/python" scripts/ci/axiom_test_plan.py candidate-result --family update'
       - name: Retain the bounded qualification summary only
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -192,3 +310,23 @@ jobs:
           name: native-package-update-summary
           path: ${{ runner.temp }}/native-package-update.json
           if-no-files-found: warn
+
+  vm-checks:
+    if: ${{ always() }}
+    needs: [test-plan, consumer-service-smoke, disposable-ubuntu, native-package-update]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.test-plan.outputs.source_sha || github.sha }}
+          persist-credentials: false
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha || github.sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
+      - name: Reject failed, cancelled or missing required qualification
+        env:
+          TEST_PLAN: ${{ needs.test-plan.outputs.plan || '{}' }}
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: python3 scripts/ci/axiom_test_plan.py check --family vm

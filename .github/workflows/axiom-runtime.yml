@@ -1,38 +1,107 @@
 name: AXIOM runtime portability
 on:
   workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact source commit; empty uses the selected workflow ref
+        type: string
+        default: ''
+      qualification_mode:
+        type: choice
+        options: [full, release]
+        default: full
+      candidate_artifact_sha256:
+        description: SHA256 of candidate.tar.gz inside the Actions artifact
+        type: string
+        default: ''
+      candidate_artifact_id:
+        description: Same-repository artifact ID; required for release
+        type: string
+        default: ''
+      candidate_trust_registry:
+        description: Reviewed repository-relative public trust profile; required for release
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      source_sha:
+        required: true
+        type: string
+      qualification_mode:
+        type: string
+        default: full
+      candidate_artifact_sha256:
+        type: string
+        default: ''
+      candidate_artifact_id:
+        type: string
+        default: ''
+      candidate_trust_registry:
+        type: string
+        default: ''
+    outputs:
+      candidate_binding:
+        value: ${{ jobs.native-installation.outputs.candidate_binding }}
+      candidate_packet_id:
+        value: ${{ jobs.github-artifact-qualification.outputs.candidate_packet_id }}
+  # Always reach the planner, including unknown/package/shared input roots.
   pull_request:
-    paths:
-      - scripts/lib/axiom_runtime/**
-      - scripts/axiom_runtime.py
-      - scripts/validate_axiom_runtime.sh
-      - services/control-center-api/**
-      - tests/axiom_runtime/**
-      - tests/native_linux/**
-      - tests/ci_artifacts/**
-      - requirements-deployment.lock
-      - apps/control-center/**
-      - .node-version
-      - infra/ansible/runtime.yml
-      - infra/ansible/templates/runtime.service.j2
-      - .github/workflows/axiom-runtime.yml
 permissions:
   contents: read
 jobs:
+  test-plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      source_sha: ${{ steps.select.outputs.source_sha }}
+      plan: ${{ steps.select.outputs.plan }}
+      matrix: ${{ steps.select.outputs.matrix }}
+      runtime: ${{ steps.select.outputs.runtime }}
+      postgres: ${{ steps.select.outputs.postgres }}
+      update: ${{ steps.select.outputs.update }}
+      long_vm: ${{ steps.select.outputs.long_vm }}
+      full_matrix: ${{ steps.select.outputs.full_matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        name: Resolve exact source and conservatively select required tests
+        env:
+          REQUESTED_SOURCE_SHA: ${{ inputs.source_sha || '' }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          QUALIFICATION_MODE: ${{ inputs.qualification_mode || 'full' }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_artifact_sha256 || '' }}
+          CANDIDATE_ARTIFACT_ID: ${{ inputs.candidate_artifact_id || '' }}
+          CANDIDATE_TRUST_PROFILE: ${{ inputs.candidate_trust_registry || '' }}
+        run: python3 scripts/ci/axiom_test_plan.py plan --family runtime
   native:
+    needs: test-plan
+    if: ${{ needs.test-plan.outputs.runtime == 'true' }}
     strategy:
       fail-fast: false
-      matrix:
-        os: [macos-latest, ubuntu-latest]
-        python: ['3.12', '3.13']
-    runs-on: ${{ matrix.os }}
+      matrix: ${{ fromJSON(needs.test-plan.outputs.matrix) }}
+    name: native (${{ matrix.os }}, ${{ matrix.python }})
+    runs-on: ${{ matrix.runner }}
+    concurrency:
+      group: axiom-${{ needs.test-plan.outputs.full_matrix == 'true' && 'qualification' || 'development' }}-${{ needs.test-plan.outputs.full_matrix == 'true' && github.run_id || github.event.pull_request.number || github.run_id }}-${{ matrix.os }}-${{ matrix.python }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && needs.test-plan.outputs.full_matrix != 'true' }}
     env:
       PYTHONPATH: scripts:services/control-center-api
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ needs.test-plan.outputs.source_sha }}
+          persist-credentials: false
           # Signed-pair tests archive the pinned A revision, not only PR HEAD.
           fetch-depth: 0
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: ${{ matrix.python }}
@@ -44,13 +113,29 @@ jobs:
           mkdir -p "$RUNNER_TEMP/axiom-opa-bin"
           ln -s "$RUNNER_TEMP/axiom-validation/bin/opa" "$RUNNER_TEMP/axiom-opa-bin/opa"
           echo "$RUNNER_TEMP/axiom-opa-bin" >> "$GITHUB_PATH"
-      - run: python -m unittest discover -s tests/axiom_runtime
+      - name: Complete runtime suite
+        if: ${{ matrix.full }}
+        run: python -m unittest discover -s tests/axiom_runtime
         env:
           AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
-      - run: python -m unittest discover -s services/control-center-api/tests
+      - name: Complete API suite
+        if: ${{ matrix.full }}
+        run: python -m unittest discover -s services/control-center-api/tests
         env:
           AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+      - name: Compatibility smoke only; full suite runs in full qualification
+        if: ${{ !matrix.full }}
+        run: python scripts/ci/axiom_test_plan.py smoke
+      - name: State the executed matrix scope
+        if: always()
+        env:
+          FULL_SUITE: ${{ matrix.full }}
+          SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+        run: echo "Source $SOURCE_SHA; complete runtime/API=$FULL_SUITE; otherwise crypto/bootstrap smoke" >> "$GITHUB_STEP_SUMMARY"
+
   postgres:
+    needs: test-plan
+    if: ${{ needs.test-plan.outputs.postgres == 'true' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -66,8 +151,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ needs.test-plan.outputs.source_sha }}
+          persist-credentials: false
           # Signed-pair tests archive the pinned A revision, not only PR HEAD.
           fetch-depth: 0
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.13'
@@ -202,6 +294,9 @@ jobs:
           AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
 
   native-installation:
+    needs: [test-plan, github-artifact-qualification]
+    outputs:
+      candidate_binding: ${{ steps.rc-install.outputs.binding }}
     strategy:
       fail-fast: false
       matrix:
@@ -224,6 +319,14 @@ jobs:
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.test-plan.outputs.source_sha }}
+          persist-credentials: false
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.13'
@@ -243,17 +346,66 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm run build
-      - name: Qualify signed installation and real systemd API/worker operation
+      - name: Check existing-candidate admission with actual signatures
         run: |
-          sudo "$RUNNER_TEMP/native-runtime/bin/python" tests/native_linux/qualify.py \
+          "$RUNNER_TEMP/native-runtime/bin/python" -m unittest discover -s tests/native_linux -p 'test*candidate*.py' -v
+      - name: Receive the admitted RC from this exact run
+        if: ${{ inputs.qualification_mode == 'release' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.github-artifact-qualification.outputs.candidate_packet_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/rc-input
+      - name: Independently reverify received RC and configured roots
+        if: ${{ inputs.qualification_mode == 'release' }}
+        env:
+          CANDIDATE_ARTIFACT_ID: ${{ inputs.candidate_artifact_id }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_artifact_sha256 }}
+          CANDIDATE_TRUST_PROFILE: ${{ inputs.candidate_trust_registry }}
+          SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          CANDIDATE_DIR: ${{ runner.temp }}/rc-input
+        run: '"$RUNNER_TEMP/native-runtime/bin/python" scripts/ci/axiom_test_plan.py use-candidate'
+      - name: Qualify signed installation and real systemd API/worker operation
+        env:
+          RELEASE_MODE: ${{ inputs.qualification_mode }}
+        run: |
+          candidate_args=()
+          if [ "$RELEASE_MODE" = release ]; then
+            candidate_args=(--candidate-archive "$CANDIDATE_ARCHIVE" --candidate-archive-sha512 "$CANDIDATE_SHA512" --candidate-trust-registry "$CANDIDATE_REGISTRY")
+          fi
+          sudo "$RUNNER_TEMP/native-runtime/bin/python" tests/native_linux/qualify.py "${candidate_args[@]}" \
             --disposable-machine-id "$(cat /etc/machine-id)" \
             --expected-ubuntu-version '${{ matrix.ubuntu }}' \
             --expected-architecture '${{ matrix.architecture }}' \
             --ansible-playbook "$RUNNER_TEMP/native-ansible/bin/ansible-playbook" \
             --web-dist "$GITHUB_WORKSPACE/apps/control-center/dist" \
             --output "$RUNNER_TEMP/native-installation.json"
+      - name: Bind actual installed RC summary
+        id: rc-install
+        if: ${{ inputs.qualification_mode == 'release' }}
+        env:
+          SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_artifact_sha256 }}
+          CANDIDATE_DIR: ${{ runner.temp }}/rc-input
+          CANDIDATE_SUMMARY: ${{ runner.temp }}/native-installation.json
+          CANDIDATE_UBUNTU: ${{ matrix.ubuntu }}
+          CANDIDATE_ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          sudo python3 - "$CANDIDATE_SUMMARY" "$(id -u)" <<'PYREAD'
+          import os,stat,sys
+          fd=os.open(sys.argv[1],os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+          try:
+              info=os.fstat(fd)
+              assert stat.S_ISREG(info.st_mode) and info.st_uid==0 and info.st_nlink==1
+              os.fchown(fd,int(sys.argv[2]),-1); os.fchmod(fd,0o600)
+          finally: os.close(fd)
+          PYREAD
+          "$RUNNER_TEMP/native-runtime/bin/python" scripts/ci/axiom_test_plan.py candidate-result --family install
 
   github-artifact-qualification:
+    needs: test-plan
+    outputs:
+      candidate_packet_id: ${{ steps.rc-upload.outputs.artifact-id }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -261,6 +413,14 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.test-plan.outputs.source_sha }}
+          persist-credentials: false
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.13'
@@ -269,3 +429,47 @@ jobs:
         run: python tests/ci_artifacts/qualify_github.py
         env:
           AXIOM_TEST_GITHUB_TOKEN: ${{ github.token }}
+      - name: Admit exact release candidate against reviewed public trust
+        id: rc-prepare
+        if: ${{ inputs.qualification_mode == 'release' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_ARTIFACT_ID: ${{ inputs.candidate_artifact_id }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_artifact_sha256 }}
+          CANDIDATE_TRUST_PROFILE: ${{ inputs.candidate_trust_registry }}
+          SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          CANDIDATE_ZIP: ${{ runner.temp }}/candidate.zip
+          CANDIDATE_METADATA: ${{ runner.temp }}/candidate-metadata.json
+          CANDIDATE_DIR: ${{ runner.temp }}/rc-input
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$CANDIDATE_ARTIFACT_ID" > "$CANDIDATE_METADATA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$CANDIDATE_ARTIFACT_ID/zip" > "$CANDIDATE_ZIP"
+          python scripts/ci/axiom_test_plan.py prepare-candidate
+      - name: Retain immutable admitted RC bytes for this run
+        id: rc-upload
+        if: ${{ inputs.qualification_mode == 'release' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: rc-input-${{ github.run_id }}-${{ needs.test-plan.outputs.source_sha }}
+          path: ${{ runner.temp }}/rc-input/
+          if-no-files-found: error
+
+  runtime-checks:
+    if: ${{ always() }}
+    needs: [test-plan, native, postgres, native-installation, github-artifact-qualification]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.test-plan.outputs.source_sha || github.sha }}
+          persist-credentials: false
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha || github.sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
+      - name: Reject failed, cancelled or missing required qualification
+        env:
+          TEST_PLAN: ${{ needs.test-plan.outputs.plan || '{}' }}
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: python3 scripts/ci/axiom_test_plan.py check --family runtime

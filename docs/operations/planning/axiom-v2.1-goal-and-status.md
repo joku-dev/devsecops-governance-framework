@@ -3,6 +3,20 @@
 Stand: 14. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## Begrenzte PR-Prüfungen und gebundene Releasequalifikation
+
+[GCR-2026-247](../../governance/change-requests/GCR-2026-247-v2.1-bounded-ci-qualification.md)
+und der [CI-Leitfaden](../guides/axiom-ci-test-tiers.md) setzen einen vollständigen
+PR-Referenzlauf, drei echte Smokes und weiterhin vier native Installationen um.
+Kumulative kritische Änderungen behalten die erforderlichen PostgreSQL-,
+Migrations-, Recovery- und Paketwechselprüfungen. Der vollständige manuelle/
+nächtliche Lauf behält alle vier vollständigen Runtime/API-Kombinationen.
+Die RC-Verbindung prüft Signatur und unveränderte Paketbytes bis zu Installation
+und Update; technische Qualifikation erteilt keine Releasefreigabe. Lokal geprüfte
+synthetische Komponenten ersetzen keine tatsächliche Vierhost-/VM-Ausführung.
+Defaultbranch-Aktivierung, reale öffentliche Roots/RCs und Branchschutzprüfung
+bleiben offen. Zeit- oder Tokeneinsparungen sind noch nicht belastbar gemessen.
+
 ## Strukturierter Quellenimport im formalen Ownerweg
 
 [GCR-2026-246](../../governance/change-requests/GCR-2026-246-v2.1-formal-structural-source-import.md)

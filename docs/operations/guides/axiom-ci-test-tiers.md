@@ -1,0 +1,126 @@
+# AXIOM CI test tiers
+
+This proposal changes CI selection, not runtime behavior or release authority.
+The reference for routine PRs is Ubuntu 24.04 x86_64 / Python 3.13. This is the
+provisional reference requested for CI; it does not narrow supported platforms.
+
+| Trigger or cumulative changed paths | Runtime/API matrix | Additional required operating checks |
+|---|---|---|
+| Every PR, including explanatory guides | One full reference; three compatibility smokes | Four native installation profiles; consumer-service smoke; existing artifact-adapter check |
+| Runtime, state, worker, API, transactions, recovery, schemas, packaging, governance inputs | Same PR matrix | PostgreSQL, migration/recovery and signed native package update |
+| Deployment, credentials, shared dependencies/workflows/helpers, unknown paths, deletions/renames, unavailable diff | Same PR matrix | All operating checks above, plus disposable VM deployment |
+| Packaged UI only | Same PR matrix | Signed native package update |
+| Nightly, manual full, release candidate | Four full Runtime/API combinations | All operating checks and installation profiles |
+
+The four combinations remain Linux/macOS × Python 3.12/3.13. The historical
+`native (ubuntu-latest, …)` context uses a pinned Ubuntu 24.04 runner; its name
+is retained for compatibility. The other three PR combinations run all cases in
+the real crypto/bootstrap classes, with minimum counts of 12 and 9 respectively.
+Empty/partial discovery, failed imports, skips, expected failures and incomplete
+execution fail the smoke. Full qualification runs the complete Runtime and API
+suites on every combination. The four short native installations remain Ubuntu
+24.04/26.04 × x86_64/ARM64.
+
+Safety selection uses the entire PR base-to-checked-out-merge-source diff. An
+older unresolved database or deployment change therefore remains relevant after
+a later guide-only push. Both PR workflows have no outer path filter: releases,
+status, generated content, agent contracts and unknown roots reach the selector.
+Missing/ambiguous inputs broaden the operating gates or fail planning. A failed
+PostgreSQL check remains blocking for affected PRs and all full/release runs.
+
+Platform breadth is a separate, explicit axis. Cumulative workflow/lock changes
+do not permanently force four full suites on a long-lived PR. This version does
+not implement automatic incremental matrix expansion or reuse earlier green
+qualifications. A push's `before` SHA, an old job name, or unchanged paths cannot
+establish that a platform-sensitive input was qualified. Trustworthy reuse would
+need exact predecessor/PR identity, ancestry, declared input trees and a successful
+source-bound full receipt; missing evidence must not silently authorize reuse.
+Use the full entry for extra platform qualification and every release candidate.
+
+`axiom-full-qualification.yml` provides the proposed nightly entry at 02:23 UTC
+and manual `full`/`release` modes. Scheduled source defaults to
+`feat/axiom-v2.1`. **Schedule activation requires this entry and both compatible
+reusable workflows on the default branch.** A PR-only schedule does not activate
+it. This proposal has not activated or executed that schedule.
+
+After those prerequisites, examples are:
+
+```bash
+gh workflow run axiom-full-qualification.yml --ref main \
+  -f source_ref=<exact-40-hex-commit> -f qualification_mode=full
+gh workflow run axiom-full-qualification.yml --ref main \
+  -f source_ref=<exact-40-hex-commit> -f qualification_mode=release \
+  -f candidate_artifact_id=<same-repository-artifact-id> \
+  -f candidate_artifact_sha256=<sha256-of-candidate.tar.gz> \
+  -f candidate_trust_registry=config/reviewed-rc-public-trust.json
+```
+
+The entry resolves source once and passes its exact SHA to both callees. Every
+current-source test job checks and records its actual HEAD/tree separately from
+`github.workflow_sha`; retained package A remains pinned to `59c51c8b…`.
+The tested source must contain the compatible CI helper. Release mode additionally
+requires an existing same-repository artifact, containing exactly one regular
+`candidate.tar.gz`. Its actual bytes must match the requested SHA-256 and its
+provider head metadata must name the exact selected commit. Unsupported build
+contexts, including an artifact declared only against another head, refuse.
+
+`candidate_trust_registry` names a reviewed, tracked JSON file under `config/` or
+`model/`. Use the existing public trust registry fields (`schema_version: 1`,
+`keys` with `key_id`, `public_key_path`, `public_key_sha512`, `not_before`,
+`not_after` and optional `revoked`); in this portable source profile every public
+key path is repository-relative and tracked. The CI controller verifies the Git
+bytes and key pins and materializes absolute paths privately. Missing/stale
+profiles fail in the planner. No publisher private key is requested, and roots
+from a downloaded package/packet are never used. This change adds no real roots
+or approvals; an operator must separately review the actual profile.
+
+The existing read-only artifact job verifies the RC signature against those
+source-controlled public roots and uploads the unchanged archive plus its bounded
+binding to this same run. All four native installation profiles independently
+reverify this packet and execute the existing installer/API/worker/systemd checks
+against that supplied archive. The native qualifier also joins every source Git
+blob/mode and every independent current web-build byte/mode before installation;
+it never rebuilds or resigns a supplied RC. Source-mode test package generation
+remains the default.
+
+Release VM work waits for runtime completion to receive the same-run admitted
+packet using the existing pinned download action and no extra API permissions.
+Only retained A is test-built in this mode. The RC is the unchanged B input to the
+existing checkpoint/fresh-PostgreSQL-restore/activation/admission/reprepare/health/
+rollback qualification. Source-mode full/nightly runtime and VM work remains
+parallel. This release-only dependency may increase elapsed qualification time;
+no timing improvement is claimed for it.
+
+Family/final gates require successful jobs and matching source, artifact ID,
+SHA-256/SHA-512, release ID, trust-profile hash and run identity across actual
+installation/update summaries. A digest-only binding, skipped/failed check or
+foreign/unsigned/tampered archive cannot satisfy the release gate. Installation binding checks source/tree, expected and actual Ubuntu/architecture
+and final operating checks separately in each of the four fixed matrix instances.
+Matrix success requires all four successful instances. The family output carries
+one representative candidate binding, not four individually archived receipts.
+Technical
+qualification still grants no human/production release authority. No current
+external RC, approved publisher root, four-host RC installation or controlled RC
+update was executed while preparing this proposal; local synthetic real-signature
+component tests are separate from those required hosted executions.
+
+The existing job/context names remain; `runtime-checks`, `vm-checks` and the full
+entry's final gate require exact successful expected result sets. Required
+failure, cancellation, missing or skipped work cannot produce success. Only
+planned optional skips pass. Existing branch-protection contexts are preserved;
+whether the new aggregate contexts are required server-side must be verified
+before relying on them as merge gates. Fork PRs retain read-only permissions,
+no inherited secrets and no `pull_request_target`. Cancelable native development
+jobs and full qualifications use separate groups; full run IDs also protect
+pending qualifications against replacement. No active run is canceled by this
+proposal.
+
+The user's historical comparison was 13 runner jobs, about 12 installation
+minutes, 7h45 across four full suites, 107 PostgreSQL minutes (failed), 53 VM
+minutes and 8 update minutes. These figures are historical, not remeasured here.
+The proposal retains four runtime matrix jobs but changes three to smokes. It
+adds two planners and two aggregate runner jobs: 17 jobs for a broad-risk PR,
+16 for ordinary runtime changes, 15 for UI-only and 14 for explanatory guides;
+the full entry adds two more runner jobs (19 total). Job count is not the saving.
+Summed duration and time to feedback after this change remain unmeasured; no
+time or cost saving is claimed. No long test's waits or assertions were changed.

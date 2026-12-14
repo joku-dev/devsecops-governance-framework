@@ -3,6 +3,8 @@
 Run with the pinned runtime interpreter, and pass the separate pinned Ansible
 executable. Never use on a workstation or an existing AXIOM target. Test keys
 remain in a private work directory; they are not publisher/production keys.
+An explicitly supplied candidate is independently verified and installed as-is;
+its archive and trust inputs are never rebuilt, resigned or changed.
 """
 from __future__ import annotations
 
@@ -13,8 +15,10 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import ssl
+import stat
 import subprocess
 import sys
 import tempfile
@@ -156,7 +160,7 @@ def require_loaded_credentials(unit: str, expected: dict[str, str]) -> list[str]
     return sorted(loaded)
 
 
-def main():
+def arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--disposable-machine-id', required=True)
     parser.add_argument('--expected-ubuntu-version', required=True, choices=('24.04', '26.04'))
@@ -164,7 +168,162 @@ def main():
     parser.add_argument('--ansible-playbook', required=True, type=Path)
     parser.add_argument('--web-dist', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
-    args = parser.parse_args()
+    parser.add_argument('--candidate-archive', type=Path)
+    parser.add_argument('--candidate-archive-sha512')
+    parser.add_argument('--candidate-trust-registry', type=Path)
+    args = parser.parse_args(argv)
+    supplied = (args.candidate_archive, args.candidate_archive_sha512, args.candidate_trust_registry)
+    if any(value is not None for value in supplied):
+        if not all(value is not None for value in supplied):
+            parser.error('candidate archive, SHA512 and independent trust registry are required together')
+        if not re.fullmatch('[a-f0-9]{128}', args.candidate_archive_sha512):
+            parser.error('candidate archive SHA512 must be 128 lowercase hexadecimal characters')
+    return args
+
+
+def input_fingerprint(path: Path) -> dict:
+    """Observe an unchanged regular input without following a final link or FIFO."""
+    from lib.axiom_runtime.packaging import MAX_TOTAL_BYTES
+    if not path.is_absolute():
+        raise ValueError('native_candidate_absolute_input_required')
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, 'rb') as stream:
+            before = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
+                    or before.st_size > MAX_TOTAL_BYTES):
+                raise ValueError('native_candidate_regular_bounded_input_required')
+            digest = hashlib.sha512()
+            size = 0
+            while block := stream.read(1024 * 1024):
+                size += len(block)
+                if size > MAX_TOTAL_BYTES:
+                    raise ValueError('native_candidate_regular_bounded_input_required')
+                digest.update(block)
+            after = os.fstat(stream.fileno())
+        identity = lambda info: (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid,
+                                info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        if identity(before) != identity(after) or identity(after) != identity(path.lstat()):
+            raise ValueError('native_candidate_input_changed')
+        return {'sha512': digest.hexdigest(), 'identity': identity(after)}
+    except OSError:
+        raise ValueError('native_candidate_regular_input_required') from None
+
+
+def require_inputs_unchanged(inputs: dict) -> None:
+    for path, before in inputs.items():
+        if input_fingerprint(Path(path)) != before:
+            raise ValueError('native_candidate_input_changed')
+
+
+def source_git(root: Path, *args) -> bytes:
+    return subprocess.check_output(['git', '-c', 'safe.directory='+str(root), '-C', str(root), *args],
+                                   timeout=30, env={**os.environ, 'GIT_OPTIONAL_LOCKS': '0'})
+
+
+def clean_source(root: Path) -> tuple[str, str]:
+    if source_git(root, 'status', '--porcelain', '--untracked-files=no'):
+        raise ValueError('native_candidate_clean_tracked_source_required')
+    return (source_git(root, 'rev-parse', 'HEAD').decode().strip(),
+            source_git(root, 'rev-parse', 'HEAD^{tree}').decode().strip())
+
+
+def admit_native_archive(source: Path, archive: Path, expected_sha512: str,
+                         registry_path: Path, web_dist: Path):
+    """Join verified package bytes to exact clean Git source and independent web build."""
+    from lib.axiom_runtime import packaging
+    if not re.fullmatch('[a-f0-9]{128}', expected_sha512):
+        raise ValueError('native_candidate_sha512_required')
+    identity = clean_source(source)
+    inputs = {str(path): input_fingerprint(path) for path in (archive, registry_path)}
+    if inputs[str(archive)]['sha512'] != expected_sha512:
+        raise ValueError('native_candidate_archive_digest_mismatch')
+    registry = packaging.load_trust_registry(registry_path)
+    # Include independently configured public anchors in the preservation receipt.
+    for key in json.loads(registry_path.read_text())['keys']:
+        path = Path(key['public_key_path'])
+        inputs[str(path)] = input_fingerprint(path)
+    opened, manifest, _, package = packaging._verified_archive(archive, registry)
+    try:
+        if package['archive_sha512'] != expected_sha512 or package['source']['revision'] != identity[0]:
+            raise ValueError('native_candidate_exact_revision_required')
+        files = {}
+        for row in source_git(source, 'ls-tree', '-rz', '--full-tree', identity[0]).split(b'\0'):
+            if row:
+                meta, name = row.split(b'\t', 1)
+                mode, kind, oid = meta.decode().split()
+                files[name.decode()] = (int(mode, 8), kind, oid)
+        compatibility = source / packaging.COMPATIBILITY_REGISTRY
+        admitted = packaging._release_policy(compatibility.read_bytes() if compatibility.exists() else None)
+        selected = {name for name in files if packaging._default_selected(name)
+                    and (not name.startswith('releases/') or packaging._release_root(name, admitted))}
+        actual = {item['path']: item for item in manifest['files']}
+        if {name for name in actual if not name.startswith('web/')} != selected:
+            raise ValueError('native_candidate_complete_source_set_required')
+        for name in selected:
+            item = actual[name]
+            raw = opened.extractfile('payload/'+name).read()
+            mode, kind, oid = files[name]
+            algorithm = 'sha1' if len(oid) == 40 else 'sha256'
+            blob = hashlib.new(algorithm, b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+            current, _ = packaging._read_source(source, name, tracked_mode=mode & 0o777)
+            if kind != 'blob' or mode & 0o777 != item['mode'] or blob != oid or current != raw:
+                raise ValueError('native_candidate_exact_git_content_required')
+        if not web_dist.is_absolute() or web_dist.is_symlink() or not (web_dist/'index.html').is_file():
+            raise ValueError('native_candidate_independent_web_build_required')
+        web = {}
+        for path in web_dist.rglob('*'):
+            if path.is_symlink():
+                raise ValueError('native_candidate_web_link_refused')
+            if path.is_file():
+                name = path.relative_to(web_dist).as_posix()
+                raw, mode = packaging._read_source(web_dist, name)
+                web['web/'+name] = (raw, mode)
+        if package['web_root'] != 'web' or {name for name in actual if name.startswith('web/')} != set(web):
+            raise ValueError('native_candidate_exact_web_set_required')
+        for name, (raw, mode) in web.items():
+            if (actual[name]['sha512'] != hashlib.sha512(raw).hexdigest()
+                    or actual[name]['mode'] != mode):
+                raise ValueError('native_candidate_exact_web_content_required')
+        if clean_source(source) != identity:
+            raise ValueError('native_candidate_source_changed')
+        require_inputs_unchanged(inputs)
+        package['qualified_source_tree'] = identity[1]
+        return package, registry, inputs
+    finally:
+        opened.close()
+
+
+def select_native_archive(args, work: Path, source: Path):
+    from lib.axiom_runtime.crypto import CryptographySigner
+    from lib.axiom_runtime.packaging import build_package, load_trust_registry
+    if args.candidate_archive is not None:
+        archive, registry_path = args.candidate_archive, args.candidate_trust_registry
+        digest = args.candidate_archive_sha512
+    else:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+        material = MLDSA65PrivateKey.generate()
+        private, public = work/'publisher-TEST.private.pem', work/'publisher-TEST.public.pem'
+        private.write_bytes(material.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                                  serialization.NoEncryption())); private.chmod(0o600)
+        public.write_bytes(material.public_key().public_bytes(serialization.Encoding.PEM,
+                                                             serialization.PublicFormat.SubjectPublicKeyInfo))
+        registry_path = work/'trust.json'
+        registry_path.write_text(json.dumps({'schema_version': 1, 'keys': [{'key_id': 'native-TEST-only',
+            'public_key_path': str(public), 'public_key_sha512': hashlib.sha512(public.read_bytes()).hexdigest(),
+            'not_before': '2020-01-01T00:00:00Z', 'not_after': '2100-01-01T00:00:00Z', 'revoked': False}]}))
+        registry = load_trust_registry(registry_path)
+        archive = work/'candidate.tar.gz'
+        built = build_package(source, archive, signer=CryptographySigner(registry),
+            key_id='native-TEST-only', private_key_path=private, web_dist=args.web_dist)
+        digest = built['archive_sha512']
+    package, registry, inputs = admit_native_archive(source, archive, digest, registry_path, args.web_dist)
+    return archive, registry_path, registry, package, inputs
+
+
+def main():
+    args = arguments()
     assert platform.system() == 'Linux' and os.geteuid() == 0, 'disposable_root_linux_required'
     assert Path('/proc/1/exe').resolve().name == 'systemd', 'real_systemd_required'
     machine_id = Path('/etc/machine-id').read_text().strip()
@@ -200,7 +359,9 @@ def main():
               'ubuntu_version': os_release['VERSION_ID'], 'controller_python': platform.python_version(),
               'expected_profile': {'ubuntu_version': args.expected_ubuntu_version,
                                    'architecture': args.expected_architecture},
-              'namespace': prefix, 'work_root': str(work), 'test_only_signer': True,
+              'namespace': prefix, 'work_root': str(work),
+              'test_only_signer': True if args.candidate_archive is None else None,
+              'package_mode': 'synthetic_build' if args.candidate_archive is None else 'supplied_candidate',
               'source_revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
               'source_delta': subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True),
               'source_bindings': {name: hashlib.sha512((ROOT/name).read_bytes()).hexdigest() for name in (
@@ -262,30 +423,16 @@ def main():
             assert result.returncode != 0, f'{name}_unexpectedly_accepted'
         return result
 
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
     from lib.axiom_runtime.contracts import repository_identity
-    from lib.axiom_runtime.crypto import CryptographySigner
-    from lib.axiom_runtime.packaging import build_package, load_trust_registry, verify_installed
+    from lib.axiom_runtime.packaging import verify_installed
     from test_runtime_api import SigningFixture, AUDIENCE
     from test_runtime_jwks_tls import jwks_server, make_tls
     import httpx
 
-    material = MLDSA65PrivateKey.generate()
-    private, public = work/'publisher-TEST.private.pem', work/'publisher-TEST.public.pem'
-    private.write_bytes(material.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                              serialization.NoEncryption())); private.chmod(0o600)
-    public.write_bytes(material.public_key().public_bytes(serialization.Encoding.PEM,
-                                                         serialization.PublicFormat.SubjectPublicKeyInfo))
-    registry_path = work/'trust.json'
-    registry_path.write_text(json.dumps({'schema_version': 1, 'keys': [{'key_id': 'native-TEST-only',
-        'public_key_path': str(public), 'public_key_sha512': hashlib.sha512(public.read_bytes()).hexdigest(),
-        'not_before': '2020-01-01T00:00:00Z', 'not_after': '2100-01-01T00:00:00Z', 'revoked': False}]}))
-    registry = load_trust_registry(registry_path)
-    archive = work/'candidate.tar.gz'
-    package = build_package(ROOT, archive, signer=CryptographySigner(registry),
-        key_id='native-TEST-only', private_key_path=private, web_dist=args.web_dist)
-    record.update(release_id=package['release_id'], archive_sha512=package['archive_sha512'])
+    archive, registry_path, registry, package, package_inputs = select_native_archive(args, work, ROOT)
+    record.update(release_id=package['release_id'], archive_sha512=package['archive_sha512'],
+                  qualified_source_tree=package['qualified_source_tree'], signature_verified=True,
+                  package_inputs_before=package_inputs)
     inventory = work/'inventory.ini'
     inventory.write_text('[axiom]\nlocalhost ansible_connection=local ansible_python_interpreter=/usr/bin/python3\n')
     variables = {'axiom_v2_archive': str(archive), 'axiom_v2_archive_sha512': package['archive_sha512'],
@@ -296,6 +443,7 @@ def main():
     vars_path = work/'deployment.json'
 
     def play(name, extra=None, *, success=True, check=False, omit_tls=False):
+        require_inputs_unchanged(package_inputs)
         selected = {**variables, **(extra or {})}
         if omit_tls:
             for key in ('axiom_v2_tls_certificate', 'axiom_v2_tls_private_key', 'axiom_v2_tls_ca_certificate'):
@@ -549,6 +697,14 @@ def main():
                           'systemd_exit_statuses':statuses}),flush=True)
         # A stopped test IdP must not leave deceptively usable long-lived test services.
         run(['systemctl', 'disable', '--now', *units], 'stop-test-services', success=None)
+        try:
+            require_inputs_unchanged(package_inputs)
+            record['checks']['package-inputs-preserved'] = {'passed': True}
+        except (ValueError, OSError):
+            record.update(status='failed', failure_type='CandidateInputChanged',
+                          failure='native_candidate_input_changed')
+            save()
+            raise
         save()
         print(json.dumps({'qualification_status':record.get('status','failed'),
             'checks':{name:value.get('exit_code',value.get('passed')) for name,value in record['checks'].items()}}),flush=True)
