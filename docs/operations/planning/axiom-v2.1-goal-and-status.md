@@ -3,6 +3,25 @@
 Stand: 14. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## G02-Gegenprobe: gültiger Bericht ohne offene Gaps
+
+[GCR-2026-250](../../governance/change-requests/GCR-2026-250-v2.1-empty-gap-report.md)
+behebt einen tatsächlichen EP-051-Fehler: Bei null erkannten Gaps griff der
+Generator auf die nicht vorhandene erste Zeile zu. Die vorhandenen sieben
+CSV-Spalten sind jetzt unabhängig von der Anzahl der Ergebnisse definiert.
+Der leere Bericht enthält den Header und Nullzähler; vorherige Findings bleiben
+nicht als aktuelles Markdown stehen. Zwei eng begrenzte synthetische
+Regressionen beschreiben den leeren Übergang und die vorhandene Draft-Warnung.
+Reale Dokumentstatus und Quellenfreigaben ändern sich dadurch nicht.
+
+Der getrennte G02-Abgleich bindet die210 ursprünglichen Gegenstände an
+tatsächliche, jeweils quellen- und umfangsgebundene Ausführungen. Die
+versionierte Definitionsmatrix bleibt ausdrücklich candidate/unaccepted;
+Definitionen und erfolgreiche Teilprüfungen schließen weder G02 noch das
+gesamte V2.1-Goal automatisch. Messbaseline, IDs, Gewichte und bisherige
+Messstichtage bleiben erhalten. Aktuelle Pflichtvalidierung und Reviews gehören
+zum jeweiligen Quellstand und sind gesondert nachzuweisen.
+
 ## Quellenfall über API und frische Wiederherstellung
 
 [GCR-2026-249](../../governance/change-requests/GCR-2026-249-v2.1-source-bridge-operating-qualification.md)

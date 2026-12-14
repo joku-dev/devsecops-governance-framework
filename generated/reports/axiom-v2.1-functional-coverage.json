@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "10c6049aa0bd0037b3ce618b0976dd55e6661f6fb3a69814c0e67166142d6fa6",
+  "coverage_canonical_sha256": "a175de00a63cc057c2ebbd2a3e153cbc09074f4aba7d92096a34b7aa30cbfde8",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -6111,6 +6111,20 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_operating_profile.py",
       "symbol": "OperatingProfileQualificationTests.test_named_configured_original_object_limit_is_actual_and_staging_is_not_completion"
+    },
+    {
+      "evidence_id": "TEST-4af67050fdc11992",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_open_gap_report.py",
+      "symbol": "OpenGapReportTests.test_draft_remains_a_report_only_finding"
+    },
+    {
+      "evidence_id": "TEST-2fc1fd0ef6d5589c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_open_gap_report.py",
+      "symbol": "OpenGapReportTests.test_zero_gaps_keeps_csv_contract_and_replaces_previous_findings"
     }
   ],
   "functional_acceptance": false,
@@ -10926,29 +10940,31 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "2b5cc8ae3ace96de187c9b9805d09d56018bbdb1bd3ff9ff5cea424a89cd1d5c",
+      "current_sha256": "48852590b8463b8849e620748f58cf760cd7e60867a0d5d071c3250940914058",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-250 keeps the existing CSV columns available for a valid empty gapset; historical V1 bytes stay frozen and functional acceptance remains open.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "2b5cc8ae3ace96de187c9b9805d09d56018bbdb1bd3ff9ff5cea424a89cd1d5c"
+        "sha256": "48852590b8463b8849e620748f58cf760cd7e60867a0d5d071c3250940914058"
       },
       "gap_ids": [
         "GAP-models-reports"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-38a84ec1b80e3db0"
+        "TEST-38a84ec1b80e3db0",
+        "TEST-2fc1fd0ef6d5589c"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/50",
       "original_path": "scripts/generate_open_gap_report.py",
       "original_sha256": "2b5cc8ae3ace96de187c9b9805d09d56018bbdb1bd3ff9ff5cea424a89cd1d5c",
       "positive_evidence_ids": [
-        "TEST-b88f066e2856e2da"
+        "TEST-b88f066e2856e2da",
+        "TEST-4af67050fdc11992"
       ],
       "service_ids": [
         "SVC-models-reports"
@@ -16912,12 +16928,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 157,
-    "intentional_source_changes_qualification_pending": 15,
+    "historical_byte_and_mode_equal": 156,
+    "intentional_source_changes_qualification_pending": 16,
     "partial": 181,
     "pending": 29,
     "subjects": 210,
-    "test_definitions_referenced": 872,
+    "test_definitions_referenced": 874,
     "test_execution_claims": 0
   }
 }

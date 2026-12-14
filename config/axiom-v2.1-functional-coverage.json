@@ -7288,6 +7288,20 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_operating_profile.py",
       "symbol": "OperatingProfileQualificationTests.test_named_configured_original_object_limit_is_actual_and_staging_is_not_completion",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-4af67050fdc11992",
+      "kind": "test_definition",
+      "path": "tests/test_open_gap_report.py",
+      "symbol": "OpenGapReportTests.test_draft_remains_a_report_only_finding",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-2fc1fd0ef6d5589c",
+      "kind": "test_definition",
+      "path": "tests/test_open_gap_report.py",
+      "symbol": "OpenGapReportTests.test_zero_gaps_keeps_csv_contract_and_replaces_previous_findings",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -10454,20 +10468,22 @@
         "SVC-models-reports"
       ],
       "positive_evidence_ids": [
-        "TEST-b88f066e2856e2da"
+        "TEST-b88f066e2856e2da",
+        "TEST-4af67050fdc11992"
       ],
       "negative_evidence_ids": [
-        "TEST-38a84ec1b80e3db0"
+        "TEST-38a84ec1b80e3db0",
+        "TEST-2fc1fd0ef6d5589c"
       ],
       "gap_ids": [
         "GAP-models-reports"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "2b5cc8ae3ace96de187c9b9805d09d56018bbdb1bd3ff9ff5cea424a89cd1d5c",
+        "binding_revision": 2,
+        "sha256": "48852590b8463b8849e620748f58cf760cd7e60867a0d5d071c3250940914058",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-250 keeps the existing CSV columns available for a valid empty gapset; historical V1 bytes stay frozen and functional acceptance remains open.",
         "semantic_qualification": "pending"
       }
     },

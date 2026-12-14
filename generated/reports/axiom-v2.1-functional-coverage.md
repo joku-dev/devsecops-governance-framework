@@ -13,8 +13,8 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | ci_workflows | 37 | 34 | 3 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **157**. Intentional changes with qualification pending: **15**.
-Referenced test definitions: **872**; this ledger makes **no test-execution claim**.
+Current source bindings checked: **172**. Historical byte/mode equality: **156**. Intentional changes with qualification pending: **16**.
+Referenced test definitions: **874**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -131,7 +131,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-048` | `scripts/generate_lifecycle_pilot_actions.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-049` | `scripts/generate_lifecycle_pilot_validation.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-050` | `scripts/generate_multi_consumer_readiness.py` | SVC-readiness-capacity | partial | 3/5 | GAP-readiness-capacity |
-| `EP-051` | `scripts/generate_open_gap_report.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
+| `EP-051` | `scripts/generate_open_gap_report.py` | SVC-models-reports | partial | 2/2 | GAP-models-reports |
 | `EP-052` | `scripts/generate_operations_report.py` | SVC-security | partial | 1/1 | GAP-security |
 | `EP-053` | `scripts/generate_personal_channel_evidence.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-054` | `scripts/generate_personal_channel_probe.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
@@ -1154,6 +1154,8 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-fe954bae77a313b5`: `tests/axiom_runtime/test_axiom_runtime_operating_profile.py:OperatingProfileQualificationTests.test_private_check_config_is_not_database_health_and_db_failure_is_bounded` — execution not claimed.
 - `TEST-67ba2878fe862bb4`: `tests/axiom_runtime/test_axiom_runtime_operating_profile.py:OperatingProfileQualificationTests.test_authenticated_profile_separate_cli_worker_and_liveness_during_db_service_failure` — execution not claimed.
 - `TEST-e69dc84d2483949f`: `tests/axiom_runtime/test_axiom_runtime_operating_profile.py:OperatingProfileQualificationTests.test_named_configured_original_object_limit_is_actual_and_staging_is_not_completion` — execution not claimed.
+- `TEST-4af67050fdc11992`: `tests/test_open_gap_report.py:OpenGapReportTests.test_draft_remains_a_report_only_finding` — execution not claimed.
+- `TEST-2fc1fd0ef6d5589c`: `tests/test_open_gap_report.py:OpenGapReportTests.test_zero_gaps_keeps_csv_contract_and_replaces_previous_findings` — execution not claimed.
 
 ## Open mapping questions
 
