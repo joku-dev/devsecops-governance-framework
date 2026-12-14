@@ -51,14 +51,18 @@ class NativeHttpsIntegrationTests(unittest.TestCase):
                     args=['--port',str(port),'--tls-cert-file',str(root/'server.pem'),
                           '--tls-key-file',str(root/'server-key.pem')]
                     api=start('serve',*args)
+                    context=ssl.create_default_context(cafile=ca)
+                    context.minimum_version=ssl.TLSVersion.TLSv1_3
                     with httpx.Client(base_url='https://localhost:'+str(port),
-                            verify=ssl.create_default_context(cafile=ca),trust_env=False,timeout=5) as client:
+                            verify=context,trust_env=False,timeout=5) as client:
                         ready(client,api)
                         with self.assertRaises(httpx.HTTPError):
                             httpx.get('http://127.0.0.1:'+str(port)+'/api/runtime/v1/health',trust_env=False,timeout=3)
                         with self.assertRaises(httpx.ConnectError):
                             httpx.get('https://localhost:'+str(port)+'/api/runtime/v1/health',trust_env=False,timeout=3)
-                        old=ssl.create_default_context(cafile=ca);old.maximum_version=ssl.TLSVersion.TLSv1_2
+                        old=ssl.create_default_context(cafile=ca)
+                        old.minimum_version=ssl.TLSVersion.TLSv1_2
+                        old.maximum_version=ssl.TLSVersion.TLSv1_2
                         with socket.create_connection(('127.0.0.1',port),timeout=3) as raw:
                             with self.assertRaises(ssl.SSLError):old.wrap_socket(raw,server_hostname='localhost')
                         self.assertEqual(client.get('/api/runtime/v1/repositories').status_code,401)

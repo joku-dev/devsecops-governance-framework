@@ -3,17 +3,105 @@
 Test setup only. No operational configuration, role changes, CREATE DATABASE,
 foreign-table cleanup, or authority marker tables are supported here.
 """
+from collections import deque
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
 import re
 import stat
+import sys
+from threading import Lock
 
 OWNER = 'axiom_schema4_test_owner'
 KINDS = ('main', 'proof', 'restore', 'package')
 ENV = 'AXIOM_SCHEMA4_TEST_POSTGRES_CONFIG'
+
+
+# Diagnostic correlation only: never consulted by admission or cleanup.
+_DIAGNOSTIC_ROWS = 8
+_HELPER_CONNECTIONS = deque(maxlen=64)
+_HELPER_LOCK = Lock()
+_PHASES = frozenset(('connection', 'preflight', 'empty', 'clean_preflight', 'clean_drop', 'clean_postflight'))
+_BACKEND_TYPES = frozenset(('client backend', 'autovacuum launcher', 'autovacuum worker',
+    'background worker', 'background writer', 'checkpointer', 'logical replication launcher',
+    'logical replication worker', 'parallel worker', 'slotsync worker', 'standalone backend',
+    'startup', 'walreceiver', 'walsender', 'walwriter', 'walsummarizer'))
+_STATES = frozenset(('active', 'idle', 'idle in transaction', 'idle in transaction (aborted)',
+    'fastpath function call', 'disabled'))
+
+
+def _pid(value):
+    return value if type(value) is int and 0 < value <= 2147483647 else None
+
+
+def _started(value):
+    if type(value) is not datetime or value.tzinfo is None:
+        return None
+    try:
+        return value.astimezone(timezone.utc).isoformat(timespec='microseconds')
+    except Exception:
+        return None
+
+
+def _remember_connection(db, kind, nonce):
+    try:
+        pid = _pid(db.info.backend_pid)
+        started = _started(db.execute('SELECT backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()').fetchone()[0])
+        if pid is None or started is None:
+            return None
+        record = {'kind': kind, 'nonce': nonce, 'pid': pid, 'backend_start': started, 'lifecycle': 'open'}
+        with _HELPER_LOCK:
+            _HELPER_CONNECTIONS.append(record)
+        return record
+    except Exception:
+        return None
+
+
+def _closed_connection(record):
+    if record is not None:
+        with _HELPER_LOCK:
+            record['lifecycle'] = 'closed'
+
+
+def _backend_diagnostic(rows, kind, nonce, phase, own):
+    # These are the exact rows that caused refusal in the single guard query.
+    # Diagnostics cannot authorize work,
+    # retry, wait, kill a backend or replace the stable refusal on any failure.
+    output = {'profile': 'schema4-backend-refusal-diagnostic-v1',
+        'database_role': kind if kind in KINDS else 'unknown',
+        'phase': phase if phase in _PHASES else 'unknown',
+        'observer_pid': _pid(own['pid']) if own else None,
+        'status': 'unavailable', 'rows': [], 'truncated': False,
+        'correlation_is_authority': False}
+    try:
+        if type(rows) is not list or len(rows) > _DIAGNOSTIC_ROWS + 1:
+            raise ValueError('diagnostic_shape')
+        with _HELPER_LOCK:
+            history = [dict(record) for record in _HELPER_CONNECTIONS]
+        projected = []
+        for row in rows[:_DIAGNOSTIC_ROWS]:
+            if type(row) not in (tuple, list) or len(row) != 4:
+                raise ValueError('diagnostic_shape')
+            pid, backend_type, state, started = row
+            pid, started = _pid(pid), _started(started)
+            matches = [record for record in history if pid is not None and started is not None
+                and record['kind'] == kind and record['nonce'] == nonce
+                and record['pid'] == pid and record['backend_start'] == started]
+            projected.append({'pid': pid,
+                'backend_type': backend_type if type(backend_type) is str and backend_type in _BACKEND_TYPES else 'unknown',
+                'state': state if type(state) is str and state in _STATES else 'unknown',
+                'backend_start': started,
+                'helper_correlation': ('observed_helper_' + matches[-1]['lifecycle']) if matches else 'unmatched'})
+        output.update(status='observed', rows=projected, truncated=len(rows) > _DIAGNOSTIC_ROWS)
+    except Exception:
+        pass
+    try:
+        print(json.dumps(output, sort_keys=True, separators=(',', ':'), allow_nan=False), file=sys.stderr, flush=True)
+    except Exception:
+        pass
 
 
 def fail():
@@ -82,9 +170,10 @@ class Mapping:
         return self.dsns[kind]
 
     @contextmanager
-    def connection(self, kind):
+    def connection(self, kind, *, phase='connection'):
         import psycopg
         db = None
+        diagnostic_own = None
         try:
             db = psycopg.connect(self.dsn(kind), autocommit=True, connect_timeout=5,
                 options='-c lock_timeout=1500 -c statement_timeout=5000')
@@ -93,17 +182,32 @@ class Mapping:
             if row != (expected, OWNER, OWNER, self.claim) or not 170000 <= db.info.server_version < 180000: fail()
             privileges = db.execute('SELECT rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls FROM pg_roles WHERE rolname=current_user').fetchone()
             if privileges != (False,)*5: fail()
-            if db.execute('SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() LIMIT 1').fetchone(): fail()
+            diagnostic_own = _remember_connection(db, kind, self.nonce)
+            # Same safety predicate, one bounded witness snapshot; no second
+            # query can lose a backend that vanished after the refusal decision.
+            other_backends = db.execute('SELECT pid,backend_type,state,backend_start FROM pg_stat_activity '
+                'WHERE datname=current_database() AND pid<>pg_backend_pid() ORDER BY pid LIMIT 9').fetchall()
+            if other_backends:
+                try:
+                    _backend_diagnostic(other_backends, kind, self.nonce, phase, diagnostic_own)
+                except Exception:
+                    pass
+                fail()
             yield db
         except RuntimeError: raise
         except Exception: fail()
         finally:
-            if db is not None: db.close()
+            if db is not None:
+                db.close()
+                try:
+                    _closed_connection(diagnostic_own)
+                except Exception:
+                    pass
 
-    def preflight(self, kinds=KINDS, *, empty=False):
+    def preflight(self, kinds=KINDS, *, empty=False, _phase=None):
         from lib.axiom_runtime.snapshots import TABLES, schema_for, _check_database_layout
         for kind in kinds:
-            with self.connection(kind) as db:
+            with self.connection(kind, phase=_phase or ('empty' if empty else 'preflight')) as db:
                 rows = db.execute("SELECT n.nspname,c.relname,pg_get_userbyid(c.relowner),c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname<>'information_schema' AND c.relkind IN ('r','p','v','m','S','f') ORDER BY 1,2").fetchall()
                 if any(schema != 'public' or owner != OWNER or name not in TABLES or relkind != 'r' for schema,name,owner,relkind in rows): fail()
                 names = {row[1] for row in rows}
@@ -116,12 +220,12 @@ class Mapping:
 
     def clean(self, kinds):
         # Inspect the complete mapped corpus before the first destructive action.
-        self.preflight(kinds)
+        self.preflight(kinds, _phase='clean_preflight')
         from lib.axiom_runtime.snapshots import TABLES
         for kind in kinds:
-            with self.connection(kind) as db:
+            with self.connection(kind, phase='clean_drop') as db:
                 db.execute('DROP TABLE IF EXISTS ' + ','.join(reversed(TABLES)))
-        self.preflight(kinds, empty=True)
+        self.preflight(kinds, empty=True, _phase='clean_postflight')
 
 
 def load(path=None, *, empty=False):

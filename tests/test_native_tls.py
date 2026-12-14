@@ -75,22 +75,29 @@ class NativeTLSTests(unittest.TestCase):
             self.assertFalse(thread.is_alive(), 'owned TLS test thread did not stop')
 
     def test_real_verified_tls13_connection(self):
-        response = self.exchange(ssl.create_default_context(cafile=self.ca))
+        client = ssl.create_default_context(cafile=self.ca)
+        client.minimum_version = ssl.TLSVersion.TLSv1_3
+        response = self.exchange(client)
         self.assertIn(b'200 OK', response)
         self.assertIn(b'SYNTHETIC', response)
 
     def test_tls12_cannot_negotiate(self):
         client = ssl.create_default_context(cafile=self.ca)
+        client.minimum_version = ssl.TLSVersion.TLSv1_2
         client.maximum_version = ssl.TLSVersion.TLSv1_2
         with self.assertRaises(ssl.SSLError) as caught:self.exchange(client)
         self.assertIn('PROTOCOL_VERSION', caught.exception.reason)
 
     def test_wrong_trust_and_hostname_are_refused(self):
+        untrusted = ssl.create_default_context()
+        untrusted.minimum_version = ssl.TLSVersion.TLSv1_3
         with self.assertRaises(ssl.SSLCertVerificationError) as caught:
-            self.exchange(ssl.create_default_context())
+            self.exchange(untrusted)
         self.assertIn(caught.exception.verify_code, (18, 19, 20, 21))
+        trusted = ssl.create_default_context(cafile=self.ca)
+        trusted.minimum_version = ssl.TLSVersion.TLSv1_3
         with self.assertRaises(ssl.SSLCertVerificationError) as caught:
-            self.exchange(ssl.create_default_context(cafile=self.ca), 'wrong.example')
+            self.exchange(trusted, 'wrong.example')
         self.assertIn('Hostname mismatch', caught.exception.verify_message)
 
     def test_public_key_file_and_symlinks_are_refused(self):

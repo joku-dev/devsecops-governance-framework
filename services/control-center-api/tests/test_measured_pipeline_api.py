@@ -7,6 +7,7 @@ this is not a hosted ha-CPsWMS or enterprise qualification claim.
 from copy import deepcopy
 import base64
 import hashlib
+from http.client import HTTPSConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -18,7 +19,7 @@ import tempfile
 import threading
 import unittest
 from unittest.mock import patch
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from fastapi import FastAPI
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -67,7 +68,11 @@ class MeasuredPipelineAPITests(unittest.TestCase):
                     self.send_response(403); self.end_headers(); return
                 if parsed.path.endswith('/zip') and '/actions/artifacts/' in parsed.path:
                     identifier = parsed.path.split('/')[-2]
-                    self.send_response(302); self.send_header('Location', outer.origin + '/storage/' + identifier); self.end_headers(); return
+                    if identifier not in outer.wire.archives:
+                        self.send_response(404); self.end_headers(); return
+                    self.send_response(302)
+                    self.send_header('Location', outer.origin + '/storage/' + quote(identifier, safe=''))
+                    self.end_headers(); return
                 try:
                     route = parsed.path.removeprefix('/api/v3') + ('?' + parsed.query if parsed.query else '')
                     value = outer.wire.request('GET', 'https://test-provider.invalid' + route, headers=dict(self.headers))
@@ -76,7 +81,9 @@ class MeasuredPipelineAPITests(unittest.TestCase):
                     self.send_response(500); self.end_headers(); return
                 self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(raw))); self.end_headers(); self.wfile.write(raw)
         self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); context.load_cert_chain(cert, key)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain(cert, key)
         self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True); self.thread.start()
         self.addCleanup(self.close_server)
@@ -101,6 +108,30 @@ class MeasuredPipelineAPITests(unittest.TestCase):
 
     def close_server(self):
         self.server.shutdown(); self.server.server_close(); self.thread.join(timeout=5)
+
+    def test_tls12_fixture_redirects_only_registered_artifacts_without_header_injection(self):
+        context = ssl.create_default_context(cafile=self.ca)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.maximum_version = ssl.TLSVersion.TLSv1_2
+        client = HTTPSConnection('localhost', self.server.server_port, context=context, timeout=5)
+        self.addCleanup(client.close)
+        base = '/api/v3/repos/' + self.repository['path'] + '/actions/artifacts/'
+        headers = {'Authorization': 'Bearer ' + self.wire.token}
+        for identifier in ('not-registered', '%0D%0AX-Injected%3A%20yes'):
+            client.request('GET', base + identifier + '/zip', headers=headers)
+            response = client.getresponse()
+            self.assertEqual(response.status, 404)
+            self.assertIsNone(response.getheader('Location'))
+            self.assertIsNone(response.getheader('X-Injected'))
+            response.read()
+        identifier = next(iter(self.wire.archives))
+        client.request('GET', base + identifier + '/zip', headers=headers)
+        response = client.getresponse()
+        self.assertEqual(response.status, 302)
+        self.assertEqual(response.getheader('Location'), self.origin + '/storage/' + identifier)
+        response.read()
+        self.assertEqual(self.wire.requests, [])
+        self.assertFalse(any(path.startswith('/storage/') for path, _ in self.visits))
 
     def save_config(self): self.path.write_text(json.dumps(self.config)); self.path.chmod(0o600)
 

@@ -1,11 +1,16 @@
 """Private strict-file reader counterprobes; no DB or service qualification."""
+from contextlib import redirect_stderr
 from copy import deepcopy
+from datetime import datetime, timezone, timedelta
+import io
 import importlib.util
 import json
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
 import schema4_postgres_fixture as subject
 
 class StrictPrivateMappingReaderTests(unittest.TestCase):
@@ -51,6 +56,124 @@ class StrictPrivateMappingReaderTests(unittest.TestCase):
         self.root.chmod(0o755)
         try:self.refused()
         finally:self.root.chmod(0o700)
+
+
+class BackendDiagnosticReaderTests(unittest.TestCase):
+    """Deterministic driver doubles only; never connect to PostgreSQL."""
+    def setUp(self):
+        subject._HELPER_CONNECTIONS.clear()
+        self.addCleanup(subject._HELPER_CONNECTIONS.clear)
+        self.started = datetime(2026, 12, 14, tzinfo=timezone.utc)
+        self.mapping = subject.Mapping(Path('/SYNTHETIC-private-unused'), '83d69b23',
+            'AXIOM exclusive schema4 SYN test 83d69b23fc9683c7fe108635f86480f3',
+            {kind: 'SYNTHETIC-secret-DSN' for kind in subject.KINDS})
+
+    def connection(self, pid, rows, *, started=None, owner=None, privileges=None, version=170007):
+        case = self
+        class Fake:
+            info = SimpleNamespace(backend_pid=pid, server_version=version)
+            closed = False
+            statements = []
+            def execute(self, query):
+                self.statements.append(query)
+                if query.startswith('SELECT current_database'):
+                    value = ('axiom_schema4_test_main_83d69b23', owner or subject.OWNER,
+                             subject.OWNER, case.mapping.claim)
+                    return SimpleNamespace(fetchone=lambda: value)
+                if query.startswith('SELECT rolsuper'):
+                    return SimpleNamespace(fetchone=lambda: privileges or (False,)*5)
+                if query.startswith('SELECT backend_start'):
+                    return SimpleNamespace(fetchone=lambda: (started or case.started,))
+                if query.startswith('SELECT pid,backend_type,state,backend_start'):
+                    case.assertIn('WHERE datname=current_database() AND pid<>pg_backend_pid()', query)
+                    case.assertTrue(query.endswith('LIMIT 9'))
+                    return SimpleNamespace(fetchall=lambda: rows)
+                raise AssertionError('unexpected fake-driver operation')
+            def close(self): self.closed = True
+        result = Fake(); result.statements = []
+        return result
+
+    def use(self, db, *, refused, phase='connection'):
+        output = io.StringIO(); yielded = False
+        with patch.dict(sys.modules, {'psycopg': SimpleNamespace(connect=lambda *a, **k: db)}), redirect_stderr(output):
+            if refused:
+                with self.assertRaisesRegex(RuntimeError, '^explicit_schema4_disposable_postgres_refused$'):
+                    with self.mapping.connection('main', phase=phase): yielded = True
+                self.assertFalse(yielded)
+            else:
+                with self.mapping.connection('main', phase=phase) as actual: self.assertIs(actual, db)
+        self.assertTrue(db.closed)
+        self.assertLessEqual(sum(q.startswith('SELECT pid,backend_type,state,backend_start') for q in db.statements), 1)
+        self.assertNotIn('SYNTHETIC-secret', output.getvalue())
+        return json.loads(output.getvalue()) if output.getvalue() else None
+
+    def test_closed_helper_witness_still_refuses_same_atomic_row(self):
+        self.assertIsNone(self.use(self.connection(71, []), refused=False))
+        db = self.connection(72, [(71, 'client backend', 'idle', self.started)])
+        result = self.use(db, refused=True, phase='clean_postflight')
+        self.assertEqual(result['phase'], 'clean_postflight')
+        self.assertEqual(result['observer_pid'], 72)
+        self.assertEqual(result['rows'][0]['helper_correlation'], 'observed_helper_closed')
+        self.assertFalse(result['correlation_is_authority'])
+        self.assertEqual(result['rows'][0]['pid'], 71)
+        self.assertEqual(result['rows'][0]['backend_start'], self.started.isoformat(timespec='microseconds'))
+
+    def test_foreign_client_and_background_witnesses_are_both_refused(self):
+        for backend_type, state in [('client backend', 'active'), ('autovacuum worker', None)]:
+            with self.subTest(backend_type=backend_type):
+                result = self.use(self.connection(72, [(91, backend_type, state, self.started)]), refused=True)
+                row = result['rows'][0]
+                self.assertEqual(row['backend_type'], backend_type)
+                self.assertEqual(row['helper_correlation'], 'unmatched')
+                self.assertEqual(row['state'], state or 'unknown')
+
+    def test_pid_reuse_never_correlates_without_exact_backend_start(self):
+        self.use(self.connection(71, []), refused=False)
+        result = self.use(self.connection(72, [(71, 'client backend', 'idle', self.started+timedelta(seconds=1))]), refused=True)
+        self.assertEqual(result['rows'][0]['helper_correlation'], 'unmatched')
+
+    def test_open_helper_remains_refused_and_correlation_is_not_admission(self):
+        first = self.connection(71, [])
+        with patch.dict(sys.modules, {'psycopg': SimpleNamespace(connect=lambda *a, **k: first)}):
+            with self.mapping.connection('main'):
+                result = self.use(self.connection(72, [(71, 'client backend', 'idle', self.started)]), refused=True)
+                self.assertEqual(result['rows'][0]['helper_correlation'], 'observed_helper_open')
+        self.assertTrue(first.closed)
+
+    def test_unknown_values_are_redacted_rows_and_history_are_bounded(self):
+        for number in range(70): self.use(self.connection(100+number, []), refused=False)
+        self.assertEqual(len(subject._HELPER_CONNECTIONS), 64)
+        secret = 'SYNTHETIC-secret-password-\n' * 10000
+        rows = [(True, secret, secret, secret)] * 9
+        result = self.use(self.connection(999, rows), refused=True, phase=secret)
+        encoded = json.dumps(result)
+        self.assertLess(len(encoded), 4096)
+        self.assertNotIn('secret', encoded)
+        self.assertTrue(result['truncated']); self.assertEqual(len(result['rows']), 8)
+        self.assertEqual(result['phase'], 'unknown')
+        self.assertEqual(result['rows'][0], {'pid': None, 'backend_type': 'unknown', 'state': 'unknown',
+            'backend_start': None, 'helper_correlation': 'unmatched'})
+
+    def test_malformed_or_broken_diagnostics_cannot_replace_refusal(self):
+        for rows in [[('SYNTHETIC-secret',)], [(1, 'client backend', 'idle', self.started)]*10]:
+            with self.subTest(rows=len(rows)):
+                result = self.use(self.connection(72, rows), refused=True)
+                self.assertEqual(result['status'], 'unavailable'); self.assertEqual(result['rows'], [])
+        with patch.object(subject, '_backend_diagnostic', side_effect=RuntimeError('SYNTHETIC-secret')):
+            self.assertIsNone(self.use(self.connection(72, [(91,'client backend','idle',self.started)]), refused=True))
+
+    def test_diagnostic_close_bookkeeping_failure_never_changes_guard_result(self):
+        with patch.object(subject, '_closed_connection', side_effect=RuntimeError('SYNTHETIC-secret')):
+            self.assertIsNone(self.use(self.connection(71, []), refused=False))
+            result=self.use(self.connection(72, [(91,'client backend','idle',self.started)]), refused=True)
+            self.assertEqual(result['status'], 'observed')
+
+    def test_identity_privilege_and_version_refusals_precede_diagnostics(self):
+        for options in [dict(owner='foreign'), dict(privileges=(True,False,False,False,False)), dict(version=160007)]:
+            with self.subTest(options=options):
+                db=self.connection(72, [], **options)
+                self.assertIsNone(self.use(db, refused=True))
+                self.assertFalse(any(q.startswith('SELECT backend_start') for q in db.statements))
 
 @unittest.skipUnless(subject.os.environ.get(subject.ENV), 'Explicit task-owned schema4 PostgreSQL mapping required')
 class ActualNativePostgresMappingGuards(unittest.TestCase):

@@ -3,6 +3,26 @@
 Stand: 14. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## Qualifikationsdiagnostik und einzelne CodeQL-Befunde
+
+[GCR-2026-251](../../governance/change-requests/GCR-2026-251-v2.1-qualification-diagnostics-and-test-transport.md)
+ergänzt den unverändert strikten PostgreSQL-Fixtureguard um einen begrenzten
+Backendnachweis. Ein Client-Close erlaubt weiterhin keine Arbeit, solange ein
+anderer Backenddatensatz sichtbar ist.16 Reader-/Diagnostik-/Guardfälle,
+fünf gezielte Historienfälle und eine tatsächliche auslaufende eigene Abfrage
+wurden auf einem neuen lokalen PostgreSQL17.12-Cluster geprüft. Die ursprüngliche
+Hosted-Ursache bleibt unbekannt; erfolgreiche lokale Fälle schließen die
+fehlgeschlagene ganze PG-Familie nicht rückwirkend.
+
+Der echte PR450-CodeQL-Check meldet14 neue Annotationen trotz erfolgreicher
+Analyse. Die [Einzeltriage](../security/axiom-v2.1-codeql-triage-2026-12-14.md)
+führt sieben explizite TLS-Testgrenzen, einen korrigierten synthetischen
+Redirect und sechs begründete technische Dispositionen für synthetische
+Datei-/Logwerte.36 gezielte TLS-/API-Fälle bestehen. Die Annotationen werden
+nicht pauschal als Produktlücken oder erledigt eingestuft; neuer Scan,
+aktuelle Pflichtvalidierung und tatsächliche Rollenreviews bleiben getrennt.
+Normative Quellen, reale Freigaben, Trust und report-only bleiben erhalten.
+
 ## G02-Gegenprobe: gültiger Bericht ohne offene Gaps
 
 [GCR-2026-250](../../governance/change-requests/GCR-2026-250-v2.1-empty-gap-report.md)

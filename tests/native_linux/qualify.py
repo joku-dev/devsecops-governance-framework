@@ -570,6 +570,7 @@ def main():
             run(['runuser', '-u', prefix, '--', 'test', '!', '-r', active_bundle/'server-private-key.pem'],
                 'private-tls-key-boundary')
             context = ssl.create_default_context(cafile=ca)
+            context.minimum_version = ssl.TLSVersion.TLSv1_3
             with socket.create_connection(('127.0.0.1',18768), timeout=5) as raw:
                 with context.wrap_socket(raw, server_hostname='localhost') as secured:
                     assert secured.version() == 'TLSv1.3'
@@ -581,6 +582,7 @@ def main():
                 else:
                     raise AssertionError('plaintext_or_untrusted_tls_accepted')
             old = ssl.create_default_context(cafile=ca)
+            old.minimum_version = ssl.TLSVersion.TLSv1_2
             old.maximum_version = ssl.TLSVersion.TLSv1_2
             with socket.create_connection(('127.0.0.1',18768), timeout=5) as raw:
                 try:
