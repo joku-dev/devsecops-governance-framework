@@ -49,7 +49,7 @@
     {
       "id": "result_storage_isolated",
       "result": "pass",
-      "reason": "Every indexed result and latest source remains inside its consumer-specific status path.",
+      "reason": "Every index row has an unambiguous consumer identity and canonical latest, typed-latest and historical sources inside its consumer-specific status path.",
       "evidence_refs": [
         "status/repository-results-index.json",
         "status/architecture-results-index.json",

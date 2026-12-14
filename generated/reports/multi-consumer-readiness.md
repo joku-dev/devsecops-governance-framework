@@ -16,7 +16,7 @@ Readiness: `PASS` (report-only)
 | `registry_ids_unique` | `pass` | Every registry entry has a unique owner/repository identifier. |
 | `registry_summary_consistent` | `pass` | Registry summary declares 3; observed 3. |
 | `devsecops_registry_coverage` | `pass` | The DevSecOps latest-state index covers exactly the registered consumers. |
-| `result_storage_isolated` | `pass` | Every indexed result and latest source remains inside its consumer-specific status path. |
+| `result_storage_isolated` | `pass` | Every index row has an unambiguous consumer identity and canonical latest, typed-latest and historical sources inside its consumer-specific status path. |
 | `portfolio_registry_coverage` | `pass` | The portfolio projection contains exactly the registered consumer repositories. |
 | `intake_concurrency_isolated` | `pass` | All central intake concurrency groups bind consumer repository and downstream run without cancellation. |
 | `telemetry_identity_isolated` | `pass` | Intake event IDs are unique and stored below the matching consumer path. |

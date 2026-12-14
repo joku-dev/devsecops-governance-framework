@@ -23,10 +23,17 @@
           "id": "released_baseline_pinned",
           "status": "fail",
           "required": true,
-          "observed": "31914e88b0669e0f6caed5bb9d0db71f762c2126",
-          "expected": "l1-baseline-v*",
+          "observed": {
+            "reference": null,
+            "local_identity": {
+              "status": "invalid",
+              "assurance_mode": "none"
+            }
+          },
+          "expected": "verified local L1 baseline tag and byte-matching package metadata",
           "evidence_refs": [
-            "status/repository-results-index.json"
+            "status/repository-results-index.json",
+            "model/governance/release-signing-policy.yaml"
           ]
         },
         {
@@ -197,10 +204,17 @@
           "id": "released_baseline_pinned",
           "status": "pass",
           "required": true,
-          "observed": "l1-baseline-v1.1.3",
-          "expected": "l1-baseline-v*",
+          "observed": {
+            "reference": "l1-baseline-v1.1.3",
+            "local_identity": {
+              "status": "verified",
+              "assurance_mode": "direct_signature_verified"
+            }
+          },
+          "expected": "verified local L1 baseline tag and byte-matching package metadata",
           "evidence_refs": [
-            "status/repository-results-index.json"
+            "status/repository-results-index.json",
+            "model/governance/release-signing-policy.yaml"
           ]
         },
         {
@@ -374,10 +388,17 @@
           "id": "released_baseline_pinned",
           "status": "pass",
           "required": true,
-          "observed": "l1-baseline-v1.1.3",
-          "expected": "l1-baseline-v*",
+          "observed": {
+            "reference": "l1-baseline-v1.1.3",
+            "local_identity": {
+              "status": "verified",
+              "assurance_mode": "direct_signature_verified"
+            }
+          },
+          "expected": "verified local L1 baseline tag and byte-matching package metadata",
           "evidence_refs": [
-            "status/repository-results-index.json"
+            "status/repository-results-index.json",
+            "model/governance/release-signing-policy.yaml"
           ]
         },
         {

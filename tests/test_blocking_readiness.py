@@ -4,12 +4,15 @@ import sys
 import tempfile
 import unittest
 from copy import deepcopy
+import subprocess
+from unittest.mock import patch
 
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from generate_blocking_readiness import assess
+from lib.release_integrity import verify_release_integrity
 
 
 class BlockingReadinessTests(unittest.TestCase):
@@ -106,6 +109,76 @@ class BlockingReadinessTests(unittest.TestCase):
         self.assertEqual(row["manual_approval"], "approved")
         self.assertFalse(row["technical_ready"])
         self.assertEqual(row["decision"], "not_ready")
+
+    def test_prefix_or_unknown_baseline_cannot_establish_a_release_pin(self):
+        for baseline in (None, "", "l1-baseline-v", "l1-baseline-vSYN-unreleased",
+                         "l1-baseline-v99.0.0", "l1-baseline-v1.1.3/../other", False, {}):
+            with self.subTest(baseline=baseline):
+                values = self.matching_inputs()
+                values["devsecops"]["repositories"][0]["latest_result"]["governance_baseline_ref"] = baseline
+                row = self.assessment(values)
+                self.assertFalse(row["technical_ready"])
+                self.assertEqual(row["decision"], "not_ready")
+                check = next(c for c in row["criteria"] if c["id"] == "released_baseline_pinned")
+                self.assertEqual(check["status"], "fail")
+
+    def test_verifiable_local_release_keeps_its_existing_assurance_mode(self):
+        observations = {item["tag"]: item for item in verify_release_integrity(ROOT)["tag_assessments"]}
+        for baseline in ("l1-baseline-v1.1.3", "l1-baseline-v1.2.1"):
+            with self.subTest(baseline=baseline):
+                values = self.matching_inputs()
+                values["devsecops"]["repositories"][0]["latest_result"]["governance_baseline_ref"] = baseline
+                row = self.assessment(values)
+                check = next(c for c in row["criteria"] if c["id"] == "released_baseline_pinned")
+                self.assertEqual(check["status"], "pass")
+                self.assertEqual(observations[baseline]["status"], "verified")
+                self.assertEqual(check["observed"]["local_identity"]["assurance_mode"],
+                                 observations[baseline]["assurance_mode"])
+                self.assertEqual(row["manual_approval"], "pending")
+
+    def test_unavailable_release_verification_has_bounded_nonready_diagnostic(self):
+        with patch("generate_blocking_readiness.verify_release_integrity", side_effect=OSError("SYN_PRIVATE_ERROR")):
+            row = self.assessment(self.matching_inputs())
+        self.assertFalse(row["technical_ready"])
+        self.assertNotIn("SYN_PRIVATE_ERROR", json.dumps(row))
+        check = next(c for c in row["criteria"] if c["id"] == "released_baseline_pinned")
+        self.assertEqual(check["observed"]["local_identity"]["status"], "unavailable")
+
+    def test_selected_verified_pin_does_not_require_an_unrelated_tag_to_pass(self):
+        observations = verify_release_integrity(ROOT)
+        observations["verification_errors"].append("SYN_UNRELATED_TAG_FAILURE")
+        observations["unverified_release_tags"].append("SYN-other-baseline")
+        with patch("generate_blocking_readiness.verify_release_integrity", return_value=observations):
+            row = self.assessment(self.matching_inputs())
+        self.assertTrue(row["technical_ready"])
+        self.assertEqual(row["manual_approval"], "pending")
+
+    def test_unknown_recorded_mode_is_displayed_without_an_enforcement_claim(self):
+        values = self.matching_inputs()
+        values["integrations"]["integrations"][0]["governance_mode"] = "SYN_UNSUPPORTED_MODE"
+        row = self.assessment(values)
+        self.assertEqual(row["current_mode"], "unknown")
+        self.assertTrue(row["technical_ready"])
+        self.assertEqual(row["manual_approval"], "pending")
+        self.assertNotIn("SYN_UNSUPPORTED_MODE", json.dumps(row))
+
+    def test_direct_signed_tag_does_not_authorize_changed_worktree_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            copied = Path(directory) / "repo"
+            subprocess.run(["git", "clone", "--shared", "--no-hardlinks", str(ROOT), str(copied)],
+                           check=True, capture_output=True)
+            values = self.matching_inputs()
+            values["devsecops"]["repositories"][0]["latest_result"]["governance_baseline_ref"] = "l1-baseline-v1.2.1"
+            with patch("generate_blocking_readiness.ROOT", copied):
+                self.assertTrue(self.assessment(values)["technical_ready"])
+                metadata = copied / "releases/l1/v1.2.1/release-metadata.json"
+                document = json.loads(metadata.read_text())
+                document["SYN_UNAUTHENTICATED_WORKTREE_CHANGE"] = True
+                metadata.write_text(json.dumps(document))
+                row = self.assessment(values)
+            self.assertFalse(row["technical_ready"])
+            check = next(c for c in row["criteria"] if c["id"] == "released_baseline_pinned")
+            self.assertEqual(check["observed"]["local_identity"]["status"], "unverified")
 
     def test_current_report_is_schema_valid_and_does_not_authorize_enforcement(self):
         report = json.loads((ROOT / "generated/reports/blocking-readiness.json").read_text())

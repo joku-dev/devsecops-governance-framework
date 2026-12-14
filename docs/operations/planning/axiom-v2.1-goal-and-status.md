@@ -3,6 +3,28 @@
 Stand: 14. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## Readinessprojektionen und lokales Betreiberprofil
+
+[GCR-2026-244](../../governance/change-requests/GCR-2026-244-v2.1-readiness-projection-integrity.md)
+erhält bei der strukturellen Verbraucherprüfung jede ursprüngliche Indexzeile und
+verweigert mehrdeutige Pfade sowie durch doppelte IDs verdeckte Fremdquellen.
+Dies umfasst Latest-, historische und typbezogene Ergebniscontainer sowie
+die kanonische Telemetriepfadprüfung; optionale Domänen bleiben optional.
+Baselinepins benötigen einen tatsächlich lokal verifizierten Tag und dessen
+bytegleiche passende L1-Metadata; ein Namenspräfix oder ein vorhandener
+Paketordner begründet diese Aussage nicht. Die vorhandene Signaturprüfung und
+ihre tatsächliche Assuranceart bleiben maßgeblich. Portfolioanzeigen behandeln
+zukünftige/ungültige Zeitwerte und unbekannte Modi ausdrücklich.
+
+Das [lokale Betreiberprofil](../guides/axiom-v2.1-local-operating-profile.md)
+ordnet bestehende Grenzen sowie Konfigurationsprüfung, Liveness, deklarierte
+Capabilities und tatsächliche gespeicherte Arbeit zu. Die strukturelle
+Multi-Consumer-Prüfung, der heuristische Onboardingscanner und separate reale
+Ziel-/Freigabeprüfungen behalten ihren Umfang. Diese Korrekturen und die
+Bestandsdokumentation ersetzen weder die gesamte O28-Qualifikation noch das
+vollständige V2.1-Goal. Frühere Messstichtage bleiben erhalten; neu entdeckte
+Readinessbefunde benötigen eine eigene aktuelle Kriterienbewertung.
+
 ## Kontextbindung der Readiness-Entscheidung
 
 [GCR-2026-243](../../governance/change-requests/GCR-2026-243-v2.1-readiness-revision-context.md)

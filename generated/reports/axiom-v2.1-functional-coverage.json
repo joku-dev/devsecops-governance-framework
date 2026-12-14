@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "0c1c0ae6e6a0c7704b9d4c28c4863b0d72bfa2e0046abaf4cb62a54ea526cefb",
+  "coverage_canonical_sha256": "8bb382d51e3df5e9881dcdd3ef69fc19dedbc374b93fa3b0998df03fc2efe384",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -4039,6 +4039,118 @@
       "kind": "test_definition",
       "path": "tests/test_blocking_readiness.py",
       "symbol": "BlockingReadinessTests.test_recorded_approval_does_not_override_commit_mismatch"
+    },
+    {
+      "evidence_id": "TEST-91e659116b83e574",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_direct_signed_tag_does_not_authorize_changed_worktree_metadata"
+    },
+    {
+      "evidence_id": "TEST-491b174c06319b9e",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_prefix_or_unknown_baseline_cannot_establish_a_release_pin"
+    },
+    {
+      "evidence_id": "TEST-b6e4eb107d65bf88",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_selected_verified_pin_does_not_require_an_unrelated_tag_to_pass"
+    },
+    {
+      "evidence_id": "TEST-daafeac630c3bfb2",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_unavailable_release_verification_has_bounded_nonready_diagnostic"
+    },
+    {
+      "evidence_id": "TEST-dce117480abfa74d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_unknown_recorded_mode_is_displayed_without_an_enforcement_claim"
+    },
+    {
+      "evidence_id": "TEST-f3c8c04683403ed7",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_verifiable_local_release_keeps_its_existing_assurance_mode"
+    },
+    {
+      "evidence_id": "TEST-bdc00c49cb82c950",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_multi_consumer_readiness.py",
+      "symbol": "MultiConsumerReadinessTests.test_duplicate_rows_cannot_hide_a_foreign_source_in_any_domain"
+    },
+    {
+      "evidence_id": "TEST-96d5651457f093d6",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_multi_consumer_readiness.py",
+      "symbol": "MultiConsumerReadinessTests.test_noncanonical_latest_source_cannot_escape_or_alias_a_consumer"
+    },
+    {
+      "evidence_id": "TEST-4ad56e56b42319da",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_multi_consumer_readiness.py",
+      "symbol": "MultiConsumerReadinessTests.test_optional_domains_and_canonical_nested_sources_remain_supported"
+    },
+    {
+      "evidence_id": "TEST-e27972004bfc0216",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_portfolio_onboarding_status.py",
+      "symbol": "PortfolioOnboardingStatusTests.test_future_timestamp_does_not_claim_current_evidence"
+    },
+    {
+      "evidence_id": "TEST-21f5c87cf795170e",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_portfolio_onboarding_status.py",
+      "symbol": "PortfolioOnboardingStatusTests.test_invalid_or_naive_timestamp_has_bounded_noncurrent_diagnostic"
+    },
+    {
+      "evidence_id": "TEST-3df8d5d549f0fb1a",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_portfolio_onboarding_status.py",
+      "symbol": "PortfolioOnboardingStatusTests.test_missing_or_unrecognized_mode_is_not_promoted_to_active"
+    },
+    {
+      "evidence_id": "TEST-c9757f696c912067",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_portfolio_onboarding_status.py",
+      "symbol": "PortfolioOnboardingStatusTests.test_utc_boundary_and_optional_architecture_keep_existing_scope"
+    },
+    {
+      "evidence_id": "TEST-de654b0bd55f99c4",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_multi_consumer_readiness.py",
+      "symbol": "MultiConsumerReadinessTests.test_historical_and_typed_latest_sources_remain_in_the_consumer_namespace"
+    },
+    {
+      "evidence_id": "TEST-e22774abb019cd65",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_multi_consumer_readiness.py",
+      "symbol": "MultiConsumerReadinessTests.test_telemetry_sources_require_canonical_consumer_paths"
+    },
+    {
+      "evidence_id": "TEST-3123ac52894594b2",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_multi_consumer_readiness.py",
+      "symbol": "MultiConsumerReadinessTests.test_canonical_histories_typed_latest_and_telemetry_keep_report_only_readiness"
     }
   ],
   "functional_acceptance": false,
@@ -5179,6 +5291,20 @@
         {
           "kind": "retained_operator_route",
           "path": "scripts/simulate_consumer_scale.py"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/generate_multi_consumer_readiness.py"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/readiness_projection.py",
+          "symbol": "recorded_mode"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/release_integrity.py",
+          "symbol": "verify_release_integrity"
         }
       ],
       "service_id": "SVC-readiness-capacity"
@@ -7377,14 +7503,14 @@
     {
       "accepted": false,
       "current_git_mode": "100755",
-      "current_sha256": "5149c75abbce45d063b001c44c09922b58bfa7456fbd34684c767e1e89b58c41",
+      "current_sha256": "b5494074b29d4436414a1b18301019a988bb2a2908e70fdd4bca45fd78511ea7",
       "current_source_binding": {
-        "binding_revision": 2,
-        "change_note": "GCR-2026-243: explicit matching nonblank commits for typed evidence and existing architecture results; report-only and approval boundary retained. Historical short identities allowed; no provenance assertion.",
+        "binding_revision": 3,
+        "change_note": "GCR-2026-244: source-bound readiness projection integrity; retain report-only, separate approval and original structural/observed-baseline/portfolio scopes. Canonical unique consumer paths, actually verified local tag/metadata pins, explicit noncurrent date/unknown-mode diagnostics.",
         "git_mode": "100755",
         "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "5149c75abbce45d063b001c44c09922b58bfa7456fbd34684c767e1e89b58c41"
+        "sha256": "b5494074b29d4436414a1b18301019a988bb2a2908e70fdd4bca45fd78511ea7"
       },
       "gap_ids": [
         "GAP-readiness-capacity"
@@ -7396,7 +7522,11 @@
         "TEST-a6016a7881b7642d",
         "TEST-058ca3e18c425b62",
         "TEST-11b6dd10031483d3",
-        "TEST-4dce3c61b828e378"
+        "TEST-4dce3c61b828e378",
+        "TEST-91e659116b83e574",
+        "TEST-491b174c06319b9e",
+        "TEST-daafeac630c3bfb2",
+        "TEST-dce117480abfa74d"
       ],
       "original_git_mode": "100755",
       "original_json_pointer": "/entrypoints/26",
@@ -7404,7 +7534,9 @@
       "original_sha256": "557e690d5024a8a531a82b66ac4760dfe3420db27f30f9e3d2178c59ccc05aac",
       "positive_evidence_ids": [
         "TEST-19c62c8a26547f38",
-        "TEST-4f3407f1a3edb5aa"
+        "TEST-4f3407f1a3edb5aa",
+        "TEST-b6e4eb107d65bf88",
+        "TEST-f3c8c04683403ed7"
       ],
       "service_ids": [
         "SVC-readiness-capacity"
@@ -8187,29 +8319,35 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "cf3a113d3fc3acfa3552ebf67c07a8ddf26fd57d5b4518d530c22680566f50e6",
+      "current_sha256": "09e21b3c43669f6377b965f849bd9055a7947d9ed5b858cbca383e73d413c92b",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-244: source-bound readiness projection integrity; retain report-only, separate approval and original structural/observed-baseline/portfolio scopes. Canonical unique consumer paths, actually verified local tag/metadata pins, explicit noncurrent date/unknown-mode diagnostics. Independent review closes all declared history/typed-latest projections and callable telemetry paths with the same canonical namespace predicate; missing optional containers remain optional.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "cf3a113d3fc3acfa3552ebf67c07a8ddf26fd57d5b4518d530c22680566f50e6"
+        "sha256": "09e21b3c43669f6377b965f849bd9055a7947d9ed5b858cbca383e73d413c92b"
       },
       "gap_ids": [
         "GAP-readiness-capacity"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-0fd8bb06595cf176"
+        "TEST-0fd8bb06595cf176",
+        "TEST-bdc00c49cb82c950",
+        "TEST-96d5651457f093d6",
+        "TEST-de654b0bd55f99c4",
+        "TEST-e22774abb019cd65"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/49",
       "original_path": "scripts/generate_multi_consumer_readiness.py",
       "original_sha256": "cf3a113d3fc3acfa3552ebf67c07a8ddf26fd57d5b4518d530c22680566f50e6",
       "positive_evidence_ids": [
-        "TEST-19c62c8a26547f38"
+        "TEST-19c62c8a26547f38",
+        "TEST-4ad56e56b42319da",
+        "TEST-3123ac52894594b2"
       ],
       "service_ids": [
         "SVC-readiness-capacity"
@@ -8520,29 +8658,33 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "992927fe7dad18b0c916034d17dd37fb2b3888d102afb26c0e502f9536f5100a",
+      "current_sha256": "6879a2f465e09d77dcc9aa3684021da27e84f749e97f3c78ef0199a5ec3961d4",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-244: source-bound readiness projection integrity; retain report-only, separate approval and original structural/observed-baseline/portfolio scopes. Canonical unique consumer paths, actually verified local tag/metadata pins, explicit noncurrent date/unknown-mode diagnostics.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "992927fe7dad18b0c916034d17dd37fb2b3888d102afb26c0e502f9536f5100a"
+        "sha256": "6879a2f465e09d77dcc9aa3684021da27e84f749e97f3c78ef0199a5ec3961d4"
       },
       "gap_ids": [
         "GAP-readiness-capacity"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-0fd8bb06595cf176"
+        "TEST-0fd8bb06595cf176",
+        "TEST-e27972004bfc0216",
+        "TEST-21f5c87cf795170e",
+        "TEST-3df8d5d549f0fb1a"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/58",
       "original_path": "scripts/generate_portfolio_onboarding_status.py",
       "original_sha256": "992927fe7dad18b0c916034d17dd37fb2b3888d102afb26c0e502f9536f5100a",
       "positive_evidence_ids": [
-        "TEST-19c62c8a26547f38"
+        "TEST-19c62c8a26547f38",
+        "TEST-c9757f696c912067"
       ],
       "service_ids": [
         "SVC-readiness-capacity"
@@ -13985,12 +14127,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 159,
-    "intentional_source_changes_qualification_pending": 13,
+    "historical_byte_and_mode_equal": 157,
+    "intentional_source_changes_qualification_pending": 15,
     "partial": 181,
     "pending": 29,
     "subjects": 210,
-    "test_definitions_referenced": 576,
+    "test_definitions_referenced": 592,
     "test_execution_claims": 0
   }
 }

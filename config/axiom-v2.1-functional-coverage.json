@@ -1019,6 +1019,20 @@
         {
           "kind": "retained_operator_route",
           "path": "scripts/simulate_consumer_scale.py"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/generate_multi_consumer_readiness.py"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/readiness_projection.py",
+          "symbol": "recorded_mode"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/release_integrity.py",
+          "symbol": "verify_release_integrity"
         }
       ]
     },
@@ -5087,6 +5101,118 @@
       "path": "tests/test_blocking_readiness.py",
       "symbol": "BlockingReadinessTests.test_recorded_approval_does_not_override_commit_mismatch",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-91e659116b83e574",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_direct_signed_tag_does_not_authorize_changed_worktree_metadata",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-491b174c06319b9e",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_prefix_or_unknown_baseline_cannot_establish_a_release_pin",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b6e4eb107d65bf88",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_selected_verified_pin_does_not_require_an_unrelated_tag_to_pass",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-daafeac630c3bfb2",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_unavailable_release_verification_has_bounded_nonready_diagnostic",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-dce117480abfa74d",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_unknown_recorded_mode_is_displayed_without_an_enforcement_claim",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-f3c8c04683403ed7",
+      "kind": "test_definition",
+      "path": "tests/test_blocking_readiness.py",
+      "symbol": "BlockingReadinessTests.test_verifiable_local_release_keeps_its_existing_assurance_mode",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-bdc00c49cb82c950",
+      "kind": "test_definition",
+      "path": "tests/test_multi_consumer_readiness.py",
+      "symbol": "MultiConsumerReadinessTests.test_duplicate_rows_cannot_hide_a_foreign_source_in_any_domain",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-96d5651457f093d6",
+      "kind": "test_definition",
+      "path": "tests/test_multi_consumer_readiness.py",
+      "symbol": "MultiConsumerReadinessTests.test_noncanonical_latest_source_cannot_escape_or_alias_a_consumer",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-4ad56e56b42319da",
+      "kind": "test_definition",
+      "path": "tests/test_multi_consumer_readiness.py",
+      "symbol": "MultiConsumerReadinessTests.test_optional_domains_and_canonical_nested_sources_remain_supported",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e27972004bfc0216",
+      "kind": "test_definition",
+      "path": "tests/test_portfolio_onboarding_status.py",
+      "symbol": "PortfolioOnboardingStatusTests.test_future_timestamp_does_not_claim_current_evidence",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-21f5c87cf795170e",
+      "kind": "test_definition",
+      "path": "tests/test_portfolio_onboarding_status.py",
+      "symbol": "PortfolioOnboardingStatusTests.test_invalid_or_naive_timestamp_has_bounded_noncurrent_diagnostic",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-3df8d5d549f0fb1a",
+      "kind": "test_definition",
+      "path": "tests/test_portfolio_onboarding_status.py",
+      "symbol": "PortfolioOnboardingStatusTests.test_missing_or_unrecognized_mode_is_not_promoted_to_active",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c9757f696c912067",
+      "kind": "test_definition",
+      "path": "tests/test_portfolio_onboarding_status.py",
+      "symbol": "PortfolioOnboardingStatusTests.test_utc_boundary_and_optional_architecture_keep_existing_scope",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-de654b0bd55f99c4",
+      "kind": "test_definition",
+      "path": "tests/test_multi_consumer_readiness.py",
+      "symbol": "MultiConsumerReadinessTests.test_historical_and_typed_latest_sources_remain_in_the_consumer_namespace",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e22774abb019cd65",
+      "kind": "test_definition",
+      "path": "tests/test_multi_consumer_readiness.py",
+      "symbol": "MultiConsumerReadinessTests.test_telemetry_sources_require_canonical_consumer_paths",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-3123ac52894594b2",
+      "kind": "test_definition",
+      "path": "tests/test_multi_consumer_readiness.py",
+      "symbol": "MultiConsumerReadinessTests.test_canonical_histories_typed_latest_and_telemetry_keep_report_only_readiness",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -7098,24 +7224,30 @@
       ],
       "positive_evidence_ids": [
         "TEST-19c62c8a26547f38",
-        "TEST-4f3407f1a3edb5aa"
+        "TEST-4f3407f1a3edb5aa",
+        "TEST-b6e4eb107d65bf88",
+        "TEST-f3c8c04683403ed7"
       ],
       "negative_evidence_ids": [
         "TEST-0fd8bb06595cf176",
         "TEST-a6016a7881b7642d",
         "TEST-058ca3e18c425b62",
         "TEST-11b6dd10031483d3",
-        "TEST-4dce3c61b828e378"
+        "TEST-4dce3c61b828e378",
+        "TEST-91e659116b83e574",
+        "TEST-491b174c06319b9e",
+        "TEST-daafeac630c3bfb2",
+        "TEST-dce117480abfa74d"
       ],
       "gap_ids": [
         "GAP-readiness-capacity"
       ],
       "current_source_binding": {
-        "binding_revision": 2,
-        "sha256": "5149c75abbce45d063b001c44c09922b58bfa7456fbd34684c767e1e89b58c41",
+        "binding_revision": 3,
+        "sha256": "b5494074b29d4436414a1b18301019a988bb2a2908e70fdd4bca45fd78511ea7",
         "git_mode": "100755",
         "historical_relation": "intentional_change",
-        "change_note": "GCR-2026-243: explicit matching nonblank commits for typed evidence and existing architecture results; report-only and approval boundary retained. Historical short identities allowed; no provenance assertion.",
+        "change_note": "GCR-2026-244: source-bound readiness projection integrity; retain report-only, separate approval and original structural/observed-baseline/portfolio scopes. Canonical unique consumer paths, actually verified local tag/metadata pins, explicit noncurrent date/unknown-mode diagnostics.",
         "semantic_qualification": "pending"
       }
     },
@@ -7723,20 +7855,26 @@
         "SVC-readiness-capacity"
       ],
       "positive_evidence_ids": [
-        "TEST-19c62c8a26547f38"
+        "TEST-19c62c8a26547f38",
+        "TEST-4ad56e56b42319da",
+        "TEST-3123ac52894594b2"
       ],
       "negative_evidence_ids": [
-        "TEST-0fd8bb06595cf176"
+        "TEST-0fd8bb06595cf176",
+        "TEST-bdc00c49cb82c950",
+        "TEST-96d5651457f093d6",
+        "TEST-de654b0bd55f99c4",
+        "TEST-e22774abb019cd65"
       ],
       "gap_ids": [
         "GAP-readiness-capacity"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "cf3a113d3fc3acfa3552ebf67c07a8ddf26fd57d5b4518d530c22680566f50e6",
+        "binding_revision": 2,
+        "sha256": "09e21b3c43669f6377b965f849bd9055a7947d9ed5b858cbca383e73d413c92b",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-244: source-bound readiness projection integrity; retain report-only, separate approval and original structural/observed-baseline/portfolio scopes. Canonical unique consumer paths, actually verified local tag/metadata pins, explicit noncurrent date/unknown-mode diagnostics. Independent review closes all declared history/typed-latest projections and callable telemetry paths with the same canonical namespace predicate; missing optional containers remain optional.",
         "semantic_qualification": "pending"
       }
     },
@@ -7984,20 +8122,24 @@
         "SVC-readiness-capacity"
       ],
       "positive_evidence_ids": [
-        "TEST-19c62c8a26547f38"
+        "TEST-19c62c8a26547f38",
+        "TEST-c9757f696c912067"
       ],
       "negative_evidence_ids": [
-        "TEST-0fd8bb06595cf176"
+        "TEST-0fd8bb06595cf176",
+        "TEST-e27972004bfc0216",
+        "TEST-21f5c87cf795170e",
+        "TEST-3df8d5d549f0fb1a"
       ],
       "gap_ids": [
         "GAP-readiness-capacity"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "992927fe7dad18b0c916034d17dd37fb2b3888d102afb26c0e502f9536f5100a",
+        "binding_revision": 2,
+        "sha256": "6879a2f465e09d77dcc9aa3684021da27e84f749e97f3c78ef0199a5ec3961d4",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-244: source-bound readiness projection integrity; retain report-only, separate approval and original structural/observed-baseline/portfolio scopes. Canonical unique consumer paths, actually verified local tag/metadata pins, explicit noncurrent date/unknown-mode diagnostics.",
         "semantic_qualification": "pending"
       }
     },
