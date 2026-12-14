@@ -1,5 +1,21 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 14. Dezember — Geprüften Parent innerhalb eines Joined-Records wiederverwenden
+
+[GCR-2026-255](../../governance/change-requests/GCR-2026-255-v2.1-joined-parent-validation-reuse.md)
+vermeidet eine erneute reine Parentvalidierung innerhalb desselben
+`build_record`-Aufrufs. Die öffentliche Eingangsprüfung, sämtliche Ausgangs- und
+Bindungsprüfungen sowie frische Runtime-/Authority-/Fence-Prüfungen bleiben.
+Die bestehende119-Rollen-SYN-Probe erhält identische Ergebnisdigests und
+unveränderte Eingaben. Ein gemessener Komponentenvergleich ersetzt keine
+aktuelle Linux-, PG- oder Restorequalifikation.
+
+Die ursprüngliche0373-Ubuntu-Vollsuite ist mit1011Tests/12389.980s/
+1Failure/1Error/82Skips fehlgeschlagen; API wurde übersprungen und der finale
+Aggregatcheck schlägt fehl. Direkter119-Rollen-Intake und separater
+Legacy-Fresh-Restore-Timeout bleiben unterschiedliche offene Befunde.
+GitLab bleibt offen, IdP später und persönliche VM vorerst nicht verfügbar.
+
 ## 14. Dezember — Fehlenden Kontext des nativen Intake-Timeouts erfassen
 
 [GCR-2026-254](../../governance/change-requests/GCR-2026-254-v2.1-native-intake-test-diagnostics.md)

@@ -342,6 +342,11 @@ def _parent(parent, repository):
 
 def _projection(parent, repository, export_id):
     _hash(export_id); binding, inner, repository = _parent(parent, repository)
+    return _projection_from_parent(parent, binding, inner, repository, export_id)
+
+
+def _projection_from_parent(parent, binding, inner, repository, export_id):
+    """Use this call's checked parent; retain _projection as the validating entry."""
     linked = inner['linked_assurance']
     public = {'profile':PROJECTION_PROFILE,'source_profile':PARENTS[parent['kind']][0],
         'technical_summary':deepcopy(linked['technical_summary']),'evidence_trust':linked['evidence_trust'],
@@ -396,7 +401,8 @@ def build_record(*, report, parent, parent_binding, projection, projection_sha51
         repo = report['repository_id']; identity(repo, report['id'])
         if repo != actual['repository_id'] or report['kind'] != 'prepare_proposal' or report['state'] != 'succeeded': fail('report_invalid')
         export = report['payload']['export_binding']; _export_binding(export, actual, repository)
-        expected_id = digest(export); expected = _projection(parent, repository, expected_id)
+        expected_id = digest(export)
+        expected = _projection_from_parent(parent, actual, inner, repository, expected_id)
         manifest = report['result']['native_export']
         if (projection != expected or report['payload']['evaluation_job_id'] != parent['id']
                 or report['payload']['export_profile'] != EXPORT_PROFILE
