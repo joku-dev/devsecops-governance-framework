@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **157**. Intentional changes with qualification pending: **15**.
-Referenced test definitions: **850**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **867**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -62,11 +62,11 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-06` | `OPA-Prüfregeln ausführen` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `FP-07` | `Architektur-Governance modellieren` | SVC-models-reports, SVC-architecture | partial | 9/13 | GAP-models-reports, GAP-architecture |
 | `FP-08` | `Architektur-Bereitschaft bewerten` | SVC-architecture | partial | 4/2 | GAP-architecture |
-| `FP-09` | `Nachweise sammeln und vereinheitlichen` | SVC-ci-evidence, SVC-measured-typed | partial | 27/28 | GAP-ci-evidence, GAP-measured-typed |
+| `FP-09` | `Nachweise sammeln und vereinheitlichen` | SVC-ci-evidence, SVC-measured-typed | partial | 29/43 | GAP-ci-evidence, GAP-measured-typed |
 | `FP-10` | `Baselines veröffentlichen und konsumieren` | SVC-packaging | partial | 2/3 | GAP-packaging |
 | `FP-11` | `Ergebnisse zentral aufnehmen` | SVC-results, SVC-measured-typed | partial | 73/96 | GAP-results, GAP-measured-typed |
 | `FP-12` | `Ergebnisgeschichte schützen` | SVC-history, SVC-trust-replay | partial | 63/102 | GAP-history, GAP-trust-replay |
-| `FP-13` | `Vertrauen in Nachweise bewerten` | SVC-trust-replay, SVC-ci-evidence | partial | 48/43 | GAP-trust-replay, GAP-ci-evidence |
+| `FP-13` | `Vertrauen in Nachweise bewerten` | SVC-trust-replay, SVC-ci-evidence | partial | 50/58 | GAP-trust-replay, GAP-ci-evidence |
 | `FP-14` | `Replay und Attestierungen untersuchen` | SVC-trust-replay | partial | 73/84 | GAP-trust-replay |
 | `FP-15` | `Sammlungsfehler behandeln` | SVC-collector | partial | 2/3 | GAP-collector |
 | `FP-16` | `Operative Änderungen über PRs veröffentlichen` | SVC-scm-publication | partial | 6/8 | GAP-scm-publication |
@@ -89,9 +89,9 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-006` | `scripts/check_public_artifact_hygiene.py` | SVC-security | partial | 1/1 | GAP-security |
 | `EP-007` | `scripts/check_repo_governance_integration.py` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
 | `EP-008` | `scripts/check_repository_onboarding_readiness.py` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
-| `EP-009` | `scripts/collect_architecture_release_input.py` | SVC-ci-evidence | partial | 4/4 | GAP-ci-evidence |
-| `EP-010` | `scripts/collect_devsecops_release_input.py` | SVC-ci-evidence | partial | 4/4 | GAP-ci-evidence |
-| `EP-011` | `scripts/collect_vulnerability_scan_evidence.py` | SVC-ci-evidence | partial | 4/4 | GAP-ci-evidence |
+| `EP-009` | `scripts/collect_architecture_release_input.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
+| `EP-010` | `scripts/collect_devsecops_release_input.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
+| `EP-011` | `scripts/collect_vulnerability_scan_evidence.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
 | `EP-012` | `scripts/consumer_intake.py` | SVC-collector | partial | 2/3 | GAP-collector |
 | `EP-013` | `scripts/control_evaluation.py` | SVC-controls | partial | 10/19 | GAP-controls |
 | `EP-014` | `scripts/deploy_vm.py` | SVC-operations | partial | 4/21 | GAP-operations |
@@ -136,8 +136,8 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-053` | `scripts/generate_personal_channel_evidence.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-054` | `scripts/generate_personal_channel_probe.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-055` | `scripts/generate_pipeline_baseline_report.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
-| `EP-056` | `scripts/generate_pipeline_evidence.py` | SVC-ci-evidence | partial | 4/4 | GAP-ci-evidence |
-| `EP-057` | `scripts/generate_platform_context.py` | SVC-ci-evidence | partial | 4/4 | GAP-ci-evidence |
+| `EP-056` | `scripts/generate_pipeline_evidence.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
+| `EP-057` | `scripts/generate_platform_context.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
 | `EP-058` | `scripts/generate_portable_candidate_index.py` | SVC-results | partial | 3/23 | GAP-results |
 | `EP-059` | `scripts/generate_portfolio_onboarding_status.py` | SVC-readiness-capacity | partial | 2/4 | GAP-readiness-capacity |
 | `EP-060` | `scripts/generate_pra_requirement_platform_review.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
@@ -151,7 +151,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-068` | `scripts/generate_status_viewer.py` | SVC-viewer | partial | 9/14 | GAP-viewer |
 | `EP-069` | `scripts/generate_traceability_csv.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
 | `EP-070` | `scripts/generate_typed_evidence_results_index.py` | SVC-results | partial | 2/22 | GAP-results |
-| `EP-071` | `scripts/governance_runtime.py` | SVC-ci-evidence | partial | 4/4 | GAP-ci-evidence |
+| `EP-071` | `scripts/governance_runtime.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
 | `EP-072` | `scripts/import_harmonized_requirements_workbook.py` | SVC-requirements-dcr | partial | 4/4 | GAP-requirements-dcr |
 | `EP-073` | `scripts/install_validation_opa.py` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `EP-074` | `scripts/intake_architecture_github_actions_run.py` | SVC-results | partial | 2/22 | GAP-results |
@@ -166,7 +166,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-083` | `scripts/intake_lifecycle_pilot_run.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-084` | `scripts/intake_measured_l1.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
 | `EP-085` | `scripts/intake_measured_security.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
-| `EP-086` | `scripts/intake_portable_evidence.py` | SVC-ci-evidence | partial | 4/4 | GAP-ci-evidence |
+| `EP-086` | `scripts/intake_portable_evidence.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
 | `EP-087` | `scripts/intake_staging_deployment_evidence.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
 | `EP-088` | `scripts/manage_requirement_lifecycle.py` | SVC-requirements-dcr | partial | 29/53 | GAP-requirements-dcr |
 | `EP-089` | `scripts/observe_provider_assurance.py` | SVC-trust-replay | partial | 1/2 | GAP-trust-replay |
@@ -1132,6 +1132,23 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-e256ad75d6f1cff2`: `tests/native_linux/test_ci_candidate_packet.py:ActualCandidatePacketTests.test_failed_or_rebuilt_summary_cannot_be_a_supplied_rc_success` — execution not claimed.
 - `TEST-2f23496daba8a20c`: `tests/test_axiom_ci_test_plan.py:WorkflowContract.test_full_entry_refuses_control_character_output_injection_before_checkout` — execution not claimed.
 - `TEST-3bafa23d1c9ad6ce`: `tests/native_linux/test_ci_candidate_packet.py:ActualCandidatePacketTests.test_each_installation_requires_current_source_actual_profile_and_complete_checks` — execution not claimed.
+- `TEST-7e70c88fb7923660`: `tests/test_ci_artifact_qualification.py:CompletedArtifactQualificationTests.test_running_newest_source_is_skipped_for_completed_older_source` — execution not claimed.
+- `TEST-3781ceb04b085fba`: `tests/test_ci_artifact_qualification.py:CompletedArtifactQualificationTests.test_all_unavailable_reports_specific_fault_without_retry` — execution not claimed.
+- `TEST-01b2da08207b74ab`: `tests/test_ci_artifact_qualification.py:CompletedArtifactQualificationTests.test_completed_run_without_completed_catalog_job_is_skipped` — execution not claimed.
+- `TEST-47d4e4cc673e38c4`: `tests/test_ci_artifact_qualification.py:CompletedArtifactQualificationTests.test_completed_path_preserves_exact_attempt_revision_and_digest` — execution not claimed.
+- `TEST-773d09aaf2e2a977`: `tests/test_ci_artifact_qualification.py:CompletedArtifactQualificationTests.test_candidate_budget_does_not_visit_eleventh_entry` — execution not claimed.
+- `TEST-ceec9b6c97541bae`: `tests/test_ci_artifact_qualification.py:CompletedArtifactQualificationTests.test_incomplete_or_changed_catalog_is_not_accepted` — execution not claimed.
+- `TEST-fa75ea0cc3600c8f`: `tests/test_ci_artifact_qualification.py:CompletedArtifactQualificationTests.test_invalid_artifact_rows_are_skipped_before_provider_requests` — execution not claimed.
+- `TEST-22e99c18acb4f318`: `tests/test_ci_artifact_qualification.py:CompletedArtifactQualificationTests.test_provider_failure_propagates_instead_of_switching_credentials` — execution not claimed.
+- `TEST-f498579e34c8ebaa`: `tests/test_ci_artifact_qualification.py:NegativeArtifactQualificationTests.test_exact_refusals_use_distinct_revision_actual_catalog_and_private_invalid_credential` — execution not claimed.
+- `TEST-95e2ee473c218d4d`: `tests/test_ci_artifact_qualification.py:NegativeArtifactQualificationTests.test_unexpected_success_in_either_negative_job_never_passes` — execution not claimed.
+- `TEST-737e23e88b8f75f8`: `tests/test_ci_artifact_qualification.py:NegativeArtifactQualificationTests.test_wrong_reason_cancellation_unknown_or_partial_capture_never_passes` — execution not claimed.
+- `TEST-91d59985dcb3b3df`: `tests/test_ci_artifact_qualification.py:NegativeArtifactQualificationTests.test_wrong_job_result_cannot_stand_in_for_the_requested_negative` — execution not claimed.
+- `TEST-17a2245c6f47e2b9`: `tests/test_ci_artifact_qualification.py:NegativeArtifactQualificationTests.test_catalog_failure_missing_original_selection_or_active_job_refuses` — execution not claimed.
+- `TEST-3a415c810addfcd5`: `tests/test_ci_artifact_qualification.py:NegativeArtifactQualificationTests.test_only_actual_401_counts_as_invalid_credential_refusal` — execution not claimed.
+- `TEST-8f50e1b87296b4f8`: `tests/test_ci_artifact_qualification.py:NegativeArtifactQualificationTests.test_unexpected_exceptions_propagate_and_are_sanitized_without_secret_output` — execution not claimed.
+- `TEST-d5d99d4df88d4327`: `tests/test_ci_artifact_qualification.py:NegativeArtifactQualificationTests.test_matching_refusal_with_evidence_side_effect_is_not_a_pass` — execution not claimed.
+- `TEST-5a0e80fcc2172ce8`: `tests/test_ci_artifact_qualification.py:NegativeArtifactQualificationTests.test_existing_application_registry_and_adapter_emit_exact_reasons_with_gets_only` — execution not claimed.
 
 ## Open mapping questions
 

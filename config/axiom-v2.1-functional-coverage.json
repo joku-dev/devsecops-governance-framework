@@ -28,7 +28,8 @@
     "Lifecycle partial mappings qualify only the explicitly synthetic existing operator/service effect with matching scoped positive and negative proof. They do not authenticate human consent, real producer facts, official state, accepted pilot expansion, live/consumer eligibility or whole-subject acceptance. Other lifecycle rows remain pending where this profile does not cover their required effect.",
     "Versioned native source-block imports retain actual declared fragments and OPC part bindings for newly prepared jobs while keeping exact documents-v1 records and old queued parser semantics. These definition mappings cover the native shared service only; they do not upgrade retained standalone derivation/report CLIs, approve sources, execute tests or complete FP-01 or O08.",
     "GCR-2026-241: schema4 joined assurance/history and explicit2/3-to4 operator definitions extend existing service mappings and preserve the original592 test-definition prefix. New support workflow axiom-runtime.yml is outside the frozen37 CI subjects; no38th subject or acceptance is invented. Current105/119/SYN receiving/browser/PG component evidence remains execution-specific outside this definition ledger; opaque legacy/current authority/target/native installed package qualification and full Goal remain separate.",
-    "GCR-2026-247: cumulative operating selection, one full PR reference and three genuine smokes; full platform and exact supplied-candidate signature/install/update qualification remain distinct. Added supporting CI routes and test definitions confer no execution or acceptance; original37 CI subjects retained."
+    "GCR-2026-247: cumulative operating selection, one full PR reference and three genuine smokes; full platform and exact supplied-candidate signature/install/update qualification remain distinct. Added supporting CI routes and test definitions confer no execution or acceptance; original37 CI subjects retained.",
+    "GCR-2026-248: existing real GitHub acquisition qualification adds exact read-only refusal definitions for wrong revision, absent actual artifact and rejected synthetic bearer; test definitions are not live execution/target acceptance. O30/O31/O32/G06-C2 remain open until required real profiles are selected and qualified; stable original210subjects and prior850definitions retained."
   ],
   "services": [
     {
@@ -7132,6 +7133,125 @@
       "path": "tests/native_linux/test_ci_candidate_packet.py",
       "symbol": "ActualCandidatePacketTests.test_each_installation_requires_current_source_actual_profile_and_complete_checks",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-7e70c88fb7923660",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "CompletedArtifactQualificationTests.test_running_newest_source_is_skipped_for_completed_older_source",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-3781ceb04b085fba",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "CompletedArtifactQualificationTests.test_all_unavailable_reports_specific_fault_without_retry",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-01b2da08207b74ab",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "CompletedArtifactQualificationTests.test_completed_run_without_completed_catalog_job_is_skipped",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-47d4e4cc673e38c4",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "CompletedArtifactQualificationTests.test_completed_path_preserves_exact_attempt_revision_and_digest",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-773d09aaf2e2a977",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "CompletedArtifactQualificationTests.test_candidate_budget_does_not_visit_eleventh_entry",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-ceec9b6c97541bae",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "CompletedArtifactQualificationTests.test_incomplete_or_changed_catalog_is_not_accepted",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-fa75ea0cc3600c8f",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "CompletedArtifactQualificationTests.test_invalid_artifact_rows_are_skipped_before_provider_requests",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-22e99c18acb4f318",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "CompletedArtifactQualificationTests.test_provider_failure_propagates_instead_of_switching_credentials",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-f498579e34c8ebaa",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "NegativeArtifactQualificationTests.test_exact_refusals_use_distinct_revision_actual_catalog_and_private_invalid_credential",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-95e2ee473c218d4d",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "NegativeArtifactQualificationTests.test_unexpected_success_in_either_negative_job_never_passes",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-737e23e88b8f75f8",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "NegativeArtifactQualificationTests.test_wrong_reason_cancellation_unknown_or_partial_capture_never_passes",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-91d59985dcb3b3df",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "NegativeArtifactQualificationTests.test_wrong_job_result_cannot_stand_in_for_the_requested_negative",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-17a2245c6f47e2b9",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "NegativeArtifactQualificationTests.test_catalog_failure_missing_original_selection_or_active_job_refuses",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-3a415c810addfcd5",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "NegativeArtifactQualificationTests.test_only_actual_401_counts_as_invalid_credential_refusal",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-8f50e1b87296b4f8",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "NegativeArtifactQualificationTests.test_unexpected_exceptions_propagate_and_are_sanitized_without_secret_output",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-d5d99d4df88d4327",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "NegativeArtifactQualificationTests.test_matching_refusal_with_evidence_side_effect_is_not_a_pass",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-5a0e80fcc2172ce8",
+      "kind": "test_definition",
+      "path": "tests/test_ci_artifact_qualification.py",
+      "symbol": "NegativeArtifactQualificationTests.test_existing_application_registry_and_adapter_emit_exact_reasons_with_gets_only",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -7697,7 +7817,9 @@
         "TEST-3183c15b9115f988",
         "TEST-9ee387b0e00a4675",
         "TEST-758db1d44a6fd683",
-        "TEST-22dbc56c0493d4d5"
+        "TEST-22dbc56c0493d4d5",
+        "TEST-7e70c88fb7923660",
+        "TEST-47d4e4cc673e38c4"
       ],
       "negative_evidence_ids": [
         "TEST-06b1542dc8114996",
@@ -7727,7 +7849,22 @@
         "TEST-01d802977770d3ac",
         "TEST-fd3711151d451d90",
         "TEST-929be9a1324f2161",
-        "TEST-83756193f12753d3"
+        "TEST-83756193f12753d3",
+        "TEST-3781ceb04b085fba",
+        "TEST-01b2da08207b74ab",
+        "TEST-773d09aaf2e2a977",
+        "TEST-ceec9b6c97541bae",
+        "TEST-fa75ea0cc3600c8f",
+        "TEST-22e99c18acb4f318",
+        "TEST-f498579e34c8ebaa",
+        "TEST-95e2ee473c218d4d",
+        "TEST-737e23e88b8f75f8",
+        "TEST-91d59985dcb3b3df",
+        "TEST-17a2245c6f47e2b9",
+        "TEST-3a415c810addfcd5",
+        "TEST-8f50e1b87296b4f8",
+        "TEST-d5d99d4df88d4327",
+        "TEST-5a0e80fcc2172ce8"
       ],
       "gap_ids": [
         "GAP-ci-evidence",
@@ -8178,7 +8315,9 @@
         "TEST-9ec60a3e38455b80",
         "TEST-c46d6ec6cd2efcda",
         "TEST-5ceefa84c4478981",
-        "TEST-d57c53a425c8dafb"
+        "TEST-d57c53a425c8dafb",
+        "TEST-7e70c88fb7923660",
+        "TEST-47d4e4cc673e38c4"
       ],
       "negative_evidence_ids": [
         "TEST-06b1542dc8114996",
@@ -8223,7 +8362,22 @@
         "TEST-3565bf7c263bb126",
         "TEST-6ae2e1a2ad9f1057",
         "TEST-0a82166a7a12f581",
-        "TEST-16eb6b3d512fe58e"
+        "TEST-16eb6b3d512fe58e",
+        "TEST-3781ceb04b085fba",
+        "TEST-01b2da08207b74ab",
+        "TEST-773d09aaf2e2a977",
+        "TEST-ceec9b6c97541bae",
+        "TEST-fa75ea0cc3600c8f",
+        "TEST-22e99c18acb4f318",
+        "TEST-f498579e34c8ebaa",
+        "TEST-95e2ee473c218d4d",
+        "TEST-737e23e88b8f75f8",
+        "TEST-91d59985dcb3b3df",
+        "TEST-17a2245c6f47e2b9",
+        "TEST-3a415c810addfcd5",
+        "TEST-8f50e1b87296b4f8",
+        "TEST-d5d99d4df88d4327",
+        "TEST-5a0e80fcc2172ce8"
       ],
       "gap_ids": [
         "GAP-trust-replay",
@@ -8939,13 +9093,30 @@
         "TEST-3d3a338938feb852",
         "TEST-9680d570a33390ca",
         "TEST-b715270081e08880",
-        "TEST-beabf8dd57c4f7b1"
+        "TEST-beabf8dd57c4f7b1",
+        "TEST-7e70c88fb7923660",
+        "TEST-47d4e4cc673e38c4"
       ],
       "negative_evidence_ids": [
         "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
         "TEST-7de133a65ba3faef",
-        "TEST-f7ffc1f3dacba456"
+        "TEST-f7ffc1f3dacba456",
+        "TEST-3781ceb04b085fba",
+        "TEST-01b2da08207b74ab",
+        "TEST-773d09aaf2e2a977",
+        "TEST-ceec9b6c97541bae",
+        "TEST-fa75ea0cc3600c8f",
+        "TEST-22e99c18acb4f318",
+        "TEST-f498579e34c8ebaa",
+        "TEST-95e2ee473c218d4d",
+        "TEST-737e23e88b8f75f8",
+        "TEST-91d59985dcb3b3df",
+        "TEST-17a2245c6f47e2b9",
+        "TEST-3a415c810addfcd5",
+        "TEST-8f50e1b87296b4f8",
+        "TEST-d5d99d4df88d4327",
+        "TEST-5a0e80fcc2172ce8"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -8970,13 +9141,30 @@
         "TEST-3d3a338938feb852",
         "TEST-9680d570a33390ca",
         "TEST-b715270081e08880",
-        "TEST-beabf8dd57c4f7b1"
+        "TEST-beabf8dd57c4f7b1",
+        "TEST-7e70c88fb7923660",
+        "TEST-47d4e4cc673e38c4"
       ],
       "negative_evidence_ids": [
         "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
         "TEST-7de133a65ba3faef",
-        "TEST-f7ffc1f3dacba456"
+        "TEST-f7ffc1f3dacba456",
+        "TEST-3781ceb04b085fba",
+        "TEST-01b2da08207b74ab",
+        "TEST-773d09aaf2e2a977",
+        "TEST-ceec9b6c97541bae",
+        "TEST-fa75ea0cc3600c8f",
+        "TEST-22e99c18acb4f318",
+        "TEST-f498579e34c8ebaa",
+        "TEST-95e2ee473c218d4d",
+        "TEST-737e23e88b8f75f8",
+        "TEST-91d59985dcb3b3df",
+        "TEST-17a2245c6f47e2b9",
+        "TEST-3a415c810addfcd5",
+        "TEST-8f50e1b87296b4f8",
+        "TEST-d5d99d4df88d4327",
+        "TEST-5a0e80fcc2172ce8"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -9001,13 +9189,30 @@
         "TEST-3d3a338938feb852",
         "TEST-9680d570a33390ca",
         "TEST-b715270081e08880",
-        "TEST-beabf8dd57c4f7b1"
+        "TEST-beabf8dd57c4f7b1",
+        "TEST-7e70c88fb7923660",
+        "TEST-47d4e4cc673e38c4"
       ],
       "negative_evidence_ids": [
         "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
         "TEST-7de133a65ba3faef",
-        "TEST-f7ffc1f3dacba456"
+        "TEST-f7ffc1f3dacba456",
+        "TEST-3781ceb04b085fba",
+        "TEST-01b2da08207b74ab",
+        "TEST-773d09aaf2e2a977",
+        "TEST-ceec9b6c97541bae",
+        "TEST-fa75ea0cc3600c8f",
+        "TEST-22e99c18acb4f318",
+        "TEST-f498579e34c8ebaa",
+        "TEST-95e2ee473c218d4d",
+        "TEST-737e23e88b8f75f8",
+        "TEST-91d59985dcb3b3df",
+        "TEST-17a2245c6f47e2b9",
+        "TEST-3a415c810addfcd5",
+        "TEST-8f50e1b87296b4f8",
+        "TEST-d5d99d4df88d4327",
+        "TEST-5a0e80fcc2172ce8"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -10317,13 +10522,30 @@
         "TEST-3d3a338938feb852",
         "TEST-9680d570a33390ca",
         "TEST-b715270081e08880",
-        "TEST-beabf8dd57c4f7b1"
+        "TEST-beabf8dd57c4f7b1",
+        "TEST-7e70c88fb7923660",
+        "TEST-47d4e4cc673e38c4"
       ],
       "negative_evidence_ids": [
         "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
         "TEST-7de133a65ba3faef",
-        "TEST-f7ffc1f3dacba456"
+        "TEST-f7ffc1f3dacba456",
+        "TEST-3781ceb04b085fba",
+        "TEST-01b2da08207b74ab",
+        "TEST-773d09aaf2e2a977",
+        "TEST-ceec9b6c97541bae",
+        "TEST-fa75ea0cc3600c8f",
+        "TEST-22e99c18acb4f318",
+        "TEST-f498579e34c8ebaa",
+        "TEST-95e2ee473c218d4d",
+        "TEST-737e23e88b8f75f8",
+        "TEST-91d59985dcb3b3df",
+        "TEST-17a2245c6f47e2b9",
+        "TEST-3a415c810addfcd5",
+        "TEST-8f50e1b87296b4f8",
+        "TEST-d5d99d4df88d4327",
+        "TEST-5a0e80fcc2172ce8"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -10348,13 +10570,30 @@
         "TEST-3d3a338938feb852",
         "TEST-9680d570a33390ca",
         "TEST-b715270081e08880",
-        "TEST-beabf8dd57c4f7b1"
+        "TEST-beabf8dd57c4f7b1",
+        "TEST-7e70c88fb7923660",
+        "TEST-47d4e4cc673e38c4"
       ],
       "negative_evidence_ids": [
         "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
         "TEST-7de133a65ba3faef",
-        "TEST-f7ffc1f3dacba456"
+        "TEST-f7ffc1f3dacba456",
+        "TEST-3781ceb04b085fba",
+        "TEST-01b2da08207b74ab",
+        "TEST-773d09aaf2e2a977",
+        "TEST-ceec9b6c97541bae",
+        "TEST-fa75ea0cc3600c8f",
+        "TEST-22e99c18acb4f318",
+        "TEST-f498579e34c8ebaa",
+        "TEST-95e2ee473c218d4d",
+        "TEST-737e23e88b8f75f8",
+        "TEST-91d59985dcb3b3df",
+        "TEST-17a2245c6f47e2b9",
+        "TEST-3a415c810addfcd5",
+        "TEST-8f50e1b87296b4f8",
+        "TEST-d5d99d4df88d4327",
+        "TEST-5a0e80fcc2172ce8"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -10802,13 +11041,30 @@
         "TEST-3d3a338938feb852",
         "TEST-9680d570a33390ca",
         "TEST-b715270081e08880",
-        "TEST-beabf8dd57c4f7b1"
+        "TEST-beabf8dd57c4f7b1",
+        "TEST-7e70c88fb7923660",
+        "TEST-47d4e4cc673e38c4"
       ],
       "negative_evidence_ids": [
         "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
         "TEST-7de133a65ba3faef",
-        "TEST-f7ffc1f3dacba456"
+        "TEST-f7ffc1f3dacba456",
+        "TEST-3781ceb04b085fba",
+        "TEST-01b2da08207b74ab",
+        "TEST-773d09aaf2e2a977",
+        "TEST-ceec9b6c97541bae",
+        "TEST-fa75ea0cc3600c8f",
+        "TEST-22e99c18acb4f318",
+        "TEST-f498579e34c8ebaa",
+        "TEST-95e2ee473c218d4d",
+        "TEST-737e23e88b8f75f8",
+        "TEST-91d59985dcb3b3df",
+        "TEST-17a2245c6f47e2b9",
+        "TEST-3a415c810addfcd5",
+        "TEST-8f50e1b87296b4f8",
+        "TEST-d5d99d4df88d4327",
+        "TEST-5a0e80fcc2172ce8"
       ],
       "gap_ids": [
         "GAP-ci-evidence"
@@ -11433,13 +11689,30 @@
         "TEST-3d3a338938feb852",
         "TEST-9680d570a33390ca",
         "TEST-b715270081e08880",
-        "TEST-beabf8dd57c4f7b1"
+        "TEST-beabf8dd57c4f7b1",
+        "TEST-7e70c88fb7923660",
+        "TEST-47d4e4cc673e38c4"
       ],
       "negative_evidence_ids": [
         "TEST-06b1542dc8114996",
         "TEST-33395ef85bf67ea2",
         "TEST-7de133a65ba3faef",
-        "TEST-f7ffc1f3dacba456"
+        "TEST-f7ffc1f3dacba456",
+        "TEST-3781ceb04b085fba",
+        "TEST-01b2da08207b74ab",
+        "TEST-773d09aaf2e2a977",
+        "TEST-ceec9b6c97541bae",
+        "TEST-fa75ea0cc3600c8f",
+        "TEST-22e99c18acb4f318",
+        "TEST-f498579e34c8ebaa",
+        "TEST-95e2ee473c218d4d",
+        "TEST-737e23e88b8f75f8",
+        "TEST-91d59985dcb3b3df",
+        "TEST-17a2245c6f47e2b9",
+        "TEST-3a415c810addfcd5",
+        "TEST-8f50e1b87296b4f8",
+        "TEST-d5d99d4df88d4327",
+        "TEST-5a0e80fcc2172ce8"
       ],
       "gap_ids": [
         "GAP-ci-evidence"

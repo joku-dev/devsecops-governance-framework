@@ -3,6 +3,18 @@
 Stand: 14. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## Reale CI-Gegenproben und konkrete Zielbindung
+
+[GCR-2026-248](../../governance/change-requests/GCR-2026-248-v2.1-real-ci-refusal-qualification.md)
+ergänzt den bestehenden echten GitHub-Artefaktweg um gezielte read-only
+Gegenproben. Ihre tatsächliche Ausführung braucht einen eigenen erfolgreichen
+Hosted-Job; lokale Harnessprüfungen ersetzen ihn nicht. Die
+[reale Zielvorlage](axiom-v2.1-real-target-qualification.md) verbindet bekannte
+GitHub-/Consumeridentitäten und EV-CI-012 mit O30/O31/O32/G06-C2. Benötigte
+GitLab- und sonstige Zielprofile werden nicht still entfernt oder automatisch
+hinzugenommen. Die vollständige reale Zielmatrix bleibt offen; die IdP-Wahl
+bleibt wie vereinbart später. Messbaseline und bisherige Zähler bleiben erhalten.
+
 ## Begrenzte PR-Prüfungen und gebundene Releasequalifikation
 
 [GCR-2026-247](../../governance/change-requests/GCR-2026-247-v2.1-bounded-ci-qualification.md)

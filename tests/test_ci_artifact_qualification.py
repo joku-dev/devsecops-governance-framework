@@ -1,9 +1,15 @@
 """Completed public fixtures retain actual provider identity and bounded selection."""
 from copy import deepcopy
+import contextlib
 import importlib.util
+import io
+import json
 from pathlib import Path
+import stat
+import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location('ci_artifact_qualifier', ROOT / 'tests/ci_artifacts/qualify_github.py')
@@ -135,6 +141,216 @@ class CompletedArtifactQualificationTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 'ci_provider_http_401')
         self.assertEqual(reader.get.call_count, 2)
         catalog_for.assert_not_called()
+
+
+class NegativeArtifactQualificationTests(unittest.TestCase):
+    """SYNTHETIC local orchestration only; no live provider evidence is claimed."""
+    repository = {'provider': 'github', 'instance': 'https://github.com',
+                  'native_id': '42', 'path': 'SYNTHETIC/fixture'}
+    selector = {'run_id': '123', 'attempt': 2, 'revision': 'a'*40}
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(); self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.evidence = self.root/'SYNTHETIC-evidence'; self.evidence.mkdir()
+        (self.evidence/'existing').write_bytes(b'SYNTHETIC retained bytes, not real encrypted evidence')
+        self.secret = self.root/'SYNTHETIC-selected-token'
+        self.secret.touch(mode=0o600); self.secret.write_text('SYNTHETIC-SELECTED-DO-NOT-LOG')
+        self.profile = {'provider': 'github-actions', 'instance': 'https://github.com',
+            'native_id': '42', 'path': 'SYNTHETIC/fixture', 'token_file': str(self.secret)}
+        self.identity = qualifier.repository_identity(self.repository)[0]
+        self.submissions = []
+        self.outcomes = {}
+        self.app = Mock()
+        self.app.evidence = SimpleNamespace(root=self.evidence)
+        self.app.prepare_submission.side_effect = lambda kind, identity, payload: deepcopy(payload)
+        self.app.handlers = {'SYNTHETIC': 'never executed by this double'}
+        def submit(kind, identity, payload, *, idempotency_key, actor):
+            row = {'id': idempotency_key, 'kind': kind, 'repository_id': identity,
+                   'payload': deepcopy(payload), 'actor': actor}
+            self.submissions.append(row)
+            return row
+        def run(handlers):
+            self.assertIs(handlers, self.app.handlers)
+            row = self.submissions[-1]
+            catalog = {'jobs': [{'id': '7', 'status': 'completed'}],
+                       'artifacts': [{'id': '1'}, {'id': '2'}, {'id': '99'}]}
+            default = ({'state': 'succeeded', 'error': None, 'result': catalog}
+                       if row['kind'] == 'catalog_ci' else {'state': 'failed', 'result': None,
+                       'error': 'ci_run_binding_mismatch' if row['id'] == 'negative-wrong-revision' else 'ci_selection_not_found'})
+            changed = self.outcomes.get(row['id'], {})
+            if isinstance(changed, BaseException): raise changed
+            if callable(changed): changed = changed()
+            return {**row, **default, **changed}
+        self.app.jobs.submit.side_effect = submit
+        self.app.jobs.run_one.side_effect = run
+        self.registry = Mock()
+        def reject(repository, selector):
+            self.assertEqual(repository, self.repository)
+            self.assertEqual(selector, self.selector)
+            raise qualifier.RuntimeFault('ci_provider_http_401', 503)
+        self.registry.inspect.side_effect = reject
+
+    def qualify(self):
+        def registry(config):
+            profile = config[self.identity]
+            invalid = Path(profile['token_file'])
+            self.assertNotEqual(invalid, self.secret)
+            self.assertEqual(stat.S_IMODE(invalid.stat().st_mode), 0o600)
+            self.assertEqual(invalid.read_text(), 'SYNTHETIC-NeverLive-not-a-GitHub-credential')
+            self.assertEqual({key: value for key, value in profile.items() if key != 'token_file'},
+                             {key: value for key, value in self.profile.items() if key != 'token_file'})
+            return self.registry
+        with patch.object(qualifier, 'CIRegistry', side_effect=registry):
+            return qualifier.qualify_negative_reads(self.app, self.repository, self.profile,
+                self.selector, '7', '99', 'SYNTHETIC-operator', self.root)
+
+    def test_exact_refusals_use_distinct_revision_actual_catalog_and_private_invalid_credential(self):
+        profile, selector = deepcopy(self.profile), deepcopy(self.selector)
+        before = qualifier.evidence_snapshot(self.evidence)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output): result = self.qualify()
+        self.assertEqual(output.getvalue(), '')
+        self.assertEqual(result, {'negative_checks': {name: {'rejected': True, 'reason': reason}
+            for name, reason in qualifier.NEGATIVE_REASONS.items()}, 'negative_evidence_unchanged': True})
+        wrong, catalog, absent = self.submissions
+        self.assertNotEqual(wrong['payload']['revision'], selector['revision'])
+        self.assertRegex(wrong['payload']['revision'], r'^[a-f0-9]{40}$')
+        self.assertEqual(wrong['payload']['artifact_id'], '99')
+        self.assertEqual(catalog['payload'], selector)
+        self.assertEqual(absent['payload'], {**selector, 'job_id': '7', 'artifact_id': '3'})
+        self.assertTrue(all(row['kind'] in ('collect_ci', 'catalog_ci') for row in self.submissions))
+        self.assertEqual(self.profile, profile); self.assertEqual(self.selector, selector)
+        self.assertEqual(self.secret.read_text(), 'SYNTHETIC-SELECTED-DO-NOT-LOG')
+        self.assertFalse((self.root/'SYNTHETIC-NeverLive-invalid-token').exists())
+        self.assertEqual(qualifier.evidence_snapshot(self.evidence), before)
+        text = json.dumps(result)
+        for private in (str(self.root), self.secret.read_text(), profile['instance'], selector['revision']):
+            self.assertNotIn(private, text)
+
+    def test_unexpected_success_in_either_negative_job_never_passes(self):
+        for key in ('negative-wrong-revision', 'negative-absent-artifact'):
+            self.outcomes = {key: {'state': 'succeeded', 'error': None, 'result': {'SYNTHETIC': True}}}
+            with self.subTest(key=key), self.assertRaises(qualifier.RuntimeFault) as raised:
+                self.qualify()
+            self.assertEqual(raised.exception.code, 'github_qualification_negative_unexpected_success')
+
+    def test_wrong_reason_cancellation_unknown_or_partial_capture_never_passes(self):
+        cases = ({'error': 'handler_failed'}, {'error': 'ci_provider_http_403'},
+                 {'error': 'ci_provider_http_429'}, {'error': 'provider_deadline_exceeded'}, {'state': 'cancelled'},
+                 {'state': 'outcome_unknown'}, {'result': {'archive_evidence_id': 'SYNTHETIC'}})
+        for changed in cases:
+            self.outcomes = {'negative-wrong-revision': changed}
+            with self.subTest(changed=changed), self.assertRaises(qualifier.RuntimeFault) as raised:
+                self.qualify()
+            self.assertEqual(raised.exception.code, 'github_qualification_negative_reason_mismatch')
+
+    def test_wrong_job_result_cannot_stand_in_for_the_requested_negative(self):
+        for changed in ({'id': 'SYNTHETIC-other-job'}, {'kind': 'apply_proposal'},
+                        {'repository_id': 'SYNTHETIC-other-repository'}):
+            self.outcomes = {'negative-wrong-revision': changed}
+            with self.subTest(changed=changed), self.assertRaises(qualifier.RuntimeFault) as raised:
+                self.qualify()
+            self.assertEqual(raised.exception.code, 'github_qualification_negative_execution_invalid')
+
+    def test_catalog_failure_missing_original_selection_or_active_job_refuses(self):
+        for changed in ({'state': 'failed'}, {'result': {'jobs': [], 'artifacts': [{'id': '99'}]}},
+                        {'result': {'jobs': [{'id': '7', 'status': 'in_progress'}], 'artifacts': [{'id': '99'}]}},
+                        {'result': {'jobs': [{'id': '7', 'status': 'completed'}], 'artifacts': []}}):
+            self.outcomes = {'negative-actual-catalog': changed}
+            with self.subTest(changed=changed), self.assertRaises(qualifier.RuntimeFault) as raised:
+                self.qualify()
+            self.assertEqual(raised.exception.code, 'github_qualification_negative_catalog_changed')
+
+    def test_only_actual_401_counts_as_invalid_credential_refusal(self):
+        for reason in ('ci_provider_http_403', 'ci_provider_http_404', 'ci_provider_http_429',
+                       'provider_transport_failed', 'provider_credential_unavailable'):
+            self.registry.inspect.side_effect = qualifier.RuntimeFault(reason)
+            with self.subTest(reason=reason), self.assertRaises(qualifier.RuntimeFault) as raised:
+                self.qualify()
+            self.assertEqual(raised.exception.code, 'github_qualification_negative_reason_mismatch')
+            self.assertFalse((self.root/'SYNTHETIC-NeverLive-invalid-token').exists())
+        self.registry.inspect.side_effect = None
+        self.registry.inspect.return_value = {'state': 'SYNTHETIC unexpected success'}
+        with self.assertRaises(qualifier.RuntimeFault) as raised: self.qualify()
+        self.assertEqual(raised.exception.code, 'github_qualification_negative_unexpected_success')
+
+    def test_unexpected_exceptions_propagate_and_are_sanitized_without_secret_output(self):
+        sentinel = 'https://SYNTHETIC-SECRET.invalid/token/DO-NOT-LOG'
+        self.outcomes['negative-wrong-revision'] = TimeoutError(sentinel)
+        with self.assertRaises(TimeoutError) as raised: self.qualify()
+        self.assertEqual(qualifier.failure_summary(raised.exception),
+                         {'qualification_status': 'failed', 'reason': 'github_qualification_unexpected_failure'})
+        self.outcomes.clear()
+        self.registry.inspect.side_effect = RuntimeError(sentinel)
+        with self.assertRaises(RuntimeError) as raised: self.qualify()
+        self.assertNotIn(sentinel, json.dumps(qualifier.failure_summary(raised.exception)))
+        self.assertNotIn(sentinel, json.dumps(qualifier.failure_summary(qualifier.RuntimeFault(sentinel))))
+        self.assertFalse((self.root/'SYNTHETIC-NeverLive-invalid-token').exists())
+
+    def test_matching_refusal_with_evidence_side_effect_is_not_a_pass(self):
+        def side_effect():
+            (self.evidence/'SYNTHETIC-unexpected-receipt').write_bytes(b'must fail qualification')
+            return {}
+        self.outcomes['negative-absent-artifact'] = side_effect
+        with self.assertRaises(qualifier.RuntimeFault) as raised: self.qualify()
+        self.assertEqual(raised.exception.code, 'github_qualification_negative_evidence_changed')
+
+    def test_existing_application_registry_and_adapter_emit_exact_reasons_with_gets_only(self):
+        """Real adapter/application code over explicit SYN wire data, never a live read."""
+        from lib.axiom_runtime.application import RuntimeApplication
+        from lib.axiom_runtime.ci_providers import GitHubActionsAdapter
+        from lib.axiom_runtime.providers import ProviderHTTPError
+        calls = []
+        route = 'https://api.github.com/repos/SYNTHETIC/fixture'
+        repository = {'id': 42, 'full_name': self.profile['path']}
+        run = {'id': 123, 'run_attempt': 2, 'head_sha': self.selector['revision'],
+               'repository': repository, 'status': 'completed', 'conclusion': 'success'}
+        def request(method, url, *, headers, payload=None):
+            self.assertEqual(method, 'GET'); self.assertIsNone(payload)
+            calls.append(method)
+            if headers['Authorization'] != 'Bearer '+self.secret.read_text():
+                raise ProviderHTTPError(401)
+            if url == route: return deepcopy(repository)
+            if url == route+'/actions/runs/123/attempts/2': return deepcopy(run)
+            if url.startswith(route+'/actions/runs/123/attempts/2/jobs?'):
+                return {'jobs': [{'id': 7, 'run_id': 123, 'head_sha': run['head_sha'],
+                                  'name': 'SYNTHETIC job', 'status': 'completed'}]}
+            if url.startswith(route+'/actions/runs/123/artifacts?'):
+                return {'artifacts': [{'id': 99, 'name': 'SYNTHETIC artifact', 'expired': False,
+                    'workflow_run': {'id': 123, 'repository_id': 42, 'head_sha': run['head_sha']},
+                    'digest': 'sha256:'+'d'*64}]}
+            raise AssertionError('unexpected SYNTHETIC read route')
+        wire = Mock(); wire.request.side_effect = request
+        binary = Mock(); binary.download.side_effect = AssertionError('binary download must not occur')
+        adapter = GitHubActionsAdapter(wire, binary)
+        registry = qualifier.CIRegistry({self.identity: self.profile}, adapters={'github-actions': adapter})
+        self.app.jobs.repository.return_value = self.repository
+        app = RuntimeApplication(self.app.jobs, None, ci=registry)
+        wrong = {**self.selector, 'revision': 'b'*40, 'job_id': '7', 'artifact_id': '99'}
+        prepared = app.prepare_submission('collect_ci', self.identity, wrong)
+        with self.assertRaises(qualifier.RuntimeFault) as raised:
+            app.execute({'kind': 'collect_ci', 'repository_id': self.identity, 'payload': prepared}, lambda: False)
+        self.assertEqual(raised.exception.code, qualifier.NEGATIVE_REASONS['wrong_revision'])
+        catalog = registry.catalog(self.repository, self.selector)
+        self.assertEqual(catalog['artifacts'][0]['job_id'], None)
+        self.assertEqual(catalog['ci']['revision_role'], 'unknown')
+        absent = {**self.selector, 'job_id': '7', 'artifact_id': '1'}
+        self.assertNotIn(absent['artifact_id'], [row['id'] for row in catalog['artifacts']])
+        prepared = app.prepare_submission('collect_ci', self.identity, absent)
+        with self.assertRaises(qualifier.RuntimeFault) as raised:
+            app.execute({'kind': 'collect_ci', 'repository_id': self.identity, 'payload': prepared}, lambda: False)
+        self.assertEqual(raised.exception.code, qualifier.NEGATIVE_REASONS['absent_artifact'])
+        invalid = self.root/'SYNTHETIC-other-invalid-token'; invalid.touch(mode=0o600)
+        invalid.write_text('SYNTHETIC-NeverLive-invalid')
+        invalid_registry = qualifier.CIRegistry({self.identity: {**self.profile, 'token_file': str(invalid)}},
+                                               adapters={'github-actions': adapter})
+        prepared = app.prepare_submission('inspect_ci', self.identity, self.selector)
+        with self.assertRaises(qualifier.RuntimeFault) as raised:
+            invalid_registry.inspect(self.repository, prepared)
+        self.assertEqual(raised.exception.code, qualifier.NEGATIVE_REASONS['invalid_credential'])
+        binary.download.assert_not_called()
+        self.assertTrue(calls); self.assertEqual(set(calls), {'GET'})
 
 
 if __name__ == '__main__':

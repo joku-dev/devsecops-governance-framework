@@ -1,0 +1,92 @@
+# AXIOM V2.1 — real target qualification and open target decisions
+
+This is a non-secret qualification proposal for `AX21-O30`, `AX21-O31`,
+`AX21-O32` and `G06-C2`. It preserves the measurement baseline and its stable
+criteria. The complete real target matrix remains **not fully specified**.
+No target is removed merely because its access or selection is still open.
+The real IdP decision remains deferred; simulated identity remains permitted
+for the separate local milestone.
+
+## Named profiles and evidence boundaries
+
+| Profile | Identity / interface | Required effect and current evidence | Open binding |
+| --- | --- | --- | --- |
+| GitHub integration SCM | `https://github.com`, repository `joku-dev/devsecops-governance-framework`, native ID `1301369468`, branch `feat/axiom-v2.1`, PR #450 | Exact Git transport and the existing integration delivery; native SCM draft/review/readback needs its own actual execution | Runtime credential provisioning and bounded draft/readback scenario with independent approval and drift/rights negatives: O30-C1/C2 |
+| GitHub integration CI | Same repository identity; `github-actions`; REST API version `2022-11-28` pinned by the existing reader | Actual authenticated provider and artifact-storage reads through CI adapter, queued worker and EvidenceStore: EV-CI-012 and successor qualifications | This profile uses a disposable runtime and ephemeral Actions credential. Other needed targets and permanent operator runtime access remain open: O31-C1/C2 |
+| Named demo/consumer | `joku-dev/ha-CPsWMS`, native ID `1236254434`, branch `main`, report-only | Existing named consumer and separate measured/pilot evidence retain their own source/Trust boundaries | Required real runtime SCM/CI operations and credential profile still need explicit selection; this row grants no consumer write or production action |
+| GitLab SCM / CI candidate | Existing `https://gitlab.com/joku-dev/devsecops-governance-framework`, native project ID `88905086`, default branch `main`; existing adapter uses API v4 | Connected provider read confirms project and account; required runtime SCM/CI operations and Goal selection remain open | Confirm this target and required read/draft/pipeline operations; bind actual runtime access, source/pipeline and observed SaaS/API version |
+| Real IdP / transport | Provider, issuer/client/roles/callback/logout and HTTPS/CA profile later | O32-C1/C2 and G06-C2 remain open until the agreed later selection and actual qualification | Keep this deferred decision separate from local simulated authentication |
+
+The repository IDs and authenticated GitHub account `joku-dev` (ID `81616324`)
+were read through the connected provider on 14 December 2026. Runtime access is
+qualified through the configured adapter and credential-file path separately.
+Logical owner groups remain assigned to `joku-dev` as already decided.
+GitHub.com is an observed SaaS instance; a backend release/build was not exposed
+by that read. The pinned API contract is recorded without inventing a SaaS version.
+GitLab instance/API/backend version stays explicit when the target is supplied.
+
+The connected GitLab read on the same date found the existing public project
+`88905086`, account `joku-dev` (ID `39149238`). Its last reported activity was
+13 November 2026. Project discovery does not establish that the current V2.1
+branch or a required pipeline is deployed there. This is a concrete candidate
+for the pending user target decision, without assuming runtime credential scope.
+The subsequent read returned protected `main` at
+`4beaea7fdd8f7fb86ad1ed00fee8148568e1b3be` (13 November), HTTP 404 for
+`feat/axiom-v2.1`, and an empty first pipeline page. The candidate therefore still
+needs an explicitly selected source/pipeline and actual runtime qualification.
+
+Bitbucket remains follow-up according to actual need. Bamboo remains an open
+capability. Neither is silently included in, or removed from, the required real
+matrix. The existing CI port declares `artifacts=true`, `dispatch=false`.
+
+## Current GitHub CI proof and next actual negative checks
+
+The historical baseline `EV-CI-012` identifies run `48891363110`, job
+`150358468384`: the worker acquired artifact `16579000412` from actual source
+run `48891363056`, attempt 1, revision `27569d58…`. Provider digest verification
+and EvidenceStore round trip passed. Its artifact/job and artifact/attempt
+bindings remain `unavailable`, producer provenance remains `unverified`, and
+`governance_assessment=false`.
+
+A current successor positive proof is
+[job 151670793728, run 49294642951](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49294642951/job/151670793728),
+observed on 14 December 2026. Runtime test code used PR merge `d75c529f…`, whose
+tree equals branch head `e5dfd058…`. It acquired artifact `16755995403`, two
+members, from completed source run `49294642744`, attempt 1, revision
+`e5dfd058b6a8495576006ef9d91c7bc3cb5e173f`. The original log declares provider
+digest verification and preserves the same unavailable/unverified facts. This
+refreshes the bounded real positive proof without replacing historical EV-CI-012.
+
+The existing `tests/ci_artifacts/qualify_github.py` selects a completed real
+fixture and executes that same runtime path with an ephemeral Actions token.
+The next increment adds actual read-only refusal checks for a wrong expected
+revision, an artifact absent from the real catalog and an invalid synthetic
+bearer credential. Each check must reject for its precise expected reason;
+rate limiting, unrelated exceptions and unexpected success cannot pass it.
+Local deterministic tests establish the harness contract. Hosted execution of
+the new checks remains pending until its own exact job succeeds.
+
+These are partial proofs for the named GitHub profile. O31-C1/C2 remain unknown
+for the full Goal while required targets, credentials and combinations are not
+fully bound and qualified. Missing provider facts are retained as unknown.
+No official result index, Trust level, source approval or measurement score is
+promoted by this planning document.
+
+## Concrete information needed for the next target
+
+For GitLab, record the project URL/native ID, instance and API/backend version,
+SCM repository versus CI project identity, and required operations. Distinguish
+read-only catalog/artifact access from a specifically authorized draft action.
+Bind each actual qualification to source revision, target identity, credential
+scope, command, original result and failure cases. Keep credential values and
+private configuration outside this checkout; use the existing private runtime
+configuration and `ProviderRegistry` / `CIRegistry` contracts.
+
+Until that binding is supplied, continue independent local and already named
+GitHub work. The later IdP decision and unavailable personal VM do not authorize
+guessing another target or narrowing the full Goal.
+
+References: [canonical Goal](axiom-v2.1-goal-and-status.md),
+[adapter contracts](axiom-v2-functional-architecture-acceptance.md),
+[local operating profile](../guides/axiom-v2.1-local-operating-profile.md),
+[measurement guide](../agents/axiom-v2.1-measurement.md).
