@@ -1,5 +1,25 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 14. Dezember — Späte PostgreSQL-CLI-Fehler begrenzen
+
+[GCR-2026-253](../../governance/change-requests/GCR-2026-253-v2.1-postgresql-cli-failure-boundary.md)
+schließt einen im Gesamt-Review von `0373e611` tatsächlich reproduzierten
+Fehlerpfad: Nach erfolgreicher synthetischer Lease-Zulassung konnten spätere
+PostgreSQL-Verbindungs-/SQL-Fehler ungefilterte Tracebacks ausgeben. Die erste
+Verbindung war bereits korrekt begrenzt. Die CLI behandelt nun auch die
+Fehlerhierarchie des bereits geladenen optionalen Treibers; die erste
+Bootstrap-SQL-Abfrage schließt ihre Verbindung auch im Fehlerfall. SQLite
+importiert dafür keinen PostgreSQL-Treiber. Alle Admission-/Schema-/Authority-
+Guards bleiben wirksam. Drei gezielte Tests bestehen mit sechs PG-Fehlerfällen,
+SQLite-ohne-Treiber und weiterhin sichtbarem unerwartetem Programmierfehler.
+
+Der frühere Messstand bleibt datiert erhalten; `AX21-O28-C2` benötigt in beiden
+Profilen erneute aktuelle Abnahme. Pflichtvalidierung, unabhängiger Review und
+Installations-/Quellbindung dieses Inkrements bleiben erforderlich. Der echte
+Demo-Runner und der signierte Paketwechsel am vorherigen0373-Stand sind separat
+belegt; dessen noch laufende CI-Aufträge werden dadurch nicht neu gestartet.
+GitLab bleibt auf Nutzerentscheidung offen, die IdP-Entscheidung folgt später.
+
 ## 14. Dezember — Zwei Schema4-Paketwechsel-Gegenproben korrigiert
 
 [GCR-2026-252](../../governance/change-requests/GCR-2026-252-v2.1-schema4-update-test-target.md)

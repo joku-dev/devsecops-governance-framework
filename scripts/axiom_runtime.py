@@ -44,6 +44,17 @@ def public_failure_reason(error):
     return 'runtime_configuration_or_operation_failed'
 
 
+def operating_error_types():
+    # Driver errors can arise after the lease connection succeeds, including
+    # statements and cleanup. Use only the already loaded optional driver so a
+    # SQLite operation never imports PostgreSQL dependencies to format a failure.
+    errors = (ValueError, OSError, sqlite3.Error)
+    driver_error = getattr(sys.modules.get('psycopg'), 'Error', None)
+    if isinstance(driver_error, type) and issubclass(driver_error, Exception):
+        errors += (driver_error,)
+    return errors
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     submissions = ('capture-assurance-history', 'verify-assurance-proof', 'intake-native-result', 'inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence', 'import-original', 'recover-original', 'capture-ci-facts', 'capture-scm-source', 'collect-ci-originals', 'assess-measured', 'assess-consolidated')
@@ -298,7 +309,7 @@ def main(argv=None):
 if __name__ == '__main__':
     try:
         raise SystemExit(main())
-    except (ValueError, OSError, sqlite3.Error) as error:
+    except operating_error_types() as error:
         print('AXIOM runtime configuration or operation failed; inspect private operator configuration. '
               '[reason=' + public_failure_reason(error) + ']', file=sys.stderr)
         raise SystemExit(2)

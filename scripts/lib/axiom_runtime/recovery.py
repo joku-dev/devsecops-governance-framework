@@ -413,19 +413,24 @@ def bootstrap_admission(config, lease):
     else:
         import psycopg
         db = psycopg.connect(config['database']['dsn'], autocommit=True, connect_timeout=10)
-        if db.execute("SELECT 1 FROM pg_tables WHERE schemaname=current_schema() AND tablename LIKE 'axiom_runtime_%' LIMIT 1").fetchone() is None:
-            db.close(); _assert_fresh_state_footprint(lease); return
+    has_runtime_tables = True
     try:
-        versions = db.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()
-        if versions in ([(1, 2)], [(1, 3)]):
-            from .contracts import RuntimeFault
-            raise RuntimeFault('runtime_state_migration_required', 503)
-        _check_database_layout(db, driver)
-        if versions != [(1, SCHEMA_VERSION)]:
-            fail('schema_mismatch', 503)
-        if driver == 'sqlite' and (db.execute('PRAGMA quick_check').fetchall() != [('ok',)] or db.execute('PRAGMA foreign_key_check').fetchone()):
-            fail('database_integrity_failed', 503)
+        if driver == 'postgresql':
+            has_runtime_tables = db.execute("SELECT 1 FROM pg_tables WHERE schemaname=current_schema() AND tablename LIKE 'axiom_runtime_%' LIMIT 1").fetchone() is not None
+        if has_runtime_tables:
+            versions = db.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()
+            if versions in ([(1, 2)], [(1, 3)]):
+                from .contracts import RuntimeFault
+                raise RuntimeFault('runtime_state_migration_required', 503)
+            _check_database_layout(db, driver)
+            if versions != [(1, SCHEMA_VERSION)]:
+                fail('schema_mismatch', 503)
+            if driver == 'sqlite' and (db.execute('PRAGMA quick_check').fetchall() != [('ok',)] or db.execute('PRAGMA foreign_key_check').fetchone()):
+                fail('database_integrity_failed', 503)
     finally: db.close()
+    if not has_runtime_tables:
+        _assert_fresh_state_footprint(lease)
+        return
     from .package_updates import assert_bootstrap
     assert_bootstrap(config,lease)
 
