@@ -75,7 +75,7 @@ class RuntimeRequestBoundary:
 
 class JobSubmission(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    kind: Literal["verify_assurance_proof", "intake_native_result", "intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review", "verify_evidence", "import_original", "capture_ci_facts", "capture_scm_source", "collect_ci_originals", "assess_measured", "assess_consolidated"]
+    kind: Literal["capture_assurance_history", "verify_assurance_proof", "intake_native_result", "intake_source", "intake_evidence", "evaluate", "prepare_proposal", "apply_proposal", "inspect_ci", "catalog_ci", "collect_ci", "assess_evidence", "compare_sources", "record_source_review", "verify_evidence", "import_original", "capture_ci_facts", "capture_scm_source", "collect_ci_originals", "assess_measured", "assess_consolidated"]
     repository_id: str = Field(min_length=1, max_length=256)
     payload: dict[str, Any]
 
@@ -182,6 +182,17 @@ class ProposalReviewResponse(BaseModel):
     provider_refreshed: Literal[False]
     approval_allowed: bool
     files: list[ProposalFileReview] = Field(min_length=1, max_length=8)
+
+class JoinedProposalFileReview(ProposalFileReview):
+    size_bytes: int = Field(ge=0, le=512 * 1024)
+
+
+class JoinedProposalReviewResponse(ProposalReviewResponse):
+    version: Literal[2]
+    profile: Literal["axiom-native-joined-report-plan-v1"]
+    native_origin_digest: str = Field(pattern=r"^[0-9a-f]{128}$")
+    files: list[JoinedProposalFileReview] = Field(min_length=2, max_length=2)
+
 
 
 class PackageUpdateAdmission(BaseModel):
@@ -390,6 +401,50 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
             failure(exc)
         return JSONResponse(value, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
+    @router.get("/repositories/{repository_id}/assurance-contracts")
+    def assurance_contracts(repository_id: str, request: Request):
+        user = principal(request)
+        allowed(user, repository_id, "viewer")
+        try:
+            from lib.axiom_runtime.assurance_links import contracts
+            value = contracts(application, repository_id)
+            return JSONResponse(value, headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
+        except Exception as error:
+            failure(error)
+
+    @router.get("/repositories/{repository_id}/assurance-references")
+    def assurance_references(repository_id: str, request: Request, kind: str, limit: int = 20, cursor: str | None = None):
+        user = principal(request)
+        allowed(user, repository_id, "viewer")
+        try:
+            from lib.axiom_runtime.assurance_links import references
+            value = references(application, repository_id, kind=kind, limit=limit, cursor=cursor)
+            return JSONResponse(value, headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
+        except Exception as error:
+            failure(error)
+
+    @router.get("/repositories/{repository_id}/assurance-references/{job_id}/members")
+    def assurance_reference_members(repository_id: str, job_id: str, request: Request, limit: int = 20, cursor: str | None = None):
+        user = principal(request)
+        allowed(user, repository_id, "viewer")
+        try:
+            from lib.axiom_runtime.assurance_links import members
+            value = members(application, repository_id, job_id, limit=limit, cursor=cursor)
+            return JSONResponse(value, headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
+        except Exception as error:
+            failure(error)
+
+    @router.get("/repositories/{repository_id}/assurance-references/{job_id}")
+    def assurance_reference(repository_id: str, job_id: str, request: Request, kind: str):
+        user = principal(request)
+        allowed(user, repository_id, "viewer")
+        try:
+            from lib.axiom_runtime.assurance_links import reference
+            value = reference(application, repository_id, job_id, kind=kind)
+            return JSONResponse(value, headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
+        except Exception as error:
+            failure(error)
+
     @router.get("/repositories/{repository_id}/assurance-proofs/{proof_id}")
     def assurance_proof(repository_id: str, proof_id: str, request: Request):
         user = principal(request)
@@ -482,11 +537,11 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
             "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
         })
 
-    @router.get("/jobs/{job_id}/proposal-review", response_model=ProposalReviewResponse)
+    @router.get("/jobs/{job_id}/proposal-review", response_model=ProposalReviewResponse | JoinedProposalReviewResponse)
     def proposal_review(job_id: str, request: Request):
         """Present the exact stored plan; never fetch or regenerate a provider plan."""
         from lib.axiom_runtime.contracts import RuntimeFault, digest, repository_identity
-        from lib.axiom_runtime.providers import MAX_FILES, MAX_FILE_BYTES, PLAN_FIELDS, _derived, _safe_path
+        from lib.axiom_runtime.providers import MAX_FILES, MAX_FILE_BYTES, PLAN_FIELDS, JOINED_PLAN_FIELDS, JOINED_FILE_BYTES, JOINED_PLAN_PROFILE, JOINED_TOTAL_BYTES, _derived, _safe_path
         user = principal(request)
         row = get_job(job_id, user)
         if row["kind"] != "apply_proposal":
@@ -503,9 +558,17 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
             if type(result) is not dict or digest(result) != row["payload"]["parent_result_digest"]:
                 raise RuntimeFault("proposal_review_parent_changed", 409)
             plan = result["plan"]
-            if type(plan) is not dict or set(plan) != PLAN_FIELDS | {"plan_digest", "source_branch", "body"}:
+            joined = type(plan) is dict and plan.get("version") == 2
+            fields = JOINED_PLAN_FIELDS if joined else PLAN_FIELDS
+            if joined:
+                if application is None: raise RuntimeFault("proposal_joined_origin_required", 409)
+                from lib.axiom_runtime.native_report_jobs import recorded_joined_plan
+                recorded_joined_plan(application, parent)
+                if plan.get("profile") != JOINED_PLAN_PROFILE: raise RuntimeFault("proposal_joined_origin_required", 409)
+            maximum = JOINED_FILE_BYTES if joined else MAX_FILE_BYTES
+            if type(plan) is not dict or set(plan) != fields | {"plan_digest", "source_branch", "body"}:
                 raise RuntimeFault("proposal_review_plan_invalid", 409)
-            if (plan != _derived({key: plan[key] for key in PLAN_FIELDS}) or type(plan["version"]) is not int or plan["version"] != 1
+            if (plan != _derived({key: plan[key] for key in fields}) or type(plan["version"]) is not int or plan["version"] != (2 if joined else 1)
                     or plan["repository_id"] != row["repository_id"]
                     or repository_identity(plan["repository"])[0] != row["repository_id"]
                     or type(plan["base_revision"]) is not str
@@ -525,7 +588,7 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
                 _safe_path(path, (prefix,))
                 raw = base64.b64decode(item["content_base64"], validate=True)
                 if (path in paths or type(item["size"]) is not int or len(raw) != item["size"]
-                        or len(raw) > MAX_FILE_BYTES or hashlib.sha512(raw).hexdigest() != item["sha512"]):
+                        or len(raw) > maximum or hashlib.sha512(raw).hexdigest() != item["sha512"]):
                     raise RuntimeFault("proposal_review_file_changed", 409)
                 content = raw.decode("utf-8")
                 if any(ord(char) < 32 and char not in "\r\n\t" for char in content):
@@ -535,7 +598,8 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
                               "content_utf8": content,
                               "diff": "".join(difflib.unified_diff([], content.splitlines(keepends=True),
                                   fromfile="/dev/null", tofile="b/" + path))})
-            return {"version": 1, "job_id": row["id"], "repository_id": row["repository_id"],
+            if joined and (len(files) != 2 or sum(f["size_bytes"] for f in files) > JOINED_TOTAL_BYTES): raise RuntimeFault("proposal_review_file_changed", 409)
+            return {"version": 2 if joined else 1, **({"profile": JOINED_PLAN_PROFILE, "native_origin_digest": digest(plan["native_origin"])} if joined else {}), "job_id": row["id"], "repository_id": row["repository_id"],
                     "proposal_job_id": parent["id"], "approval_plan_digest": row["plan_digest"],
                     "provider_plan_digest": plan["plan_digest"], "title": plan["title"],
                     "description": plan["description"], "base_revision": plan["base_revision"],

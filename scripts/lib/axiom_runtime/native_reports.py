@@ -21,7 +21,8 @@ from .contracts import JobCancelled, RuntimeFault, canonical_json, digest, repos
 ROOT = Path(__file__).resolve().parents[3]
 PROFILE = 'ha-cpswms-l1-native-report-v1'
 DOMAIN_PROFILE = 'governance-domain-native-report-v1'
-REPORT_PROFILES = (PROFILE, DOMAIN_PROFILE)
+JOINED_PROFILE = 'axiom-native-joined-assurance-report-v1'
+REPORT_PROFILES = (PROFILE, DOMAIN_PROFILE, JOINED_PROFILE)
 SCHEMA = 'schemas/axiom-native-report-projection.schema.json'
 PARENT_PROFILES = {'assess_measured': ('ha-cpswms-l1-measured-v2', 'measured_result',
     'schemas/axiom-measured-l1-assurance.schema.json'),
@@ -74,6 +75,9 @@ _LOADED_CODE = {name: hashlib.sha256(_read(name)).hexdigest() for name in (*EXTR
 
 def source_binding(check=None, *, profile=PROFILE):
     """Current exporter/loader semantics, distinct from historical parent binding."""
+    if profile == JOINED_PROFILE:
+        from .native_joined_reports import source_binding as joined_binding
+        return joined_binding(check)
     from . import consolidated_assurance
     from .evidence_assurance import _loaded_matches_source
     parent = consolidated_assurance._source_binding(lambda: (checkpoint(check), False)[1])

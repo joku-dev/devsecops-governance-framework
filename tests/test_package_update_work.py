@@ -19,6 +19,7 @@ REF={'profile':'axiom-original-stream-v1','id':ID}
 def payloads():
     selector={'run_id':'12','attempt':1,'revision':'a'*40}
     return {
+        'capture_assurance_history':{'source_id':'SYN-complete-cutoff','revision':'a'*40,'source_binding':'7'*128,'domain_binding':'8'*128},
         'verify_assurance_proof':{'profile':'native-legacy-subject-proof-v1','subject_kind':'vulnerability_scan_report',
             'run_facts_job_id':JOB,'source_job_id':'job_'+'4'*32,
             'attestation':dict(REF),'subject':{'profile':'axiom-evidence-v1','id':'6'*32},
@@ -61,6 +62,7 @@ def evidence_ref():
 
 class PackageUpdateWorkTests(unittest.TestCase):
     def test_all_nineteen_kinds_project_only_public_fields_without_mutation(self):
+        # Historical coverage identifier; exact current JOB_KINDS set remains mandatory.
         # Retain this historical functional-coverage symbol; the exact set
         # assertion below includes every current kind, including the twentieth.
         self.assertEqual(set(payloads()),set(JOB_KINDS))
@@ -73,6 +75,21 @@ class PackageUpdateWorkTests(unittest.TestCase):
                 self.assertEqual(set(public),{'job_id','kind','state','disposition','reason_code','dependencies'})
                 self.assertNotIn('private',str(public));self.assertNotIn('actor',public)
                 self.assertTrue(all('field' not in dep for dep in public['dependencies']))
+
+    def test_joined_profiles_keep_exact_history_and_per_role_proof_dependencies(self):
+        for kind, profile in work.JOINED_PROFILES.items():
+            with self.subTest(kind=kind):
+                original=row(kind);original['payload'].update(profile=profile,history_capture_job_id='job_'+'7'*32,
+                    proof_jobs={'scan':'job_'+'8'*32},producer_context_jobs={'subject':'job_'+'9'*32},join_binding='f'*128)
+                if kind=='verify_evidence':original['payload'].update(run_facts_job_id=JOB,source_job_id='job_'+'4'*32)
+                saved=deepcopy(original);value=work.project_request(original)
+                self.assertEqual(original,saved);self.assertNotIn('join_binding',value['public_request']['payload'])
+                by_field={tuple(d['field']):d for d in value['dependencies']}
+                self.assertEqual(by_field[('history_capture_job_id',)]['id'],'job_'+'7'*32)
+                self.assertEqual(by_field[('proof_jobs','scan')]['kind'],'job')
+                self.assertEqual(by_field[('producer_context_jobs','subject')]['id'],'job_'+'9'*32)
+                broken=deepcopy(original);broken['payload']['profile']='unrecognized-joined-profile'
+                with self.assertRaises(RuntimeFault):work.project_request(broken)
 
     def test_proof_keeps_four_typed_dependencies_without_old_server_bindings(self):
         source=row('verify_assurance_proof');value=work.project_request(source)

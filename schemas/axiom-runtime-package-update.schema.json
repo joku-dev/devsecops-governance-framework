@@ -340,6 +340,7 @@
         },
         "kind": {
           "enum": [
+            "capture_assurance_history",
             "intake_native_result",
             "intake_source",
             "intake_evidence",
@@ -461,6 +462,7 @@
               "properties": {
                 "kind": {
                   "enum": [
+                    "capture_assurance_history",
                     "intake_native_result",
                     "intake_source",
                     "intake_evidence",
@@ -523,6 +525,7 @@
         },
         "kind": {
           "enum": [
+            "capture_assurance_history",
             "intake_native_result",
             "intake_source",
             "intake_evidence",

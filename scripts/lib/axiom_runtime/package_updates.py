@@ -739,7 +739,8 @@ def operate(config,action,*,actor,**fields):
         'verify_restore':{'update_id','bundle_path','verification_config','encryption_key_base64','trust_registry'},
         'activate':{'update_id'},'admit':{'update_id'},'status':{'update_id'},'abort':{'update_id'},
         'reprepare':{'update_id','old_job_id','idempotency_key'}}
-    optional={'status':{'limit','cursor'},'reprepare':{'selection'}}.get(action,set())
+    optional={'status':{'limit','cursor'},'reprepare':{'selection'},
+        'schema_preview':{'target_schema'},'migrate_schema':{'target_schema'}}.get(action,set())
     required=set() if action=='status' else allowed.get(action,set())
     if action not in allowed or not required<=set(fields) or set(fields)-allowed[action]-optional:fail('operation_fields_invalid',400)
     if action in ('schema_preview','migrate_schema','plan','capture','verify_restore'):return globals()[action](config,actor=actor,**fields)
@@ -844,7 +845,8 @@ def _preanchor_intent(app,config,lease,repo,actor,operation_digest,pair,*,schema
             expected={**record,'record_type':'transition','phase':'blocked','intent_reference':ref,'previous_reference':ref}
             if value!=expected:fail('intent_scope_invalid',503)
             _put(app,repo,record['update_id'],'transition:blocked',value)
-    before=private['schema_migration']['old_s0'] if app.jobs.store.schema_version == 2 and _schema_receipt(private,record) else private['s0'];current=_inventory(app,config,lease)
+    migration=_schema_receipt(private,record)
+    before=private['schema_migration']['old_s0'] if migration and app.jobs.store.schema_version == private['schema_migration']['from_schema'] else private['s0'];current=_inventory(app,config,lease)
     if any(current[k]!=before[k] for k in ('tables','jobs','repositories')):fail('preanchor_inventory_changed')
     own=set()
     # Only these two exact deterministic slots are permitted before D1. A torn
@@ -1075,6 +1077,7 @@ def _verify_pre_gate(application,config,lease,before,refs):
 
 
 SCHEMA_MIGRATION_PROFILE = 'axiom-native-state-schema-transition-v1'
+HISTORY_SCHEMA_MIGRATION_PROFILE = 'axiom-native-history-schema-transition-v1'
 
 
 def _schema3_inventory(before):
@@ -1087,11 +1090,31 @@ def _schema3_inventory(before):
     return selected
 
 
+def _schema4_inventory(before):
+    """Preserve actual old6/8 tables and add only genuine missing4 tables."""
+    selected = deepcopy(before)
+    raw = canonical_bytes([1, 4])
+    selected['tables']['axiom_runtime_schema'] = {'rows': 1, 'digest': hashlib.sha512(len(raw).to_bytes(8, 'big') + raw).hexdigest()}
+    for table in ('axiom_runtime_assurance_proofs', 'axiom_runtime_assurance_replay',
+                  'axiom_runtime_assurance_history_heads', 'axiom_runtime_assurance_history_entries'):
+        if table not in selected['tables']: selected['tables'][table] = {'rows': 0, 'digest': hashlib.sha512(b'').hexdigest()}
+    return selected
+
+
+def _schema_transition(receipt):
+    if type(receipt) is not dict: fail('schema_migration_receipt_invalid', 503)
+    source = receipt.get('from_schema'); target = receipt.get('to_schema')
+    if type(source) is not int or type(target) is not int: fail('schema_migration_receipt_invalid', 503)
+    if receipt.get('profile') == SCHEMA_MIGRATION_PROFILE and (source, target) == (2, 3): return source, target
+    if receipt.get('profile') == HISTORY_SCHEMA_MIGRATION_PROFILE and source in (2, 3) and target == 4: return source, target
+    fail('schema_migration_receipt_invalid', 503)
+
+
 def _schema_receipt(private, intent):
     receipt = private.get('schema_migration')
     if receipt is None: return False
+    source_schema, target_schema = _schema_transition(receipt)
     if (type(receipt) is not dict or set(receipt) != {'profile', 'from_schema', 'to_schema', 'preview', 'preview_digest', 'old_s0', 'old_rows_digest', 'previous_anchor_digest'}
-            or receipt['profile'] != SCHEMA_MIGRATION_PROFILE or receipt['from_schema'] != 2 or receipt['to_schema'] != 3
             or digest(receipt['preview']) != receipt['preview_digest'] or not _hex(receipt['old_rows_digest'])
             or receipt['preview']['old_rows_digest'] != receipt['old_rows_digest']
             or receipt['preview']['old_state_digest'] != digest(receipt['old_s0'])
@@ -1101,36 +1124,61 @@ def _schema_receipt(private, intent):
             or receipt['preview']['critical_config_digest'] != private['critical_config_digest']
             or receipt['preview']['target_binding'] != private['target_binding']
             or receipt['previous_anchor_digest'] != digest(private['previous_anchor'])
-            or _schema3_inventory(receipt['old_s0']) != private['s0']):
+            or (_schema3_inventory(receipt['old_s0']) if target_schema == 3 else _schema4_inventory(receipt['old_s0'])) != private['s0']):
         fail('schema_migration_receipt_invalid', 503)
-    raw = canonical_bytes([1, 2])
+    if target_schema == 4 and (receipt['preview'].get('source_controller_schema') != source_schema
+            or receipt['preview'].get('target_controller_schema') != 4
+            or receipt['preview'].get('from_schema') != source_schema or receipt['preview'].get('to_schema') != 4):
+        fail('schema_migration_receipt_invalid', 503)
+    raw = canonical_bytes([1, source_schema])
     if receipt['old_s0']['tables']['axiom_runtime_schema'] != {'rows': 1, 'digest': hashlib.sha512(len(raw).to_bytes(8, 'big') + raw).hexdigest()}:
         fail('schema_migration_receipt_invalid', 503)
     return True
 
 
 def _schema_rows(app):
-    from .snapshots import TABLES_V2
+    from .snapshots import schema_for
+    tables = schema_for(app.jobs.store.schema_version)[1]
     with app.jobs.store.transaction(write=False) as session:
         rows = {name: [list(row.values()) if hasattr(row, 'values') else list(row) for row in
             session.execute('SELECT ' + ','.join(columns) + ' FROM ' + name + ' ORDER BY ' + ','.join(columns)).fetchmany(MAX_JOBS + 1)]
-            for name, columns in TABLES_V2.items()}
+            for name, columns in tables.items()}
     if any(len(value) > MAX_JOBS for value in rows.values()): fail('schema_migration_row_limit', 413)
     return rows
 
 
-def _schema_packages(config, actor, source_root, target_root, trust_registry):
+def _package_schema(root):
+    """Read only an already signature/content-verified package declaration."""
+    import ast
+    path = Path(root) / 'scripts/lib/axiom_runtime/store.py'
+    try:
+        if path.is_symlink() or path.stat().st_size > 1024**2: raise ValueError()
+        rows = [node for node in ast.parse(path.read_bytes()).body if isinstance(node, ast.Assign)
+                and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and node.targets[0].id == 'SCHEMA_VERSION']
+        value = ast.literal_eval(rows[0].value) if len(rows) == 1 else None
+        if type(value) is not int or value not in (2, 3, 4): raise ValueError()
+        return value
+    except (OSError, ValueError, SyntaxError, TypeError): fail('schema_package_declaration_invalid', 503)
+
+
+def _schema_packages(config, actor, source_root, target_root, trust_registry, *, target_schema=3):
+    if type(target_schema) is not int or target_schema not in (3, 4): fail('schema_target_invalid', 400)
     principal = _authority(config, actor)
     source = _installed(source_root, trust_registry); target = _installed(target_root, trust_registry)
     if source['release_id'] == target['release_id']: fail('distinct_packages_required')
     if Path(target_root).resolve() != recovery.ROOT.resolve(): fail('installed_target_controller_required')
     binding = _content_binding(target_root); recovery.assert_package(binding)
-    return principal, source, target, binding
+    from .store import SCHEMA_VERSION
+    source_schema = _package_schema(source_root); declared_target = _package_schema(target_root)
+    if declared_target != target_schema or SCHEMA_VERSION != target_schema:
+        fail('schema_target_controller_mismatch', 409)
+    if (source_schema, target_schema) not in ((2, 3), (2, 4), (3, 4)): fail('schema_transition_unsupported', 409)
+    return principal, source, target, binding, source_schema
 
 
-def _schema_preview(app, config, lease, principal, source, target, binding, source_root, operation_key):
+def _schema_preview(app, config, lease, principal, source, target, binding, source_root, operation_key, *, source_schema=2, target_schema=3):
     from .assurance_proofs import validate_migration_graph
-    if app.jobs.store.schema_version != 2: fail('schema_migration_source_version', 409)
+    if app.jobs.store.schema_version != source_schema: fail('schema_migration_source_version', 409)
     previous = recovery._checkpoint(app.jobs)
     if previous is not None:
         if previous['profile'] == PROFILE:
@@ -1141,51 +1189,53 @@ def _schema_preview(app, config, lease, principal, source, target, binding, sour
     rows = _schema_rows(app)
     validate_migration_graph(config, lease, app.jobs.store, rows)
     before = _inventory(app, config, lease)
-    preview = {'profile': SCHEMA_MIGRATION_PROFILE, 'from_schema': 2, 'to_schema': 3,
+    profile = SCHEMA_MIGRATION_PROFILE if target_schema == 3 else HISTORY_SCHEMA_MIGRATION_PROFILE
+    preview = {'profile': profile, 'from_schema': source_schema, 'to_schema': target_schema,
         'actor': {'issuer': principal.issuer, 'subject': principal.subject},
         'operation_key_digest': digest(operation_key), 'old_rows_digest': digest(rows), 'old_state_digest': digest(before),
         'previous_anchor_digest': digest(previous), 'deployment_identity': recovery.source_binding(config, lease),
         'critical_config_digest': _critical_config(config), 'target_binding': binding,
         'pair': {'source': {'release_id': source['release_id']}, 'target': {'release_id': target['release_id']}}}
+    if target_schema == 4: preview.update(source_controller_schema=source_schema, target_controller_schema=4)
     return preview, before, previous
 
 
-def schema_preview(config, *, actor, source_root, target_root, trust_registry, operation_key):
+def schema_preview(config, *, actor, source_root, target_root, trust_registry, operation_key, target_schema=3):
     if type(operation_key) is not str or not 1 <= len(operation_key) <= 128: fail('operation_key_invalid')
-    principal, source, target, binding = _schema_packages(config, actor, source_root, target_root, trust_registry)
-    with recovery._operator(config, principal.subject, writable=False, schema_version=2) as (app, lease):
+    principal, source, target, binding, source_schema = _schema_packages(config, actor, source_root, target_root, trust_registry, target_schema=target_schema)
+    with recovery._operator(config, principal.subject, writable=False, schema_version=source_schema) as (app, lease):
         app.operator_configuration = lambda: recovery._current(config)
-        preview, _, _ = _schema_preview(app, config, lease, principal, source, target, binding, source_root, operation_key)
+        preview, _, _ = _schema_preview(app, config, lease, principal, source, target, binding, source_root, operation_key, source_schema=source_schema, target_schema=target_schema)
         _authority(config, actor); lease.assert_current()
         return {**preview, 'preview_digest': digest(preview), 'state_mutated': False, 'work_admitted': False}
 
 
-def migrate_schema(config, *, actor, source_root, target_root, trust_registry, operation_key, preview_digest):
+def migrate_schema(config, *, actor, source_root, target_root, trust_registry, operation_key, preview_digest, target_schema=3):
     """Existing operator authority; schema3 and a fresh blocked epoch are atomic."""
-    from .store import PROOF_SCHEMA
+    from .store import PROOF_SCHEMA, HISTORY_SCHEMA
     if type(operation_key) is not str or not 1 <= len(operation_key) <= 128 or not _hex(preview_digest): fail('schema_migration_request_invalid', 400)
-    principal, source, target, binding = _schema_packages(config, actor, source_root, target_root, trust_registry)
+    principal, source, target, binding, source_schema = _schema_packages(config, actor, source_root, target_root, trust_registry, target_schema=target_schema)
     with recovery._operator(config, principal.subject, writable=True, schema_version='existing') as (app, lease):
         app.operator_configuration = lambda: recovery._current(config)
         pair = {'source': {'release_id': source['release_id']}, 'target': {'release_id': target['release_id']}}
-        if app.jobs.store.schema_version == 3:
+        if app.jobs.store.schema_version == target_schema:
             selected = _selected(app); _, intent, private = _intent(app, selected)
             if (not _schema_receipt(private, intent) or private['schema_migration']['preview_digest'] != preview_digest
                     or intent['pair'] != pair or intent['operation_key_digest'] != digest(operation_key)
                     or intent['actor'] != {'issuer': principal.issuer, 'subject': principal.subject}):
                 fail('schema_migration_reconcile_mismatch')
             _controller(private, config); validate_snapshot(app, check=lease.assert_current)
-            return {**_public(app, selected), 'schema_version': 3, 'migration_reconciled': True, 'work_admitted': selected['phase'] == 'admitted'}
+            return {**_public(app, selected), 'schema_version': target_schema, 'migration_reconciled': True, 'work_admitted': selected['phase'] == 'admitted'}
         repo = sorted(r['id'] for r in app.jobs.repositories())[0]
         # Reuse only the existing exact managed intent namespace. In schema2,
         # its versioned receipt selects genuine OLD2 S0 for crash reconciliation.
         resumed = _preanchor_intent(app, config, lease, repo, actor, digest(operation_key), pair,
             schema_preview_digest=preview_digest,target_binding=binding)
         if resumed is None:
-            preview, before, previous = _schema_preview(app, config, lease, principal, source, target, binding, source_root, operation_key)
+            preview, before, previous = _schema_preview(app, config, lease, principal, source, target, binding, source_root, operation_key, source_schema=source_schema, target_schema=target_schema)
             if digest(preview) != preview_digest: fail('schema_migration_preview_stale')
-            update_id = digest([SCHEMA_MIGRATION_PROFILE, preview_digest])[:32]
-            s0 = _schema3_inventory(before)
+            update_id = digest([preview['profile'], preview_digest])[:32]
+            s0 = _schema3_inventory(before) if target_schema == 3 else _schema4_inventory(before)
             record = {'schema_version': 1, 'profile': PROFILE, 'record_type': 'intent', 'update_id': update_id, 'phase': None,
                 'actor': {'issuer': principal.issuer, 'subject': principal.subject}, 'operation_key_digest': digest(operation_key),
                 'deployment_identity': preview['deployment_identity'], 'pair': pair, 's0_digest': digest(s0), 's1_digest': None,
@@ -1193,7 +1243,7 @@ def migrate_schema(config, *, actor, source_root, target_root, trust_registry, o
             private = {'pair': pair, 'source_root': str(Path(source_root).resolve()), 'target_root': str(Path(target_root).resolve()),
                 'trust_registry': str(Path(trust_registry).resolve()), 'target_binding': binding, 's0': s0, 'issuer': principal.issuer,
                 'critical_config_digest': preview['critical_config_digest'], 'previous_anchor': deepcopy(previous),
-                'schema_migration': {'profile': SCHEMA_MIGRATION_PROFILE, 'from_schema': 2, 'to_schema': 3,
+                'schema_migration': {'profile': preview['profile'], 'from_schema': source_schema, 'to_schema': target_schema,
                     'preview': preview, 'preview_digest': preview_digest, 'old_s0': before,
                     'old_rows_digest': preview['old_rows_digest'], 'previous_anchor_digest': digest(previous)}}
             _schema_receipt(private, record)
@@ -1217,14 +1267,17 @@ def migrate_schema(config, *, actor, source_root, target_root, trust_registry, o
         with app.jobs.store.transaction() as session:
             if session.dialect == 'postgresql': session.execute('SELECT pg_advisory_xact_lock(19800817,1)')
             version = session.execute('SELECT version FROM axiom_runtime_schema WHERE singleton=1').fetchone()
-            if version is None or version['version'] != 2: fail('schema_migration_source_version')
+            if version is None or version['version'] != source_schema: fail('schema_migration_source_version')
             if _frontier(app, session=session) != frontier: fail('schema_migration_preview_stale')
-            for statement in PROOF_SCHEMA: session.execute(statement)
-            if session.execute('UPDATE axiom_runtime_schema SET version=3 WHERE singleton=1 AND version=2').rowcount != 1:
+            if source_schema == 2:
+                for statement in PROOF_SCHEMA: session.execute(statement)
+            if target_schema == 4:
+                for statement in HISTORY_SCHEMA: session.execute(statement)
+            if session.execute('UPDATE axiom_runtime_schema SET version=? WHERE singleton=1 AND version=?', (target_schema, source_schema)).rowcount != 1:
                 fail('schema_migration_source_version')
-            app.jobs.store.schema_version = 3
+            app.jobs.store.schema_version = target_schema
             _write_anchor(app, previous, selected, actor=actor, initial=True, frontier=frontier, files=files, _session=session)
-        return {**_public(app, selected), 'schema_version': 3, 'migration_reconciled': False, 'work_admitted': False}
+        return {**_public(app, selected), 'schema_version': target_schema, 'migration_reconciled': False, 'work_admitted': False}
 
 
 def _schema_preflight_files(app,lease,before,record,intent_ref):

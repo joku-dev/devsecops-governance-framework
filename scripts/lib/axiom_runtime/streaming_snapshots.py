@@ -327,6 +327,8 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                 if set(os.listdir(folder/storage/'receipts'))-allowed:_error('repository_mismatch')
             for row in raw.execute('SELECT id FROM axiom_runtime_jobs ORDER BY id'):
                 check();job=application.jobs.get(row[0]);application.jobs.events(row[0])
+                legacy.require_closure_features(context, job=job)
+                if job['kind'] == 'capture_assurance_history' and version != 4:_error('assurance_history_schema_version')
                 if not queue and job['state'] not in legacy.TERMINAL:_error('active_jobs_present')
                 repo=job['repository_id'];kind=job['kind'];request=job['payload'];result=job['result'];native_checked=False
                 if queue and kind=='import_original' and job['state'] not in legacy.TERMINAL:
@@ -356,7 +358,7 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                     from .native_result_intake import validate_snapshot
                     validate_snapshot(application,job,check=check);native_checked=True
                 elif kind=='verify_assurance_proof':
-                    if version!=3:_error('assurance_proof_schema_version')
+                    if version not in (3, 4):_error('assurance_proof_schema_version')
                     from .assurance_proofs import validate_snapshot
                     validate_snapshot(application,job,check=check);native_checked=True
                 elif kind=='intake_evidence' and job['state']=='succeeded':records.get(repo,result['id'])
@@ -373,9 +375,14 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                     # default adapter; custom operator callbacks still run.
                     if not native_checked or validate_closure is not default_closure:
                         validate_closure(application,job)
-            if version == 3:
+            if version in (3, 4):
                 from .assurance_proofs import validate_store_snapshot
                 validate_store_snapshot(application,check=check)
+            if version == 4:
+                from .assurance_history import validate_store_snapshot as validate_history
+                from .assurance_history_jobs import validate_entry_children
+                validate_history(application, check=check,
+                    validate_children=lambda entry, memo, callback: validate_entry_children(application, entry, memo, callback))
         finally:raw.close()
     finally:originals.close();records.close();store.close()
 

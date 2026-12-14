@@ -53,10 +53,23 @@ def _receipt(application,repo,reference):return measured_jobs._receipt(applicati
 def _receipt_digest(receipt):return measured_jobs._receipt_digest(receipt)
 
 
-def _measured_parent(application,repo,identifier,*,cancelled=None,verify_originals=True,check=None):
+def _measured_parent(application,repo,identifier,*,cancelled=None,verify_originals=True,check=None,joined_parent=False,historical_memo=None):
     parent=_parent(application,repo,identifier,'assess_measured')
     check=check if check is not None else (None if cancelled is None else lambda:_cancel(application,cancelled))
-    measured_jobs.validate_snapshot(application,parent,verify_originals=verify_originals,check=check)
+    from .assurance_links import MEASURED as JOINED_MEASURED
+    joined = joined_parent and parent['payload'].get('profile') == JOINED_MEASURED
+    if joined:
+        from . import assurance_join_jobs, assurance_history, assurance_history_jobs
+        if historical_memo is None:
+            assurance_join_jobs.validate_snapshot(application, parent)
+        else:
+            view = historical_memo.get(('authenticated_history_view', id(application.jobs.store)))
+            if type(view) is not assurance_history.HistoryView: _fail('authenticated_parent_history_required',503)
+            entry = assurance_history.find_publication(view,parent['id'])
+            if entry is None: _fail('joined_parent_publication_required',503)
+            assurance_history_jobs.validate_entry_children(application,entry,historical_memo,check)
+    else:
+        measured_jobs.validate_snapshot(application,parent,verify_originals=verify_originals,check=check)
     if check is not None:check()
     value=parent['result'];raw,receipt=application.evidence.get(repo,value['assessment_evidence_id'])
     if check is not None:check()
@@ -68,7 +81,8 @@ def _measured_parent(application,repo,identifier,*,cancelled=None,verify_origina
             or any(assessment[key] is not False for key in assessment if key!='measured_result')):_fail('measured_result_invalid')
     facts={'job_id':parent['id'],'result_digest':digest(value),'evidence_id':receipt['id'],
         'content_digest':receipt['content_digest'],'receipt_digest':_receipt_digest(receipt),'verification':receipt['verification']}
-    return assessment['measured_result'],facts
+    inner = assessment['measured_result']
+    return (inner['base_result'] if joined else inner),facts
 
 
 def _acquisition(application,repo,receipt,reference,role,parents,cancelled):
@@ -123,11 +137,11 @@ def _input(application,repo,reference,facts,cancelled):
     return OriginalInput(facts,open_reader=reader)
 
 
-def _load(application,repo,payload,cancelled,*,read=True,verify_parent=True,check=None):
+def _load(application,repo,payload,cancelled,*,read=True,verify_parent=True,check=None,joined_parent=False,historical_memo=None):
     repository=application.jobs.repository(repo)
     if repository_identity(repository)[0]!=repo:_fail('repository_mismatch')
     parent,parent_facts=_measured_parent(application,repo,payload['measured_job_id'],
-        cancelled=cancelled if read else None,verify_originals=verify_parent,check=check)
+        cancelled=cancelled if read else None,verify_originals=verify_parent,check=check,joined_parent=joined_parent,historical_memo=historical_memo)
     refs={**payload['staging_originals'],'compose':payload['compose_original']}
     parents={payload['measured_job_id']:parent_facts['result_digest']};roles={};inputs={};source=None;total=0
     for role,reference in sorted(refs.items()):

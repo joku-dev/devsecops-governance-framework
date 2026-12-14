@@ -1,0 +1,2798 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "axiom-native-manual-joined-result.schema.json",
+  "title": "V2.1 recorded joined manual candidates; no approval or producer authority",
+  "$defs": {
+    "hash": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "job": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 36,
+      "pattern": "^job_[a-f0-9]{32}$"
+    },
+    "repo": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 133,
+      "pattern": "^repo_[a-f0-9]{128}$"
+    },
+    "time": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+      "format": "date-time"
+    },
+    "digest": {
+      "type": "object",
+      "properties": {
+        "algorithm": {
+          "const": "sha512"
+        },
+        "value": {
+          "$ref": "#/$defs/hash"
+        }
+      },
+      "required": [
+        "algorithm",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "repository": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "enum": [
+            "github",
+            "gitlab"
+          ]
+        },
+        "instance": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "native_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        }
+      },
+      "required": [
+        "provider",
+        "instance",
+        "native_id",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "authority": {
+      "const": {
+        "official_latest": false,
+        "official_acceptance": false,
+        "governance_acceptance": false,
+        "blocking_authorized": false,
+        "producer_authority": false,
+        "freshness_renewed": false,
+        "full_baseline_assessment": false,
+        "blocks_merge": null
+      }
+    },
+    "public_authority": {
+      "type": "object",
+      "properties": {
+        "official_latest": {
+          "const": false
+        },
+        "official_acceptance": {
+          "const": false
+        },
+        "governance_acceptance": {
+          "const": false
+        },
+        "blocking_authorized": {
+          "const": false
+        },
+        "producer_authority": {
+          "const": false
+        },
+        "freshness_renewed": {
+          "const": false
+        }
+      },
+      "required": [
+        "official_latest",
+        "official_acceptance",
+        "governance_acceptance",
+        "blocking_authorized",
+        "producer_authority",
+        "freshness_renewed"
+      ],
+      "additionalProperties": false
+    },
+    "history_ref": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "axiom-native-assurance-history-v1"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 69,
+          "pattern": "^hist_[a-f0-9]{64}$"
+        },
+        "digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "recorded_at": {
+          "$ref": "#/$defs/time"
+        },
+        "whole_database_rollback_protected": {
+          "const": false
+        }
+      },
+      "required": [
+        "profile",
+        "id",
+        "digest",
+        "sequence",
+        "recorded_at",
+        "whole_database_rollback_protected"
+      ],
+      "additionalProperties": false
+    },
+    "public_ref": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "axiom-evidence-v1"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "content_digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "profile",
+        "id",
+        "content_digest"
+      ],
+      "additionalProperties": false
+    },
+    "internal_ref": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "axiom-evidence-v1"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "content_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "receipt_digest": {
+          "$ref": "#/$defs/hash"
+        }
+      },
+      "required": [
+        "profile",
+        "id",
+        "content_digest",
+        "receipt_digest"
+      ],
+      "additionalProperties": false
+    },
+    "level": {
+      "enum": [
+        "unverified",
+        "integrity_verified",
+        "provenance_verified",
+        "attested"
+      ]
+    },
+    "status": {
+      "enum": [
+        "pass",
+        "fail",
+        "not_evaluated"
+      ]
+    },
+    "summary": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+          },
+          "rating": {
+            "enum": [
+              "pass",
+              "fail",
+              "not_tested",
+              "not_applicable",
+              "measured",
+              "partial",
+              "findings",
+              "gap",
+              "present",
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "rating"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 256
+    },
+    "recorded_check": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "enum": [
+            "legacy.trust_root_known",
+            "legacy.attestation_signature_valid",
+            "legacy.attestation_subject_matches",
+            "legacy.attestation_context_matches",
+            "legacy.unsigned_time_plausible",
+            "legacy.root_eligible_at_observed_and_current_time",
+            "producer.signature_valid",
+            "producer.context_matches",
+            "producer.subject_matches",
+            "producer.job_association",
+            "producer.tested_checkout_consistent",
+            "producer.authority_known",
+            "producer.authority_scope",
+            "producer.authority_valid_at_capture_and_verification",
+            "producer.independent_capture_time",
+            "producer.issued_time_plausible"
+          ]
+        },
+        "result": {
+          "$ref": "#/$defs/status"
+        },
+        "reason_code": {
+          "enum": [
+            "recorded_legacy_check",
+            "recorded_producer_check",
+            "current_producer_policy",
+            "independent_base_check",
+            "required_proof_unavailable",
+            "declared_frontier_no_conflict",
+            "declared_frontier_conflict",
+            "declared_frontier_incomplete",
+            "unsupported_issuer_authority_scope",
+            "current_policy_unavailable"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "result",
+        "reason_code"
+      ],
+      "additionalProperties": false
+    },
+    "current_check": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "enum": [
+            "current.authority_known",
+            "current.authority_scope",
+            "current.authority_valid_at_capture_and_verification",
+            "current.record_admissible",
+            "current.same_verified_public_key",
+            "current.current_action_not_before_record"
+          ]
+        },
+        "result": {
+          "$ref": "#/$defs/status"
+        },
+        "reason_code": {
+          "enum": [
+            "recorded_legacy_check",
+            "recorded_producer_check",
+            "current_producer_policy",
+            "independent_base_check",
+            "required_proof_unavailable",
+            "declared_frontier_no_conflict",
+            "declared_frontier_conflict",
+            "declared_frontier_incomplete",
+            "unsupported_issuer_authority_scope",
+            "current_policy_unavailable"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "result",
+        "reason_code"
+      ],
+      "additionalProperties": false
+    },
+    "raw_replay": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "const": "replay_key_unique"
+        },
+        "result": {
+          "$ref": "#/$defs/status"
+        },
+        "reason": {
+          "enum": [
+            "Replay identity is incomplete and cannot be evaluated.",
+            "The same run context was previously recorded with different subject digests.",
+            "A subject digest was reused across an incompatible repository, commit, or artifact context.",
+            "An identical replay key already exists; intake is idempotent.",
+            "Digest reuse is confined to the same repository, commit, and artifact context.",
+            "No prior replay key or incompatible digest reuse was found."
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "result",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "replay": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "const": "replay_key_unique"
+            },
+            "result": {
+              "$ref": "#/$defs/status"
+            },
+            "reason_code": {
+              "enum": [
+                "declared_frontier_no_conflict",
+                "declared_frontier_conflict",
+                "declared_frontier_incomplete"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "result",
+            "reason_code"
+          ],
+          "additionalProperties": false
+        },
+        "outcome": {
+          "enum": [
+            "new",
+            "duplicate",
+            "conflict",
+            "not_evaluated"
+          ]
+        },
+        "related_history": {
+          "oneOf": [
+            {
+              "const": null
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 69,
+              "pattern": "^hist_[a-f0-9]{64}$"
+            }
+          ]
+        },
+        "coverage_gap_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "whole_database_rollback_protected": {
+          "const": false
+        },
+        "raw_v1_check": {
+          "$ref": "#/$defs/raw_replay"
+        },
+        "logical_execution_check": {
+          "$ref": "#/$defs/raw_replay"
+        },
+        "reservation_policy": {
+          "const": "axiom-native-eligible-first-v1"
+        },
+        "reservation_eligible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "check",
+        "outcome",
+        "related_history",
+        "coverage_gap_count",
+        "whole_database_rollback_protected",
+        "raw_v1_check",
+        "logical_execution_check",
+        "reservation_policy",
+        "reservation_eligible"
+      ],
+      "additionalProperties": false
+    },
+    "role": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "enum": [
+            "SHA256SUMS",
+            "capabilities.json",
+            "checks.txt",
+            "compose",
+            "deployment-approval.json",
+            "deployment-receipt.json",
+            "health-after-api-restart.json",
+            "health-after-recovery.json",
+            "health-during-db-outage.json",
+            "health.json",
+            "image-ha-sync/archive.execution.json",
+            "image-ha-sync/build.execution.json",
+            "image-ha-sync/image-metadata.json",
+            "image-ha-sync/image.tar",
+            "image-ha-sync/manifest.json",
+            "image-ha-sync/sbom.cyclonedx.json",
+            "image-ha-sync/sbom.execution.json",
+            "image-ha-sync/subject.json",
+            "image-ha-sync/trivy-version.execution.json",
+            "image-ha-sync/trivy-version.log",
+            "image-ha-sync/vulnerabilities.execution.json",
+            "image-ha-sync/vulnerabilities.json",
+            "image-neo4j/archive.execution.json",
+            "image-neo4j/build.execution.json",
+            "image-neo4j/image-metadata.json",
+            "image-neo4j/image.tar",
+            "image-neo4j/manifest.json",
+            "image-neo4j/sbom.cyclonedx.json",
+            "image-neo4j/sbom.execution.json",
+            "image-neo4j/subject.json",
+            "image-neo4j/trivy-version.execution.json",
+            "image-neo4j/trivy-version.log",
+            "image-neo4j/vulnerabilities.execution.json",
+            "image-neo4j/vulnerabilities.json",
+            "image-query-api/archive.execution.json",
+            "image-query-api/build.execution.json",
+            "image-query-api/image-metadata.json",
+            "image-query-api/image.tar",
+            "image-query-api/manifest.json",
+            "image-query-api/sbom.cyclonedx.json",
+            "image-query-api/sbom.execution.json",
+            "image-query-api/subject.json",
+            "image-query-api/trivy-version.execution.json",
+            "image-query-api/trivy-version.log",
+            "image-query-api/vulnerabilities.execution.json",
+            "image-query-api/vulnerabilities.json",
+            "image-semantic-enrichment/archive.execution.json",
+            "image-semantic-enrichment/build.execution.json",
+            "image-semantic-enrichment/image-metadata.json",
+            "image-semantic-enrichment/image.tar",
+            "image-semantic-enrichment/manifest.json",
+            "image-semantic-enrichment/sbom.cyclonedx.json",
+            "image-semantic-enrichment/sbom.execution.json",
+            "image-semantic-enrichment/subject.json",
+            "image-semantic-enrichment/trivy-version.execution.json",
+            "image-semantic-enrichment/trivy-version.log",
+            "image-semantic-enrichment/vulnerabilities.execution.json",
+            "image-semantic-enrichment/vulnerabilities.json",
+            "image-world-model-chat/archive.execution.json",
+            "image-world-model-chat/build.execution.json",
+            "image-world-model-chat/image-metadata.json",
+            "image-world-model-chat/image.tar",
+            "image-world-model-chat/manifest.json",
+            "image-world-model-chat/sbom.cyclonedx.json",
+            "image-world-model-chat/sbom.execution.json",
+            "image-world-model-chat/subject.json",
+            "image-world-model-chat/trivy-version.execution.json",
+            "image-world-model-chat/trivy-version.log",
+            "image-world-model-chat/vulnerabilities.execution.json",
+            "image-world-model-chat/vulnerabilities.json",
+            "measured:image-ha-sync/archive.execution.json",
+            "measured:image-ha-sync/build.execution.json",
+            "measured:image-ha-sync/image-metadata.json",
+            "measured:image-ha-sync/image.tar",
+            "measured:image-ha-sync/manifest.json",
+            "measured:image-ha-sync/sbom.cyclonedx.json",
+            "measured:image-ha-sync/sbom.execution.json",
+            "measured:image-ha-sync/subject.json",
+            "measured:image-ha-sync/trivy-version.execution.json",
+            "measured:image-ha-sync/trivy-version.log",
+            "measured:image-ha-sync/vulnerabilities.execution.json",
+            "measured:image-ha-sync/vulnerabilities.json",
+            "measured:image-neo4j/archive.execution.json",
+            "measured:image-neo4j/build.execution.json",
+            "measured:image-neo4j/image-metadata.json",
+            "measured:image-neo4j/image.tar",
+            "measured:image-neo4j/manifest.json",
+            "measured:image-neo4j/sbom.cyclonedx.json",
+            "measured:image-neo4j/sbom.execution.json",
+            "measured:image-neo4j/subject.json",
+            "measured:image-neo4j/trivy-version.execution.json",
+            "measured:image-neo4j/trivy-version.log",
+            "measured:image-neo4j/vulnerabilities.execution.json",
+            "measured:image-neo4j/vulnerabilities.json",
+            "measured:image-query-api/archive.execution.json",
+            "measured:image-query-api/build.execution.json",
+            "measured:image-query-api/image-metadata.json",
+            "measured:image-query-api/image.tar",
+            "measured:image-query-api/manifest.json",
+            "measured:image-query-api/sbom.cyclonedx.json",
+            "measured:image-query-api/sbom.execution.json",
+            "measured:image-query-api/subject.json",
+            "measured:image-query-api/trivy-version.execution.json",
+            "measured:image-query-api/trivy-version.log",
+            "measured:image-query-api/vulnerabilities.execution.json",
+            "measured:image-query-api/vulnerabilities.json",
+            "measured:image-semantic-enrichment/archive.execution.json",
+            "measured:image-semantic-enrichment/build.execution.json",
+            "measured:image-semantic-enrichment/image-metadata.json",
+            "measured:image-semantic-enrichment/image.tar",
+            "measured:image-semantic-enrichment/manifest.json",
+            "measured:image-semantic-enrichment/sbom.cyclonedx.json",
+            "measured:image-semantic-enrichment/sbom.execution.json",
+            "measured:image-semantic-enrichment/subject.json",
+            "measured:image-semantic-enrichment/trivy-version.execution.json",
+            "measured:image-semantic-enrichment/trivy-version.log",
+            "measured:image-semantic-enrichment/vulnerabilities.execution.json",
+            "measured:image-semantic-enrichment/vulnerabilities.json",
+            "measured:image-world-model-chat/archive.execution.json",
+            "measured:image-world-model-chat/build.execution.json",
+            "measured:image-world-model-chat/image-metadata.json",
+            "measured:image-world-model-chat/image.tar",
+            "measured:image-world-model-chat/manifest.json",
+            "measured:image-world-model-chat/sbom.cyclonedx.json",
+            "measured:image-world-model-chat/sbom.execution.json",
+            "measured:image-world-model-chat/subject.json",
+            "measured:image-world-model-chat/trivy-version.execution.json",
+            "measured:image-world-model-chat/trivy-version.log",
+            "measured:image-world-model-chat/vulnerabilities.execution.json",
+            "measured:image-world-model-chat/vulnerabilities.json",
+            "measured:platform/commit.json",
+            "measured:platform/environments.json",
+            "measured:platform/manifest.json",
+            "measured:platform/protection.json",
+            "measured:platform/pulls.json",
+            "measured:platform/rules.json",
+            "measured:platform/ruleset-details.json",
+            "measured:platform/rulesets.json",
+            "measured:platform/run.json",
+            "measured:report/l1-coverage.json",
+            "measured:report/typed-evidence-manifest.json",
+            "measured:repository/quality/traceability.json",
+            "measured:runtime/deployment.json",
+            "measured:runtime/junit.xml",
+            "measured:runtime/manifest.json",
+            "measured:runtime/neo4j.log",
+            "measured:runtime/query-api.log",
+            "measured:runtime/runtime-tests.execution.json",
+            "measured:source/bandit.execution.json",
+            "measured:source/bandit.json",
+            "measured:source/dependency-audit.execution.json",
+            "measured:source/dependency-audit.json",
+            "measured:source/dependency-files/application.in",
+            "measured:source/dependency-files/application.lock",
+            "measured:source/dependency-files/ci.in",
+            "measured:source/dependency-files/ci.lock",
+            "measured:source/dependency-files/ha-sync.in",
+            "measured:source/dependency-files/ha-sync.lock",
+            "measured:source/dependency-files/query-api.in",
+            "measured:source/dependency-files/query-api.lock",
+            "measured:source/dependency-files/semantic-enrichment.in",
+            "measured:source/dependency-files/semantic-enrichment.lock",
+            "measured:source/dependency-files/world-model-chat.in",
+            "measured:source/dependency-files/world-model-chat.lock",
+            "measured:source/dependency-locks.json",
+            "measured:source/dependency-sbom-application.cyclonedx.json",
+            "measured:source/dependency-sbom-application.execution.json",
+            "measured:source/dependency-sbom-ci.cyclonedx.json",
+            "measured:source/dependency-sbom-ci.execution.json",
+            "measured:source/installed-tools.log",
+            "measured:source/junit.xml",
+            "measured:source/manifest.json",
+            "measured:source/ruff.execution.json",
+            "measured:source/ruff.json",
+            "measured:source/tests.execution.json",
+            "neo4j.log",
+            "platform/commit.json",
+            "platform/environments.json",
+            "platform/manifest.json",
+            "platform/protection.json",
+            "platform/pulls.json",
+            "platform/rules.json",
+            "platform/ruleset-details.json",
+            "platform/rulesets.json",
+            "platform/run.json",
+            "query-api.log",
+            "report/l1-coverage.json",
+            "report/typed-evidence-manifest.json",
+            "repository/quality/traceability.json",
+            "runtime/deployment.json",
+            "runtime/junit.xml",
+            "runtime/manifest.json",
+            "runtime/neo4j.log",
+            "runtime/query-api.log",
+            "runtime/runtime-tests.execution.json",
+            "scan",
+            "simulation-readiness.json",
+            "source/bandit.execution.json",
+            "source/bandit.json",
+            "source/dependency-audit.execution.json",
+            "source/dependency-audit.json",
+            "source/dependency-files/application.in",
+            "source/dependency-files/application.lock",
+            "source/dependency-files/ci.in",
+            "source/dependency-files/ci.lock",
+            "source/dependency-files/ha-sync.in",
+            "source/dependency-files/ha-sync.lock",
+            "source/dependency-files/query-api.in",
+            "source/dependency-files/query-api.lock",
+            "source/dependency-files/semantic-enrichment.in",
+            "source/dependency-files/semantic-enrichment.lock",
+            "source/dependency-files/world-model-chat.in",
+            "source/dependency-files/world-model-chat.lock",
+            "source/dependency-locks.json",
+            "source/dependency-sbom-application.cyclonedx.json",
+            "source/dependency-sbom-application.execution.json",
+            "source/dependency-sbom-ci.cyclonedx.json",
+            "source/dependency-sbom-ci.execution.json",
+            "source/installed-tools.log",
+            "source/junit.xml",
+            "source/manifest.json",
+            "source/ruff.execution.json",
+            "source/ruff.json",
+            "source/tests.execution.json",
+            "subject",
+            "what-if-zigbee.json"
+          ]
+        },
+        "proof_job_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/job"
+          },
+          "minItems": 0,
+          "maxItems": 2,
+          "uniqueItems": true
+        },
+        "proof_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70,
+            "pattern": "^proof_[a-f0-9]{64}$"
+          },
+          "minItems": 0,
+          "maxItems": 2,
+          "uniqueItems": true
+        },
+        "recorded_checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/recorded_check"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "current_policy_checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/current_check"
+          },
+          "minItems": 0,
+          "maxItems": 6
+        },
+        "effective_level": {
+          "$ref": "#/$defs/level"
+        },
+        "replay": {
+          "$ref": "#/$defs/replay"
+        }
+      },
+      "required": [
+        "role",
+        "proof_job_ids",
+        "proof_ids",
+        "recorded_checks",
+        "current_policy_checks",
+        "effective_level",
+        "replay"
+      ],
+      "additionalProperties": false
+    },
+    "linked": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/linked1"
+        },
+        {
+          "$ref": "#/$defs/linked2"
+        }
+      ]
+    },
+    "assessment": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "axiom-native-joined-assurance-projection-v1"
+        },
+        "source_profile": {
+          "enum": [
+            "native-typed-assurance-joined-v2",
+            "ha-cpswms-l1-measured-joined-v3",
+            "ha-cpswms-l1-staging-consolidated-joined-v2"
+          ]
+        },
+        "technical_summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "evidence_trust": {
+          "$ref": "#/$defs/level"
+        },
+        "linked_assurance": {
+          "$ref": "#/$defs/linked"
+        }
+      },
+      "required": [
+        "profile",
+        "source_profile",
+        "technical_summary",
+        "evidence_trust",
+        "linked_assurance"
+      ],
+      "additionalProperties": false
+    },
+    "projection": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "record_type": {
+          "const": "axiom-native-joined-assurance-candidate"
+        },
+        "export_profile": {
+          "const": "axiom-native-joined-assurance-report-v1"
+        },
+        "export_id": {
+          "$ref": "#/$defs/hash"
+        },
+        "repository": {
+          "$ref": "#/$defs/repository"
+        },
+        "source_kind": {
+          "enum": [
+            "verify_evidence",
+            "assess_measured",
+            "assess_consolidated"
+          ]
+        },
+        "source_profile": {
+          "enum": [
+            "native-typed-assurance-joined-v2",
+            "ha-cpswms-l1-measured-joined-v3",
+            "ha-cpswms-l1-staging-consolidated-joined-v2"
+          ]
+        },
+        "parent_result_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "result_content_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "native_result_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "declared_replay_cutoff": {
+          "$ref": "#/$defs/history_ref"
+        },
+        "publication": {
+          "$ref": "#/$defs/history_ref"
+        },
+        "recorded_projection": {
+          "$ref": "#/$defs/assessment"
+        },
+        "authority": {
+          "$ref": "#/$defs/authority"
+        }
+      },
+      "required": [
+        "schema_version",
+        "record_type",
+        "export_profile",
+        "export_id",
+        "repository",
+        "source_kind",
+        "source_profile",
+        "parent_result_digest",
+        "result_content_digest",
+        "native_result_digest",
+        "declared_replay_cutoff",
+        "publication",
+        "recorded_projection",
+        "authority"
+      ],
+      "additionalProperties": false
+    },
+    "parent_binding": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "$ref": "#/$defs/job"
+        },
+        "kind": {
+          "enum": [
+            "verify_evidence",
+            "assess_measured",
+            "assess_consolidated"
+          ]
+        },
+        "repository_id": {
+          "$ref": "#/$defs/repo"
+        },
+        "result_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "result_content_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "native_result_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "input_binding_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "join_binding_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "source_digest": {
+          "$ref": "#/$defs/hash"
+        }
+      },
+      "required": [
+        "job_id",
+        "kind",
+        "repository_id",
+        "result_digest",
+        "result_content_digest",
+        "native_result_digest",
+        "input_binding_digest",
+        "join_binding_digest",
+        "source_digest"
+      ],
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "report_job_id": {
+          "$ref": "#/$defs/job"
+        },
+        "parent_job_id": {
+          "$ref": "#/$defs/job"
+        },
+        "source_kind": {
+          "enum": [
+            "verify_evidence",
+            "assess_measured",
+            "assess_consolidated"
+          ]
+        },
+        "report_recorded_at": {
+          "$ref": "#/$defs/time"
+        },
+        "export_profile": {
+          "const": "axiom-native-joined-assurance-report-v1"
+        },
+        "export_id": {
+          "$ref": "#/$defs/hash"
+        },
+        "report_result_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "report_binding_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "parent_result_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "native_result_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "input_binding_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "join_binding_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "model_source_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "projection_sha512": {
+          "$ref": "#/$defs/hash"
+        },
+        "semantic_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "result_content_digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "report_job_id",
+        "parent_job_id",
+        "source_kind",
+        "report_recorded_at",
+        "export_profile",
+        "export_id",
+        "report_result_digest",
+        "report_binding_digest",
+        "parent_result_digest",
+        "native_result_digest",
+        "input_binding_digest",
+        "join_binding_digest",
+        "model_source_digest",
+        "projection_sha512",
+        "semantic_digest",
+        "result_content_digest"
+      ],
+      "additionalProperties": false
+    },
+    "recorded_context": {
+      "type": "object",
+      "properties": {
+        "declared_replay_cutoff": {
+          "$ref": "#/$defs/history_ref"
+        },
+        "publication": {
+          "$ref": "#/$defs/history_ref"
+        }
+      },
+      "required": [
+        "declared_replay_cutoff",
+        "publication"
+      ],
+      "additionalProperties": false
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "profile": {
+          "const": "native-manual-joined-assurance-intake-v1"
+        },
+        "classification": {
+          "const": "recorded_manual_result"
+        },
+        "processing_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "repository_id": {
+          "$ref": "#/$defs/repo"
+        },
+        "repository": {
+          "$ref": "#/$defs/repository"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "assessment": {
+          "$ref": "#/$defs/assessment"
+        },
+        "recorded_context": {
+          "$ref": "#/$defs/recorded_context"
+        },
+        "authority": {
+          "$ref": "#/$defs/authority"
+        }
+      },
+      "required": [
+        "schema_version",
+        "profile",
+        "classification",
+        "processing_key",
+        "repository_id",
+        "repository",
+        "source",
+        "assessment",
+        "recorded_context",
+        "authority"
+      ],
+      "additionalProperties": false
+    },
+    "attempt": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "profile": {
+          "const": "native-manual-joined-assurance-intake-v1"
+        },
+        "classification": {
+          "const": "local_native_intake_attempt"
+        },
+        "repository_id": {
+          "type": "string",
+          "pattern": "^repo_[a-f0-9]{128}$"
+        },
+        "processing_key": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "job_id": {
+          "type": "string",
+          "pattern": "^job_[a-f0-9]{32}$"
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "runtime_attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "claim_time": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "phase": {
+          "enum": [
+            "started",
+            "finished"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            null,
+            "recorded",
+            "duplicate",
+            "conflict"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "profile",
+        "classification",
+        "repository_id",
+        "processing_key",
+        "job_id",
+        "actor",
+        "runtime_attempt",
+        "claim_time",
+        "phase",
+        "outcome"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "started"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "outcome": {
+                "const": null
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "recorded",
+                  "duplicate",
+                  "conflict"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "conflict": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "profile": {
+          "const": "native-manual-joined-assurance-intake-v1"
+        },
+        "classification": {
+          "const": "manual_result_conflict"
+        },
+        "repository_id": {
+          "type": "string",
+          "pattern": "^repo_[a-f0-9]{128}$"
+        },
+        "processing_key": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source_report_job_id": {
+          "type": "string",
+          "pattern": "^job_[a-f0-9]{32}$"
+        },
+        "existing_record_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "incoming_record_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "existing_semantic_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "incoming_semantic_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "governance_acceptance": {
+          "const": false
+        },
+        "blocking_authorized": {
+          "const": false
+        }
+      },
+      "required": [
+        "schema_version",
+        "profile",
+        "classification",
+        "repository_id",
+        "processing_key",
+        "source_report_job_id",
+        "existing_record_digest",
+        "incoming_record_digest",
+        "existing_semantic_digest",
+        "incoming_semantic_digest",
+        "governance_acceptance",
+        "blocking_authorized"
+      ],
+      "additionalProperties": false
+    },
+    "job_result": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "profile": {
+          "const": "native-manual-joined-assurance-intake-v1"
+        },
+        "classification": {
+          "const": "native_manual_intake"
+        },
+        "outcome": {
+          "enum": [
+            "recorded",
+            "duplicate",
+            "conflict"
+          ]
+        },
+        "processing_key": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "record": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "const": "axiom-evidence-v1"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "content_digest": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha512"
+                },
+                "value": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                }
+              },
+              "required": [
+                "algorithm",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            "receipt_digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{128}$"
+            }
+          },
+          "required": [
+            "profile",
+            "id",
+            "content_digest",
+            "receipt_digest"
+          ],
+          "additionalProperties": false
+        },
+        "attempts": {
+          "type": "object",
+          "properties": {
+            "started": {
+              "type": "object",
+              "properties": {
+                "profile": {
+                  "const": "axiom-evidence-v1"
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "content_digest": {
+                  "type": "object",
+                  "properties": {
+                    "algorithm": {
+                      "const": "sha512"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{128}$"
+                    }
+                  },
+                  "required": [
+                    "algorithm",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                "receipt_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                }
+              },
+              "required": [
+                "profile",
+                "id",
+                "content_digest",
+                "receipt_digest"
+              ],
+              "additionalProperties": false
+            },
+            "finished": {
+              "type": "object",
+              "properties": {
+                "profile": {
+                  "const": "axiom-evidence-v1"
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "content_digest": {
+                  "type": "object",
+                  "properties": {
+                    "algorithm": {
+                      "const": "sha512"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{128}$"
+                    }
+                  },
+                  "required": [
+                    "algorithm",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                "receipt_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                }
+              },
+              "required": [
+                "profile",
+                "id",
+                "content_digest",
+                "receipt_digest"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "started",
+            "finished"
+          ],
+          "additionalProperties": false
+        },
+        "conflict": {
+          "oneOf": [
+            {
+              "const": null
+            },
+            {
+              "type": "object",
+              "properties": {
+                "profile": {
+                  "const": "axiom-evidence-v1"
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "content_digest": {
+                  "type": "object",
+                  "properties": {
+                    "algorithm": {
+                      "const": "sha512"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{128}$"
+                    }
+                  },
+                  "required": [
+                    "algorithm",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                "receipt_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                }
+              },
+              "required": [
+                "profile",
+                "id",
+                "content_digest",
+                "receipt_digest"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "source": {
+          "type": "object",
+          "properties": {
+            "report_job_id": {
+              "type": "string",
+              "pattern": "^job_[a-f0-9]{32}$"
+            },
+            "parent_job_id": {
+              "type": "string",
+              "pattern": "^job_[a-f0-9]{32}$"
+            },
+            "report_result_digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{128}$"
+            },
+            "parent_result_digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{128}$"
+            }
+          },
+          "required": [
+            "report_job_id",
+            "parent_job_id",
+            "report_result_digest",
+            "parent_result_digest"
+          ],
+          "additionalProperties": false
+        },
+        "incoming_semantic_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "governance_acceptance": {
+          "const": false
+        },
+        "blocking_authorized": {
+          "const": false
+        },
+        "producer_authority": {
+          "const": false
+        },
+        "freshness_renewed": {
+          "const": false
+        }
+      },
+      "required": [
+        "schema_version",
+        "profile",
+        "classification",
+        "outcome",
+        "processing_key",
+        "record",
+        "attempts",
+        "conflict",
+        "source",
+        "incoming_semantic_digest",
+        "governance_acceptance",
+        "blocking_authorized",
+        "producer_authority",
+        "freshness_renewed"
+      ],
+      "additionalProperties": false
+    },
+    "history_row": {
+      "type": "object",
+      "properties": {
+        "entry_kind": {
+          "enum": [
+            "recorded_manual",
+            "conflict"
+          ]
+        },
+        "record_reference": {
+          "$ref": "#/$defs/public_ref"
+        },
+        "conflict_reference": {
+          "oneOf": [
+            {
+              "const": null
+            },
+            {
+              "$ref": "#/$defs/public_ref"
+            }
+          ]
+        },
+        "recorded_report_at": {
+          "$ref": "#/$defs/time"
+        },
+        "recorded_intake_at": {
+          "$ref": "#/$defs/time"
+        },
+        "source_kind": {
+          "enum": [
+            "verify_evidence",
+            "assess_measured",
+            "assess_consolidated"
+          ]
+        },
+        "source_parent_job_id": {
+          "$ref": "#/$defs/job"
+        },
+        "source_report_job_id": {
+          "$ref": "#/$defs/job"
+        },
+        "recorded_projection": {
+          "$ref": "#/$defs/assessment"
+        },
+        "authority": {
+          "$ref": "#/$defs/public_authority"
+        }
+      },
+      "required": [
+        "entry_kind",
+        "record_reference",
+        "conflict_reference",
+        "recorded_report_at",
+        "recorded_intake_at",
+        "source_kind",
+        "source_parent_job_id",
+        "source_report_job_id",
+        "recorded_projection",
+        "authority"
+      ],
+      "additionalProperties": false
+    },
+    "internal_row": {
+      "type": "object",
+      "properties": {
+        "entry_kind": {
+          "enum": [
+            "recorded_manual",
+            "conflict"
+          ]
+        },
+        "record_reference": {
+          "$ref": "#/$defs/internal_ref"
+        },
+        "conflict_reference": {
+          "oneOf": [
+            {
+              "const": null
+            },
+            {
+              "$ref": "#/$defs/internal_ref"
+            }
+          ]
+        },
+        "recorded_report_at": {
+          "$ref": "#/$defs/time"
+        },
+        "recorded_intake_at": {
+          "$ref": "#/$defs/time"
+        },
+        "source_kind": {
+          "enum": [
+            "verify_evidence",
+            "assess_measured",
+            "assess_consolidated"
+          ]
+        },
+        "source_parent_job_id": {
+          "$ref": "#/$defs/job"
+        },
+        "source_report_job_id": {
+          "$ref": "#/$defs/job"
+        },
+        "recorded_projection": {
+          "$ref": "#/$defs/assessment"
+        },
+        "authority": {
+          "$ref": "#/$defs/public_authority"
+        },
+        "repository_id": {
+          "$ref": "#/$defs/repo"
+        },
+        "intake_job_id": {
+          "$ref": "#/$defs/job"
+        },
+        "source_graph_verification": {
+          "const": "recorded_at_intake"
+        },
+        "commitments": {
+          "type": "object",
+          "properties": {
+            "export_id": {
+              "$ref": "#/$defs/hash"
+            },
+            "report_result_digest": {
+              "$ref": "#/$defs/hash"
+            },
+            "report_binding_digest": {
+              "$ref": "#/$defs/hash"
+            },
+            "parent_result_digest": {
+              "$ref": "#/$defs/hash"
+            },
+            "native_result_digest": {
+              "$ref": "#/$defs/hash"
+            },
+            "input_binding_digest": {
+              "$ref": "#/$defs/hash"
+            },
+            "join_binding_digest": {
+              "$ref": "#/$defs/hash"
+            },
+            "model_source_digest": {
+              "$ref": "#/$defs/hash"
+            },
+            "projection_sha512": {
+              "$ref": "#/$defs/hash"
+            },
+            "semantic_digest": {
+              "$ref": "#/$defs/hash"
+            },
+            "result_content_digest": {
+              "$ref": "#/$defs/digest"
+            }
+          },
+          "required": [
+            "export_id",
+            "report_result_digest",
+            "report_binding_digest",
+            "parent_result_digest",
+            "native_result_digest",
+            "input_binding_digest",
+            "join_binding_digest",
+            "model_source_digest",
+            "projection_sha512",
+            "semantic_digest",
+            "result_content_digest"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "entry_kind",
+        "record_reference",
+        "conflict_reference",
+        "recorded_report_at",
+        "recorded_intake_at",
+        "source_kind",
+        "source_parent_job_id",
+        "source_report_job_id",
+        "recorded_projection",
+        "authority",
+        "repository_id",
+        "intake_job_id",
+        "source_graph_verification",
+        "commitments"
+      ],
+      "additionalProperties": false
+    },
+    "history": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "profile": {
+          "const": "axiom-native-manual-joined-assurance-history-v1"
+        },
+        "repository_id": {
+          "$ref": "#/$defs/repo"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/history_row"
+          },
+          "minItems": 0,
+          "maxItems": 20
+        },
+        "next_cursor": {
+          "oneOf": [
+            {
+              "const": null
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "profile",
+        "repository_id",
+        "entries",
+        "next_cursor"
+      ],
+      "additionalProperties": false
+    },
+    "selected_roles": {
+      "enum": [
+        "image-ha-sync/archive.execution.json",
+        "image-ha-sync/build.execution.json",
+        "image-ha-sync/image-metadata.json",
+        "image-ha-sync/manifest.json",
+        "image-ha-sync/sbom.cyclonedx.json",
+        "image-ha-sync/sbom.execution.json",
+        "image-ha-sync/subject.json",
+        "image-ha-sync/trivy-version.log",
+        "image-ha-sync/vulnerabilities.execution.json",
+        "image-ha-sync/vulnerabilities.json",
+        "image-neo4j/archive.execution.json",
+        "image-neo4j/build.execution.json",
+        "image-neo4j/image-metadata.json",
+        "image-neo4j/manifest.json",
+        "image-neo4j/sbom.cyclonedx.json",
+        "image-neo4j/sbom.execution.json",
+        "image-neo4j/subject.json",
+        "image-neo4j/trivy-version.log",
+        "image-neo4j/vulnerabilities.execution.json",
+        "image-neo4j/vulnerabilities.json",
+        "image-query-api/archive.execution.json",
+        "image-query-api/build.execution.json",
+        "image-query-api/image-metadata.json",
+        "image-query-api/manifest.json",
+        "image-query-api/sbom.cyclonedx.json",
+        "image-query-api/sbom.execution.json",
+        "image-query-api/subject.json",
+        "image-query-api/trivy-version.log",
+        "image-query-api/vulnerabilities.execution.json",
+        "image-query-api/vulnerabilities.json",
+        "image-semantic-enrichment/archive.execution.json",
+        "image-semantic-enrichment/build.execution.json",
+        "image-semantic-enrichment/image-metadata.json",
+        "image-semantic-enrichment/manifest.json",
+        "image-semantic-enrichment/sbom.cyclonedx.json",
+        "image-semantic-enrichment/sbom.execution.json",
+        "image-semantic-enrichment/subject.json",
+        "image-semantic-enrichment/trivy-version.log",
+        "image-semantic-enrichment/vulnerabilities.execution.json",
+        "image-semantic-enrichment/vulnerabilities.json",
+        "image-world-model-chat/archive.execution.json",
+        "image-world-model-chat/build.execution.json",
+        "image-world-model-chat/image-metadata.json",
+        "image-world-model-chat/manifest.json",
+        "image-world-model-chat/sbom.cyclonedx.json",
+        "image-world-model-chat/sbom.execution.json",
+        "image-world-model-chat/subject.json",
+        "image-world-model-chat/trivy-version.log",
+        "image-world-model-chat/vulnerabilities.execution.json",
+        "image-world-model-chat/vulnerabilities.json",
+        "platform/commit.json",
+        "platform/environments.json",
+        "platform/manifest.json",
+        "platform/protection.json",
+        "platform/pulls.json",
+        "platform/rules.json",
+        "platform/ruleset-details.json",
+        "platform/rulesets.json",
+        "platform/run.json",
+        "report/l1-coverage.json",
+        "repository/quality/traceability.json",
+        "runtime/deployment.json",
+        "runtime/junit.xml",
+        "runtime/manifest.json",
+        "runtime/neo4j.log",
+        "runtime/query-api.log",
+        "runtime/runtime-tests.execution.json",
+        "source/bandit.execution.json",
+        "source/bandit.json",
+        "source/dependency-audit.execution.json",
+        "source/dependency-audit.json",
+        "source/dependency-files/application.in",
+        "source/dependency-files/application.lock",
+        "source/dependency-files/ci.in",
+        "source/dependency-files/ci.lock",
+        "source/dependency-files/ha-sync.in",
+        "source/dependency-files/ha-sync.lock",
+        "source/dependency-files/query-api.in",
+        "source/dependency-files/query-api.lock",
+        "source/dependency-files/semantic-enrichment.in",
+        "source/dependency-files/semantic-enrichment.lock",
+        "source/dependency-files/world-model-chat.in",
+        "source/dependency-files/world-model-chat.lock",
+        "source/dependency-locks.json",
+        "source/dependency-sbom-application.cyclonedx.json",
+        "source/dependency-sbom-application.execution.json",
+        "source/dependency-sbom-ci.cyclonedx.json",
+        "source/dependency-sbom-ci.execution.json",
+        "source/installed-tools.log",
+        "source/junit.xml",
+        "source/manifest.json",
+        "source/ruff.execution.json",
+        "source/ruff.json",
+        "source/tests.execution.json"
+      ]
+    },
+    "consolidated_roles": {
+      "enum": [
+        "SHA256SUMS",
+        "capabilities.json",
+        "checks.txt",
+        "compose",
+        "deployment-approval.json",
+        "deployment-receipt.json",
+        "health-after-api-restart.json",
+        "health-after-recovery.json",
+        "health-during-db-outage.json",
+        "health.json",
+        "neo4j.log",
+        "query-api.log",
+        "simulation-readiness.json",
+        "what-if-zigbee.json"
+      ]
+    },
+    "legacy2_check": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "enum": [
+            "legacy.trust_root_known",
+            "legacy.attestation_signature_valid",
+            "legacy.attestation_subject_matches",
+            "legacy.attestation_context_matches",
+            "legacy.unsigned_time_plausible",
+            "legacy.root_eligible_at_observed_and_current_time"
+          ]
+        },
+        "result": {
+          "$ref": "#/$defs/status"
+        },
+        "reason_code": {
+          "const": "recorded_legacy_check"
+        }
+      },
+      "required": [
+        "id",
+        "result",
+        "reason_code"
+      ],
+      "additionalProperties": false
+    },
+    "producer2_check": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "enum": [
+            "producer.signature_valid",
+            "producer.context_matches",
+            "producer.subject_matches",
+            "producer.job_association",
+            "producer.tested_checkout_consistent",
+            "producer.authority_known",
+            "producer.authority_scope",
+            "producer.authority_valid_at_capture_and_verification",
+            "producer.independent_capture_time",
+            "producer.issued_time_plausible"
+          ]
+        },
+        "result": {
+          "$ref": "#/$defs/status"
+        },
+        "reason_code": {
+          "const": "recorded_producer_check"
+        }
+      },
+      "required": [
+        "id",
+        "result",
+        "reason_code"
+      ],
+      "additionalProperties": false
+    },
+    "current2_check": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "enum": [
+            "current.authority_known",
+            "current.authority_scope",
+            "current.authority_valid_at_capture_and_verification",
+            "current.record_admissible",
+            "current.same_verified_public_key",
+            "current.current_action_not_before_record"
+          ]
+        },
+        "result": {
+          "$ref": "#/$defs/status"
+        },
+        "reason_code": {
+          "const": "current_producer_policy"
+        }
+      },
+      "required": [
+        "id",
+        "result",
+        "reason_code"
+      ],
+      "additionalProperties": false
+    },
+    "proof2_diagnostic": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "job_id": {
+              "$ref": "#/$defs/job"
+            },
+            "proof_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 70,
+              "pattern": "^proof_[a-f0-9]{64}$"
+            },
+            "scope": {
+              "const": "legacy_statement_only"
+            },
+            "recorded_checks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/legacy2_check"
+              },
+              "minItems": 6,
+              "maxItems": 6
+            },
+            "current_policy_checks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/current2_check"
+              },
+              "minItems": 0,
+              "maxItems": 0
+            }
+          },
+          "required": [
+            "job_id",
+            "proof_id",
+            "scope",
+            "recorded_checks",
+            "current_policy_checks"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "job_id": {
+              "$ref": "#/$defs/job"
+            },
+            "proof_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 70,
+              "pattern": "^proof_[a-f0-9]{64}$"
+            },
+            "scope": {
+              "const": "direct_subject"
+            },
+            "recorded_checks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/producer2_check"
+              },
+              "minItems": 10,
+              "maxItems": 10
+            },
+            "current_policy_checks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/current2_check"
+              },
+              "minItems": 0,
+              "maxItems": 6
+            }
+          },
+          "required": [
+            "job_id",
+            "proof_id",
+            "scope",
+            "recorded_checks",
+            "current_policy_checks"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "job_id": {
+              "$ref": "#/$defs/job"
+            },
+            "proof_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 70,
+              "pattern": "^proof_[a-f0-9]{64}$"
+            },
+            "scope": {
+              "const": "hash_transitive_archive_member"
+            },
+            "recorded_checks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/producer2_check"
+              },
+              "minItems": 10,
+              "maxItems": 10
+            },
+            "current_policy_checks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/current2_check"
+              },
+              "minItems": 0,
+              "maxItems": 6
+            }
+          },
+          "required": [
+            "job_id",
+            "proof_id",
+            "scope",
+            "recorded_checks",
+            "current_policy_checks"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "model2_check": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "enum": [
+            "subject_identity_complete",
+            "content_digest_verified",
+            "producer_run_resolved",
+            "commit_matches_run",
+            "artifact_belongs_to_run",
+            "baseline_ref_resolved",
+            "freshness_evaluated",
+            "replay_key_unique",
+            "custody_recorded",
+            "attestation_signature_valid",
+            "attestation_issuer_trusted",
+            "attestation_subject_matches"
+          ]
+        },
+        "result": {
+          "$ref": "#/$defs/status"
+        },
+        "reason_code": {
+          "const": "joined_model_check"
+        }
+      },
+      "required": [
+        "id",
+        "result",
+        "reason_code"
+      ],
+      "additionalProperties": false
+    },
+    "group2_ref": {
+      "type": "string",
+      "pattern": "^grp_[a-f0-9]{64}$",
+      "minLength": 68,
+      "maxLength": 68
+    },
+    "role2": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "enum": [
+            "SHA256SUMS",
+            "capabilities.json",
+            "checks.txt",
+            "compose",
+            "deployment-approval.json",
+            "deployment-receipt.json",
+            "health-after-api-restart.json",
+            "health-after-recovery.json",
+            "health-during-db-outage.json",
+            "health.json",
+            "image-ha-sync/archive.execution.json",
+            "image-ha-sync/build.execution.json",
+            "image-ha-sync/image-metadata.json",
+            "image-ha-sync/image.tar",
+            "image-ha-sync/manifest.json",
+            "image-ha-sync/sbom.cyclonedx.json",
+            "image-ha-sync/sbom.execution.json",
+            "image-ha-sync/subject.json",
+            "image-ha-sync/trivy-version.execution.json",
+            "image-ha-sync/trivy-version.log",
+            "image-ha-sync/vulnerabilities.execution.json",
+            "image-ha-sync/vulnerabilities.json",
+            "image-neo4j/archive.execution.json",
+            "image-neo4j/build.execution.json",
+            "image-neo4j/image-metadata.json",
+            "image-neo4j/image.tar",
+            "image-neo4j/manifest.json",
+            "image-neo4j/sbom.cyclonedx.json",
+            "image-neo4j/sbom.execution.json",
+            "image-neo4j/subject.json",
+            "image-neo4j/trivy-version.execution.json",
+            "image-neo4j/trivy-version.log",
+            "image-neo4j/vulnerabilities.execution.json",
+            "image-neo4j/vulnerabilities.json",
+            "image-query-api/archive.execution.json",
+            "image-query-api/build.execution.json",
+            "image-query-api/image-metadata.json",
+            "image-query-api/image.tar",
+            "image-query-api/manifest.json",
+            "image-query-api/sbom.cyclonedx.json",
+            "image-query-api/sbom.execution.json",
+            "image-query-api/subject.json",
+            "image-query-api/trivy-version.execution.json",
+            "image-query-api/trivy-version.log",
+            "image-query-api/vulnerabilities.execution.json",
+            "image-query-api/vulnerabilities.json",
+            "image-semantic-enrichment/archive.execution.json",
+            "image-semantic-enrichment/build.execution.json",
+            "image-semantic-enrichment/image-metadata.json",
+            "image-semantic-enrichment/image.tar",
+            "image-semantic-enrichment/manifest.json",
+            "image-semantic-enrichment/sbom.cyclonedx.json",
+            "image-semantic-enrichment/sbom.execution.json",
+            "image-semantic-enrichment/subject.json",
+            "image-semantic-enrichment/trivy-version.execution.json",
+            "image-semantic-enrichment/trivy-version.log",
+            "image-semantic-enrichment/vulnerabilities.execution.json",
+            "image-semantic-enrichment/vulnerabilities.json",
+            "image-world-model-chat/archive.execution.json",
+            "image-world-model-chat/build.execution.json",
+            "image-world-model-chat/image-metadata.json",
+            "image-world-model-chat/image.tar",
+            "image-world-model-chat/manifest.json",
+            "image-world-model-chat/sbom.cyclonedx.json",
+            "image-world-model-chat/sbom.execution.json",
+            "image-world-model-chat/subject.json",
+            "image-world-model-chat/trivy-version.execution.json",
+            "image-world-model-chat/trivy-version.log",
+            "image-world-model-chat/vulnerabilities.execution.json",
+            "image-world-model-chat/vulnerabilities.json",
+            "measured:image-ha-sync/archive.execution.json",
+            "measured:image-ha-sync/build.execution.json",
+            "measured:image-ha-sync/image-metadata.json",
+            "measured:image-ha-sync/image.tar",
+            "measured:image-ha-sync/manifest.json",
+            "measured:image-ha-sync/sbom.cyclonedx.json",
+            "measured:image-ha-sync/sbom.execution.json",
+            "measured:image-ha-sync/subject.json",
+            "measured:image-ha-sync/trivy-version.execution.json",
+            "measured:image-ha-sync/trivy-version.log",
+            "measured:image-ha-sync/vulnerabilities.execution.json",
+            "measured:image-ha-sync/vulnerabilities.json",
+            "measured:image-neo4j/archive.execution.json",
+            "measured:image-neo4j/build.execution.json",
+            "measured:image-neo4j/image-metadata.json",
+            "measured:image-neo4j/image.tar",
+            "measured:image-neo4j/manifest.json",
+            "measured:image-neo4j/sbom.cyclonedx.json",
+            "measured:image-neo4j/sbom.execution.json",
+            "measured:image-neo4j/subject.json",
+            "measured:image-neo4j/trivy-version.execution.json",
+            "measured:image-neo4j/trivy-version.log",
+            "measured:image-neo4j/vulnerabilities.execution.json",
+            "measured:image-neo4j/vulnerabilities.json",
+            "measured:image-query-api/archive.execution.json",
+            "measured:image-query-api/build.execution.json",
+            "measured:image-query-api/image-metadata.json",
+            "measured:image-query-api/image.tar",
+            "measured:image-query-api/manifest.json",
+            "measured:image-query-api/sbom.cyclonedx.json",
+            "measured:image-query-api/sbom.execution.json",
+            "measured:image-query-api/subject.json",
+            "measured:image-query-api/trivy-version.execution.json",
+            "measured:image-query-api/trivy-version.log",
+            "measured:image-query-api/vulnerabilities.execution.json",
+            "measured:image-query-api/vulnerabilities.json",
+            "measured:image-semantic-enrichment/archive.execution.json",
+            "measured:image-semantic-enrichment/build.execution.json",
+            "measured:image-semantic-enrichment/image-metadata.json",
+            "measured:image-semantic-enrichment/image.tar",
+            "measured:image-semantic-enrichment/manifest.json",
+            "measured:image-semantic-enrichment/sbom.cyclonedx.json",
+            "measured:image-semantic-enrichment/sbom.execution.json",
+            "measured:image-semantic-enrichment/subject.json",
+            "measured:image-semantic-enrichment/trivy-version.execution.json",
+            "measured:image-semantic-enrichment/trivy-version.log",
+            "measured:image-semantic-enrichment/vulnerabilities.execution.json",
+            "measured:image-semantic-enrichment/vulnerabilities.json",
+            "measured:image-world-model-chat/archive.execution.json",
+            "measured:image-world-model-chat/build.execution.json",
+            "measured:image-world-model-chat/image-metadata.json",
+            "measured:image-world-model-chat/image.tar",
+            "measured:image-world-model-chat/manifest.json",
+            "measured:image-world-model-chat/sbom.cyclonedx.json",
+            "measured:image-world-model-chat/sbom.execution.json",
+            "measured:image-world-model-chat/subject.json",
+            "measured:image-world-model-chat/trivy-version.execution.json",
+            "measured:image-world-model-chat/trivy-version.log",
+            "measured:image-world-model-chat/vulnerabilities.execution.json",
+            "measured:image-world-model-chat/vulnerabilities.json",
+            "measured:platform/commit.json",
+            "measured:platform/environments.json",
+            "measured:platform/manifest.json",
+            "measured:platform/protection.json",
+            "measured:platform/pulls.json",
+            "measured:platform/rules.json",
+            "measured:platform/ruleset-details.json",
+            "measured:platform/rulesets.json",
+            "measured:platform/run.json",
+            "measured:report/l1-coverage.json",
+            "measured:report/typed-evidence-manifest.json",
+            "measured:repository/quality/traceability.json",
+            "measured:runtime/deployment.json",
+            "measured:runtime/junit.xml",
+            "measured:runtime/manifest.json",
+            "measured:runtime/neo4j.log",
+            "measured:runtime/query-api.log",
+            "measured:runtime/runtime-tests.execution.json",
+            "measured:source/bandit.execution.json",
+            "measured:source/bandit.json",
+            "measured:source/dependency-audit.execution.json",
+            "measured:source/dependency-audit.json",
+            "measured:source/dependency-files/application.in",
+            "measured:source/dependency-files/application.lock",
+            "measured:source/dependency-files/ci.in",
+            "measured:source/dependency-files/ci.lock",
+            "measured:source/dependency-files/ha-sync.in",
+            "measured:source/dependency-files/ha-sync.lock",
+            "measured:source/dependency-files/query-api.in",
+            "measured:source/dependency-files/query-api.lock",
+            "measured:source/dependency-files/semantic-enrichment.in",
+            "measured:source/dependency-files/semantic-enrichment.lock",
+            "measured:source/dependency-files/world-model-chat.in",
+            "measured:source/dependency-files/world-model-chat.lock",
+            "measured:source/dependency-locks.json",
+            "measured:source/dependency-sbom-application.cyclonedx.json",
+            "measured:source/dependency-sbom-application.execution.json",
+            "measured:source/dependency-sbom-ci.cyclonedx.json",
+            "measured:source/dependency-sbom-ci.execution.json",
+            "measured:source/installed-tools.log",
+            "measured:source/junit.xml",
+            "measured:source/manifest.json",
+            "measured:source/ruff.execution.json",
+            "measured:source/ruff.json",
+            "measured:source/tests.execution.json",
+            "neo4j.log",
+            "platform/commit.json",
+            "platform/environments.json",
+            "platform/manifest.json",
+            "platform/protection.json",
+            "platform/pulls.json",
+            "platform/rules.json",
+            "platform/ruleset-details.json",
+            "platform/rulesets.json",
+            "platform/run.json",
+            "query-api.log",
+            "report/l1-coverage.json",
+            "report/typed-evidence-manifest.json",
+            "repository/quality/traceability.json",
+            "runtime/deployment.json",
+            "runtime/junit.xml",
+            "runtime/manifest.json",
+            "runtime/neo4j.log",
+            "runtime/query-api.log",
+            "runtime/runtime-tests.execution.json",
+            "scan",
+            "simulation-readiness.json",
+            "source/bandit.execution.json",
+            "source/bandit.json",
+            "source/dependency-audit.execution.json",
+            "source/dependency-audit.json",
+            "source/dependency-files/application.in",
+            "source/dependency-files/application.lock",
+            "source/dependency-files/ci.in",
+            "source/dependency-files/ci.lock",
+            "source/dependency-files/ha-sync.in",
+            "source/dependency-files/ha-sync.lock",
+            "source/dependency-files/query-api.in",
+            "source/dependency-files/query-api.lock",
+            "source/dependency-files/semantic-enrichment.in",
+            "source/dependency-files/semantic-enrichment.lock",
+            "source/dependency-files/world-model-chat.in",
+            "source/dependency-files/world-model-chat.lock",
+            "source/dependency-locks.json",
+            "source/dependency-sbom-application.cyclonedx.json",
+            "source/dependency-sbom-application.execution.json",
+            "source/dependency-sbom-ci.cyclonedx.json",
+            "source/dependency-sbom-ci.execution.json",
+            "source/installed-tools.log",
+            "source/junit.xml",
+            "source/manifest.json",
+            "source/ruff.execution.json",
+            "source/ruff.json",
+            "source/tests.execution.json",
+            "subject",
+            "what-if-zigbee.json"
+          ]
+        },
+        "proof_job_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/job"
+          },
+          "minItems": 0,
+          "maxItems": 4,
+          "uniqueItems": true
+        },
+        "proof_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70,
+            "pattern": "^proof_[a-f0-9]{64}$"
+          },
+          "minItems": 0,
+          "maxItems": 4,
+          "uniqueItems": true
+        },
+        "proof_diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/proof2_diagnostic"
+          },
+          "minItems": 0,
+          "maxItems": 4
+        },
+        "model_checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/model2_check"
+          },
+          "minItems": 12,
+          "maxItems": 12
+        },
+        "effective_level": {
+          "$ref": "#/$defs/level"
+        },
+        "replay": {
+          "type": "object",
+          "properties": {
+            "check": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "const": "replay_key_unique"
+                },
+                "result": {
+                  "$ref": "#/$defs/status"
+                },
+                "reason_code": {
+                  "enum": [
+                    "ci_groups_no_conflict",
+                    "ci_groups_conflict",
+                    "ci_groups_incomplete"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "result",
+                "reason_code"
+              ],
+              "additionalProperties": false
+            },
+            "ci_group_references": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/group2_ref"
+              },
+              "minItems": 0,
+              "maxItems": 2,
+              "uniqueItems": true
+            },
+            "base_check_result": {
+              "$ref": "#/$defs/status"
+            }
+          },
+          "required": [
+            "check",
+            "ci_group_references",
+            "base_check_result"
+          ],
+          "additionalProperties": false
+        },
+        "input_group_references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/group2_ref"
+          },
+          "minItems": 0,
+          "maxItems": 2,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "role",
+        "proof_job_ids",
+        "proof_ids",
+        "proof_diagnostics",
+        "model_checks",
+        "effective_level",
+        "replay",
+        "input_group_references"
+      ],
+      "additionalProperties": false
+    },
+    "ci2_group": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/group2_ref"
+        },
+        "category": {
+          "const": "ci_v1_aggregate"
+        },
+        "scope_profile": {
+          "const": "axiom-native-ci-v1-aggregate-replay-group-v1"
+        },
+        "decision": {
+          "type": "object",
+          "properties": {
+            "check": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "const": "replay_key_unique"
+                },
+                "result": {
+                  "$ref": "#/$defs/status"
+                },
+                "reason_code": {
+                  "enum": [
+                    "declared_frontier_no_conflict",
+                    "declared_frontier_conflict",
+                    "declared_frontier_incomplete"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "result",
+                "reason_code"
+              ],
+              "additionalProperties": false
+            },
+            "outcome": {
+              "enum": [
+                "new",
+                "duplicate",
+                "conflict",
+                "not_evaluated"
+              ]
+            },
+            "related_history": {
+              "oneOf": [
+                {
+                  "const": null
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 69,
+                  "pattern": "^hist_[a-f0-9]{64}$"
+                }
+              ]
+            },
+            "coverage_gap_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "whole_database_rollback_protected": {
+              "const": false
+            },
+            "raw_v1_check": {
+              "$ref": "#/$defs/raw_replay"
+            },
+            "logical_execution_check": {
+              "$ref": "#/$defs/raw_replay"
+            },
+            "reservation_policy": {
+              "const": "axiom-native-eligible-group-first-v3"
+            },
+            "reservation_eligible": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "check",
+            "outcome",
+            "related_history",
+            "coverage_gap_count",
+            "whole_database_rollback_protected",
+            "raw_v1_check",
+            "logical_execution_check",
+            "reservation_policy",
+            "reservation_eligible"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "reference",
+        "category",
+        "scope_profile",
+        "decision"
+      ],
+      "additionalProperties": false
+    },
+    "composite2_group": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "$ref": "#/$defs/group2_ref"
+        },
+        "category": {
+          "const": "native_composite_inputs"
+        },
+        "scope_profile": {
+          "const": "axiom-native-composite-input-replay-v1"
+        },
+        "decision": {
+          "type": "object",
+          "properties": {
+            "check": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "const": "replay_key_unique"
+                },
+                "result": {
+                  "$ref": "#/$defs/status"
+                },
+                "reason_code": {
+                  "enum": [
+                    "declared_frontier_no_conflict",
+                    "declared_frontier_conflict",
+                    "declared_frontier_incomplete"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "result",
+                "reason_code"
+              ],
+              "additionalProperties": false
+            },
+            "outcome": {
+              "enum": [
+                "new",
+                "duplicate",
+                "conflict",
+                "not_evaluated"
+              ]
+            },
+            "related_history": {
+              "oneOf": [
+                {
+                  "const": null
+                },
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 69,
+                  "pattern": "^hist_[a-f0-9]{64}$"
+                }
+              ]
+            },
+            "coverage_gap_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "whole_database_rollback_protected": {
+              "const": false
+            },
+            "logical_execution_check": {
+              "$ref": "#/$defs/raw_replay"
+            },
+            "reservation_policy": {
+              "const": "axiom-native-eligible-group-first-v3"
+            },
+            "reservation_eligible": {
+              "const": false
+            },
+            "kernel_v1_input_set_check": {
+              "$ref": "#/$defs/raw_replay"
+            }
+          },
+          "required": [
+            "check",
+            "outcome",
+            "related_history",
+            "coverage_gap_count",
+            "whole_database_rollback_protected",
+            "kernel_v1_input_set_check",
+            "logical_execution_check",
+            "reservation_policy",
+            "reservation_eligible"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "reference",
+        "category",
+        "scope_profile",
+        "decision"
+      ],
+      "additionalProperties": false
+    },
+    "group2": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ci2_group"
+        },
+        {
+          "$ref": "#/$defs/composite2_group"
+        }
+      ]
+    },
+    "linked1": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "axiom-native-linked-assurance-v1"
+        },
+        "history": {
+          "$ref": "#/$defs/history_ref"
+        },
+        "technical_summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "evidence_trust": {
+          "$ref": "#/$defs/level"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/role"
+          },
+          "minItems": 0,
+          "maxItems": 128
+        },
+        "authority": {
+          "type": "object",
+          "properties": {
+            "governance_acceptance": {
+              "const": false
+            },
+            "blocking_authorized": {
+              "const": false
+            },
+            "production_approval": {
+              "const": false
+            },
+            "freshness_renewed": {
+              "const": false
+            }
+          },
+          "required": [
+            "governance_acceptance",
+            "blocking_authorized",
+            "production_approval",
+            "freshness_renewed"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "profile",
+        "history",
+        "technical_summary",
+        "evidence_trust",
+        "roles",
+        "authority"
+      ],
+      "additionalProperties": false
+    },
+    "linked2": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "axiom-native-linked-assurance-v2"
+        },
+        "history": {
+          "$ref": "#/$defs/history_ref"
+        },
+        "technical_summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "evidence_trust": {
+          "$ref": "#/$defs/level"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/role2"
+          },
+          "minItems": 0,
+          "maxItems": 119
+        },
+        "authority": {
+          "type": "object",
+          "properties": {
+            "governance_acceptance": {
+              "const": false
+            },
+            "blocking_authorized": {
+              "const": false
+            },
+            "production_approval": {
+              "const": false
+            },
+            "freshness_renewed": {
+              "const": false
+            }
+          },
+          "required": [
+            "governance_acceptance",
+            "blocking_authorized",
+            "production_approval",
+            "freshness_renewed"
+          ],
+          "additionalProperties": false
+        },
+        "replay_groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/group2"
+          },
+          "minItems": 0,
+          "maxItems": 4
+        },
+        "coverage": {
+          "type": "object",
+          "properties": {
+            "native_input_inventory_complete": {
+              "type": "boolean"
+            },
+            "typed_v1_groups_complete": {
+              "type": "boolean"
+            },
+            "ci_execution_complete": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "native_input_inventory_complete",
+            "typed_v1_groups_complete",
+            "ci_execution_complete"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "profile",
+        "history",
+        "technical_summary",
+        "evidence_trust",
+        "roles",
+        "authority",
+        "replay_groups",
+        "coverage"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/record"
+    },
+    {
+      "$ref": "#/$defs/attempt"
+    },
+    {
+      "$ref": "#/$defs/conflict"
+    },
+    {
+      "$ref": "#/$defs/job_result"
+    },
+    {
+      "$ref": "#/$defs/history"
+    },
+    {
+      "$ref": "#/$defs/projection"
+    }
+  ]
+}

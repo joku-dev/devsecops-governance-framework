@@ -315,10 +315,10 @@ class SafeOwnServiceJournalReasons(unittest.TestCase):
         tree=ast.parse((ROOT/'scripts/axiom_runtime.py').read_text())
         assignment=next(n for n in tree.body if isinstance(n,ast.Assign)and any(isinstance(v,ast.Name)and v.id=='PUBLIC_FAILURE_REASONS'for v in n.targets))
         self.assertEqual(update.PUBLIC_STARTUP_REASONS,frozenset(ast.literal_eval(assignment.value.args[0])))
-        self.assertEqual(len(update.PUBLIC_STARTUP_REASONS),23)
+        self.assertEqual(len(update.PUBLIC_STARTUP_REASONS),27)
         codes=sorted(update.PUBLIC_STARTUP_REASONS)+['runtime_configuration_or_operation_failed','runtime_os_error_0','runtime_os_error_4095']
         result=self.parse(b''.join(self.row(self.message(code))for code in codes))
-        self.assertEqual(result['reason_codes'],sorted(codes));self.assertEqual(result['matched_messages'],26)
+        self.assertEqual(result['reason_codes'],sorted(codes));self.assertEqual(result['matched_messages'],30)
         self.assertFalse(result['truncated'])
 
     def test_wrong_units_private_messages_and_nonstring_fields_are_never_exported(self):
@@ -902,7 +902,7 @@ class CheckpointSignerAndCaptureDiagnostics(unittest.TestCase):
             self.assertNotIn(secret,json.dumps(result)); self.assertNotIn('package_update_private_secret',json.dumps(result))
             log.write_bytes(b''.join(line(code) for code in sorted(update.PUBLIC_STARTUP_REASONS)))
             result = update.capture_cli_failure_codes(log)
-            self.assertEqual(len(result['reason_codes']),8); self.assertEqual(result['matched_messages'],23)
+            self.assertEqual(len(result['reason_codes']),8); self.assertEqual(result['matched_messages'],27)
             log.write_bytes(line(known[0])+b'private\n'*64)
             result = update.capture_cli_failure_codes(log)
             self.assertTrue(result['truncated']); self.assertEqual(result['reason_codes'],[])
@@ -1104,8 +1104,30 @@ class ExplicitStateSchemaTransitionHarness(unittest.TestCase):
         self.assertEqual(calls,[('plan',fields,'plan')]);self.assertIsNone(receipt)
         workflow=yaml.safe_load((ROOT/'.github/workflows/vm-installation.yml').read_text())
         command=next(row['run'] for row in workflow['jobs']['native-package-update']['steps'] if 'tests/integration/run_package_update.py' in row.get('run',''))
-        self.assertIn('--state-schema-transition=2-to-3',command)
+        self.assertIn('--state-schema-transition=2-to-4',command)
         self.assertIn('actual-fresh-PG-restore',(ROOT/'tests/integration/run_package_update.py').read_text())
+
+    def test_current4_transition_binds_explicit_target_and_old_controller(self):
+        pair={'source':{'release_id':'a'*128},'target':{'release_id':'b'*128}}
+        for source in (2,3):
+            with self.subTest(source=source):
+                preview={'profile':'axiom-native-history-schema-transition-v1','from_schema':source,'to_schema':4,
+                    'source_controller_schema':source,'target_controller_schema':4,
+                    'state_mutated':False,'work_admitted':False,'preview_digest':'c'*128,'old_rows_digest':'d'*128,'old_state_digest':'e'*128,'pair':pair}
+                migrated={'profile':'axiom-runtime-package-update-v1','schema_version':4,'phase':'blocked','admitted':False,'work_admitted':False,'pair':pair,'update_id':'f'*32}
+                calls=[]
+                def cli(action,fields,label):
+                    calls.append((action,deepcopy(fields),label))
+                    return deepcopy(preview if action=='schema-preview' else migrated)
+                fields={'source_root':'A','target_root':'B','trust_registry':'external-pins','operation_key':'explicit'}
+                result,receipt=update.prepare_controlled_update(cli,fields,state_schema_transition=str(source)+'-to-4',expected_pair=pair)
+                self.assertEqual(result,migrated);self.assertEqual(receipt['from_schema'],source);self.assertEqual(receipt['to_schema'],4)
+                self.assertEqual(calls,[('schema-preview',{**fields,'target_schema':4},'schema-preview'),('migrate-schema',{**fields,'target_schema':4,'preview_digest':preview['preview_digest']},'schema-migration')])
+                for field,value in (('profile','axiom-native-state-schema-transition-v1'),('source_controller_schema',True),('source_controller_schema',5),('target_controller_schema',3),('to_schema',3)):
+                    broken={**preview,field:value};seen=[]
+                    with self.subTest(field=field),self.assertRaises(ValueError):
+                        update.prepare_controlled_update(lambda action,*args:(seen.append(action) or broken),fields,state_schema_transition=str(source)+'-to-4',expected_pair=pair)
+                    self.assertEqual(seen,['schema-preview'])
 
     def test_invalid_preview_or_admitted_migration_cannot_be_substituted(self):
         pair={'source':{'release_id':'a'*128},'target':{'release_id':'b'*128}}

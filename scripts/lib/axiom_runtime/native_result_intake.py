@@ -17,6 +17,7 @@ import time
 
 from lib import native_manual_result as core, native_manual_domain_result as domain_core
 from lib import native_manual_measured_result as measured_core
+from lib import native_manual_joined_result as joined_core
 from . import native_report_jobs as reports, domain_report_parents as parents
 from .contracts import JobCancelled, RuntimeFault, canonical_json, digest, repository_identity
 
@@ -33,8 +34,8 @@ MAX_SCAN = 5000
 SCAN_BYTES = 16 * 1024 * 1024
 CODE_FILES = ('scripts/lib/native_manual_result.py', 'scripts/lib/axiom_runtime/native_result_intake.py',
     'scripts/lib/portable_intake/candidate_index.py', 'scripts/lib/native_manual_domain_result.py',
-    'scripts/lib/native_manual_measured_result.py')
-SOURCE_FILES = (*CODE_FILES, core.SCHEMA, domain_core.SCHEMA, measured_core.SCHEMA)
+    'scripts/lib/native_manual_measured_result.py', 'scripts/lib/native_manual_joined_result.py')
+SOURCE_FILES = (*CODE_FILES, core.SCHEMA, domain_core.SCHEMA, measured_core.SCHEMA, joined_core.SCHEMA)
 _LOADED = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in CODE_FILES}
 
 
@@ -53,6 +54,7 @@ def _check(check=None):
 
 
 def _profile_core(profile):
+    if type(profile) is str and profile == joined_core.PROFILE: return joined_core
     if type(profile) is str and profile == PROFILE: return core
     if type(profile) is str and profile == domain_core.PROFILE: return domain_core
     if type(profile) is str and profile == measured_core.PROFILE: return measured_core
@@ -61,7 +63,7 @@ def _profile_core(profile):
 
 def _request(payload, *, prepared=False):
     expected = PUBLIC_FIELDS | ({'intake_binding'} if prepared else set())
-    if (type(payload) is not dict or set(payload) != expected or payload.get('profile') not in (PROFILE, domain_core.PROFILE, measured_core.PROFILE)
+    if (type(payload) is not dict or set(payload) != expected or payload.get('profile') not in (PROFILE, domain_core.PROFILE, measured_core.PROFILE, joined_core.PROFILE)
             or type(payload.get('report_job_id')) is not str
             or not re.fullmatch('job_[a-f0-9]{32}', payload['report_job_id'])):
         core.fail('request_invalid', 400)
@@ -71,9 +73,9 @@ def _request(payload, *, prepared=False):
     return selected
 
 
-def source_binding(check=None):
+def source_binding(check=None, *, profile=PROFILE):
     from .evidence_assurance import _loaded_matches_source
-    bound = reports.reports.source_binding(check, profile=parents.PROFILE)
+    bound = reports.reports.source_binding(check, profile=joined_core.EXPORT_PROFILE if profile == joined_core.PROFILE else parents.PROFILE)
     files = dict(bound['source_files'])
     for name in SOURCE_FILES:
         _check(check); path = ROOT / name
@@ -107,6 +109,18 @@ def _job_metadata(application, identifier, repo, kind, check=None):
 
 
 def _recorded_graph(application, repo, bound, check=None, budget=None):
+    if type(bound) is dict and bound.get('profile') == joined_core.PROFILE:
+        keys = {'profile', 'report_job_id', 'report_result_digest', 'report_payload_digest', 'parent', 'record_digest', 'semantic_digest', 'job_metadata', 'assessment_receipt'}
+        if set(bound) != keys or type(bound['parent']) is not dict: joined_core.fail('graph_binding_invalid')
+        expected = {bound['report_job_id']: 'prepare_proposal', bound['parent']['job_id']: bound['parent']['kind']}
+        if bound['parent']['kind'] not in joined_core.PARENTS or len(bound['job_metadata']) != len(expected): joined_core.fail('graph_binding_invalid')
+        for row in bound['job_metadata']:
+            if expected.pop(row['job_id'], None) != row['kind'] or _job_metadata(application, row['job_id'], repo, row['kind'], check) != row: joined_core.fail('source_changed')
+        reference = bound['assessment_receipt']
+        receipt = application.evidence._record(repo, reference['reference']['id'])
+        if budget: budget(len(canonical_json(receipt).encode()))
+        if _assessment_reference(receipt) != reference or receipt['content_digest'] != bound['parent']['result_content_digest']: joined_core.fail('source_changed')
+        return
     keys = {'report_job_id', 'report_result_digest', 'report_payload_digest', 'parent',
             'record_digest', 'semantic_digest', 'job_metadata'}
     if type(bound) is not dict or type(bound.get('parent')) is not dict: core.fail('graph_binding_invalid')
@@ -146,7 +160,37 @@ def _recorded_graph(application, repo, bound, check=None, budget=None):
     _check(check)
 
 
+def _joined_graph(application, repo, identifier, *, verify_originals=False, check=None):
+    report = reports._proposal(application, application.jobs.get(identifier))
+    if report['repository_id'] != repo or report['payload'].get('export_profile') != joined_core.EXPORT_PROFILE: joined_core.fail('report_profile_invalid')
+    parent, actual = reports._parent(application, repo, report['payload']['evaluation_job_id'], verify_originals=False,
+        check=check, profile=joined_core.EXPORT_PROFILE)
+    manifest = report['result']['native_export']
+    if verify_originals: reports._validate_completed(application, report, live=False, verify_originals=True, check=check)
+    else: reports._validate_plan(report, manifest)
+    projections = []
+    for item in report['result']['plan']['files']:
+        if item['path'].endswith('/assessment.json'):
+            raw = base64.b64decode(item['content_base64'], validate=True)
+            if len(raw) > joined_core.CAPS['projection']: joined_core.fail('projection_limit', 413)
+            value = json.loads(raw)
+            if raw != (canonical_json(value) + '\n').encode(): joined_core.fail('projection_invalid')
+            projections.append((value, raw))
+    if len(projections) != 1: joined_core.fail('projection_invalid')
+    projection, raw = projections[0]
+    record = joined_core.build_record(report=report, parent=parent, parent_binding=actual, projection=projection, projection_sha512=hashlib.sha512(raw).hexdigest())
+    field = 'verification' if parent['kind'] == 'verify_evidence' else 'assessment'
+    receipt = application.evidence._record(repo, parent['result'][field + '_evidence_id'])
+    bound = {'profile': joined_core.PROFILE, 'report_job_id': report['id'], 'report_result_digest': digest(report['result']),
+        'report_payload_digest': digest(report['payload']), 'parent': deepcopy(actual), 'record_digest': digest(record),
+        'semantic_digest': record['source']['semantic_digest'], 'assessment_receipt': _assessment_reference(receipt),
+        'job_metadata': [_job_metadata(application, report['id'], repo, 'prepare_proposal', check), _job_metadata(application, parent['id'], repo, parent['kind'], check)]}
+    return report, parent, record, bound
+
+
 def _graph(application, repo, identifier, *, verify_originals=False, check=None, profile=PROFILE):
+    if profile == joined_core.PROFILE:
+        return _joined_graph(application, repo, identifier, verify_originals=verify_originals, check=check)
     core = _profile_core(profile)
     _check(check); report = reports._proposal(application, application.jobs.get(identifier))
     export_profile = measured_core.EXPORT_PROFILE if profile == measured_core.PROFILE else parents.PROFILE
@@ -204,7 +248,7 @@ def prepare(application, repository_id, payload, *, actor):
     application.authorize({'kind': KIND, 'repository_id': repository_id, 'actor': actor})
     _, _, _, graph = _graph(application, repository_id, payload['report_job_id'], profile=core.PROFILE)
     return {**deepcopy(payload), 'intake_binding': {'schema_version': 1, 'profile': core.PROFILE,
-        'graph': graph, 'source': source_binding()}}
+        'graph': graph, 'source': source_binding(profile=core.PROFILE)}}
 
 
 def _receipt_digest(receipt):
@@ -222,7 +266,14 @@ def _assessment_reference(receipt):
     return {'reference': _ref(receipt), 'size_bytes': receipt['size_bytes']}
 
 
-def _slot_id(repo, purpose, key):
+def _purpose(purpose, profile):
+    if profile == joined_core.PROFILE:
+        return {RECORD_PURPOSE:'native-manual-joined-record-v1', ATTEMPT_PURPOSE:'native-manual-joined-attempt-v1', CONFLICT_PURPOSE:'native-manual-joined-conflict-v1'}.get(purpose, purpose)
+    return purpose
+
+
+def _slot_id(repo, purpose, key, *, profile=PROFILE):
+    purpose = _purpose(purpose, profile)
     return digest(['AXIOM-DETERMINISTIC-RECEIPT-ID-v1', purpose, repo, key])[:32]
 
 
@@ -237,11 +288,11 @@ def _metadata(classification, processing_key, phase=None, owned_core=None, *, pr
     return value
 
 
-def _core_reference(reference, repo, processing):
+def _core_reference(reference, repo, processing, *, profile=PROFILE):
     if (type(processing) is not str or not re.fullmatch('[a-f0-9]{64}', processing)
             or type(reference) is not dict or set(reference) != {'profile', 'id', 'content_digest', 'receipt_digest'}
             or reference['profile'] != 'axiom-evidence-v1'
-            or reference['id'] != _slot_id(repo, RECORD_PURPOSE, processing)
+            or reference['id'] != _slot_id(repo, RECORD_PURPOSE, processing, profile=profile)
             or type(reference['receipt_digest']) is not str or not re.fullmatch('[a-f0-9]{128}', reference['receipt_digest'])
             or type(reference['content_digest']) is not dict or set(reference['content_digest']) != {'algorithm', 'value'}
             or reference['content_digest']['algorithm'] != 'sha512'
@@ -251,10 +302,11 @@ def _core_reference(reference, repo, processing):
 
 
 def _verify_receipt_binding(receipt, repo, purpose, key, metadata):
+    purpose = _purpose(purpose, metadata['profile'])
     expected = {'version': 1, 'purpose': purpose, 'key': key, 'repository_id': repo, 'profile': _profile_core(metadata['profile']).PROFILE}
     actual = deepcopy(receipt['metadata']); reserved = actual.pop('_deterministic_receipt', None)
     if actual.get('phase') == 'finished':
-        _core_reference(actual.get('owned_core'), repo, actual.get('processing_key'))
+        _core_reference(actual.get('owned_core'), repo, actual.get('processing_key'), profile=metadata['profile'])
     if (receipt['repository_id'] != repo or receipt['id'] != _slot_id(repo, purpose, key)
             or canonical_json(actual) != canonical_json(metadata)
             or canonical_json(reserved) != canonical_json(expected)): core.fail('receipt_binding_invalid')
@@ -423,14 +475,15 @@ def execute(application, job, cancelled):
             check()
     check(); authority(job)
     binding = job['payload']['intake_binding']
-    if source_binding(check) != binding['source']: core.fail('binding_changed')
+    if source_binding(check, profile=core.PROFILE) != binding['source']: core.fail('binding_changed')
     _, _, incoming, graph = _graph(application, job['repository_id'], job['payload']['report_job_id'],
         verify_originals=True, check=check, profile=core.PROFILE)
-    if graph != binding['graph'] or source_binding(check) != binding['source']: core.fail('binding_changed')
+    if graph != binding['graph'] or source_binding(check, profile=core.PROFILE) != binding['source']: core.fail('binding_changed')
     processing = incoming['processing_key']; claim_time = _claim(application, job)
     admission = _prior_owned(application, job['repository_id'], processing, check)
     def put(value, purpose, key, definition, *, owned_core=None):
         check()
+        purpose = _purpose(purpose, core.PROFILE)
         metadata = _metadata(value['classification'], processing, value.get('phase'), owned_core, profile=core.PROFILE)
         answer = application.evidence.put_deterministic(job['repository_id'], purpose=purpose, key=key,
             content=core.encoded(value, core.CAPS[definition]), metadata=metadata,
@@ -460,7 +513,7 @@ def execute(application, job, cancelled):
     # parent or source changes during the multi-slot commit without body-in-fence.
     if _graph(application, job['repository_id'], job['payload']['report_job_id'], check=check, profile=core.PROFILE)[3] != graph:
         core.fail('binding_changed')
-    if source_binding(check) != binding['source']: core.fail('binding_changed')
+    if source_binding(check, profile=core.PROFILE) != binding['source']: core.fail('binding_changed')
     return core.validate_job_result({'schema_version': 1, 'profile': core.PROFILE, 'classification': 'native_manual_intake',
         'outcome': outcome, 'processing_key': processing, 'record': _ref(result['receipt']),
         'attempts': {'started': _ref(start['receipt']), 'finished': _ref(finish['receipt'])}, 'conflict': conflict_ref,
@@ -510,12 +563,13 @@ def read(application, intake_job, *, verify_originals=False, check=None, _budget
         if incoming is not None and actual != core.build_conflict(record, incoming): core.fail('conflict_binding_invalid')
     elif digest(record) != graph['record_digest'] or record['source']['semantic_digest'] != result['incoming_semantic_digest']:
         core.fail('record_binding_invalid')
-    return core.project_record(record, result['record'], job['id'], conflict_ref=result['conflict'])
+    return core.project_record(record, result['record'], job['id'], conflict_ref=result['conflict'],
+        **({'recorded_intake_at': claim_time} if core is joined_core else {}))
 
 
 def _cursor(store, repo, value=None, *, position=None, profile=PROFILE):
     selected = _profile_core(profile)
-    table = (CURSOR_TABLE if profile == PROFILE else 'native-manual-measured-history-cursors-v1'
+    table = ('native-manual-joined-history-cursors-v1' if profile == joined_core.PROFILE else CURSOR_TABLE if profile == PROFILE else 'native-manual-measured-history-cursors-v1'
         if profile == measured_core.PROFILE else 'native-manual-domain-history-cursors-v1')
     if store.encrypted is not True: core.fail('encrypted_store_required', 503)
     if position is not None:
@@ -584,9 +638,15 @@ def history(application, repository_id, *, limit=20, cursor=None, profile=PROFIL
             if len(entries) == limit:
                 next_cursor = _cursor(store, repository_id, position=last_position, profile=profile)
                 break
+            if selected is joined_core:
+                try: joined_core.project_history([*entries, entry], repository_id=repository_id)
+                except RuntimeFault as error:
+                    if error.code not in ('native_manual_joined_byte_limit','native_manual_joined_structure_limit') or not entries: raise
+                    next_cursor = _cursor(store, repository_id, position=last_position, profile=profile)
+                    break
             seen.add(unique); entries.append(entry)
         last_position = (row['created_at'], row['id'])
-    project = (project_native_manual if profile == PROFILE else measured_core.project_history
+    project = (joined_core.project_history if profile == joined_core.PROFILE else project_native_manual if profile == PROFILE else measured_core.project_history
         if profile == measured_core.PROFILE else project_native_manual_domain)
     return project(entries, repository_id=repository_id, next_cursor=next_cursor)
 
@@ -611,12 +671,12 @@ def validate_snapshot(application, job, *, check=None):
     for number, event in enumerate(starts, 1):
         started_seen = False
         for phase in ('started', 'finished'):
-            key = core.key([actual['id'], number, phase]); identifier = _slot_id(actual['repository_id'], ATTEMPT_PURPOSE, key)
+            key = core.key([actual['id'], number, phase]); identifier = _slot_id(actual['repository_id'], ATTEMPT_PURPOSE, key, profile=core.PROFILE)
             try: receipt = application.evidence._record(actual['repository_id'], identifier)
             except EvidenceError as error:
                 if str(error) != 'evidence_not_found': raise
                 continue
-            owned_core = (_core_reference(receipt['metadata'].get('owned_core'), actual['repository_id'], record['processing_key'])
+            owned_core = (_core_reference(receipt['metadata'].get('owned_core'), actual['repository_id'], record['processing_key'], profile=core.PROFILE)
                           if phase == 'finished' else None)
             attempt, _ = _read_slot(application, actual['repository_id'], _ref(receipt), ATTEMPT_PURPOSE, key,
                 _metadata('local_native_intake_attempt', record['processing_key'], phase, owned_core, profile=core.PROFILE), 'attempt', check)
@@ -633,7 +693,7 @@ def validate_snapshot(application, job, *, check=None):
                     conflict = core.build_conflict(retained, record)
                     conflict_key = core.key([processing, retained['source']['semantic_digest'], record['source']['semantic_digest']])
                     receipt = application.evidence._record(actual['repository_id'],
-                        _slot_id(actual['repository_id'], CONFLICT_PURPOSE, conflict_key))
+                        _slot_id(actual['repository_id'], CONFLICT_PURPOSE, conflict_key, profile=core.PROFILE))
                     observed, _ = _read_slot(application, actual['repository_id'], _ref(receipt), CONFLICT_PURPOSE,
                         conflict_key, _metadata('manual_result_conflict', processing, profile=core.PROFILE), 'conflict', check)
                     if observed != conflict: core.fail('conflict_binding_invalid')

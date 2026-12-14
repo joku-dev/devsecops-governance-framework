@@ -27,7 +27,7 @@ root=Path(sys.argv[1]);sys.path[:0]=[str(root/'scripts'),str(root/'services/cont
 from lib.axiom_runtime.bootstrap import load_config,create_runtime
 from lib.axiom_runtime import streaming_snapshots as streams,recovery
 from lib.axiom_runtime.crypto import TrustKey,KeyRegistry,CryptographySigner,canonical_bytes
-from lib.axiom_runtime.assurance_proofs import migrate_state,validate_migration_graph
+from lib.axiom_runtime.assurance_proofs import migrate_state,migrate_history_state,validate_migration_graph
 config=load_config(sys.argv[2]);request=json.loads(sys.argv[3]);operation=request['operation']
 try:
  if operation in ('capture','restore'):
@@ -47,7 +47,8 @@ try:
    restore=streams.restore_checkpoint if request['queue'] else streams.restore_runtime
    result=restore(config,Path(request['bundle']),expected_context=request['context'],
     encryption_key=base64.b64decode(request['key']),verifier=signer,validate_closure=validate_closure)
- elif operation=='migrate':result=migrate_state(config,subject='operator')
+ elif operation=='migrate':result=migrate_history_state(config,subject='operator')
+ elif operation=='legacy_migrate':result=migrate_state(config,subject='operator')
  elif operation in ('inspect','validate_controlled_graph'):
   with recovery._operator(config,'operator',schema_version='existing') as (app,lease):
    version=app.jobs.store.schema_version
@@ -84,15 +85,23 @@ except Exception as error:
 class MarkedSchema2LineageMigrationTests(NativeLineageFixture):
     def native(self, operation, **kwargs):
         if not getattr(self, '_producer_ready', False):
-            # Use an actual schema2 creator. The alias lets the modern wire
-            # reader name that original layout; it changes no SQL/version.
+            # Genuine old2 creator bodies/version stay unchanged. Current capture
+            # imports the authentic schema3 SQL definition as DATA only; this
+            # transparent mixed fixture is not a historical installed package.
+            from lib.axiom_runtime import store as current_store
+            schema3_sql = current_store.SCHEMA_V3
+            self.assertIs(type(schema3_sql), tuple)
+            self.assertTrue(all(type(statement) is str for statement in schema3_sql))
+            self._schema3_bridge_sha256 = hashlib.sha256(json.dumps(schema3_sql,separators=(',',':')).encode()).hexdigest()
             for name in ('store.py', 'recovery.py', 'package_updates.py'):
                 path='scripts/lib/axiom_runtime/'+name
                 raw=subprocess.check_output(['git','-C',str(ROOT),'show',SCHEMA2_BASE+':'+path])
-                if name=='store.py':raw+=b'\nSCHEMA_V2 = SCHEMA\n'
+                if name=='store.py':
+                    self._old_creator_sha256 = hashlib.sha256(raw).hexdigest()
+                    raw += ('\nSCHEMA_V2 = SCHEMA\nSCHEMA_V3 = ' + repr(schema3_sql) + '\n').encode()
                 (self.f.root/path).write_bytes(raw)
-            # The combined source's writer defaults to eight tables. This
-            # synthetic schema2 producer serializes its genuine six-table
+            # Current capture supports multiple explicitly versioned layouts.
+            # This synthetic producer serializes its genuine old six-table
             # inventory; its version-dispatched reader stays unchanged.
             snapshot=self.f.root/'scripts/lib/axiom_runtime/snapshots.py'
             snapshot.write_bytes(snapshot.read_bytes()+b'\nTABLES = TABLES_V2\n')
@@ -127,6 +136,17 @@ class MarkedSchema2LineageMigrationTests(NativeLineageFixture):
                  'private':str(self.private),'public':str(self.public)}
         captured=self.child(self.f.root,self.config,'capture',**request)
         self.assertNotIn('error',captured,captured);context=captured['result']['context']
+        import sqlite3
+        from contextlib import closing
+        from lib.axiom_runtime.snapshots import TABLES_V2, _check_database_layout
+        config = json.loads(self.config.read_text())
+        with closing(sqlite3.connect(Path(config['state_root'])/'runtime.sqlite3')) as actual:
+            self.assertEqual(actual.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall(),[(1,2)])
+            self.assertEqual({row[0] for row in actual.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'axiom_runtime_%'")},set(TABLES_V2))
+            _check_database_layout(actual,'sqlite',2)
+        print(json.dumps({'actual_old2_six_table_layout': True, 'old_creator_revision': SCHEMA2_BASE,
+            'old_creator_sha256': self._old_creator_sha256, 'data_only_current_schema3_bridge_sha256': self._schema3_bridge_sha256,
+            'scope': 'current capture over genuine old2 SQL with modern SYN lineage; not an old delivered package'}),flush=True)
         self.assertEqual(context['schema_version'],2)
         # This producer retains the genuine old six-table schema, but uses the
         # current capture code and therefore declares its exact reader features.
@@ -150,10 +170,14 @@ class MarkedSchema2LineageMigrationTests(NativeLineageFixture):
         self.assertTrue(restored['result']['restored'])
         before=self.child(ROOT,path,'inspect',job_id=self.modern['id'])['result']
         self.assertEqual(before['schema_version'],2)
+        intact=self.tree(config)
+        refused=self.child(ROOT,path,'legacy_migrate')
+        self.assertEqual(refused.get('error'),'assurance_proof_migration_target_controller_mismatch',refused)
+        self.assertEqual(self.tree(config),intact)
         migrated=self.child(ROOT,path,'migrate');self.assertNotIn('error',migrated,migrated)
-        self.assertEqual(migrated['result']['to_schema'],3)
+        self.assertEqual(migrated['result']['to_schema'],4)
         after=self.child(ROOT,path,'inspect',job_id=self.modern['id'])['result']
-        self.assertEqual(after['schema_version'],3)
+        self.assertEqual(after['schema_version'],4)
         self.assertEqual(after['rows'],before['rows']);self.assertEqual(after['job'],before['job'])
 
     def test_same_signed_payload_without_lineage_marker_refuses_before_target(self):
@@ -198,12 +222,15 @@ class MarkedSchema2LineageMigrationTests(NativeLineageFixture):
                 else:
                     blob=root/'blobs'/(child['content_digest']['value']+'.blob');raw=blob.read_bytes();blob.write_bytes(raw[:-1]+bytes([raw[-1]^1]));blob.chmod(0o600)
                 before=self.tree(config);answer=self.child(ROOT,path,'migrate')
-                self.assertIn('error',answer);self.assertEqual(self.tree(config),before)
+                self.assertIn('error',answer)
+                self.assertNotEqual(answer['error'],'assurance_proof_migration_target_controller_mismatch',answer)
+                self.assertNotEqual(answer['error'],'assurance_proof_migration_successor_required',answer)
+                self.assertEqual(self.tree(config),before)
 
     def test_marked2_queue_keeps_generic_refusal_and_full_controlled_validation(self):
         packet=self.packet(queue=True);path,config,restored=self.restore(packet,'queue-restored')
         self.assertTrue(restored['result']['restored']);before=self.tree(config)
-        refused=self.child(ROOT,path,'migrate');self.assertIn('error',refused)
+        refused=self.child(ROOT,path,'migrate');self.assertEqual(refused.get('error'),'assurance_proof_migration_successor_required',refused)
         self.assertEqual(self.tree(config),before)
         # This is the exact full-closure port used by controlled preview; it is
         # not a claim that this synthetic development source is an installed A.

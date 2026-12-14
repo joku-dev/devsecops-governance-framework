@@ -19,6 +19,10 @@ sys.path.insert(0, str(ROOT / 'services/control-center-api'))
 
 # Stable operator diagnostics; arbitrary exception text may contain secrets.
 PUBLIC_FAILURE_REASONS = frozenset((
+    'assurance_proof_migration_target_controller_mismatch',
+    'assurance_proof_history_migration_source_version',
+    'assurance_proof_migration_successor_required',
+    'assurance_proof_migration_operator_required',
     'runtime_configuration_requires_private_regular_file', 'runtime_configuration_incomplete',
     'runtime_configuration_types_invalid', 'repositories_list_required', 'duplicate_repository',
     'absolute_state_root_required', 'aes256_key_required', 'database_driver_invalid',
@@ -41,13 +45,13 @@ def public_failure_reason(error):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    submissions = ('verify-assurance-proof', 'intake-native-result', 'inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence', 'import-original', 'recover-original', 'capture-ci-facts', 'capture-scm-source', 'collect-ci-originals', 'assess-measured', 'assess-consolidated')
+    submissions = ('capture-assurance-history', 'verify-assurance-proof', 'intake-native-result', 'inspect-ci', 'catalog-ci', 'collect-ci', 'assess-evidence', 'compare-sources', 'record-source-review', 'verify-evidence', 'import-original', 'recover-original', 'capture-ci-facts', 'capture-scm-source', 'collect-ci-originals', 'assess-measured', 'assess-consolidated')
     snapshots = ('backup-runtime', 'restore-runtime')
     recoveries = ('recovery-inventory', 'recovery-resume', 'recovery-discard-attempt')
     update_actions = ('package-update-schema-preview', 'package-update-migrate-schema', 'package-update-plan', 'package-update-capture', 'package-update-verify-restore',
                       'package-update-activate', 'package-update-admit', 'package-update-status',
                       'package-update-reprepare', 'package-update-abort')
-    parser.add_argument('action', choices=('check-config', 'serve', 'worker', 'migrate-assurance-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
+    parser.add_argument('action', choices=('check-config', 'serve', 'worker', 'migrate-assurance-state', 'migrate-assurance-history-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
@@ -65,7 +69,7 @@ def main(argv=None):
     parser.add_argument('--attempt', type=int)
     parser.add_argument('--report-job-id')
     parser.add_argument('--intake-profile', choices=('native-manual-devsecops-l1-intake-v1',
-        'native-manual-domain-intake-v1'), default='native-manual-devsecops-l1-intake-v1')
+        'native-manual-domain-intake-v1','native-manual-joined-assurance-intake-v1'), default='native-manual-devsecops-l1-intake-v1')
     parser.add_argument('--profile', choices=('vulnerability-scan-v1',), default='vulnerability-scan-v1')
     parser.add_argument('--subject', help='Operator subject in the trusted local OIDC grant configuration')
     args = parser.parse_args(argv)
@@ -86,11 +90,12 @@ def main(argv=None):
     if args.action == 'check-config':
         print('AXIOM runtime configuration valid; database and service health not tested.')
         return 0
-    if args.action == 'migrate-assurance-state':
+    if args.action in ('migrate-assurance-state', 'migrate-assurance-history-state'):
         if not args.subject:
-            parser.error('migrate-assurance-state requires configured operator subject')
-        from lib.axiom_runtime.assurance_proofs import migrate_state
-        print(json.dumps(migrate_state(config, subject=args.subject))); return 0
+            parser.error('explicit state migration requires configured operator subject')
+        from lib.axiom_runtime.assurance_proofs import migrate_state, migrate_history_state
+        selected = migrate_state if args.action == 'migrate-assurance-state' else migrate_history_state
+        print(json.dumps(selected(config, subject=args.subject))); return 0
     if args.snapshot_context_file and (args.action != 'restore-runtime'):
         parser.error('snapshot-context-file is only admitted for explicit historical restore')
     if args.action in update_actions:
@@ -189,7 +194,7 @@ def main(argv=None):
         elif args.action == 'intake-native-result':
             if not args.report_job_id:
                 parser.error('intake-native-result requires report-job-id')
-        elif args.action in ('verify-assurance-proof', 'assess-measured', 'assess-consolidated'):
+        elif args.action in ('capture-assurance-history', 'verify-assurance-proof', 'assess-measured', 'assess-consolidated'):
             if not args.request_file:
                 parser.error(args.action + ' requires request-file with the public original-reference request')
         elif args.action == 'assess-evidence':
@@ -242,7 +247,7 @@ def main(argv=None):
                         actor=principal.actor, idempotency_key=args.idempotency_key)}
             if kind == 'capture_scm_source':
                 payload = {'commit': args.revision, 'path': args.source_path}
-            elif kind in ('verify_assurance_proof', 'assess_measured', 'assess_consolidated'):
+            elif kind in ('capture_assurance_history', 'verify_assurance_proof', 'assess_measured', 'assess_consolidated'):
                 from lib.axiom_runtime.original_operator import read_request_file
                 payload = read_request_file(args.request_file)
             if kind == 'verify_evidence':

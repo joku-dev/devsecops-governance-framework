@@ -21,6 +21,7 @@ import types
 
 from .contracts import RuntimeFault, digest, repository_identity, label, MUTATING_KINDS, TERMINAL_STATES
 from .crypto import canonical_bytes
+from .store import SCHEMA_VERSION
 
 PROFILE = 'axiom-runtime-queue-checkpoint-v1'
 ANCHOR = '_runtime_recovery'
@@ -28,7 +29,7 @@ MAX_JOBS = 10000
 READONLY_ALLOWLIST = frozenset(('intake_evidence', 'intake_source', 'compare_sources',
     'inspect_ci', 'catalog_ci', 'collect_ci', 'import_original', 'capture_ci_facts',
     'capture_scm_source', 'collect_ci_originals', 'evaluate', 'assess_evidence',
-    'verify_evidence', 'verify_assurance_proof', 'assess_measured', 'assess_consolidated', 'prepare_proposal'))
+    'verify_evidence', 'verify_assurance_proof', 'capture_assurance_history', 'assess_measured', 'assess_consolidated', 'prepare_proposal'))
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -330,7 +331,7 @@ def existing_schema_version(config, lease):
         import psycopg
         with psycopg.connect(config['database']['dsn'],autocommit=True,connect_timeout=10) as db:
             rows=db.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()
-    if len(rows)!=1 or rows[0][0]!=1 or type(rows[0][1]) is not int or rows[0][1] not in (2,3):
+    if len(rows)!=1 or rows[0][0]!=1 or type(rows[0][1]) is not int or rows[0][1] not in (2,3,4):
         fail('schema_mismatch',503)
     return rows[0][1]
 
@@ -338,7 +339,7 @@ def existing_schema_version(config, lease):
 
 class ExistingStore:
     """Existing schema only; no migrate/repair or nested advisory SH under EX."""
-    def __new__(cls, config, lease, *, schema_version=3, writable=True):
+    def __new__(cls, config, lease, *, schema_version=SCHEMA_VERSION, writable=True):
         from .store import BaseStore, Session
         from .snapshots import _check_database_layout, _private
         from cryptography.hazmat.primitives import hashes
@@ -379,7 +380,7 @@ class ExistingStore:
         with value.transaction(write=False) as session:
             row=session.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()
             values=tuple(row[0].values() if hasattr(row[0],'values') else row[0]) if len(row)==1 else None
-            if values==(1,2) and schema_version==3:
+            if values in ((1, 2), (1, 3)) and schema_version > values[1]:
                 raise RuntimeFault('runtime_state_migration_required',503)
             if values!=(1,schema_version):fail('schema_mismatch',503)
             _check_database_layout(session.connection,value.dialect,schema_version)
@@ -416,11 +417,11 @@ def bootstrap_admission(config, lease):
             db.close(); _assert_fresh_state_footprint(lease); return
     try:
         versions = db.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()
-        if versions == [(1, 2)]:
+        if versions in ([(1, 2)], [(1, 3)]):
             from .contracts import RuntimeFault
             raise RuntimeFault('runtime_state_migration_required', 503)
         _check_database_layout(db, driver)
-        if versions != [(1, 3)]:
+        if versions != [(1, SCHEMA_VERSION)]:
             fail('schema_mismatch', 503)
         if driver == 'sqlite' and (db.execute('PRAGMA quick_check').fetchall() != [('ok',)] or db.execute('PRAGMA foreign_key_check').fetchone()):
             fail('database_integrity_failed', 503)
@@ -465,7 +466,7 @@ def _authority(config, subject):
 
 
 @contextmanager
-def _operator(config, subject, *, writable=False, schema_version=3):
+def _operator(config, subject, *, writable=False, schema_version=SCHEMA_VERSION):
     from types import SimpleNamespace
     from .jobs import RuntimeJobs
     from .snapshots import RuntimeLease, RESTORE_MARKER

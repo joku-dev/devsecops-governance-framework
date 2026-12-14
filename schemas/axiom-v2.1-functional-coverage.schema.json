@@ -196,7 +196,7 @@
             "$ref": "#/$defs/evidence"
           },
           "minItems": 0,
-          "maxItems": 600,
+          "maxItems": 1024,
           "uniqueItems": true
         },
         "gaps": {
@@ -546,7 +546,7 @@
             "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
           },
           "minItems": 0,
-          "maxItems": 100,
+          "maxItems": 128,
           "uniqueItems": true
         },
         "negative_evidence_ids": {
@@ -556,7 +556,7 @@
             "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$"
           },
           "minItems": 0,
-          "maxItems": 100,
+          "maxItems": 128,
           "uniqueItems": true
         },
         "gap_ids": {

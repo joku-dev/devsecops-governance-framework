@@ -25,6 +25,13 @@ def validate_native_report(application, job, *, originals_allowed=True):
 
 
 def validate_closure(application, job):
+    from .assurance_join_jobs import is_joined
+    if is_joined(job['kind'], job.get('payload')):
+        from .assurance_join_jobs import validate_snapshot
+        return validate_snapshot(application, job)
+    if job['kind'] == 'capture_assurance_history':
+        from .assurance_history_jobs import validate_snapshot
+        return validate_snapshot(application, job)
     if job['kind'] == 'verify_assurance_proof':
         from .assurance_proofs import validate_snapshot
         return validate_snapshot(application, job)

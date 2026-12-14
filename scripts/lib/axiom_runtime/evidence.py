@@ -318,6 +318,9 @@ class EvidenceStore:
     DETERMINISTIC_METADATA_LIMIT = 16 * 1024 * 1024
     DETERMINISTIC_CONTENT_LIMIT = 64 * 1024 * 1024
     DETERMINISTIC_CAPS = {
+        "native-manual-joined-record-v1": 512 * 1024,
+        "native-manual-joined-attempt-v1": 16 * 1024,
+        "native-manual-joined-conflict-v1": 32 * 1024,
         "native-manual-record-v1": 128 * 1024,
         "native-manual-attempt-v1": 16 * 1024,
         "native-manual-conflict-v1": 32 * 1024,
@@ -325,6 +328,12 @@ class EvidenceStore:
         "native-source-lineage-manifest-v1": 128 * 1024,
     }
     _DETERMINISTIC_FIELD = "_deterministic_receipt"
+
+    @staticmethod
+    def _joined_purpose_profile(purpose, metadata):
+        joined = purpose in ("native-manual-joined-record-v1", "native-manual-joined-attempt-v1", "native-manual-joined-conflict-v1")
+        if joined != (metadata.get("profile") == "native-manual-joined-assurance-intake-v1"):
+            raise EvidenceError("evidence_deterministic_profile_required")
 
     @staticmethod
     def _deterministic_id(repo_id, purpose, key):
@@ -455,7 +464,9 @@ class EvidenceStore:
         Only the server-reserved native namespace gives this metadata meaning.
         The caller invokes this during bounded preflight, outside the DB fence.
         """
-        finished = binding["purpose"] == "native-manual-attempt-v1" and metadata.get("phase") == "finished"
+        self._joined_purpose_profile(binding["purpose"], metadata)
+        record_purpose = "native-manual-joined-record-v1" if binding["purpose"] == "native-manual-joined-attempt-v1" else "native-manual-record-v1"
+        finished = binding["purpose"] in ("native-manual-attempt-v1", "native-manual-joined-attempt-v1") and metadata.get("phase") == "finished"
         if not finished:
             if "owned_core" in metadata:
                 raise EvidenceError("evidence_deterministic_owned_core_invalid")
@@ -467,7 +478,7 @@ class EvidenceStore:
                 or set(reference) != {"profile", "id", "content_digest", "receipt_digest"}
                 or reference.get("profile") != "axiom-evidence-v1"
                 or type(reference.get("id")) is not str
-                or reference["id"] != self._deterministic_id(repo_id, "native-manual-record-v1", processing)
+                or reference["id"] != self._deterministic_id(repo_id, record_purpose, processing)
                 or type(reference.get("content_digest")) is not dict
                 or set(reference["content_digest"]) != {"algorithm", "value"}
                 or reference["content_digest"].get("algorithm") != "sha512"
@@ -481,7 +492,7 @@ class EvidenceStore:
             if verified[reference["id"]] != (expected, binding["profile"]):
                 raise EvidenceError("evidence_deterministic_owned_core_changed")
             return
-        core_binding = {"version": 1, "purpose": "native-manual-record-v1", "key": processing,
+        core_binding = {"version": 1, "purpose": record_purpose, "key": processing,
                         "repository_id": repo_id, "profile": binding["profile"]}
         record, _, aliases = self._deterministic_existing(
             receipts, blobs, repo_id, reference["id"], core_binding)
@@ -555,6 +566,7 @@ class EvidenceStore:
                         or type(record["size_bytes"]) is not int or record["size_bytes"] < 0
                         or record["size_bytes"] > self.DETERMINISTIC_CAPS[saved["purpose"]]):
                     raise EvidenceError("evidence_deterministic_binding_mismatch")
+                self._joined_purpose_profile(saved["purpose"], record["metadata"])
                 native_bytes += record["size_bytes"]
                 ownership.append((saved, record["metadata"]))
         if native_bytes > self.DETERMINISTIC_CONTENT_LIMIT:
@@ -621,6 +633,7 @@ class EvidenceStore:
         if type(saved.get("profile")) is not str or not saved["profile"]:
             raise EvidenceError("evidence_deterministic_profile_required")
         identifier = self._deterministic_id(repo_id, purpose, key)
+        self._joined_purpose_profile(purpose, saved)
         binding = {"version": 1, "purpose": purpose, "key": key,
                    "repository_id": repo_id, "profile": saved["profile"]}
         saved[self._DETERMINISTIC_FIELD] = binding

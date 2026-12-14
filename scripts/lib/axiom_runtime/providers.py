@@ -36,6 +36,49 @@ PROTECTED_NAMES = frozenset({"AGENTS.md", "CODEOWNERS", ".gitlab-ci.yml", ".gita
 PLAN_FIELDS = frozenset({"version", "repository_id", "repository", "base_revision", "target_branch", "files", "evaluation_digest", "description", "title"})
 
 
+JOINED_PLAN_PROFILE = "axiom-native-joined-report-plan-v1"
+JOINED_ORIGIN_PROFILE = "axiom-native-joined-report-plan-origin-v1"
+JOINED_PLAN_FIELDS = PLAN_FIELDS | {"profile", "native_origin"}
+JOINED_FILE_BYTES = 512 * 1024
+JOINED_TOTAL_BYTES = 2 * 1024 * 1024
+_JOINED_ORIGIN_TOKEN = object()
+
+
+def _files_commitment(changes):
+    return digest({path: {"sha512": hashlib.sha512(raw).hexdigest(), "size": len(raw)} for path, raw in sorted(changes.items())})
+
+
+def joined_origin_document(job, binding, descriptor, changes):
+    return {"profile": JOINED_ORIGIN_PROFILE, "report_job_id": job["id"], "repository_id": job["repository_id"],
+        "export_binding_digest": digest(binding), "parent_result_digest": binding["parent"]["result_digest"],
+        "descriptor_digest": digest(descriptor), "public_files_digest": _files_commitment(changes)}
+
+
+class _JoinedOrigin:
+    __slots__ = ("registry", "raw")
+    def __init__(self, token, registry, origin):
+        if token is not _JOINED_ORIGIN_TOKEN: raise RuntimeFault("proposal_joined_origin_required", 409)
+        object.__setattr__(self, "registry", registry)
+        object.__setattr__(self, "raw", canonical_json(origin).encode())
+
+    def __setattr__(self, name, value):
+        raise AttributeError("immutable_joined_origin")
+
+    def verify(self, registry, repository_id, descriptor_digest, changes, description):
+        if self.registry is not registry: raise RuntimeFault("proposal_joined_origin_required", 409)
+        value = json.loads(self.raw)
+        if (value["repository_id"] != repository_id or value["descriptor_digest"] != descriptor_digest
+                or value["public_files_digest"] != _files_commitment(changes)
+                or description != "Recorded joined assurance candidate; recorded evidence and replay cutoff. No acceptance or authority promotion."):
+            raise RuntimeFault("proposal_joined_origin_changed", 409)
+        return value
+
+
+def _plan_limit(plan):
+    # Used only after source-origin validation on a detached version2 plan.
+    return JOINED_FILE_BYTES if plan["version"] == 2 else MAX_FILE_BYTES
+
+
 class ProviderHTTPError(Exception):
     def __init__(self, status):
         super().__init__("provider_http_" + str(status))
@@ -258,11 +301,31 @@ class ProviderRegistry:
         from .scm_sources import read_source
         return read_source(self, repository, selector, cancelled=cancelled)
 
+    def _joined_origin(self, application, job, descriptor, changes, *, stored=False, cancelled=lambda: False):
+        if application.provider_registry() is not self: raise RuntimeFault("proposal_joined_origin_required", 409)
+        from .native_report_jobs import _joined_plan_origin
+        origin = _joined_plan_origin(application, job, descriptor, changes, stored=stored, check=cancelled)
+        return _JoinedOrigin(_JOINED_ORIGIN_TOKEN, self, origin)
+
+    def prepare_joined_report(self, application, job, descriptor, changes, cancelled=lambda: False):
+        origin = self._joined_origin(application, job, descriptor, changes, cancelled=cancelled)
+        return self._prepare(application.jobs.repository(job['repository_id']), descriptor,
+            job['payload']['export_binding']['publication']['description'], changes, origin=origin)
+
     def prepare(self, repository, evaluation_result, description, changes=None):
+        return self._prepare(repository, evaluation_result, description, changes)
+
+    def _prepare(self, repository, evaluation_result, description, changes=None, *, origin=None):
         repository_id, profile, config, target, prefix, prefixes = self._selection(repository)
         if (type(description) is not str or not description or len(description) > 8192
                 or any(ord(char) < 32 and char not in "\n\t" for char in description)):
             raise RuntimeFault("proposal_description_invalid")
+        native = None
+        if origin is not None:
+            if type(origin) is not _JoinedOrigin or type(changes) is not dict: raise RuntimeFault("proposal_joined_origin_required", 409)
+            native = origin.verify(self, repository_id, digest(evaluation_result), changes, description)
+        maximum = JOINED_FILE_BYTES if native is not None else MAX_FILE_BYTES
+        if native is not None and (len(changes) != 2 or sum(map(len, changes.values())) > JOINED_TOTAL_BYTES): raise RuntimeFault("candidate_files_invalid", 409)
         client = _Client(profile, config, self.transport)
         scm = SCM(profile, client)
         try:
@@ -280,13 +343,13 @@ class ProviderRegistry:
             for path, content in sorted(changes.items()):
                 _safe_path(path, prefixes)
                 raw = content.encode("utf-8") if type(content) is str else content
-                if type(raw) is not bytes or len(raw) > MAX_FILE_BYTES:
+                if type(raw) is not bytes or len(raw) > maximum:
                     raise RuntimeFault("candidate_file_too_large", 413)
-                if self._content(client, scm, path, base) is not None:
+                if self._content(client, scm, path, base, maximum_bytes=maximum) is not None:
                     raise RuntimeFault("candidate_path_already_exists", 409)
                 files.append({"path": path, "content_base64": base64.b64encode(raw).decode("ascii"),
                               "sha512": hashlib.sha512(raw).hexdigest(), "size": len(raw)})
-            return _derived({"version": 1, "repository_id": repository_id, "repository": profile,
+            return _derived({"version": 2 if native is not None else 1, **({"profile": JOINED_PLAN_PROFILE, "native_origin": native} if native is not None else {}), "repository_id": repository_id, "repository": profile,
                              "base_revision": base, "target_branch": target, "files": files,
                              "evaluation_digest": evaluation_digest, "description": description,
                              "title": "AXIOM governance candidate"})
@@ -297,18 +360,20 @@ class ProviderRegistry:
                 raise
             raise RuntimeFault("provider_preparation_failed", 502) from None
 
-    def _validate_plan(self, repository, plan):
+    def _validate_plan(self, repository, plan, *, origin=None):
         repository_id, profile, config, target, _, prefixes = self._selection(repository)
-        if type(plan) is not dict or set(plan) != PLAN_FIELDS | {"plan_digest", "source_branch", "body"}:
+        native = type(plan) is dict and plan.get("version") == 2
+        fields = JOINED_PLAN_FIELDS if native else PLAN_FIELDS
+        if type(plan) is not dict or set(plan) != fields | {"plan_digest", "source_branch", "body"}:
             raise RuntimeFault("proposal_plan_invalid", 409)
-        core = {key: deepcopy(plan[key]) for key in PLAN_FIELDS}
-        if (plan != _derived(core) or plan["version"] != 1 or plan["repository_id"] != repository_id
+        core = {key: deepcopy(plan[key]) for key in fields}
+        if (plan != _derived(core) or type(plan["version"]) is not int or plan["version"] not in (1, 2) or plan["repository_id"] != repository_id
                 or plan["repository"] != profile or plan["target_branch"] != target):
             raise RuntimeFault("proposal_plan_changed", 409)
         _sha(plan["base_revision"])
         if type(plan["files"]) is not list or not 1 <= len(plan["files"]) <= MAX_FILES:
             raise RuntimeFault("candidate_files_invalid")
-        paths = set()
+        paths = set(); changes = {}; total = 0
         for item in plan["files"]:
             if type(item) is not dict or set(item) != {"path", "content_base64", "sha512", "size"}:
                 raise RuntimeFault("candidate_files_invalid")
@@ -318,12 +383,17 @@ class ProviderRegistry:
             except (TypeError, ValueError):
                 raise RuntimeFault("candidate_content_invalid") from None
             if (path in paths or type(item["size"]) is not int or len(raw) != item["size"]
-                    or len(raw) > MAX_FILE_BYTES or hashlib.sha512(raw).hexdigest() != item["sha512"]):
+                    or len(raw) > _plan_limit(plan) or hashlib.sha512(raw).hexdigest() != item["sha512"]):
                 raise RuntimeFault("candidate_content_changed", 409)
-            paths.add(path)
+            paths.add(path); changes[path] = raw; total += len(raw)
+        if native:
+            if type(origin) is not _JoinedOrigin or plan["profile"] != JOINED_PLAN_PROFILE: raise RuntimeFault("proposal_joined_origin_required", 409)
+            expected = origin.verify(self, repository_id, plan["evaluation_digest"], changes, plan["description"])
+            if plan["native_origin"] != expected: raise RuntimeFault("proposal_joined_origin_changed", 409)
+            if len(changes) != 2 or total > JOINED_TOTAL_BYTES: raise RuntimeFault("candidate_files_invalid", 409)
         return profile, config
 
-    def _content(self, client, scm, path, revision):
+    def _content(self, client, scm, path, revision, *, maximum_bytes=MAX_FILE_BYTES):
         github = scm.provider == "github"
         if github:
             route = scm.route + "/contents/" + "/".join(quote(part, safe="") for part in path.split("/"))
@@ -339,7 +409,7 @@ class ProviderRegistry:
         if not github and value.get("execute_filemode") is not False:
             raise RuntimeFault("provider_content_not_regular", 502)
         raw = base64.b64decode("".join(value["content"].split()), validate=True)
-        if len(raw) > MAX_FILE_BYTES:
+        if len(raw) > maximum_bytes:
             raise RuntimeFault("provider_content_too_large", 502)
         return raw
 
@@ -382,7 +452,7 @@ class ProviderRegistry:
         for item in plan["files"]:
             if tree_sha is not None:
                 self._verify_tree_path(client, scm, tree_sha, item["path"])
-            raw = self._content(client, scm, item["path"], commit)
+            raw = self._content(client, scm, item["path"], commit, maximum_bytes=_plan_limit(plan))
             if raw is None or len(raw) != item["size"] or hashlib.sha512(raw).hexdigest() != item["sha512"]:
                 raise RuntimeFault("proposal_content_verification_failed", 409)
 
@@ -451,10 +521,11 @@ class ProviderRegistry:
         client.request("POST", scm.route + "/git/refs", {"ref": "refs/heads/" + plan["source_branch"], "sha": commit})
         return commit
 
-    def apply(self, repository, plan, cancelled=lambda: False):
+    def apply(self, repository, plan, cancelled=lambda: False, *, origin=None):
+        if type(plan) is dict and plan.get("version") == 2: plan = json.loads(canonical_json(plan))
         client = None
         try:
-            profile, config = self._validate_plan(repository, plan)
+            profile, config = self._validate_plan(repository, plan, origin=origin)
             client = _Client(profile, config, self.transport, cancelled)
             scm = SCM(profile, client)
             scm.check_identity()
@@ -469,7 +540,7 @@ class ProviderRegistry:
                 raise RuntimeFault("proposal_branch_missing", 409)
             if commit is None:
                 for item in plan["files"]:
-                    if self._content(client, scm, item["path"], plan["base_revision"]) is not None:
+                    if self._content(client, scm, item["path"], plan["base_revision"], maximum_bytes=_plan_limit(plan)) is not None:
                         raise RuntimeFault("candidate_path_already_exists", 409)
                 commit = self._create_commit(client, scm, plan)
             self._verify_commit(client, scm, plan, commit)

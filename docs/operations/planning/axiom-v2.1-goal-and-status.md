@@ -3,6 +3,41 @@
 Stand: 14. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
+## Native4: gemeinsame Assurance- und Historienwirkung
+
+[GCR-2026-241](../../governance/change-requests/GCR-2026-241-v2.1-native-joined-assurance-history.md)
+und der [Betriebsleitfaden](../guides/native-assurance-proofs.md) beschreiben den
+versionierten Anschluss der Standalone-, Measured- und Consolidated-Familien.
+Gemeinsame Runtime-Dienste verbinden tatsächlich aufgenommene Originale,
+Legacy-/Producer-Proofs und authentifizierte Historien-Cutoffs mit Jobs,
+API-/CLI-Adaptern, Reportvorbereitung, kontrollierter Publikation und separater
+nativer Ergebnisaufnahme. Der Control Center erhält begrenzte typisierte
+Selektoren und vollständige Historienzeilen; technische Ergebnisse, Trust,
+unveränderte Raw-V1-Replayentscheidungen, berechtigte Erstreservierung und eigene
+Publikationshistorie bleiben getrennt. Das Lesen erneuert keine historische
+Policyberechtigung oder menschliche Freigabe.
+
+Neue Zustände verwenden ausdrücklich Schema4. Bestehende Schema2-/Schema3-
+Zustände und signierte Snapshots behalten ihre ursprüngliche Interpretation;
+der kontrollierte Übergang nach4 verlangt Preview, gebundene Migration,
+signierten Checkpoint, frischen Restore, Admission und neue Vorbereitung.
+Startup migriert oder repariert nicht automatisch. Der echte alte3-Controller
+behält seinen ursprünglichen2-nach3-Nachweis; ein neuer4-Controller verweigert
+ein Ziel3 vor Zustandsänderungen. Die zusätzlichen endlichen Coverage-
+Definitionen sind keine Ausführungs- oder Abnahmebelege.
+
+Quellengebundene lokale SQLite-/PostgreSQL- und Browserprüfungen liefern
+begrenzte Nachweise dieser Verbindung. Ein vollständiger105-/119-Inputbestand
+mit unterstützten attestierten Beiträgen ist keine gesamte CI-, Producer- oder
+Stagingabnahme. Opaque Legacykontexte, aktive Legacywriter ohne echten
+Bridge-/Cutoverpfad sowie fehlende tatsächliche Provider-/Ziel-/Issuerautorität
+bleiben ausdrücklich relevant. Aktuelle installierte Mac-/Linux-Pakete müssen
+am selben finalen signierten Archiv und der Managed4-Paketwechsel gesondert
+qualifiziert werden. Synthetische Provider-, Root-, TLS- und IdP-Fixtures,
+Report-only-Ergebnisse und erfolgreiche Teilprüfungen ersetzen weder reale
+Ziel- und Humanfreigaben noch das vollständige O16/O17-/V2.1-Goal. Die älteren
+Mess- und Ausführungsstände behalten jeweils ihren ursprünglichen Quellstand.
+
 ## Readinessprojektionen und lokales Betreiberprofil
 
 [GCR-2026-244](../../governance/change-requests/GCR-2026-244-v2.1-readiness-projection-integrity.md)

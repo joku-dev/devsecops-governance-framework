@@ -4,7 +4,7 @@
   "status": "review_required",
   "summary": {
     "source_requirements": 867,
-    "artifact_records": 548,
+    "artifact_records": 550,
     "requirements_with_candidates": 824,
     "requirements_without_candidates": 43,
     "confirmed_register_entries": 19,
@@ -14,7 +14,7 @@
       "platform": 74,
       "policies": 14,
       "releases": 201,
-      "schemas": 160,
+      "schemas": 162,
       "workflows": 39
     }
   },
@@ -1175,7 +1175,7 @@
       "path": "schemas/axiom-native-assurance-proof.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "b85c85ece89fc98e80368a352c94d5558aad746f0305836e3b415d7403bf3b10",
+      "sha256": "60d52526596a9890fd46b49ab494b4199d0af043f3ea148c3ed895b850d416c8",
       "source_basis": null
     },
     {
@@ -1183,6 +1183,13 @@
       "type": "schemas",
       "artifact_id": null,
       "sha256": "dfbfada3622c476af071dc7e89cfb783813a03e44626f222ece27406d3278905",
+      "source_basis": null
+    },
+    {
+      "path": "schemas/axiom-native-manual-joined-result.schema.json",
+      "type": "schemas",
+      "artifact_id": null,
+      "sha256": "222eccfa862aefbfd5baca6164378238a9a117bbc09483fc36ddf300e2d64bfd",
       "source_basis": null
     },
     {
@@ -1214,6 +1221,13 @@
       "source_basis": null
     },
     {
+      "path": "schemas/axiom-producer-context-statement.schema.json",
+      "type": "schemas",
+      "artifact_id": null,
+      "sha256": "3a4ba03435cfa6368c717e2066fb94b4b3f9f3c1a2030fa2df5ccbf4c8f30447",
+      "source_basis": null
+    },
+    {
       "path": "schemas/axiom-proposal-reference-page.schema.json",
       "type": "schemas",
       "artifact_id": null,
@@ -1224,7 +1238,7 @@
       "path": "schemas/axiom-runtime-package-update.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "e96ee962b704a1db5a8c9775f885fb40463d5207bc35f15e1324d4270428d1f3",
+      "sha256": "0750dec5b2dffda2cda6c01a9385a2d67fad0896ce1f19f6f55693391a591919",
       "source_basis": null
     },
     {
@@ -1238,7 +1252,7 @@
       "path": "schemas/axiom-v2.1-functional-coverage.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "0248c0d62470615e86808004df6e92985ddefd6ac4ab7fe2a30a607de58959e1",
+      "sha256": "d72358198eddf231d3298c20a9047fbbf914e2762d86fa8a050bedc85c65caf9",
       "source_basis": null
     },
     {
@@ -2225,7 +2239,7 @@
       "path": ".github/workflows/axiom-runtime.yml",
       "type": "workflows",
       "artifact_id": null,
-      "sha256": "419cf4ff199bca0a052798a33f20b306e10b3a16f42ef27a7d0ae70ec4e70086",
+      "sha256": "b26386c2667bdb6a98f48017c5987a718ae03e85eaeff9d118cd23843784aa37",
       "source_basis": null
     },
     {
@@ -2470,7 +2484,7 @@
       "path": ".github/workflows/vm-installation.yml",
       "type": "workflows",
       "artifact_id": null,
-      "sha256": "3c7c75947041b6f57907af31da0c87e431b98d7c6c43a50d9386fb789f6ac42c",
+      "sha256": "8b43fa225665e6759031dbae5f03698c7c3afd1d4f0e65f34bc2d28c6db6804e",
       "source_basis": null
     },
     {

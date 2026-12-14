@@ -102,7 +102,12 @@ class RuntimeApplication:
     def prepare_submission(self, kind, repository_id, payload, *, actor=None, idempotency_key=None):
         self.assert_operating_lease()
         repository = self.jobs.repository(repository_id)
+        from .assurance_join_jobs import is_joined
+        if is_joined(kind, payload):
+            from .assurance_join_jobs import prepare
+            return prepare(self, kind, repository_id, payload, actor=actor)
         allowed = {
+            'capture_assurance_history': ({'source_id', 'revision'}, {'source_id', 'revision'}),
             'verify_assurance_proof': ({'profile', 'subject_kind', 'service', 'run_facts_job_id', 'source_job_id', 'attestation', 'subject'}, {'profile', 'subject_kind', 'run_facts_job_id', 'source_job_id', 'attestation', 'subject'}),
             'intake_native_result': ({'profile', 'report_job_id'}, {'profile', 'report_job_id'}),
             'capture_ci_facts': ({'run_id', 'attempt', 'revision'}, {'run_id', 'attempt', 'revision'}),
@@ -164,6 +169,9 @@ class RuntimeApplication:
         if kind == 'collect_ci_originals':
             from .ci_original_jobs import prepare
             prepared = prepare(self, repository_id, payload)
+        if kind == 'capture_assurance_history':
+            from .assurance_history_jobs import prepare
+            return prepare(self, repository_id, payload, actor=actor)
         if kind == 'verify_assurance_proof':
             from .assurance_proofs import prepare
             prepared = prepare(self, repository_id, payload, actor=actor)
@@ -269,7 +277,7 @@ class RuntimeApplication:
 
     @property
     def handlers(self):
-        return {name: self.execute for name in ('verify_assurance_proof', 'intake_evidence', 'intake_source', 'intake_native_result', 'evaluate',
+        return {name: self.execute for name in ('capture_assurance_history', 'verify_assurance_proof', 'intake_evidence', 'intake_source', 'intake_native_result', 'evaluate',
                                                 'prepare_proposal', 'apply_proposal', 'inspect_ci', 'catalog_ci', 'collect_ci', 'assess_evidence', 'compare_sources', 'record_source_review', 'verify_evidence', 'import_original', 'capture_ci_facts', 'capture_scm_source', 'collect_ci_originals', 'assess_measured', 'assess_consolidated')}
 
     def execute(self, job, cancelled):
@@ -279,6 +287,10 @@ class RuntimeApplication:
         payload, repository_id = job['payload'], job['repository_id']
         if self.authorize is not None:
             self.authorize(job)
+        from .assurance_join_jobs import is_joined
+        if is_joined(job['kind'], payload):
+            from .assurance_join_jobs import execute
+            return execute(self, job, cancelled)
         if job['kind'] == 'inspect_ci':
             result = self.ci_registry().inspect(self.jobs.repository(repository_id), payload, cancelled=cancelled)
             if cancelled():
@@ -309,6 +321,9 @@ class RuntimeApplication:
             return execute(self, job, cancelled)
         if job['kind'] == 'collect_ci_originals':
             from .ci_original_jobs import execute
+            return execute(self, job, cancelled)
+        if job['kind'] == 'capture_assurance_history':
+            from .assurance_history_jobs import execute
             return execute(self, job, cancelled)
         if job['kind'] == 'verify_assurance_proof':
             from .assurance_proofs import execute
@@ -398,5 +413,15 @@ class RuntimeApplication:
             except RuntimeFault as error:
                 # No provider write has begun; preserve that known outcome.
                 raise MutationNotStarted(error.code, error.status) from None
-            return self.provider_registry().apply(self.jobs.repository(repository_id), parent['result']['plan'], authorised_cancel_check)
+            registry = self.provider_registry()
+            plan = parent['result']['plan']
+            origin = None
+            if plan.get('version') == 2:
+                from .native_reports import JOINED_PROFILE
+                if parent['payload'].get('export_profile') != JOINED_PROFILE: raise MutationNotStarted('proposal_joined_origin_required', 409)
+                changes = {item['path']: base64.b64decode(item['content_base64'], validate=True) for item in plan['files']}
+                try:
+                    origin = registry._joined_origin(self, parent, parent['result']['native_export']['descriptor'], changes, stored=True, cancelled=authorised_cancel_check)
+                except RuntimeFault as error: raise MutationNotStarted(error.code, error.status) from None
+            return registry.apply(self.jobs.repository(repository_id), plan, authorised_cancel_check, **({'origin': origin} if origin is not None else {}))
         raise RuntimeFault('unsupported_submission')

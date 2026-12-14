@@ -121,16 +121,17 @@ data=json.loads(Path(sys.argv[2]).read_text());config=load_config(data['config_p
 
     def plan_update(self):
         fields={'source_root':str(self.a_root),'target_root':str(self.b_root),'trust_registry':str(self.trust),'operation_key':'controlled-update-1'}
+        migration_fields={**fields,'target_schema':4}
         version=self.child('b',"""
 from lib.axiom_runtime.snapshots import RuntimeLease
 from lib.axiom_runtime.recovery import existing_schema_version
 with RuntimeLease(config['state_root'],exclusive=True,database=config['database']) as lease:
     answer=existing_schema_version(config,lease)
 """)
-        if version==2 or hasattr(self,'schema_preview_digest'):
+        if version in (2,3) or hasattr(self,'schema_preview_digest'):
             if not hasattr(self,'schema_preview_digest'):
-                self.schema_preview_digest=self.operation('schema_preview',**fields)['preview_digest']
-            result=self.operation('migrate_schema',preview_digest=self.schema_preview_digest,**fields)
+                self.schema_preview_digest=self.operation('schema_preview',**migration_fields)['preview_digest']
+            result=self.operation('migrate_schema',preview_digest=self.schema_preview_digest,**migration_fields)
         else:result=self.operation('plan',**fields)
         self.update_id=result['update_id'];self.assertEqual(result['phase'],'blocked');return result
 

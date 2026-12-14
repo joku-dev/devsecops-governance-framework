@@ -287,16 +287,20 @@ def child_main(case):
                 if frame['kind']=='row':
                     body=plain.read(frame['size'])
                     if frame['table'] in ('axiom_runtime_assurance_proofs','axiom_runtime_assurance_replay'):continue
+                    if schema2 and frame['table'] in ('axiom_runtime_assurance_history_heads','axiom_runtime_assurance_history_entries'):
+                        raise AssertionError('schema2 malformed packet must not carry history rows')
                     if schema2 and frame['table']=='axiom_runtime_schema':
-                        assert json.loads(body)==[1,3]
+                        assert json.loads(body)==[1,4]
                         body=canonical_bytes([1,2]);frame['size']=len(body)
                     encoded=canonical_bytes(frame);output.write(struct.pack('>I',len(encoded))+encoded+body)
                 elif frame['kind']=='file':
                     body=plain.read(frame['size']+64)
                     encoded=canonical_bytes(frame);output.write(struct.pack('>I',len(encoded))+encoded+body)
                 elif frame['kind']=='end':
-                    for table in ('axiom_runtime_assurance_proofs','axiom_runtime_assurance_replay'):
-                        if schema2:frame['rows'].pop(table)
+                    for table in ('axiom_runtime_assurance_proofs','axiom_runtime_assurance_replay', * (('axiom_runtime_assurance_history_heads','axiom_runtime_assurance_history_entries') if schema2 else ())):
+                        if schema2:
+                            if table.startswith('axiom_runtime_assurance_history_'): assert frame['rows'][table] == 0
+                            frame['rows'].pop(table)
                         else:frame['rows'][table]=0
                     encoded=canonical_bytes(frame);output.write(struct.pack('>I',len(encoded))+encoded);break
                 else:raise AssertionError('unexpected frame')
@@ -490,9 +494,9 @@ def child_main(case):
         from lib.axiom_runtime.recovery import ExistingStore
         live_reader = ExistingStore(config, app.runtime_lease, writable=True)
         with live_reader.transaction(write=False) as session:
-            assert session.execute('SELECT version FROM axiom_runtime_schema').fetchone()['version'] == 3
+            assert session.execute('SELECT version FROM axiom_runtime_schema').fetchone()['version'] == 4
             app.jobs.store.session_put('proof-live-read', {'fixture': True}, expires_at=time.time() + 60)
-            assert session.execute('SELECT version FROM axiom_runtime_schema').fetchone()['version'] == 3
+            assert session.execute('SELECT version FROM axiom_runtime_schema').fetchone()['version'] == 4
         assert app.jobs.store.session_pop('proof-live-read') == {'fixture': True}
         live_reader.close()
         request, wire = captured(); a = request(); request2, _ = captured(wire); b = request2()
@@ -666,8 +670,11 @@ def child_main(case):
             try: create_runtime(target)
             except RuntimeFault as error: assert error.code == 'runtime_state_migration_required'
             else: raise AssertionError('old2 automatically admitted')
+            try: proof.migrate_state(target, subject='operator')
+            except RuntimeFault as error: assert error.code == 'assurance_proof_migration_target_controller_mismatch', error.code
+            else: raise AssertionError('current4 controller silently migrated to3')
             if which != 'terminal':
-                try: proof.migrate_state(target, subject='operator')
+                try: proof.migrate_history_state(target, subject='operator')
                 except RuntimeFault as error: assert error.code == 'assurance_proof_migration_successor_required'
                 else: raise AssertionError('generic migration stranded an old gate')
                 db = sqlite3.connect(Path(target['state_root']) / 'runtime.sqlite3')
@@ -675,10 +682,10 @@ def child_main(case):
                 assert all(db.execute('SELECT * FROM ' + name).fetchall() == values for name, values in before.items())
                 assert not db.execute("SELECT 1 FROM sqlite_master WHERE name='axiom_runtime_assurance_proofs'").fetchone(); db.close()
                 continue
-            result = proof.migrate_state(target, subject='operator'); assert result['to_schema'] == 3 and not result['queued_work_admitted']
+            result = proof.migrate_history_state(target, subject='operator'); assert result['to_schema'] == 4 and not result['queued_work_admitted']
             db = sqlite3.connect(Path(target['state_root']) / 'runtime.sqlite3')
             assert all(db.execute('SELECT * FROM ' + name).fetchall() == rows for name, rows in before.items())
-            assert db.execute('SELECT version FROM axiom_runtime_schema').fetchone() == (3,); db.close()
+            assert db.execute('SELECT version FROM axiom_runtime_schema').fetchone() == (4,); db.close()
             if which == 'update':
                 try: create_runtime(target)
                 except RuntimeFault as error: assert 'package_changed' in error.code or 'package_update' in error.code
@@ -691,7 +698,7 @@ def child_main(case):
                     else: raise AssertionError('old package gate was silently admitted')
                 else:
                     assert current.jobs.get(metadata['job_id'])['state'] == 'succeeded'
-            # Actual old code refuses new3 state before changing old history.
+            # Actual old2 code refuses schema4 before changing retained history.
             refused = subprocess.run([sys.executable, '-B', '-c', "import sys,json;sys.path[:0]=[sys.argv[1]+'/scripts',sys.argv[1]+'/services/control-center-api'];from lib.axiom_runtime.bootstrap import create_runtime;create_runtime(json.loads(sys.argv[2]))", str(oldroot), json.dumps(target)], capture_output=True, text=True)
             assert refused.returncode != 0
         app = create_runtime(config)

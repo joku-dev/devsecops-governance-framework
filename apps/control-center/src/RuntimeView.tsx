@@ -12,6 +12,8 @@ import type { SessionScope } from './session.ts';
 import { fileBase64, RuntimeApiError, runtimeApi } from './runtime-api.ts';
 import { canReviewRecoveredJob, hasNativeReport, nativeReportProfile, domainReportProfile, jobStateLabel, recoveryStateLabel, repositoryIdentity, runtimeJobLabels } from './runtime-types.ts';
 import type { ProposalReview, RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession, RuntimeReportArtifact } from './runtime-types.ts';
+import { validateHistoryCaptureResult, validateLinkedAssurance, joinedStandaloneProfile, joinedMeasuredProfile, joinedConsolidatedProfile, joinedReportProfile, joinedManualProfile } from './runtime-types.ts';
+import type { AssuranceContracts, AssuranceReferenceKind, AssuranceReference, AssuranceReferencePage, AssuranceMemberPage, LinkedAssurance, NativeManualJoinedHistory } from './runtime-types.ts';
 import { NativeResultView } from './NativeResultView.tsx';
 import './runtime.scss';
 
@@ -113,6 +115,577 @@ export function SourceComparisonReview({ job, canReview, busy, onSubmit }: {
       </form>}
     </>}
   </section>;
+}
+
+type AssuranceHistorySourceChoice = {
+  source_id: string; revision: string;
+  source_profile: 'pinned-git-tree-v1' | 'admitted-package-manifest-v1';
+};
+
+export function AssuranceHistoryCaptureForm({ sources, canOperate, busy, onSubmit }: {
+  sources: readonly AssuranceHistorySourceChoice[]; canOperate: boolean; busy: boolean;
+  onSubmit: (payload: { source_id: string; revision: string }, key: string) => Promise<void>;
+}) {
+  const [selectedSource, setSelectedSource] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [failure, setFailure] = useState('');
+  const request = useRef({ signature: '', key: '' });
+  const mounted = useRef(true);
+  const pending = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const identity = (source: AssuranceHistorySourceChoice) => JSON.stringify([source.source_id, source.revision]);
+  const choices = sources.filter(source => /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(source.source_id)
+    && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(source.revision)
+    && ['pinned-git-tree-v1', 'admitted-package-manifest-v1'].includes(source.source_profile));
+  const selected = choices.find(source => identity(source) === selectedSource);
+  const disabled = busy || submitting || !canOperate;
+  return <form className="runtime-form" aria-label="Historischen Nachweisbestand aufnehmen" onSubmit={event => {
+    event.preventDefault();
+    if (disabled || pending.current || !selected) return;
+    const payload = { source_id: selected.source_id, revision: selected.revision };
+    const signature = JSON.stringify(payload);
+    if (request.current.signature !== signature) request.current = { signature, key: crypto.randomUUID() };
+    pending.current = true; setSubmitting(true); setFailure('');
+    const key = request.current.key;
+    void Promise.resolve().then(() => onSubmit(payload, key)).catch(reason => {
+      if (mounted.current) setFailure(message(reason));
+    }).finally(() => { pending.current = false; if (mounted.current) setSubmitting(false); });
+  }}>
+    <h3>Historischen Nachweisbestand aufnehmen</h3>
+    <p>Die konfigurierte Quelle wird bis zur angezeigten Revision vollständig erfasst. Historische Ergebnisse und Trust-Entscheidungen bleiben erhalten. Fehlender Kontext bleibt sichtbar.</p>
+    <label className="runtime-field">Konfigurierte History-Quelle<select required disabled={disabled || !choices.length}
+      value={selected ? selectedSource : ''} onChange={event => { setSelectedSource(event.target.value); setFailure(''); }}>
+      <option value="">Quelle und Revision auswählen</option>
+      {choices.map(source => <option key={identity(source)} value={identity(source)}>{source.source_id} · {source.revision}</option>)}
+    </select></label>
+    {selected && <dl><dt>Gebundene Revision</dt><dd><code>{selected.revision}</code></dd>
+      <dt>Quellenart</dt><dd>{selected.source_profile === 'pinned-git-tree-v1' ? 'Fest gebundener Git-Stand' : 'Zugelassenes installiertes Paket'}</dd></dl>}
+    {!choices.length && <p role="status">Für dieses Repository ist keine History-Quelle verfügbar.</p>}
+    {failure && <InlineNotification kind="warning" title="Aufnahme nicht bestätigt" subtitle={failure} hideCloseButton />}
+    <Button type="submit" disabled={disabled || !selected}>History-Aufnahme anlegen</Button>
+  </form>;
+}
+
+type AssuranceReferenceChoice = AssuranceReference;
+
+export function AssuranceReferencePicker({ label, repository, kind, profiles, value, disabled = false, onChange, loadPage, loadOne }: {
+  label: string; repository: string; kind: string; profiles?: readonly string[];
+  value: AssuranceReferenceChoice | null; disabled?: boolean;
+  onChange: (value: AssuranceReferenceChoice | null) => void;
+  loadPage: (cursor: string | null, signal: AbortSignal) => Promise<AssuranceReferencePage>;
+  loadOne: (id: string, signal: AbortSignal) => Promise<AssuranceReferenceChoice>;
+}) {
+  const [page, setPage] = useState<AssuranceReferencePage | null>(null);
+  const [lookup, setLookup] = useState('');
+  const [failure, setFailure] = useState('');
+  const [loading, setLoading] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const active = useRef(true);
+  const filter = JSON.stringify(profiles || []);
+  useEffect(() => {
+    active.current = true; setPage(null); setLookup(''); setFailure(''); setLoading(false);
+    request.current?.abort();
+    return () => { active.current = false; request.current?.abort(); };
+  }, [repository, kind, filter]);
+  const eligible = (entry: AssuranceReferenceChoice) => entry.repository_id === repository && entry.kind === kind
+    && entry.state === 'succeeded' && /^job_[a-f0-9]{32}$/.test(entry.job_id)
+    && (!profiles || (entry.profile !== null && profiles.includes(entry.profile)));
+  const perform = (operation: (signal: AbortSignal) => Promise<void>) => {
+    request.current?.abort(); const controller = new AbortController(); request.current = controller;
+    setLoading(true); setFailure('');
+    void operation(controller.signal).catch(reason => {
+      if (!controller.signal.aborted && active.current) { setPage(null); setFailure(message(reason)); }
+    }).finally(() => { if (!controller.signal.aborted && active.current) setLoading(false); });
+  };
+  const fetchPage = (cursor: string | null) => perform(async signal => {
+    const result = await loadPage(cursor, signal);
+    if (signal.aborted || !active.current) return;
+    if (result.repository_id !== repository || result.profile !== 'axiom-native-assurance-reference-page-v1'
+        || result.entries.length > 20 || result.entries.some(entry => entry.repository_id !== repository || entry.kind !== kind || entry.state !== 'succeeded')) {
+      throw new Error('Die Referenzliste passt nicht zum ausgewählten Repository oder Auftragstyp.');
+    }
+    setPage(result);
+  });
+  const selected = value && eligible(value) ? value : null;
+  return <fieldset disabled={disabled} aria-label={label}>
+    <legend>{label}</legend>
+    <p>Nur gespeicherte, erfolgreich abgeschlossene Aufträge dieses Repositorys. Ein erfolgreicher Prüfauftrag ist keine fachliche Freigabe.</p>
+    <div className="runtime-actions">
+      <Button type="button" kind="tertiary" size="sm" disabled={disabled || loading} onClick={() => fetchPage(null)}>Referenzen laden</Button>
+      {page?.next_cursor && <Button type="button" kind="tertiary" size="sm" disabled={disabled || loading} onClick={() => fetchPage(page.next_cursor)}>Weitere Referenzen</Button>}
+      {selected && <Button type="button" kind="ghost" size="sm" disabled={disabled || loading} onClick={() => onChange(null)}>Auswahl entfernen</Button>}
+    </div>
+    {loading && <p role="status">Referenzen werden geprüft …</p>}
+    {failure && <InlineNotification kind="warning" title="Referenz nicht verfügbar" subtitle={failure} hideCloseButton />}
+    {page && <label className="runtime-field">{label} auswählen<select value="" disabled={disabled || loading}
+      onChange={event => { const entry = page.entries.find(item => item.job_id === event.target.value); if (entry && eligible(entry)) onChange(entry); }}>
+      <option value="">Abgeschlossenen Auftrag auswählen</option>
+      {page.entries.filter(eligible).map(entry => <option key={entry.job_id} value={entry.job_id}>{entry.job_id} · {entry.profile || entry.kind} · {entry.created_at}</option>)}
+    </select></label>}
+    {page && !page.entries.filter(eligible).length && <p role="status">Auf dieser Seite gibt es keine passende Referenz. Weitere Seiten oder eine genaue Kennung können andere gespeicherte Aufträge erschließen.</p>}
+    <label className="runtime-field">{label}: genaue Auftragskennung<input value={lookup} maxLength={36} placeholder="job_…"
+      onChange={event => setLookup(event.target.value)} disabled={disabled || loading} /></label>
+    <Button type="button" kind="ghost" size="sm" disabled={disabled || loading || !/^job_[a-f0-9]{32}$/.test(lookup)} onClick={() => perform(async signal => {
+      const entry = await loadOne(lookup, signal);
+      if (signal.aborted || !active.current) return;
+      if (!eligible(entry)) throw new Error('Die Referenz passt nicht zum benötigten Auftragstyp oder Profil.');
+      onChange(entry);
+    })}>Kennung prüfen und auswählen</Button>
+    {selected && <p role="status">Ausgewählt: <code>{selected.job_id}</code> · {selected.profile || selected.kind}</p>}
+  </fieldset>;
+}
+
+type AssuranceOriginal = { profile: 'axiom-evidence-v1' | 'axiom-original-stream-v1'; id: string };
+type AssuranceGuard = <T>(operation: Promise<T>, signal: AbortSignal) => Promise<T>;
+
+function originalFromSource(entry: AssuranceReference | null): AssuranceOriginal | null {
+  if (!entry || entry.kind !== 'capture_scm_source') return null;
+  const original = entry.selector.original_reference;
+  if (!original || typeof original !== 'object' || Array.isArray(original)) return null;
+  if (!('profile' in original) || !('id' in original) || original.profile !== 'axiom-original-stream-v1'
+      || typeof original.id !== 'string' || !/^[a-f0-9]{32}$/.test(original.id)) return null;
+  return { profile: original.profile, id: original.id };
+}
+
+function commitFromSource(entry: AssuranceReference | null): string | null {
+  const value = entry?.kind === 'capture_scm_source' ? entry.selector.commit : null;
+  return typeof value === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value) ? value : null;
+}
+
+export function AssuranceOriginalPicker({ label, repository, value, disabled, evidenceOnly = false, sourceOnly = false, onChange, guard }: {
+  label: string; repository: string; value: AssuranceOriginal | null; disabled: boolean; evidenceOnly?: boolean; sourceOnly?: boolean;
+  onChange: (value: AssuranceOriginal | null) => void; guard: AssuranceGuard;
+}) {
+  const [kind, setKind] = useState<AssuranceReferenceKind>(sourceOnly ? 'capture_scm_source' : 'collect_ci');
+  const [capture, setCapture] = useState<AssuranceReference | null>(null);
+  const [page, setPage] = useState<AssuranceMemberPage | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [failure, setFailure] = useState('');
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const load = (cursor: string | null) => {
+    if (!capture) return;
+    request.current?.abort(); const controller = new AbortController(); request.current = controller;
+    setLoading(true); setFailure('');
+    void guard(runtimeApi.assuranceMembers(repository, capture.job_id, cursor, controller.signal), controller.signal).then(result => {
+      if (!controller.signal.aborted) setPage(result);
+    }).catch(reason => { if (!controller.signal.aborted) { setPage(null); setFailure(message(reason)); } })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+  };
+  const changeCapture = (entry: AssuranceReference | null) => {
+    request.current?.abort(); setLoading(false); setFailure(''); setCapture(entry); setPage(null); onChange(null);
+    const original = originalFromSource(entry);
+    if (original && (!evidenceOnly || original.profile === 'axiom-evidence-v1')) onChange(original);
+  };
+  return <fieldset aria-label={label} disabled={disabled}>
+    <legend>{label}</legend>
+    <label className="runtime-field">{label}: Herkunft<select value={kind} onChange={event => {
+      setKind(event.target.value as AssuranceReferenceKind); changeCapture(null);
+    }}>{!sourceOnly && <option value="collect_ci">Aufgenommenes CI-Artefakt</option>}
+      {!evidenceOnly && <>{!sourceOnly && <option value="collect_ci_originals">CI-Originalarchiv</option>}<option value="capture_scm_source">Aufgenommene Repository-Datei</option></>}
+    </select></label>
+    <AssuranceReferencePicker key={kind} label={`${label}: Aufnahme`} repository={repository} kind={kind} value={capture} disabled={disabled}
+      onChange={changeCapture} loadPage={(cursor, signal) => guard(runtimeApi.assuranceReferences(repository, kind, cursor, signal), signal)}
+      loadOne={(id, signal) => guard(runtimeApi.assuranceReference(repository, id, kind, signal), signal)} />
+    {capture && kind !== 'capture_scm_source' && <>
+      <Button type="button" size="sm" kind="tertiary" disabled={disabled || loading} onClick={() => load(null)}>Dateien der Aufnahme laden</Button>
+      {page?.next_cursor && <Button type="button" size="sm" kind="ghost" disabled={disabled || loading} onClick={() => load(page.next_cursor)}>Weitere Dateien</Button>}
+      {loading && <p role="status">Originalbezüge werden geladen …</p>}
+      {failure && <InlineNotification kind="warning" title="Originalbezüge nicht verfügbar" subtitle={failure} hideCloseButton />}
+      {page && <label className="runtime-field">{label}: Originaldatei<select value="" disabled={disabled || loading} onChange={event => {
+        const member = page.entries.find(entry => `${entry.reference.profile}:${entry.reference.id}` === event.target.value);
+        if (member && (!evidenceOnly || member.reference.profile === 'axiom-evidence-v1')) onChange(member.reference);
+      }}><option value="">Originaldatei auswählen</option>{page.entries.filter(entry => !evidenceOnly || entry.reference.profile === 'axiom-evidence-v1').map(entry =>
+        <option key={entry.member} value={`${entry.reference.profile}:${entry.reference.id}`}>{entry.member} · {entry.reference.id}</option>)}</select></label>}
+    </>}
+    {value && <p role="status">Original gewählt: <code>{value.id}</code> · {value.profile}</p>}
+  </fieldset>;
+}
+
+function AssuranceOriginalBatch({ repository, roles, disabled, guard, onAssign }: {
+  repository: string; roles: readonly string[]; disabled: boolean; guard: AssuranceGuard;
+  onAssign: (values: Record<string, AssuranceOriginal>) => void;
+}) {
+  const [kind, setKind] = useState<AssuranceReferenceKind>('collect_ci_originals');
+  const [capture, setCapture] = useState<AssuranceReference | null>(null);
+  const [page, setPage] = useState<AssuranceMemberPage | null>(null);
+  const [failure, setFailure] = useState(''), [loading, setLoading] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const reset = (entry: AssuranceReference | null) => { request.current?.abort(); setCapture(entry); setPage(null); setLoading(false); setFailure(''); };
+  const load = (cursor: string | null) => {
+    if (!capture) return; request.current?.abort(); const controller = new AbortController(); request.current = controller; setLoading(true); setFailure('');
+    void guard(runtimeApi.assuranceMembers(repository, capture.job_id, cursor, controller.signal), controller.signal).then(result => { if (!controller.signal.aborted) setPage(result); })
+      .catch(reason => { if (!controller.signal.aborted) { setPage(null); setFailure(message(reason)); } })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+  };
+  const matches = page?.entries.filter(entry => roles.includes(entry.member)) || [];
+  return <details><summary>Mehrere Originale anhand exakter Rollenpfade zuordnen</summary>
+    <p>Nur identische Dateinamen und Rollenpfade werden angeboten. Bereits gesetzte Originale bleiben erhalten; andere Dateinamen werden einzeln zugeordnet. Jede Seite enthält höchstens20 Dateien.</p>
+    <label className="runtime-field">Sammelzuordnung: Aufnahmeart<select disabled={disabled || loading} value={kind} onChange={event => { setKind(event.target.value as AssuranceReferenceKind); reset(null); }}>
+      <option value="collect_ci_originals">CI-Originalarchiv</option><option value="collect_ci">Aufgenommenes CI-Artefakt</option></select></label>
+    <AssuranceReferencePicker key={kind} label="Aufnahme für Sammelzuordnung" repository={repository} kind={kind} value={capture} onChange={reset} disabled={disabled || loading}
+      loadPage={(cursor, signal) => guard(runtimeApi.assuranceReferences(repository, kind, cursor, signal), signal)}
+      loadOne={(id, signal) => guard(runtimeApi.assuranceReference(repository, id, kind, signal), signal)} />
+    {capture && <Button type="button" size="sm" kind="tertiary" disabled={disabled || loading} onClick={() => load(null)}>Dateiseite für Zuordnung laden</Button>}
+    {page?.next_cursor && <Button type="button" size="sm" kind="ghost" disabled={disabled || loading} onClick={() => load(page.next_cursor)}>Nächste Dateiseite für Zuordnung</Button>}
+    {loading && <p role="status">Dateiseite wird geprüft …</p>}
+    {failure && <InlineNotification kind="warning" title="Sammelzuordnung nicht verfügbar" subtitle={failure} hideCloseButton />}
+    {page && <><p>{matches.length} exakte Rollenpfade auf dieser Seite.</p><ul>{matches.map(entry => <li key={entry.member}>{entry.member}</li>)}</ul>
+      <Button type="button" size="sm" disabled={disabled || loading || !matches.length} onClick={() => onAssign(Object.fromEntries(matches.map(entry => [entry.member, entry.reference])))}>Passende Originale dieser Seite übernehmen</Button></>}
+  </details>;
+}
+
+export function AssuranceOperationForm({ repository, contracts, family, canOperate, guard, onSubmit }: {
+  repository: string; contracts: AssuranceContracts; family: AssuranceContracts['families'][number] | null;
+  canOperate: boolean; guard: AssuranceGuard;
+  onSubmit: (kind: RuntimeJobKind, payload: Record<string, unknown>, key: string) => Promise<void>;
+}) {
+  const [proofProfile, setProofProfile] = useState(contracts.proof_profiles[0] || '');
+  const [subjectKind, setSubjectKind] = useState(contracts.subject_kinds[0] || '');
+  const [service, setService] = useState('');
+  const [run, setRun] = useState<AssuranceReference | null>(null);
+  const [source, setSource] = useState<AssuranceReference | null>(null);
+  const [baseline, setBaseline] = useState<AssuranceReference | null>(null);
+  const [parent, setParent] = useState<AssuranceReference | null>(null);
+  const [history, setHistory] = useState<AssuranceReference | null>(null);
+  const [originals, setOriginals] = useState<Record<string, AssuranceOriginal | null>>({});
+  const [proofs, setProofs] = useState<Record<string, AssuranceReference | null>>({});
+  const [producers, setProducers] = useState<Record<string, AssuranceReference | null>>({});
+  const [failure, setFailure] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const pending = useRef(false), mounted = useRef(true), request = useRef({ signature: '', key: '' });
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const disabled = !canOperate || submitting;
+  const proofMode = family === null;
+  const consolidated = family?.kind === 'assess_consolidated';
+  const originalRoles = proofMode ? ['attestation', 'subject'] : family.original_roles;
+  const chooseOriginal = (role: string, value: AssuranceOriginal | null) => setOriginals(previous => ({ ...previous, [role]: value }));
+  const picker = (label: string, kind: AssuranceReferenceKind, value: AssuranceReference | null, change: (entry: AssuranceReference | null) => void, profiles?: readonly string[]) =>
+    <AssuranceReferencePicker label={label} repository={repository} kind={kind} value={value} onChange={change} profiles={profiles} disabled={disabled}
+      loadPage={(cursor, signal) => guard(runtimeApi.assuranceReferences(repository, kind, cursor, signal), signal)}
+      loadOne={(id, signal) => guard(runtimeApi.assuranceReference(repository, id, kind, signal), signal)} />;
+  const effectiveOriginal = (role: string) => role === 'repository/quality/traceability.json' && family?.kind === 'assess_measured'
+    ? originalFromSource(source) : originals[role] || null;
+  const complete = originalRoles.every(role => effectiveOriginal(role)) && (consolidated ? !!parent : !!run && !!source && !!commitFromSource(source))
+    && (proofMode ? !!proofProfile && !!subjectKind && (proofProfile !== 'native-container-subject-proof-v1' || !!service) : !!history);
+  return <form className="runtime-form" aria-label={proofMode ? 'Signatur- oder Producer-Kontext prüfen' : 'Verknüpfte Bewertung anlegen'} onSubmit={event => {
+    event.preventDefault(); if (disabled || pending.current || !complete) return;
+    const selectedOriginals = Object.fromEntries(originalRoles.map(role => [role, effectiveOriginal(role)!]));
+    let payload: Record<string, unknown>;
+    let kind: RuntimeJobKind;
+    if (proofMode) {
+      kind = 'verify_assurance_proof';
+      payload = { profile: proofProfile, subject_kind: subjectKind, run_facts_job_id: run!.job_id, source_job_id: source!.job_id,
+        attestation: selectedOriginals.attestation, subject: selectedOriginals.subject };
+      if (proofProfile !== 'native-legacy-subject-proof-v1' && service) payload.service = service;
+    } else {
+      kind = family.kind;
+      const references = (roles: readonly string[], selections: Record<string, AssuranceReference | null>) =>
+        Object.fromEntries(roles.filter(role => selections[role]).map(role => [role, selections[role]!.job_id]));
+      payload = { profile: family.profile, history_capture_job_id: history!.job_id,
+        proof_jobs: references(family.proof_roles, proofs), producer_context_jobs: references(family.producer_context_roles, producers) };
+      if (family.kind === 'verify_evidence') {
+        payload = { ...payload, scan_evidence_id: selectedOriginals.scan.id, subject_evidence_id: selectedOriginals.subject.id,
+          revision: commitFromSource(source), run_facts_job_id: run!.job_id, source_job_id: source!.job_id };
+      } else if (family.kind === 'assess_measured') {
+        payload = { ...payload, scope: family.scope, run_facts_job_id: run!.job_id, source_job_id: source!.job_id, originals: selectedOriginals };
+        if (baseline) payload.baseline_run_facts_job_id = baseline.job_id;
+      } else {
+        payload = { ...payload, measured_job_id: parent!.job_id,
+          staging_originals: Object.fromEntries(family.staging_roles.map(role => [role, selectedOriginals[role]])), compose_original: selectedOriginals.compose };
+      }
+    }
+    const signature = JSON.stringify({ kind, payload });
+    const joinedSelectors = proofMode ? null : { history_capture_job_id: payload.history_capture_job_id, proof_jobs: payload.proof_jobs, producer_context_jobs: payload.producer_context_jobs };
+    if (joinedSelectors && new TextEncoder().encode(JSON.stringify(joinedSelectors)).byteLength > contracts.limits.selector_bytes) { setFailure('Die Nachweiszuordnung überschreitet die zulässige Größe.'); return; }
+    if (request.current.signature !== signature) request.current = { signature, key: crypto.randomUUID() };
+    const key = request.current.key; pending.current = true; setSubmitting(true); setFailure('');
+    void Promise.resolve().then(() => onSubmit(kind, payload, key)).catch(reason => { if (mounted.current) setFailure(message(reason)); })
+      .finally(() => { pending.current = false; if (mounted.current) setSubmitting(false); });
+  }}>
+    <h3>{proofMode ? 'Signatur- oder Producer-Kontext prüfen' : family.kind === 'verify_evidence' ? 'Einzelbelege verknüpft bewerten' : family.kind === 'assess_measured' ? 'Messbewertung verknüpft erstellen' : 'Staging-Nachweise konsolidieren'}</h3>
+    {proofMode && <>
+      <label className="runtime-field">Prüfprofil<select value={proofProfile} disabled={disabled} onChange={event => { setProofProfile(event.target.value); setService(''); }}>
+        {contracts.proof_profiles.map(profile => <option key={profile} value={profile}>{profile === 'native-producer-context-proof-v1' ? 'Producer-Kontext' : profile === 'native-container-subject-proof-v1' ? 'Container-Signatur und Subject' : 'Legacy-Signatur und Subject'}</option>)}</select></label>
+      <label className="runtime-field">Subject-Art<select value={subjectKind} disabled={disabled} onChange={event => setSubjectKind(event.target.value)}>{contracts.subject_kinds.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+      {proofProfile !== 'native-legacy-subject-proof-v1' && <label className="runtime-field">Service{proofProfile === 'native-container-subject-proof-v1' ? ' (erforderlich)' : ' (falls zutreffend)'}<select value={service} disabled={disabled} onChange={event => setService(event.target.value)}>
+        <option value="">Kein Service ausgewählt</option>{contracts.services.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
+      <p>Ein Signaturbeleg und ein Producer-Kontext sind getrennte Nachweise. Fehlende oder ungeeignete Autorität bleibt ungeklärt; diese Prüfung erteilt keine Governance-Freigabe.</p>
+    </>}
+    {consolidated ? <>{picker('Übernommene Messbewertung', 'assess_measured', parent, setParent, ['ha-cpswms-l1-measured-v2', joinedMeasuredProfile])}
+      <p>Bewertung und Nachweisbezüge des gewählten Elternauftrags bleiben erhalten. Sie werden hier nicht überschrieben.</p></>
+      : <>{picker('CI-Lauffakten', 'capture_ci_facts', run, setRun)}{picker('Repository-Quelle', 'capture_scm_source', source, setSource)}
+        {source && <p>Gebundene Revision: <code>{commitFromSource(source)}</code></p>}
+        {family?.kind === 'assess_measured' && <details><summary>Optionale frühere CI-Lauffakten</summary>{picker('Frühere Lauffakten', 'capture_ci_facts', baseline, setBaseline)}</details>}
+      </>}
+    <p>Originale zugeordnet: {originalRoles.filter(role => effectiveOriginal(role)).length} von {originalRoles.length}.</p>
+    {!proofMode && family.kind !== 'verify_evidence' && <AssuranceOriginalBatch repository={repository}
+      roles={originalRoles.filter(role => role !== 'compose' && role !== 'repository/quality/traceability.json')} disabled={disabled} guard={guard}
+      onAssign={values => setOriginals(previous => { const next = { ...previous }; for (const [role, value] of Object.entries(values)) if (!next[role]) next[role] = value; return next; })} />}
+    {originalRoles.map(role => role === 'repository/quality/traceability.json' && family?.kind === 'assess_measured'
+      ? <p key={role}>Original für <code>{role}</code>: {originalFromSource(source)?.id || 'Repository-Quelle auswählen'} · wird aus dem gebundenen Quellenauftrag übernommen.</p>
+      : <AssuranceOriginalPicker key={role} label={`Original: ${role}`} repository={repository} value={originals[role] || null} disabled={disabled}
+        evidenceOnly={family?.kind === 'verify_evidence'} sourceOnly={consolidated && role === 'compose'} guard={guard} onChange={value => chooseOriginal(role, value)} />)}
+    {!proofMode && <>
+      {picker('History-Grenze', 'capture_assurance_history', history, setHistory, ['axiom-native-history-capture-v1'])}
+      <p>Die gewählte History-Grenze muss bei Vorbereitung und Ausführung noch gelten. Fehlende optionale Prüfbezüge bleiben „nicht bewertet“; technische Ergebnisse und Trust bleiben getrennt.</p>
+      {family.proof_roles.map(role => <details key={`proof:${role}`}><summary>Signaturbeleg für {role} (optional)</summary>
+        {picker(`Signaturbeleg: ${role}`, 'verify_assurance_proof', proofs[role] || null, entry => setProofs(previous => ({ ...previous, [role]: entry })), ['native-legacy-subject-proof-v1', 'native-container-subject-proof-v1'])}</details>)}
+      {family.producer_context_roles.map(role => <details key={`producer:${role}`}><summary>Producer-Kontext für {role} (optional)</summary>
+        {picker(`Producer-Kontext: ${role}`, 'verify_assurance_proof', producers[role] || null, entry => setProducers(previous => ({ ...previous, [role]: entry })), ['native-producer-context-proof-v1'])}</details>)}
+    </>}
+    {failure && <InlineNotification kind="warning" title="Auftrag nicht bestätigt" subtitle={failure} hideCloseButton />}
+    <Button type="submit" disabled={disabled || !complete}>{proofMode ? 'Prüfauftrag anlegen' : 'Verknüpfte Bewertung anlegen'}</Button>
+  </form>;
+}
+
+export function AssuranceWorkspace({ repository, session, scope, onQueued }: {
+  repository: string; session: RuntimeSession; scope?: SessionScope; onQueued: () => void;
+}) {
+  const [opened, setOpened] = useState(false);
+  const [catalog, setCatalog] = useState<AssuranceContracts | null>(null);
+  const [mode, setMode] = useState('history');
+  const [failure, setFailure] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState('');
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const current = () => mounted.current && (!scope || scope.isCurrent());
+  const guard: AssuranceGuard = async (operation, signal) => {
+    try { const result = await operation; if (signal.aborted || !current()) throw new DOMException('Aborted', 'AbortError'); return result; }
+    catch (reason) { if (!signal.aborted && current() && reason instanceof RuntimeApiError && reason.status === 401) scope?.unauthorized(); throw reason; }
+  };
+  useEffect(() => {
+    if (!opened) return;
+    const controller = new AbortController(); setLoading(true); setFailure(''); setCatalog(null);
+    void guard(runtimeApi.assuranceContracts(repository, controller.signal), controller.signal).then(value => {
+      if (!controller.signal.aborted && current()) setCatalog(value);
+    }).catch(reason => { if (!controller.signal.aborted && current()) setFailure(message(reason)); })
+      .finally(() => { if (!controller.signal.aborted && current()) setLoading(false); });
+    return () => controller.abort();
+  }, [opened, repository, session.subject, session.service_identity, session.csrf]);
+  const canOperate = (session.repository_roles[repository] || []).includes('operator');
+  const submit = async (kind: RuntimeJobKind, payload: Record<string, unknown>, key: string) => {
+    if (!current() || !canOperate) throw new Error('Die aktuelle Sitzung erlaubt diesen Auftrag nicht.');
+    try {
+      const value = await runtimeApi.submit(kind, repository, payload, session.csrf, key);
+      if (current()) { setSubmitted(value.job.id); onQueued(); }
+    } catch (reason) { if (current() && reason instanceof RuntimeApiError && reason.status === 401) scope?.unauthorized(); throw reason; }
+  };
+  const familyKey = (family: AssuranceContracts['families'][number]) => `${family.kind}:${family.profile}:${family.scope || ''}`;
+  const family = catalog?.families.find(entry => familyKey(entry) === mode);
+  return <section aria-label="Verknüpfte Nachweise und History">
+    <h3>Verknüpfte Nachweise und History</h3>
+    <Button type="button" kind="tertiary" size="sm" onClick={() => setOpened(value => !value)}>{opened ? 'Nachweiswerkzeuge schließen' : 'Nachweiswerkzeuge öffnen'}</Button>
+    {opened && <>
+      {loading && <p role="status">Verfügbare Nachweiswege werden geladen …</p>}
+      {failure && <InlineNotification kind="warning" title="Nachweiswege nicht verfügbar" subtitle={failure} hideCloseButton />}
+      {catalog && <>
+        <label className="runtime-field">Nachweisweg<select value={mode} onChange={event => { setMode(event.target.value); setSubmitted(''); }}>
+          <option value="history">History-Grenze aufnehmen</option><option value="proof">Signatur oder Producer-Kontext prüfen</option><option value="intake">Verknüpften Bericht aufnehmen</option>
+          {catalog.families.map(entry => <option key={familyKey(entry)} value={familyKey(entry)}>{entry.kind === 'verify_evidence' ? 'Einzelbelege' : entry.kind === 'assess_measured' ? 'Messbewertung' : 'Konsolidierte Staging-Bewertung'}{entry.scope ? ` · ${entry.scope}` : ''}</option>)}
+        </select></label>
+        {mode === 'history' ? <AssuranceHistoryCaptureForm key={mode} sources={catalog.history_sources} canOperate={canOperate} busy={false}
+          onSubmit={(payload, key) => submit('capture_assurance_history', payload, key)} />
+          : mode === 'intake' ? <JoinedReportIntakeForm key={mode} repository={repository} canOperate={canOperate} guard={guard} onSubmit={submit} />
+          : (mode === 'proof' || family) && <AssuranceOperationForm key={mode} repository={repository} contracts={catalog} family={family || null} canOperate={canOperate} guard={guard} onSubmit={submit} />}
+      </>}
+      {submitted && <p role="status">Auftrag angenommen: <code>{submitted}</code>. Das fachliche Ergebnis steht erst nach der Ausführung fest.</p>}
+      <p>Report-only. Historische Originale, technische Bewertung, Trust und fachliche Abnahme bleiben getrennt. Das Schließen dieser Ansicht bricht keinen serverseitigen Auftrag ab.</p>
+    </>}
+  </section>;
+}
+
+function assuranceRating(value: string) {
+  return ({ pass: 'Bestanden', fail: 'Nicht bestanden', not_evaluated: 'Nicht bewertet', not_tested: 'Nicht geprüft', not_applicable: 'Nicht zutreffend',
+    measured: 'Gemessen', partial: 'Teilweise', findings: 'Findings vorhanden', gap: 'Nachweislücke', present: 'Vorhanden', unknown: 'Unbekannt' } as Record<string, string>)[value] || value;
+}
+
+function LinkedAssuranceV2View({ value }: { value: Extract<LinkedAssurance, { profile: 'axiom-native-linked-assurance-v2' }> }) {
+  const checks = (rows: { id: string; result: string; reason_code: string }[], label: string) => <table aria-label={label}><thead><tr><th>Prüfung</th><th>Ergebnis</th><th>Begründungscode</th></tr></thead><tbody>{rows.map(c => <tr key={c.id}><td>{c.id}</td><td>{assuranceRating(c.result)}</td><td>{c.reason_code}</td></tr>)}</tbody></table>;
+  return <section aria-label="Verknüpfte Nachweisdimensionen">
+    <h4>Technische Bewertung</h4>
+    <table aria-label="Technische Werte der verknüpften Bewertung"><thead><tr><th>Prüfumfang</th><th>Ergebnis</th></tr></thead><tbody>{value.technical_summary.map(c => <tr key={c.id}><td>{c.id}</td><td>{assuranceRating(c.rating)}</td></tr>)}</tbody></table>
+    <p>Wirksamer Trust dieser Bewertung: <strong>{value.evidence_trust}</strong>. Technische Ergebnisse bestätigen keine fehlende Producer-Autorität.</p>
+    <p>Deklarierter History-Stichtag: <code>{value.history.id}</code> · Sequenz {value.history.sequence} · {value.history.recorded_at}</p>
+    <dl aria-label="Getrennte Abdeckungsbereiche"><dt>Native Input-Inventare vollständig</dt><dd>{value.coverage.native_input_inventory_complete ? 'Ja' : 'Nein'}</dd><dt>Typed-V1-Gruppen vollständig</dt><dd>{value.coverage.typed_v1_groups_complete ? 'Ja' : 'Nein'}</dd><dt>Gesamte CI-Ausführung abgedeckt</dt><dd>{value.coverage.ci_execution_complete ? 'Ja' : 'Nein'}</dd></dl>
+    <p>Vollständige Inputs oder Typed-Gruppen schließen offene CI-Kontexte nicht. Input-Mengen bestätigen weder CI-Herkunft noch Ausführungsautorität.</p>
+    <section aria-label="Gemeinsame Replay-Gruppen"><h4>Gemeinsame Replay-Gruppen</h4>{value.replay_groups.map(group => <article key={group.reference} aria-label={`Replay-Gruppe ${group.reference}`}>
+      <h5>{group.category === 'ci_v1_aggregate' ? 'V1-CI-Aggregat' : 'Zusammengesetzte native Input-Identität'}</h5><code>{group.reference}</code><p>{group.scope_profile}</p>
+      <table><thead><tr><th>Prüfumfang</th><th>Ergebnis</th><th>Originalbegründung</th></tr></thead><tbody>
+        <tr><td>{group.category === 'ci_v1_aggregate' ? 'Raw-V1-Replay' : 'V1-Kernel für Input-Menge; keine CI-Replay-Abnahme'}</td><td>{assuranceRating(group.category === 'ci_v1_aggregate' ? group.decision.raw_v1_check.result : group.decision.kernel_v1_input_set_check.result)}</td><td>{group.category === 'ci_v1_aggregate' ? group.decision.raw_v1_check.reason : group.decision.kernel_v1_input_set_check.reason}</td></tr>
+        <tr><td>Logische Ausführung</td><td>{assuranceRating(group.decision.logical_execution_check.result)}</td><td>{group.decision.logical_execution_check.reason}</td></tr>
+        <tr><td>Gruppenprüfung einschließlich Abdeckung</td><td>{assuranceRating(group.decision.check.result)}</td><td>{group.decision.check.reason_code}</td></tr>
+      </tbody></table>
+      <p>Kontextlücken: {group.decision.coverage_gap_count}. Ergebnis der Suche nach früherer zulässiger Reservierung: {group.decision.outcome}.</p>
+      <p>Aufgezeichnete Reservierungszulässigkeit: {group.decision.reservation_eligible ? 'Zulässig' : 'Nicht zulässig'} · {group.decision.reservation_policy}</p>
+      {group.decision.related_history && <p>Aufgezeichneter Bezug: <code>{group.decision.related_history}</code></p>}
+    </article>)}</section>
+    {value.roles.map(role => <article key={role.role} aria-label={`Nachweisrolle ${role.role}`}><h5>{role.role}</h5><p>Wirksamer Trust dieser Rolle: <strong>{role.effective_level}</strong></p>
+      {!role.proof_diagnostics.length && <p>Keine Prüfaufträge; fehlende Autorität bleibt ungeklärt.</p>}
+      {role.proof_diagnostics.map(proof => <section key={proof.proof_id} aria-label={`Proof ${proof.proof_id}`}><p>Prüfauftrag: {proof.job_id} · Proof: {proof.proof_id}</p><p>Bindungsumfang: {{ direct_subject: 'Direktes Subject', hash_transitive_archive_member: 'Hashgebundenes Archivmitglied; keine Übertragung auf primäre Subjects, Ausführung oder Staging', legacy_statement_only: 'Historisches Statement' }[proof.scope]}</p>
+        {checks(proof.recorded_checks, `Aufgezeichnete Prüfungen ${proof.proof_id}`)}{checks(proof.current_policy_checks, `Policy-Prüfungen bei dieser Bewertung ${proof.proof_id}`)}{!proof.current_policy_checks.length && <p>Keine Producer-Policy-Prüfung bei dieser Bewertung aufgezeichnet.</p>}</section>)}
+      {checks(role.model_checks, `Zwölf Modellprüfungen für ${role.role}`)}
+      <p>Originale Basis-Replay-Prüfung: {assuranceRating(role.replay.base_check_result)}.</p>
+      <p>CI-Gruppen und Basis-Replay: {assuranceRating(role.replay.check.result)} · {role.replay.check.reason_code}</p>
+      <p>CI-Gruppenbezüge: {role.replay.ci_group_references.length ? role.replay.ci_group_references.join(', ') : 'Keine unterstützte CI-Gruppe; Kontext bleibt unbekannt.'}</p>
+      <p>Getrennte Input-Mengenbezüge: {role.input_group_references.length ? role.input_group_references.join(', ') : 'Keine'}</p>
+    </article>)}
+    <p>Aufgezeichnete Eligibility und Policy-Prüfungen bei dieser Bewertung bleiben getrennt. Diese Ansicht prüft die heutige Producer-Autorität nicht erneut. Idempotentes Raw-V1-PASS allein erhöht keinen Trust. Keine fachliche Abnahme, Blocking-Autorisierung, Produktionsfreigabe oder erneuerte Frische. Vollständiger Datenbank-Rollback wird hierdurch nicht ausgeschlossen.</p>
+  </section>;
+}
+
+export function LinkedAssuranceView({ value }: { value: LinkedAssurance }) {
+  if (value.profile === 'axiom-native-linked-assurance-v2') return <LinkedAssuranceV2View value={value} />;
+  return <section aria-label="Verknüpfte Nachweisdimensionen">
+    <h4>Technische Bewertung</h4>
+    <table aria-label="Technische Werte der verknüpften Bewertung"><thead><tr><th>Prüfumfang</th><th>Ergebnis</th></tr></thead><tbody>
+      {value.technical_summary.map(row => <tr key={row.id}><td>{row.id}</td><td>{assuranceRating(row.rating)}</td></tr>)}</tbody></table>
+    <p>Wirksamer Trust dieser Bewertung: <strong>{value.evidence_trust}</strong>. Technische Ergebnisse bestätigen keine fehlende Producer-Autorität.</p>
+    <h4>Signatur, Producer-Kontext und Wiederverwendung</h4>
+    <p>Deklarierter History-Stichtag: <code>{value.history.id}</code> · Sequenz {value.history.sequence} · {value.history.recorded_at}</p>
+    {value.roles.map(row => <article key={row.role} aria-label={`Nachweisrolle ${row.role}`}>
+      <h5>{row.role}</h5><p>Wirksamer Trust dieser Rolle: <strong>{row.effective_level}</strong></p>
+      <p>Aufgezeichnete Prüfaufträge: {row.proof_job_ids.length ? row.proof_job_ids.join(', ') : 'Keine; fehlende Autorität bleibt ungeklärt.'}</p>
+      <table><caption>Aufgezeichnete Prüfungen für {row.role}</caption><thead><tr><th>Prüfung</th><th>Ergebnis</th><th>Begründungscode</th></tr></thead>
+        <tbody>{row.recorded_checks.map(check => <tr key={check.id}><td>{check.id}</td><td>{assuranceRating(check.result)}</td><td>{check.reason_code}</td></tr>)}</tbody></table>
+      <table><caption>Prüfungen bei dieser Bewertung für {row.role}</caption><thead><tr><th>Prüfung</th><th>Ergebnis</th><th>Begründungscode</th></tr></thead>
+        <tbody>{row.current_policy_checks.map(check => <tr key={check.id}><td>{check.id}</td><td>{assuranceRating(check.result)}</td><td>{check.reason_code}</td></tr>)}</tbody></table>
+      <table aria-label={`Replay-Prüfungen für ${row.role}`}><thead><tr><th>Prüfumfang</th><th>Ergebnis</th><th>Aufgezeichnete Begründung</th></tr></thead><tbody>
+        <tr><td>V1-Replay der aufgezeichneten Historie</td><td>{assuranceRating(row.replay.raw_v1_check.result)}</td><td>{row.replay.raw_v1_check.reason}</td></tr>
+        <tr><td>Logische Ausführung</td><td>{assuranceRating(row.replay.logical_execution_check.result)}</td><td>{row.replay.logical_execution_check.reason}</td></tr>
+        <tr><td>Prüfung einschließlich History-Abdeckung</td><td>{assuranceRating(row.replay.check.result)}</td><td>{row.replay.check.reason_code}</td></tr>
+      </tbody></table>
+      <p>History-Abdeckung: {row.replay.coverage_gap_count} Kontextlücken.</p>
+      <p>Suche nach früherer zulässiger Reservierung: {{ new: 'Keine frühere zulässige Reservierung', duplicate: 'Frühere zulässige Reservierung vorhanden', conflict: 'Bekannter Replay-Konflikt', not_evaluated: 'Wegen unvollständiger Historie oder Kontext nicht bewertet' }[row.replay.outcome]}.</p>
+      <p>Reservierung bei dieser Bewertung: <strong>{row.replay.reservation_eligible ? 'Zulässig' : 'Nicht zulässig'}</strong> · {row.replay.reservation_policy}.</p>
+      {row.replay.related_history && <p>Aufgezeichneter Bezug: <code>{row.replay.related_history}</code></p>}
+      <p>Die Reservierungsentscheidung ist aufgezeichnet und keine erneute Autoritätsprüfung. Ein idempotentes V1-Ergebnis allein bestätigt keinen höheren Trust. Vollständiger Datenbank-Rollback wird hierdurch nicht ausgeschlossen.</p>
+    </article>)}
+    <p>Keine fachliche Abnahme, Blocking-Autorisierung oder Produktionsfreigabe. Die Aufzeichnung erneuert weder Frische noch Producer-Autorität.</p>
+  </section>;
+}
+
+function joinedResult(job: RuntimeJob): Record<string, unknown> | null {
+  const verification = job.result?.verification as Record<string, unknown> | undefined;
+  const assessment = job.result?.assessment as Record<string, unknown> | undefined;
+  const value = job.kind === 'verify_evidence' ? verification?.typed_result : job.kind === 'assess_measured'
+    ? assessment?.measured_result : job.kind === 'assess_consolidated' ? assessment?.consolidated_result : null;
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+function privateAssuranceResult(job: RuntimeJob): boolean {
+  if (job.kind === 'capture_assurance_history' || job.kind === 'verify_assurance_proof') return true;
+  const hasProfile = (value: unknown, depth: number): boolean => {
+    if (!value || typeof value !== 'object' || Array.isArray(value) || depth < 0) return false;
+    return Object.entries(value as Record<string, unknown>).some(([key, child]) => key === 'linked_assurance'
+      || ((key === 'profile' || key === 'export_profile') && typeof child === 'string'
+        && [joinedStandaloneProfile, joinedMeasuredProfile, joinedConsolidatedProfile, joinedReportProfile, joinedManualProfile, 'axiom-native-history-capture-v1', 'axiom-native-linked-assurance-v1', 'axiom-native-manual-joined-assurance-history-v1'].includes(child))
+      || hasProfile(child, depth - 1));
+  };
+  return hasProfile(job.result, 4);
+}
+
+export function AssuranceJobResult({ job, repository, canOperate, onSubmit }: {
+  job: RuntimeJob; repository: string; canOperate: boolean;
+  onSubmit: (kind: RuntimeJobKind, payload: Record<string, unknown>, key: string) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false), [failure, setFailure] = useState('');
+  const request = useRef(''); const pending = useRef(false), mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  if (job.repository_id !== repository || job.state !== 'succeeded') return null;
+  try {
+    if (job.kind === 'capture_assurance_history') {
+      const value = validateHistoryCaptureResult(job.result, repository);
+      return <section aria-label="Aufgenommene History-Grenze"><h4>Aufgenommene History-Grenze</h4>
+        <dl><dt>Quelle</dt><dd>{value.source_id}</dd><dt>Revision</dt><dd><code>{value.revision}</code></dd>
+          <dt>Aufzeichnung</dt><dd><code>{value.history.id}</code> · Sequenz {value.history.sequence}</dd>
+          <dt>Inventar vollständig</dt><dd>{value.inventory_complete ? 'Ja' : 'Nein'}</dd><dt>Wiederverwendungskontext vollständig</dt><dd>{value.replay_context_complete ? 'Ja' : 'Nein'}</dd>
+          <dt>Originaleinträge</dt><dd>{value.inventory_count}</dd><dt>Kontextlücken</dt><dd>{value.coverage_gap_count}</dd></dl>
+        <p>Eine vollständige Aufnahme bestätigt keine fehlende Producer-Autorität. Historische Ergebnisse und Trust bleiben unverändert. Kein vollständiger Schutz gegen Datenbank-Rollback und keine fachliche Abnahme.</p>
+      </section>;
+    }
+    const result = joinedResult(job);
+    if (!result) return <p>Der abgeschlossene Nachweis bleibt über die geprüfte Referenzauswahl verfügbar. Eine erfolgreiche Ausführung ist keine Governance-Freigabe.</p>;
+    const value = validateLinkedAssurance(result.linked_assurance);
+    return <><LinkedAssuranceView value={value} />
+      <p>Die technische Bewertung bleibt im ursprünglichen Bewertungsauftrag erhalten. Der Bericht bewahrt technische Werte, Trust und diese Nachweisdimensionen getrennt.</p>
+      {canOperate && <Button type="button" size="sm" disabled={busy} onClick={() => {
+        if (pending.current) return; pending.current = true; setBusy(true); setFailure('');
+        if (!request.current) request.current = crypto.randomUUID();
+        void onSubmit('prepare_proposal', { evaluation_job_id: job.id, export_profile: joinedReportProfile }, request.current)
+          .catch(reason => { if (mounted.current) setFailure(message(reason)); })
+          .finally(() => { pending.current = false; if (mounted.current) setBusy(false); });
+      }}>Verknüpften Bericht erstellen</Button>}
+      {failure && <InlineNotification kind="warning" title="Bericht nicht bestätigt" subtitle={failure} hideCloseButton />}
+    </>;
+  } catch {
+    return <InlineNotification kind="warning" title="Nachweisergebnis nicht verfügbar" subtitle="Die begrenzte Ergebnisprojektion konnte nicht geprüft werden. Rohdaten werden nicht angezeigt." hideCloseButton />;
+  }
+}
+
+export function JoinedHistoryView({ repository, session, scope }: { repository: string; session: RuntimeSession; scope?: SessionScope }) {
+  const [page, setPage] = useState<NativeManualJoinedHistory | null>(null);
+  const [failure, setFailure] = useState(''), [loading, setLoading] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => { setPage(null); setFailure(''); setLoading(false); return () => request.current?.abort(); }, [repository, session.subject, session.service_identity, session.csrf]);
+  const load = (cursor: string | null) => {
+    request.current?.abort(); const controller = new AbortController(); request.current = controller; setLoading(true); setFailure('');
+    void runtimeApi.nativeManualJoinedResults(repository, cursor, controller.signal).then(value => {
+      if (!controller.signal.aborted && (!scope || scope.isCurrent())) setPage(value);
+    }).catch(reason => {
+      if (!controller.signal.aborted && (!scope || scope.isCurrent())) {
+        if (reason instanceof RuntimeApiError && reason.status === 401) scope?.unauthorized(); setPage(null); setFailure(message(reason));
+      }
+    }).finally(() => { if (!controller.signal.aborted && (!scope || scope.isCurrent())) setLoading(false); });
+  };
+  return <section aria-label="Verlauf verknüpfter Bewertungen"><h3>Verlauf verknüpfter Bewertungen</h3>
+    <Button type="button" size="sm" kind="tertiary" disabled={loading} onClick={() => load(null)}>Aufgenommene verknüpfte Bewertungen laden</Button>
+    {page?.next_cursor && <Button type="button" size="sm" kind="ghost" disabled={loading} onClick={() => load(page.next_cursor)}>Weitere verknüpfte Bewertungen</Button>}
+    {loading && <p role="status">Aufgezeichnete Bewertungen werden geprüft …</p>}
+    {failure && <InlineNotification kind="warning" title="Verknüpfter Verlauf nicht verfügbar" subtitle={failure} hideCloseButton />}
+    {page && !page.entries.length && <p>Keine aufgenommenen verknüpften Bewertungen auf dieser Seite.</p>}
+    {page?.entries.map(entry => <article key={entry.record_reference.id + ':' + (entry.conflict_reference?.id ?? '')}>
+      <h4>{entry.source_kind === 'verify_evidence' ? 'Einzelbelege' : entry.source_kind === 'assess_measured' ? 'Messbewertung' : 'Konsolidierte Staging-Bewertung'}</h4>
+      <p>Aufgezeichneter Eintrag: <strong>{entry.entry_kind === 'conflict' ? 'Konflikt' : 'Manuelle Aufnahme'}</strong>.</p>
+      {entry.conflict_reference && <p>Eigener Konfliktnachweis: <code>{entry.conflict_reference.id}</code>. Der Konflikt verändert weder die ursprünglichen technischen Werte noch den aufgezeichneten Trust.</p>}
+      <p>Originalbewertung: <code>{entry.source_parent_job_id}</code> · Bericht: <code>{entry.source_report_job_id}</code></p>
+      <p>Bericht aufgezeichnet: {entry.recorded_report_at} · Aufnahme: {entry.recorded_intake_at}</p>
+      <p>Damals aufgezeichneter Trust: <strong>{entry.recorded_projection.evidence_trust}</strong>. Keine erneuerte Frische oder neue Producer-Bestätigung.</p>
+      <table aria-label="Aufgezeichnete technische Werte"><thead><tr><th>Prüfumfang</th><th>Technisches Ergebnis</th></tr></thead><tbody>
+        {entry.recorded_projection.technical_summary.map(row => <tr key={row.id}><td>{row.id}</td><td>{assuranceRating(row.rating)}</td></tr>)}</tbody></table>
+      <LinkedAssuranceView value={entry.recorded_projection.linked_assurance} />
+      <p>Eigene Aufnahme: <code>{entry.record_reference.id}</code>. Kein offizielles aktuelles Ergebnis und keine fachliche Abnahme.</p>
+    </article>)}
+  </section>;
+}
+
+export function JoinedReportIntakeForm({ repository, canOperate, guard, onSubmit }: {
+  repository: string; canOperate: boolean; guard: AssuranceGuard;
+  onSubmit: (kind: RuntimeJobKind, payload: Record<string, unknown>, key: string) => Promise<void>;
+}) {
+  const [report, setReport] = useState<AssuranceReference | null>(null);
+  const [busy, setBusy] = useState(false), [failure, setFailure] = useState('');
+  const pending = useRef(false), mounted = useRef(true), request = useRef({ signature: '', key: '' });
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  return <form aria-label="Verknüpften Bericht aufnehmen" onSubmit={event => {
+    event.preventDefault(); if (!canOperate || !report || busy || pending.current) return;
+    const payload = { profile: joinedManualProfile, report_job_id: report.job_id }; const signature = JSON.stringify(payload);
+    if (signature !== request.current.signature) request.current = { signature, key: crypto.randomUUID() };
+    pending.current = true; setBusy(true); setFailure('');
+    void onSubmit('intake_native_result', payload, request.current.key).catch(reason => { if (mounted.current) setFailure(message(reason)); })
+      .finally(() => { pending.current = false; if (mounted.current) setBusy(false); });
+  }}>
+    <h3>Verknüpften Bericht aufnehmen</h3>
+    <AssuranceReferencePicker label="Abgeschlossener verknüpfter Bericht" repository={repository} kind="prepare_proposal" profiles={[joinedReportProfile]}
+      value={report} onChange={setReport} disabled={busy || !canOperate}
+      loadPage={(cursor, signal) => guard(runtimeApi.assuranceReferences(repository, 'prepare_proposal', cursor, signal), signal)}
+      loadOne={(id, signal) => guard(runtimeApi.assuranceReference(repository, id, 'prepare_proposal', signal), signal)} />
+    <p>Die Aufnahme bewahrt Originalwerte und Nachweisbezüge. Sie erneuert keine Frische und erteilt keine Governance-Freigabe.</p>
+    {failure && <InlineNotification kind="warning" title="Aufnahme nicht bestätigt" subtitle={failure} hideCloseButton />}
+    <Button type="submit" disabled={!canOperate || !report || busy}>Verknüpften Bericht aufnehmen</Button>
+  </form>;
 }
 
 export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: () => void } = {}) {
@@ -257,7 +830,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
       {selected && <>
         {canOperate && <form className="runtime-form" onSubmit={submit}>
           <h3>Auftrag vorbereiten</h3>
-          <label className="runtime-field">Vorgang<select value={kind} onChange={event => { setKind(event.target.value as RuntimeJobKind); setReference(''); }}>{Object.entries(runtimeJobLabels).filter(([id]) => id !== 'record_source_review' && id !== 'verify_assurance_proof').map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          <label className="runtime-field">Vorgang<select value={kind} onChange={event => { setKind(event.target.value as RuntimeJobKind); setReference(''); }}>{Object.entries(runtimeJobLabels).filter(([id]) => id !== 'record_source_review' && id !== 'verify_assurance_proof' && id !== 'capture_assurance_history').map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
           {kind === 'intake_source' && <><label className="runtime-field">Quellenkennung<input required value={sourceId} onChange={event => setSourceId(event.target.value)} /></label><label className="runtime-field">Version<input value={sourceVersion} onChange={event => setSourceVersion(event.target.value)} /></label><label className="runtime-field">Quellenformat<select value={format} onChange={event => setFormat(event.target.value)}><option value="markdown">Markdown</option><option value="text">Text</option><option value="docx">Word</option><option value="pdf">PDF</option></select></label></>}
           {kind === 'import_original' && <>
             <label className="runtime-field">Uploadkennung<input required value={uploadKey} maxLength={128} onChange={event => { setUploadKey(event.target.value); setRecoveredOriginals([]); setReference(''); }} /></label>
@@ -305,6 +878,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
           {kind === 'apply_proposal' && <p>Die Ausführung benötigt eine gesonderte Freigabe des konkreten Plans. Nicht verfügbare Ausführungsadapter werden ausdrücklich abgewiesen.</p>}
           <Button type="submit" disabled={busy}>Auftrag anlegen</Button>
         </form>}
+        <AssuranceWorkspace key={`assurance:${selected}:${session.subject}:${session.service_identity}:${session.csrf}`} repository={selected} session={session} scope={scope} onQueued={() => setRefresh(value => value + 1)} />
         <section><h3>Letzte Aufträge</h3>{!jobs.length && <p role="status">Keine Aufträge erfasst.</p>}
           <div className="runtime-job-list">{jobs.map(job => <article key={job.id} className="runtime-job"><div><strong>{runtimeJobLabels[job.kind as RuntimeJobKind] || job.kind}</strong><p role="status">{jobStateLabel(job.state)}</p>{job.recovery && <p role="status">{recoveryStateLabel(job.recovery)}</p>}<code>{job.id}</code></div>
             {job.error && <p>Fehlercode: <code>{job.error}</code></p>}
@@ -320,7 +894,10 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
               <div className="runtime-actions"><Button kind="tertiary" size="sm" disabled={busy} onClick={() => void downloadReport(job, 'report.md')}>Vollständigen Bericht herunterladen</Button>
                 <Button kind="tertiary" size="sm" disabled={busy} onClick={() => void downloadReport(job, 'assessment.json')}>Vollständige Bewertung als JSON herunterladen</Button></div>
             </section>}
-            {job.result && <details><summary>Ergebnis und Nachweisbezüge</summary><pre>{JSON.stringify(job.result, null, 2)}</pre></details>}
+            {job.result && privateAssuranceResult(job)
+              ? <AssuranceJobResult key={`${selected}:${session.subject}:${session.service_identity}:${session.csrf}:${job.id}`} job={job} repository={selected} canOperate={canOperate}
+                onSubmit={async (kind, payload, key) => { if (scope && !scope.isCurrent()) return; await runtimeApi.submit(kind, selected, payload, session.csrf, key); if (!scope || scope.isCurrent()) setRefresh(value => value + 1); }} />
+              : job.result && <details><summary>Ergebnis und Nachweisbezüge</summary><pre>{JSON.stringify(job.result, null, 2)}</pre></details>}
           </article>)}</div>
         </section>
         <label className="runtime-field">Bewertungsumfang im Verlauf<select aria-label="Bewertungsumfang im Verlauf" value={manualHistoryProfile} onChange={event => setManualHistoryProfile(event.target.value as typeof manualHistoryProfile)}>
@@ -329,6 +906,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
         {manualHistoryProfile === nativeManualMeasuredProfile
           ? <NativeManualMeasuredResultView repository={selected} session={session} scope={scope} />
           : <NativeManualResultView repository={selected} session={session} scope={scope} profile={manualHistoryProfile} />}
+        <JoinedHistoryView key={`joined-history:${selected}:${session.subject}:${session.service_identity}:${session.csrf}`} repository={selected} session={session} scope={scope} />
         <ProposalReferencesView repository={selected} session={session} scope={scope} />
         <section><h3>Aufgenommene Evidenz</h3>{!evidence.length ? <p>Keine Evidenz erfasst.</p> : <ul>{evidence.map((item, index) => <li key={String(item.id || index)}><details><summary>{String(item.id || item.evidence_id || `Nachweis ${index + 1}`)}</summary><pre>{JSON.stringify(item, null, 2)}</pre></details></li>)}</ul>}</section>
         {events && <section><h3>Auftragsverlauf</h3><pre>{JSON.stringify(events, null, 2)}</pre></section>}

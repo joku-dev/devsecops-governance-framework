@@ -1,4 +1,7 @@
-"""Actual signed old2 checkpoints→explicit gated3 successor→fresh B work."""
+"""Actual signed old2 checkpoints→explicit gated4 successor→fresh B work.
+
+Historical method names remain stable coverage identifiers; actual target assertions
+and requests bind the current verified schema4 controller, never a schema3 label."""
 from copy import deepcopy
 import base64
 import hashlib
@@ -101,7 +104,7 @@ finally:app.close()
         self.assertEqual(result['fresh']['id'], linked['new_job_id']); self.assertEqual(result['fresh']['state'], 'succeeded')
         self.assertEqual(result['old']['payload'], self.jobs['queued']['payload']); self.assertEqual(result['old']['state'], 'cancelled')
         self.assertEqual(base64.b64decode(result['body']), b'actual retained input')
-        self.assertEqual(result['migration']['from_schema'], 2); self.assertEqual(result['migration']['to_schema'], 3)
+        self.assertEqual(result['migration']['from_schema'], 2); self.assertEqual(result['migration']['to_schema'], 4)
         self.assertNotEqual(result['migration']['previous_anchor_digest'], fixture.digest(None) if hasattr(fixture, 'digest') else '')
         self.assertEqual(hashlib.sha512((self.folder / 'old2.axs').read_bytes()).hexdigest(), self.old_snapshot_hash)
         self.assertEqual(result['backend'], self.config['database']['driver'])
@@ -122,7 +125,7 @@ finally:app.close()
         self.configure_old_restore(update=True); self.prove_operable()
 
     def test_stale_preview_and_wrong_package_refuse_without_state_changes(self):
-        fields = {'source_root': str(self.a_root), 'target_root': str(self.b_root), 'trust_registry': str(self.trust), 'operation_key': 'stale-preview'}
+        fields = {'source_root': str(self.a_root), 'target_root': str(self.b_root), 'trust_registry': str(self.trust), 'operation_key': 'stale-preview', 'target_schema':4}
         preview = self.operation('schema_preview', **fields)
         self.child('a', """app=create_runtime(config)
 try:
@@ -154,7 +157,7 @@ answer={'code':code,'unchanged':before==after}
 
 
     def crash_schema_transaction(self, phase):
-        fields={'source_root':str(self.a_root),'target_root':str(self.b_root),'trust_registry':str(self.trust),'operation_key':'sql-crash-'+phase}
+        fields={'source_root':str(self.a_root),'target_root':str(self.b_root),'trust_registry':str(self.trust),'operation_key':'sql-crash-'+phase,'target_schema':4}
         self.schema_preview_digest=self.operation('schema_preview',**fields)['preview_digest']
         self.child('b',"""
 from lib.axiom_runtime import package_updates as updates
@@ -176,9 +179,9 @@ with RuntimeLease(config['state_root'],exclusive=True,database=config['database'
  store.close()
 answer={'version':version,'markers':events}
 """)
-        self.assertEqual(state,{'version':2 if phase=='before_commit' else 3,'markers':0 if phase=='before_commit' else 1})
+        self.assertEqual(state,{'version':2 if phase=='before_commit' else 4,'markers':0 if phase=='before_commit' else 1})
         result=self.operation('migrate_schema',preview_digest=self.schema_preview_digest,**fields)
-        self.assertEqual(result['schema_version'],3);self.assertEqual(result['phase'],'blocked');self.assertFalse(result['work_admitted'])
+        self.assertEqual(result['schema_version'],4);self.assertEqual(result['phase'],'blocked');self.assertFalse(result['work_admitted'])
         self.assertEqual(result['migration_reconciled'],phase=='after_commit')
 
     def test_actual_process_death_before_schema_sql_commit_retains2_then_retries(self):
@@ -213,11 +216,11 @@ with RuntimeLease(config['state_root'],exclusive=True,database=config['database'
  store.close()
 assert tree()==before
 answer={'jobs':count,'preview':preview['preview_digest']}
-""",fields={'source_root':str(self.a_root),'target_root':str(self.b_root),'trust_registry':str(self.trust),'operation_key':'WAL-preview'})
+""",fields={'source_root':str(self.a_root),'target_root':str(self.b_root),'trust_registry':str(self.trust),'operation_key':'WAL-preview','target_schema':4})
         self.assertEqual(result['jobs'],2)
 
     def test_preview_missing_or_unsafe_evidence_directories_never_creates_state(self):
-        fields = {'source_root': str(self.a_root), 'target_root': str(self.b_root), 'trust_registry': str(self.trust), 'operation_key': 'observational-preview'}
+        fields = {'source_root': str(self.a_root), 'target_root': str(self.b_root), 'trust_registry': str(self.trust), 'operation_key': 'observational-preview','target_schema':4}
         result = self.child('b', """
 from lib.axiom_runtime import package_updates as updates
 import stat,hashlib
@@ -253,30 +256,117 @@ answer={'observational_refusals':outcomes}
 
 
 class SQLiteSchemaSuccessorTests(SuccessorCases, fixture.PackageUpdateFixture, unittest.TestCase):
+    def test_actual_signed_admitted3_controller_then_explicit4_operable_successor(self):
+        # The actual immutable old3 controller performs its original qualified
+        # 2→3 route. The current4 controller never emulates that controller.
+        selection=self.folder/'actual-schema3-source'
+        subprocess.run(['git','clone','--quiet','--shared','--no-checkout',str(fixture.ROOT),str(selection)],capture_output=True,check=True)
+        subprocess.run(['git','-C',str(selection),'checkout','--quiet','--detach','cc76ea8f4ccab7805b8dd457446d69b9046a9984'],capture_output=True,check=True)
+        archive=self.folder/'schema3.tar.gz';self.old3_root=self.folder/'installed-schema3'
+        packaging.build_package(selection,archive,signer=self.signer,key_id='update-test',private_key_path=self.private)
+        packaging.extract_package(archive,self.old3_root,self.registry)
+        old3=self.child('old3',"""
+from lib.axiom_runtime import package_updates as updates
+from lib.axiom_runtime.store import SCHEMA_VERSION
+assert SCHEMA_VERSION==3
+fields={'source_root':data['a'],'target_root':str(root),'trust_registry':data['trust'],'operation_key':'genuine-old3-controller'}
+preview=updates.operate(config,'schema_preview',actor=actor,**fields)
+assert preview['from_schema']==2 and preview['to_schema']==3
+migrated=updates.operate(config,'migrate_schema',actor=actor,preview_digest=preview['preview_digest'],**fields)
+id=migrated['update_id']
+updates.operate(config,'capture',actor=actor,update_id=id,destination=data['bundle'],encryption_key_base64=data['key'],key_id='update-test',private_key_path=data['private'],trust_registry=data['trust'])
+updates.operate(config,'verify_restore',actor=actor,update_id=id,bundle_path=data['bundle'],verification_config=data['verify'],encryption_key_base64=data['key'],trust_registry=data['trust'])
+updates.operate(config,'activate',actor=actor,update_id=id)
+admitted=updates.operate(config,'admit',actor=actor,update_id=id)
+assert admitted['admitted']
+app=create_runtime(config)
+try:
+ payload={'content_base64':base64.b64encode(b'actual retained input').decode(),'metadata':{'origin':'genuine-admitted-schema3'}}
+ prepared=app.prepare_submission('intake_evidence',repo,payload,actor=actor)
+ queued=app.jobs.submit('intake_evidence',repo,prepared,actor=actor,idempotency_key='actual3-input')
+ answer={'queued':queued,'events':app.jobs.events(queued['id']),'old3_schema':SCHEMA_VERSION,'old3_migration':preview}
+finally:app.close()
+""",a=str(self.a_root),trust=str(self.trust),bundle=str(self.folder/'old3-controller.axs'),key=self.backup_key,private=str(self.private),verify=str(self.target_path))
+        self.assertEqual(old3['old3_schema'],3)
+        self.a_root=self.old3_root;self.jobs={key:old3[key] for key in ('queued','events')}
+        self.target={**deepcopy(self.config),'state_root':str(self.folder/'verification4')}
+        self.target_path.write_text(json.dumps(self.target));self.target_path.chmod(0o600)
+        admitted=self.admit_update();self.assertTrue(admitted['admitted'])
+        linked=self.operation('reprepare',update_id=self.update_id,old_job_id=self.jobs['queued']['id'],idempotency_key='fresh4-after-admitted3')
+        current=self.child('b',"""
+app=create_runtime(config)
+try:
+ fresh=app.jobs.run_one(app.handlers)
+ from lib.axiom_runtime import package_updates as updates
+ selected=updates._selected(app);_,_,private=updates._intent(app,selected)
+ body,_=app.evidence.get(repo,fresh['result']['id'])
+ answer={'fresh':fresh,'version':app.jobs.store.schema_version,'migration':private['schema_migration'],'body':base64.b64encode(body).decode()}
+finally:app.close()
+""")
+        self.assertEqual(current['version'],4);self.assertEqual(current['fresh']['id'],linked['new_job_id']);self.assertEqual(current['fresh']['state'],'succeeded')
+        self.assertEqual(base64.b64decode(current['body']),b'actual retained input')
+        self.assertEqual(current['migration']['from_schema'],3);self.assertEqual(current['migration']['to_schema'],4)
+        self.assertEqual(current['migration']['preview']['source_controller_schema'],3)
+        self.assertEqual(current['migration']['preview']['target_controller_schema'],4)
+
+    def test_current4_controller_refuses_target3_before_any_state_mutation(self):
+        answer=self.child('b', """
+from lib.axiom_runtime import package_updates as updates
+from lib.axiom_runtime.assurance_proofs import migrate_state
+import hashlib,stat
+state=Path(config['state_root'])
+def tree():
+ return {path.relative_to(state).as_posix():(stat.S_IMODE(path.lstat().st_mode),path.lstat().st_ino,path.lstat().st_size,path.lstat().st_mtime_ns,hashlib.sha512(path.read_bytes()).hexdigest() if path.is_file() else None) for path in state.rglob('*')}
+before=tree();codes=[]
+for action in ('schema_preview','migrate_schema'):
+ fields={'source_root':data['a'],'target_root':data['b'],'trust_registry':data['trust'],'operation_key':'unsupported-target3','target_schema':3}
+ if action=='migrate_schema':fields['preview_digest']='0'*128
+ try:updates.operate(config,action,actor=actor,**fields)
+ except RuntimeFault as error:codes.append(error.code)
+ else:raise AssertionError('current4 controller accepted target3')
+ assert tree()==before,action
+try:migrate_state(config,subject='operator')
+except RuntimeFault as error:codes.append(error.code)
+else:raise AssertionError('current4 generic operator silently migrated to3')
+assert tree()==before
+answer={'codes':codes,'unchanged':True}
+""",a=str(self.a_root),b=str(self.b_root),trust=str(self.trust))
+        self.assertEqual(answer['codes'],['package_update_schema_target_controller_mismatch']*2+['assurance_proof_migration_target_controller_mismatch'])
+        self.assertTrue(answer['unchanged'])
+
     def test_preview_reads_crash_retained_wal_without_source_filesystem_writes(self):
         self.preview_reads_crash_retained_wal_without_source_filesystem_writes()
 
 
-@unittest.skipUnless(os.environ.get('AXIOM_PROOF_TEST_POSTGRES_DSN'), 'own disposable PostgreSQL DSN not configured')
+@unittest.skipUnless(os.environ.get('AXIOM_PROOF_TEST_POSTGRES_DSN') or os.environ.get('AXIOM_SCHEMA4_TEST_POSTGRES_CONFIG'), 'own disposable PostgreSQL DSN not configured')
 class PostgreSQLSchemaSuccessorTests(SuccessorCases, fixture.PackageUpdateFixture, unittest.TestCase):
     def setUp(self):
+        self.explicit_mapping = None
+        if os.environ.get('AXIOM_SCHEMA4_TEST_POSTGRES_CONFIG'):
+            from schema4_postgres_fixture import load
+            self.explicit_mapping = load(empty=True)
         super().setUp()
         import psycopg
         from psycopg.conninfo import make_conninfo
-        self.own_dsn = os.environ['AXIOM_PROOF_TEST_POSTGRES_DSN']; prefix = 'proofmig_' + os.urandom(8).hex()
-        self.owned_databases = [prefix + '_' + tag for tag in ('source', 'oldrestore', 'verify')]
-        with psycopg.connect(self.own_dsn, autocommit=True) as db:
-            for name in self.owned_databases:
-                db.execute('CREATE DATABASE ' + name)
-                db.execute("COMMENT ON DATABASE " + name + " IS 'AXIOM-native-proof-task-owned-disposable'")
+        if self.explicit_mapping is not None:
+            self.own_dsn = self.explicit_mapping.dsn('main')
+            selected = [self.explicit_mapping.dsn(kind) for kind in ('main','restore','package')]
+        else:
+            self.own_dsn = os.environ['AXIOM_PROOF_TEST_POSTGRES_DSN']; prefix = 'proofmig_' + os.urandom(8).hex()
+            self.owned_databases = [prefix + '_' + tag for tag in ('source', 'oldrestore', 'verify')]
+            with psycopg.connect(self.own_dsn, autocommit=True) as db:
+                for name in self.owned_databases:
+                    db.execute('CREATE DATABASE ' + name)
+                    db.execute("COMMENT ON DATABASE " + name + " IS 'AXIOM-native-proof-task-owned-disposable'")
+            selected = [make_conninfo(self.own_dsn, dbname=name) for name in self.owned_databases]
         self.addCleanup(self.cleanup_owned_databases)
         root = Path(self.config['state_root'])
         for suffix in ('', '-wal', '-shm'):
             candidate = root / ('runtime.sqlite3' + suffix)
             if candidate.exists(): candidate.unlink()
-        self.config['database'] = {'driver': 'postgresql', 'dsn': make_conninfo(self.own_dsn, dbname=self.owned_databases[0])}
-        self.old_restore_database = {'driver': 'postgresql', 'dsn': make_conninfo(self.own_dsn, dbname=self.owned_databases[1])}
-        self.verification_database = {'driver': 'postgresql', 'dsn': make_conninfo(self.own_dsn, dbname=self.owned_databases[2])}
+        self.config['database'] = {'driver': 'postgresql', 'dsn': selected[0]}
+        self.old_restore_database = {'driver': 'postgresql', 'dsn': selected[1]}
+        self.verification_database = {'driver': 'postgresql', 'dsn': selected[2]}
         self.write_config(); self.target['database'] = self.verification_database
         self.target_path.write_text(json.dumps(self.target)); self.target_path.chmod(0o600)
         self.jobs = self.child('a', """app=create_runtime(config)
@@ -288,6 +378,8 @@ finally:app.close()
 """)
 
     def cleanup_owned_databases(self):
+        if self.explicit_mapping is not None:
+            self.explicit_mapping.clean(('main','restore','package')); return
         import psycopg
         with psycopg.connect(self.own_dsn, autocommit=True) as db:
             for name in reversed(self.owned_databases):

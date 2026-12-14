@@ -199,6 +199,10 @@ def own_unit_status(prefix, *, env=None):
 
 # Current B's literal public CLI reasons, including the retained A59 subset.
 PUBLIC_STARTUP_REASONS = frozenset((
+    'assurance_proof_migration_target_controller_mismatch',
+    'assurance_proof_history_migration_source_version',
+    'assurance_proof_migration_successor_required',
+    'assurance_proof_migration_operator_required',
     'native_tls_absolute_files_required', 'native_tls_material_invalid', 'native_tls13_unavailable',
     'runtime_configuration_requires_private_regular_file', 'runtime_configuration_incomplete',
     'runtime_configuration_types_invalid', 'repositories_list_required', 'duplicate_repository',
@@ -1097,33 +1101,45 @@ def compare_retained(before, after, *, compare_history=True):
 
 
 def prepare_controlled_update(update, fields, *, state_schema_transition='ordinary', expected_pair=None):
-    """Explicit qualification/operator choice; never infer/auto-upgrade state."""
+    """Explicit versioned controller choice, never infer or auto-upgrade state.
+
+    The historical2→3 contract remains bound to an actual schema3 target.
+    A schema4 target requires its explicit4 request and controller bindings.
+    """
     if state_schema_transition=='ordinary': return update('plan',fields,'plan'),None
-    require(state_schema_transition=='2-to-3','state_schema_transition_invalid')
-    preview=update('schema-preview',fields,'schema-preview')
-    require(type(preview) is dict and preview.get('profile')=='axiom-native-state-schema-transition-v1'
-        and type(preview.get('from_schema')) is int and preview['from_schema']==2
-        and type(preview.get('to_schema')) is int and preview['to_schema']==3
+    transitions={'2-to-3':(2,3),'2-to-4':(2,4),'3-to-4':(3,4)}
+    require(state_schema_transition in transitions,'state_schema_transition_invalid')
+    source,target=transitions[state_schema_transition]
+    selected={**fields,'target_schema':4} if target==4 else fields
+    profile='axiom-native-history-schema-transition-v1' if target==4 else 'axiom-native-state-schema-transition-v1'
+    preview=update('schema-preview',selected,'schema-preview')
+    require(type(preview) is dict and preview.get('profile')==profile
+        and type(preview.get('from_schema')) is int and preview['from_schema']==source
+        and type(preview.get('to_schema')) is int and preview['to_schema']==target
         and preview.get('state_mutated') is False and preview.get('work_admitted') is False
         and type(preview.get('preview_digest')) is str and re.fullmatch('[a-f0-9]{128}',preview['preview_digest']),
         'schema_preview_not_bound')
+    if target==4:
+        require(type(preview.get('source_controller_schema')) is int and preview['source_controller_schema']==source
+            and type(preview.get('target_controller_schema')) is int and preview['target_controller_schema']==target,
+            'schema_preview_controller_mismatch')
     require(type(expected_pair) is dict and preview.get('pair')==expected_pair
         and all(type(preview.get(key)) is str and re.fullmatch('[a-f0-9]{128}',preview[key]) for key in ('old_rows_digest','old_state_digest')),
         'schema_preview_package_or_state_mismatch')
-    migrated=update('migrate-schema',{**fields,'preview_digest':preview['preview_digest']},'schema-migration')
+    migrated=update('migrate-schema',{**selected,'preview_digest':preview['preview_digest']},'schema-migration')
     require(type(migrated) is dict and migrated.get('profile')=='axiom-runtime-package-update-v1'
-        and type(migrated.get('schema_version')) is int and migrated['schema_version']==3
+        and type(migrated.get('schema_version')) is int and migrated['schema_version']==target
         and migrated.get('phase')=='blocked' and migrated.get('admitted') is False
         and migrated.get('work_admitted') is False and migrated.get('pair')==preview.get('pair'),
         'schema_successor_not_gated')
-    return migrated,{'requested':'2-to-3','preview_digest':preview['preview_digest'],
-        'from_schema':2,'to_schema':3,'old_rows_digest':preview['old_rows_digest'],
+    return migrated,{'requested':state_schema_transition,'preview_digest':preview['preview_digest'],
+        'from_schema':source,'to_schema':target,'old_rows_digest':preview['old_rows_digest'],
         'old_state_digest':preview['old_state_digest'],'work_admitted':False}
 
 
 def expected_old_reader_refusal(raw, *, state_schema_transition='ordinary'):
     require(type(raw) is str,'old_reader_refusal_required')
-    reason='snapshot_database_layout_mismatch' if state_schema_transition=='2-to-3' else 'recovery_anchor_integrity_failed'
+    reason='snapshot_database_layout_mismatch' if state_schema_transition in ('2-to-3','2-to-4','3-to-4') else 'recovery_anchor_integrity_failed'
     expected='AXIOM native qualification failed. [reason='+reason+']'
     return expected in raw.splitlines()
 
@@ -1143,7 +1159,7 @@ def main(argv=None):
     parser.add_argument('--trust-registry', required=True, type=Path)
     parser.add_argument('--opa', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
-    parser.add_argument('--state-schema-transition', choices=('ordinary','2-to-3'), default='ordinary')
+    parser.add_argument('--state-schema-transition', choices=('ordinary','2-to-3','2-to-4','3-to-4'), default='ordinary')
     args = parser.parse_args(argv); validate_disposable_facts(collect_disposable_facts(args.disposable_machine_id))
     require(re.fullmatch('[a-f0-9]{40}',args.target_revision) and args.target_revision != A_REVISION, 'genuine_distinct_B_revision_required')
     for path in (args.ansible_playbook,args.runtime_python,args.source_archive,args.target_archive,args.trust_registry,args.opa): require(path.is_absolute() and path.is_file(), 'explicit_regular_absolute_input_required')

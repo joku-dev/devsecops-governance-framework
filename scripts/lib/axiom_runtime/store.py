@@ -31,7 +31,7 @@ from .contracts import RuntimeFault, canonical_json, label
 # event context and approval documents.
 # Existing v1 databases require an explicit audited migration; old history is
 # never silently resealed or rewritten during startup.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 # Exact historic schema remains available to authenticated v2 restore/migration.
 SCHEMA_V2 = (
     "CREATE TABLE IF NOT EXISTS axiom_runtime_schema (singleton INTEGER PRIMARY KEY, version INTEGER NOT NULL)",
@@ -69,7 +69,17 @@ PROOF_SCHEMA = (
         PRIMARY KEY(repository_id,execution_key),
         FOREIGN KEY(repository_id,first_proof_id) REFERENCES axiom_runtime_assurance_proofs(repository_id,id))""",
 )
-SCHEMA = SCHEMA_V2 + PROOF_SCHEMA
+SCHEMA_V3 = SCHEMA_V2 + PROOF_SCHEMA
+HISTORY_SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS axiom_runtime_assurance_history_heads (
+        scope_id TEXT PRIMARY KEY, sequence BIGINT NOT NULL,
+        head_digest TEXT NOT NULL, document TEXT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS axiom_runtime_assurance_history_entries (
+        id TEXT PRIMARY KEY, scope_id TEXT NOT NULL REFERENCES axiom_runtime_assurance_history_heads(scope_id),
+        sequence BIGINT NOT NULL, repository_id TEXT, document TEXT NOT NULL,
+        UNIQUE(scope_id,sequence))""",
+)
+SCHEMA = SCHEMA_V3 + HISTORY_SCHEMA
 
 
 class Session:
@@ -324,7 +334,7 @@ class ReadOnlySQLiteStore(BaseStore):
     dialect = 'sqlite'
 
     def __init__(self, path, key, *, schema_version):
-        if schema_version not in (2, 3):
+        if schema_version not in (2, 3, 4):
             raise RuntimeFault('runtime_state_migration_required', 503)
         self.path = Path(path)
         self.schema_version = schema_version

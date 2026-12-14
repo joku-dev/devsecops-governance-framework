@@ -20,7 +20,12 @@ TRANSITIONS = {'blocked': ('captured', 'held', 'aborted'), 'captured': ('restore
                'aborted': ()}
 DISPOSITIONS = ('retained_history', 'held_unknown', 'reprepare', 'fresh_capture',
                 'input_revision', 'restage_required', 'refused')
+JOINED_PROFILES = {'verify_evidence':'native-typed-assurance-joined-v2',
+    'assess_measured':'ha-cpswms-l1-measured-joined-v3',
+    'assess_consolidated':'ha-cpswms-l1-staging-consolidated-joined-v2'}
+JOIN_FIELDS = ('history_capture_job_id','proof_jobs','producer_context_jobs')
 PUBLIC_FIELDS = {
+    'capture_assurance_history': (('source_id','revision'),()),
     'verify_assurance_proof': (('profile', 'subject_kind', 'run_facts_job_id', 'source_job_id', 'attestation', 'subject'), ('service',)),
     'intake_evidence': (('content_base64', 'metadata'), ('signature',)),
     'intake_source': (('source_id', 'format', 'content_base64'), ('version', 'source_path')),
@@ -41,6 +46,7 @@ PUBLIC_FIELDS = {
     'intake_native_result': (('profile', 'report_job_id'), ()),
 }
 SERVER_FIELDS = {
+    'capture_assurance_history': {'source_binding','domain_binding'},
     'verify_assurance_proof': {'input_binding', 'domain_binding'},
     'compare_sources': {'source_bindings'}, 'record_source_review': {'comparison_binding'},
     'evaluate': {'binding'}, 'assess_evidence': {'binding'},
@@ -50,7 +56,7 @@ SERVER_FIELDS = {
     'prepare_proposal': {'parent_result_digest', 'export_binding'},
     'apply_proposal': {'parent_result_digest'}, 'intake_native_result': {'intake_binding'},
 }
-FRESH_CAPTURE = frozenset(('inspect_ci', 'catalog_ci', 'collect_ci', 'capture_ci_facts',
+FRESH_CAPTURE = frozenset(('capture_assurance_history', 'inspect_ci', 'catalog_ci', 'collect_ci', 'capture_ci_facts',
                            'capture_scm_source', 'collect_ci_originals'))
 REASONS = ('terminal_record', 'uncertain_outcome', 'active_claim', 'requires_current_context',
            'requires_fresh_capture', 'requires_owned_stage', 'public_request_ready')
@@ -118,6 +124,18 @@ def _dependency(field, kind, value, profile=None):
     return row
 
 
+def _fields(kind, payload):
+    required, optional = PUBLIC_FIELDS[kind]
+    if kind == 'prepare_proposal' and 'export_profile' in payload:
+        return ('evaluation_job_id','export_profile'), (), SERVER_FIELDS.get(kind,set())
+    server = SERVER_FIELDS.get(kind,set())
+    if kind in JOINED_PROFILES and payload.get('profile') == JOINED_PROFILES[kind]:
+        required = (*required,*JOIN_FIELDS)
+        if kind == 'verify_evidence': required += ('run_facts_job_id','source_job_id')
+        server = server | {'join_binding'}
+    return required, optional, server
+
+
 def project_request(job):
     """Project strict public fields from one authenticated private A job row."""
     if (type(job) is not dict or not _job_id(job.get('id')) or job.get('kind') not in JOB_KINDS
@@ -125,15 +143,13 @@ def project_request(job):
             or not re.fullmatch('repo_[a-f0-9]{128}',job['repository_id']) or type(job.get('payload')) is not dict):
         fail('work_invalid')
     kind, state = job['kind'], job['state']; payload = _bounded(job['payload'])
-    required, optional = PUBLIC_FIELDS[kind]
-    if kind == 'prepare_proposal' and 'export_profile' in payload:
-        required, optional = ('evaluation_job_id','export_profile'), ()
-    if not set(required)<=set(payload) or set(payload)-set(required)-set(optional)-SERVER_FIELDS.get(kind,set()):
+    required, optional, server = _fields(kind,payload)
+    if not set(required)<=set(payload) or set(payload)-set(required)-set(optional)-server:
         fail('request_fields_invalid')
     request = {key: deepcopy(payload[key]) for key in (*required,*optional) if key in payload}
     dependencies = []
     for key in ('old_source_job_id','new_source_job_id','comparison_job_id','run_facts_job_id',
-                'source_job_id','baseline_run_facts_job_id','measured_job_id','evaluation_job_id','proposal_job_id','report_job_id'):
+                'source_job_id','history_capture_job_id','baseline_run_facts_job_id','measured_job_id','evaluation_job_id','proposal_job_id','report_job_id'):
         if key in request: dependencies.append(_dependency([key],'job',request[key]))
     for key in ('evidence_id','scan_evidence_id','subject_evidence_id'):
         if key in request: dependencies.append(_dependency([key],'evidence',request[key]))
@@ -148,6 +164,12 @@ def project_request(job):
             ref=request[key]
             if type(ref) is not dict or set(ref)!={'profile','id'}: fail('dependency_invalid')
             dependencies.append(_dependency([key],'original',ref['id'],ref['profile']))
+    for key in ('proof_jobs','producer_context_jobs'):
+        if key in request:
+            if type(request[key]) is not dict or len(request[key]) > 128: fail('dependency_invalid')
+            for role, identifier in sorted(request[key].items()):
+                if type(role) is not str or not 1 <= len(role) <= 512: fail('dependency_invalid')
+                dependencies.append(_dependency([key,role],'job',identifier))
     if kind=='import_original':
         facts=request['staged_facts']
         if type(facts) is not dict: fail('dependency_invalid')
@@ -181,8 +203,7 @@ def validate_disposition(value):
         if request is not None:fail('request_forbidden')
     else:
         if request is None or request['kind']!=value['kind']:fail('request_kind_invalid')
-        payload=request['payload'];required,optional=PUBLIC_FIELDS[value['kind']]
-        if value['kind']=='prepare_proposal' and 'export_profile' in payload:required,optional=('evaluation_job_id','export_profile'),()
+        payload=request['payload'];required,optional,_=_fields(value['kind'],payload)
         if not set(required)<=set(payload) or set(payload)-set(required)-set(optional):fail('request_fields_invalid')
     for row in value['dependencies']:
         _dependency(row['field'],row['kind'],row['id'],row.get('profile'))

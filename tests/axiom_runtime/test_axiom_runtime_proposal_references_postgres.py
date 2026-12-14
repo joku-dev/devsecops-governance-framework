@@ -33,6 +33,7 @@ TABLES = (
     'axiom_runtime_schema', 'axiom_runtime_repositories', 'axiom_runtime_jobs',
     'axiom_runtime_events', 'axiom_runtime_approvals', 'axiom_runtime_sessions',
     'axiom_runtime_assurance_proofs', 'axiom_runtime_assurance_replay',
+    'axiom_runtime_assurance_history_heads', 'axiom_runtime_assurance_history_entries',
 )
 PAGE_WHERE = 'FROM axiom_runtime_jobs j WHERE j.repository_id=? AND j.kind=? AND j.state=?'
 
@@ -43,22 +44,31 @@ class ProposalReferencesPostgreSQLTests(unittest.TestCase):
         import psycopg
         from psycopg.conninfo import conninfo_to_dict
 
-        selected = os.environ.get('AXIOM_STREAM_SNAPSHOT_TEST_CONFIG')
-        if not selected:
-            self.skipTest('Explicit dedicated PostgreSQL config not supplied')
-        path = Path(selected)
-        try:
-            info = path.lstat()
-            if (not stat.S_ISREG(info.st_mode) or path.is_symlink()
-                    or info.st_uid != os.geteuid() or info.st_nlink != 1
-                    or stat.S_IMODE(info.st_mode) != 0o600):
-                raise ValueError()
-            settings = json.loads(path.read_bytes())
-            self._dsn = settings['runtime_dsn']
-            if conninfo_to_dict(self._dsn).get('dbname') != 'runtime_test':
-                raise ValueError()
-        except (OSError, ValueError, KeyError, TypeError):
-            raise RuntimeError('explicit_private_runtime_test_config_required') from None
+        self._mapping = None
+        if os.environ.get('AXIOM_SCHEMA4_TEST_POSTGRES_CONFIG'):
+            from schema4_postgres_fixture import load
+            self._mapping = load()
+            path = self._mapping.path
+            self._dsn = self._mapping.dsn('main')
+            self._expected_database = 'axiom_schema4_test_main_' + self._mapping.nonce
+        else:
+            selected = os.environ.get('AXIOM_STREAM_SNAPSHOT_TEST_CONFIG')
+            if not selected:
+                self.skipTest('Explicit dedicated PostgreSQL config not supplied')
+            path = Path(selected)
+            try:
+                info = path.lstat()
+                if (not stat.S_ISREG(info.st_mode) or path.is_symlink()
+                        or info.st_uid != os.geteuid() or info.st_nlink != 1
+                        or stat.S_IMODE(info.st_mode) != 0o600):
+                    raise ValueError()
+                settings = json.loads(path.read_bytes())
+                self._dsn = settings['runtime_dsn']
+                if conninfo_to_dict(self._dsn).get('dbname') != 'runtime_test':
+                    raise ValueError()
+            except (OSError, ValueError, KeyError, TypeError):
+                raise RuntimeError('explicit_private_runtime_test_config_required') from None
+            self._expected_database = 'runtime_test'
         self._psycopg = psycopg
         descriptor = os.open(path.parent / 'snapshot-tests.lock',
             os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
@@ -98,14 +108,28 @@ class ProposalReferencesPostgreSQLTests(unittest.TestCase):
         try:
             db = self._psycopg.connect(self._dsn, autocommit=True, connect_timeout=5,
                 options='-c lock_timeout=1500 -c statement_timeout=5000')
-            if db.execute('SELECT current_database()').fetchone()[0] != 'runtime_test':
+            if db.execute('SELECT current_database()').fetchone()[0] != self._expected_database:
                 db.close()
                 raise ValueError()
+            if self._mapping is not None:
+                row=db.execute("SELECT current_user,pg_get_userbyid(datdba),shobj_description(oid,'pg_database') FROM pg_database WHERE datname=current_database()").fetchone()
+                if row != ('axiom_schema4_test_owner','axiom_schema4_test_owner',self._mapping.claim):
+                    db.close();raise ValueError()
             return db
         except Exception:
             raise RuntimeError('dedicated_postgres_connection_unavailable') from None
 
     def reset_database(self):
+        if self._mapping is not None:
+            # Setup/cleanup are quiescent. Actual test readers/writers may use
+            # separate own connections; no foreign client is admitted here.
+            with self._mapping.connection('main') as db:
+                names={row[0] for row in db.execute(
+                    "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname='public'").fetchall()}
+                if not names.issubset(set(TABLES)):
+                    raise RuntimeError('unexpected_table_in_disposable_runtime_database')
+            self._mapping.clean(('main',))
+            return
         with self.connection() as db:
             names = {row[0] for row in db.execute(
                 "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname='public'").fetchall()}
@@ -174,6 +198,8 @@ class ProposalReferencesPostgreSQLTests(unittest.TestCase):
         self.assertEqual(body_reads, [])
 
     def test_reset_refuses_unknown_table_preserving_rows_and_missing_table_semantics(self):
+        if self._mapping is not None:
+            return self.mapped_reset_counterprobe()
         from psycopg import sql
 
         # Genuine sealed job/event rows coexist with explicitly SYNTHETIC raw
@@ -236,6 +262,52 @@ class ProposalReferencesPostgreSQLTests(unittest.TestCase):
             self.assertEqual(table_names(), set())
             self.reset_database()
             self.assertEqual(table_names(), set())
+
+    def mapped_reset_counterprobe(self):
+        """Same real preservation negative, no nested live cleanup clients."""
+        from psycopg import sql
+        self.fixture.synthetic_references(1);self.app.close()
+        sentinel='axiom_runtime_unexpected_fixture_sentinel';created=False;removed_session=False
+        def capture(db):
+            names={row[0] for row in db.execute(
+                "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname='public'").fetchall()}
+            rows={name:db.execute(sql.SQL('SELECT to_jsonb(t)::text FROM {} AS t ORDER BY 1').format(
+                sql.Identifier(name))).fetchall() for name in sorted(names)}
+            return names,rows
+        try:
+            with self.connection() as db:
+                self.assertEqual(capture(db)[0],set(TABLES))
+                proof='SYNTHETIC-reset-preservation-proof'
+                db.execute('INSERT INTO axiom_runtime_assurance_proofs (id,repository_id,request_digest,document) VALUES (%s,%s,%s,%s)',
+                    (proof,self.fixture.repo,'0'*128,'SYNTHETIC reset sentinel'))
+                db.execute('INSERT INTO axiom_runtime_assurance_replay (repository_id,execution_key,first_proof_id,claim_digest,document) VALUES (%s,%s,%s,%s,%s)',
+                    (self.fixture.repo,'SYNTHETIC-reset-execution',proof,'0'*128,'SYNTHETIC reset sentinel'))
+                db.execute(sql.SQL('CREATE TABLE {} (value TEXT NOT NULL)').format(sql.Identifier(sentinel)));created=True
+                db.execute(sql.SQL('INSERT INTO {} (value) VALUES (%s)').format(sql.Identifier(sentinel)),('SYNTHETIC foreign-table sentinel',))
+            for missing in (False,True):
+                with self.subTest(missing_known_table=missing):
+                    with self.connection() as db:
+                        if missing:
+                            self.assertEqual(db.execute('SELECT COUNT(*) FROM axiom_runtime_sessions').fetchone()[0],0)
+                            db.execute('DROP TABLE axiom_runtime_sessions');removed_session=True
+                        names,before=capture(db)
+                    for table in ('axiom_runtime_jobs','axiom_runtime_events','axiom_runtime_assurance_proofs','axiom_runtime_assurance_replay'):
+                        self.assertTrue(before[table])
+                    with self.assertRaisesRegex(RuntimeError,'^unexpected_table_in_disposable_runtime_database$'):
+                        self.reset_database()
+                    with self.connection() as db:self.assertEqual(capture(db),(names,before))
+        finally:
+            with self.connection() as db:
+                if created:db.execute(sql.SQL('DROP TABLE {}').format(sql.Identifier(sentinel)))
+                if removed_session:
+                    # Repair only THIS test's declared empty-table fault, never
+                    # an unknown layout. Strict mapping then checks all10tables.
+                    statement=next(value for value in state_store.SCHEMA if value.lstrip().startswith(
+                        'CREATE TABLE IF NOT EXISTS axiom_runtime_sessions '))
+                    db.execute(statement)
+        self.reset_database()
+        with self.connection() as db:self.assertEqual(capture(db)[0],set())
+        self.reset_database()
 
     def test_real_native_report_older_than101_jobs_metadata_only_browse_and_strong_selection(self):
         opa = os.environ.get('AXIOM_RUNTIME_TEST_OPA')

@@ -5,7 +5,7 @@ import test_axiom_runtime_package_updates as fixture
 
 class PackageUpdateCrashTests(fixture.PackageUpdateFixture,unittest.TestCase):
     def crash_plan(self,seam):
-        fields={'source_root':str(self.a_root),'target_root':str(self.b_root),'trust_registry':str(self.trust),'operation_key':'controlled-update-1'}
+        fields={'source_root':str(self.a_root),'target_root':str(self.b_root),'trust_registry':str(self.trust),'operation_key':'controlled-update-1','target_schema':4}
         self.schema_preview_digest=self.operation('schema_preview',**fields)['preview_digest']
         self.child('b',"""
 from lib.axiom_runtime import package_updates as updates
@@ -17,7 +17,7 @@ def link(source,destination,*args,**kwargs):
         if counter[0]==(1 if data['seam']=='intent' else 2):os._exit(23)
     return result
 os.link=link
-updates.migrate_schema(config,actor=actor,source_root=data['a'],target_root=data['b'],trust_registry=data['trust'],operation_key='controlled-update-1',preview_digest=data['preview'])
+updates.migrate_schema(config,actor=actor,source_root=data['a'],target_root=data['b'],trust_registry=data['trust'],operation_key='controlled-update-1',target_schema=4,preview_digest=data['preview'])
 """,expected=23,seam=seam,a=str(self.a_root),b=str(self.b_root),trust=str(self.trust),preview=self.schema_preview_digest)
 
     def test_process_exit_after_intent_reuses_exact_s0_and_original_receipt(self):
@@ -45,7 +45,7 @@ def tree():
  for path in sorted(state.rglob('*')):
   info=path.lstat();result[path.relative_to(state).as_posix()]=(info.st_ino,info.st_nlink,info.st_size,info.st_mtime_ns,stat.S_IMODE(info.st_mode),hashlib.sha512(path.read_bytes()).hexdigest() if path.is_file() else None)
  return result
-fields={'source_root':data['a'],'target_root':data['b'],'trust_registry':data['trust'],'operation_key':'controlled-update-1'}
+fields={'source_root':data['a'],'target_root':data['b'],'trust_registry':data['trust'],'operation_key':'controlled-update-1','target_schema':4}
 before=tree()
 try:updates.migrate_schema(config,actor=actor,preview_digest='0'*128,**fields)
 except RuntimeFault as error:wrong=error.code

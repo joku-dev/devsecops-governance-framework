@@ -9,3 +9,5 @@
 .runtime-workspace pre { max-width: 100%; max-height: 30rem; overflow: auto; padding: 1rem; background: #f4f4f4; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
 .runtime-workspace code { overflow-wrap: anywhere; }
 .runtime-login { display: inline-block; padding: .75rem; }
+.runtime-workspace table:not(.cds--data-table) { border-collapse: collapse; margin: .75rem 0; }
+.runtime-workspace table:not(.cds--data-table) th, .runtime-workspace table:not(.cds--data-table) td { padding: .375rem .75rem; text-align: left; vertical-align: top; }

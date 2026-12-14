@@ -57,6 +57,9 @@ def _receipt_digest(receipt):
 
 
 def _parent(application, repo, identifier, *, verify_originals=False, check=None, validate_shape=True, profile=PROFILE):
+    if profile == reports.JOINED_PROFILE:
+        from .native_joined_reports import parent as load
+        return load(application, repo, identifier, verify_originals=verify_originals, check=check, validate_shape=validate_shape)
     if profile == reports.DOMAIN_PROFILE:
         from .domain_report_parents import load
         return load(application, repo, identifier, verify_originals=verify_originals, check=check, validate_shape=validate_shape)
@@ -82,6 +85,9 @@ def _parent(application, repo, identifier, *, verify_originals=False, check=None
 
 
 def _renderer(profile):
+    if profile == reports.JOINED_PROFILE:
+        from . import native_joined_reports
+        return native_joined_reports
     if profile == reports.DOMAIN_PROFILE:
         from . import domain_reports
         return domain_reports
@@ -96,11 +102,12 @@ def _policy(application, repo, *, profile=PROFILE):
     if identifier != repo: reports.fail('publication_repository_mismatch')
     originals = getattr(application, 'originals', None)
     if originals is None: reports.fail('original_store_required', 503)
+    bounds = _renderer(profile) if profile == reports.JOINED_PROFILE else reports
     return {'repository_id': repo, 'repository': identity, 'target_branch': target,
         'candidate_prefix': prefix, 'allowed_prefixes': list(prefixes), 'api_base': config.get('api_base'),
         'original_max_bytes': originals.max_original_bytes, 'original_quota_bytes': originals.quota_bytes,
-        'public_file_bytes': reports.PUBLIC_FILE_BYTES, 'public_total_bytes': reports.PUBLIC_TOTAL_BYTES,
-        'private_json_bytes': reports.PRIVATE_JSON_BYTES, 'private_text_bytes': reports.PRIVATE_TEXT_BYTES,
+        'public_file_bytes': bounds.PUBLIC_FILE_BYTES, 'public_total_bytes': bounds.PUBLIC_TOTAL_BYTES,
+        'private_json_bytes': bounds.PRIVATE_JSON_BYTES, 'private_text_bytes': bounds.PRIVATE_TEXT_BYTES,
         'description': _renderer(profile).DESCRIPTION}
 
 
@@ -147,7 +154,7 @@ def is_native_job(application, job):
                     signal = True; break
     if not signal: return False
     _request(payload, prepared=True)
-    expected = ('assess_evidence',) if payload['export_profile'] == reports.DOMAIN_PROFILE else reports.PARENT_PROFILES
+    expected = ('verify_evidence', 'assess_measured', 'assess_consolidated') if payload['export_profile'] == reports.JOINED_PROFILE else ('assess_evidence',) if payload['export_profile'] == reports.DOMAIN_PROFILE else reports.PARENT_PROFILES
     if parent['kind'] not in expected: reports.fail('parent_invalid')
     return True
 
@@ -170,6 +177,9 @@ def _recorded_policy(binding):
     policy = binding['publication']
     ceilings = {'public_file_bytes': 128 * 1024, 'public_total_bytes': 128 * 1024,
                 'private_json_bytes': 17 * 1024 * 1024, 'private_text_bytes': 32 * 1024 * 1024}
+    if binding.get('profile') == reports.JOINED_PROFILE:
+        from . import native_joined_reports as joined
+        ceilings = {key: getattr(joined, key.upper()) for key in ceilings}
     for key, maximum in ceilings.items():
         if type(policy.get(key)) is not int or not 1 <= policy[key] <= maximum:
             reports.fail('recorded_policy_invalid')
@@ -189,6 +199,11 @@ def _artifact_projection(receipt):
 def _descriptor(export_id, binding, public):
     if binding['profile'] == reports.DOMAIN_PROFILE:
         return _renderer(binding['profile']).descriptor(export_id, binding, public)
+    if binding['profile'] == reports.JOINED_PROFILE:
+        return {'schema_version':1,'kind':'axiom-native-joined-report-candidate-descriptor','profile':reports.JOINED_PROFILE,
+            'export_id':export_id,'parent_result_digest':binding['parent']['result_digest'],
+            'result_content_digest':binding['parent']['result_content_digest'],'native_result_digest':binding['parent']['native_result_digest'],
+            'public_manifest_digest':digest(public),'official_acceptance':False,'blocking_authorized':False,'producer_authority':False}
     return {'schema_version': 1, 'kind': 'axiom-native-report-candidate-descriptor', 'profile': PROFILE,
         'export_id': export_id, 'parent_result_digest': binding['parent']['result_digest'],
         'assessment_content_digest': binding['parent']['assessment_content_digest'],
@@ -213,13 +228,14 @@ def execute(application, job, cancelled):
     repository = application.jobs.repository(job['repository_id']); payload = job['payload']; binding = payload['export_binding']
     profile = payload['export_profile']
     parent, actual_parent = _parent(application, job['repository_id'], payload['evaluation_job_id'], check=check,
-        profile=profile, verify_originals=profile == reports.DOMAIN_PROFILE)
+        profile=profile, verify_originals=profile in (reports.DOMAIN_PROFILE, reports.JOINED_PROFILE))
     if (not _same(actual_parent, binding['parent']) or payload['parent_result_digest'] != actual_parent['result_digest']
             or not _same(reports.source_binding(check, profile=profile), binding['source'])
             or not _same(_policy(application, job['repository_id'], profile=profile), binding['publication'])):
         reports.fail('binding_changed')
     export_id = digest(binding)
-    rendered = _renderer(profile).render(parent['result'], parent['kind'], repository, export_id, check=check)
+    rendered = _renderer(profile).render(parent['result'], parent['kind'], repository, export_id, check=check,
+        **({'parent_job': parent} if profile == reports.JOINED_PROFILE else {}))
     prefix = binding['publication']['candidate_prefix'] + profile + '/' + export_id + '/'
     public = [{'name': name, 'path': prefix + name, **reports.bytes_facts(rendered['public'][name])}
               for name in reports.ARTIFACT_NAMES]
@@ -231,8 +247,11 @@ def execute(application, job, cancelled):
                 metadata=_metadata(job, export_id, name, binding), slot=('native-report-v1/' if profile == PROFILE else 'domain-report-v1/') + name, cancelled=cancelled)
         artifacts[name] = _artifact_projection(receipt)
     check(); authority(job)
-    plan = application.provider_registry().prepare(repository, descriptor, binding['publication']['description'],
-        changes={prefix + name: raw for name, raw in rendered['public'].items()})
+    changes = {prefix + name: raw for name, raw in rendered['public'].items()}
+    if profile == reports.JOINED_PROFILE:
+        plan = application.provider_registry().prepare_joined_report(application, job, descriptor, changes, cancelled=check)
+    else:
+        plan = application.provider_registry().prepare(repository, descriptor, binding['publication']['description'], changes=changes)
     check(); authority(job)
     if not _same(reports.source_binding(check, profile=profile), binding['source']): reports.fail('binding_changed')
     manifest = {'schema_version': 1, 'profile': profile, 'classification': 'derived_report', 'export_id': export_id,
@@ -287,11 +306,75 @@ def _read_artifact(application, job, name, manifest, check=None):
     return raw
 
 
+def _joined_plan_origin(application, job, descriptor, changes, *, stored=False, check=None):
+    """Mandatory actual source/parent/renderer origin; never a JSON authority flag."""
+    from .providers import joined_origin_document
+    if application is None or application.jobs is None: reports.fail('joined_origin_required')
+    current = application.jobs.get(job['id'])
+    if (current['kind'] != 'prepare_proposal' or current['repository_id'] != job['repository_id']
+            or any(current[k] != job[k] for k in ('id', 'actor', 'payload'))
+            or current['payload'].get('export_profile') != reports.JOINED_PROFILE): reports.fail('joined_origin_required')
+    binding = current['payload']['export_binding']
+    if stored:
+        current = _proposal(application, current)
+        manifest = _validate_completed(application, current, check=check, live=True, verify_originals=True)
+        if descriptor != manifest['descriptor']: reports.fail('descriptor_changed')
+        expected = {item['path']: base64.b64decode(item['content_base64'], validate=True) for item in current['result']['plan']['files']}
+    else:
+        _request(current['payload'], prepared=True)
+        if current['state'] not in ('running', 'cancellation_requested'): reports.fail('worker_context_changed')
+        parent, actual = _parent(application, current['repository_id'], current['payload']['evaluation_job_id'],
+            verify_originals=True, check=check, profile=reports.JOINED_PROFILE)
+        if (binding['parent'] != actual or current['payload']['parent_result_digest'] != actual['result_digest']
+                or reports.source_binding(check, profile=reports.JOINED_PROFILE) != binding['source']
+                or _policy(application, current['repository_id'], profile=reports.JOINED_PROFILE) != binding['publication']): reports.fail('binding_changed')
+        identifier = digest(binding)
+        rendered = _renderer(reports.JOINED_PROFILE).render(parent['result'], parent['kind'], application.jobs.repository(current['repository_id']),
+            identifier, check=check, parent_job=parent)
+        prefix = binding['publication']['candidate_prefix'] + reports.JOINED_PROFILE + '/' + identifier + '/'
+        expected = {prefix + name: raw for name, raw in rendered['public'].items()}
+        public = [{'name': name, 'path': prefix + name, **reports.bytes_facts(rendered['public'][name])} for name in reports.ARTIFACT_NAMES]
+        if descriptor != _descriptor(identifier, binding, public): reports.fail('descriptor_changed')
+    if changes != expected: reports.fail('joined_origin_files_changed')
+    reports.checkpoint(check)
+    return joined_origin_document(current, binding, descriptor, changes)
+
+
+def recorded_joined_plan(application, proposal):
+    """Current-reader route for authenticated recorded origin; no provider IO.
+
+    This is metadata/read validation, not the live application capability. Apply
+    separately validates the complete physical graph and current source/policy.
+    """
+    proposal = _proposal(application, proposal)
+    _request(proposal['payload'], prepared=True)
+    if proposal['payload']['export_profile'] != reports.JOINED_PROFILE: reports.fail('joined_origin_required')
+    result = proposal['result']; manifest = result['native_export']; binding = proposal['payload']['export_binding']
+    if (type(result) is not dict or set(result) != RESULT_FIELDS or type(manifest) is not dict or set(manifest) != MANIFEST_FIELDS
+            or manifest['profile'] != reports.JOINED_PROFILE or manifest['binding'] != binding
+            or manifest['export_id'] != digest(binding) or manifest['parent'] != binding['parent']
+            or result['parent_result_digest'] != proposal['payload']['parent_result_digest']
+            or result['parent_result_digest'] != binding['parent']['result_digest']
+            or any(manifest[k] is not False for k in reports.AUTHORITY_FLAGS)):
+        reports.fail('manifest_invalid')
+    parent, actual = _parent(application, proposal['repository_id'], proposal['payload']['evaluation_job_id'], profile=reports.JOINED_PROFILE)
+    if actual != binding['parent']: reports.fail('parent_changed')
+    from lib import native_manual_joined_result as core
+    core._export_binding(binding, actual, application.jobs.repository(proposal['repository_id']))
+    if manifest['descriptor'] != _descriptor(manifest['export_id'], binding, manifest['public_manifest']): reports.fail('descriptor_changed')
+    _validate_plan(proposal, manifest)
+    return manifest
+
+
 def _validate_plan(job, manifest):
-    from .providers import PLAN_FIELDS, _derived, _safe_path
+    from .providers import PLAN_FIELDS, JOINED_PLAN_FIELDS, JOINED_PLAN_PROFILE, joined_origin_document, _derived, _safe_path
     result, binding = job['result'], manifest['binding']; policy = _recorded_policy(binding); plan = result['plan']
-    if (type(plan) is not dict or set(plan) != PLAN_FIELDS | {'plan_digest', 'source_branch', 'body'}
-            or plan != _derived({key: plan[key] for key in PLAN_FIELDS})
+    joined = binding['profile'] == reports.JOINED_PROFILE
+    fields = JOINED_PLAN_FIELDS if joined else PLAN_FIELDS
+    if (type(plan) is not dict or set(plan) != fields | {'plan_digest', 'source_branch', 'body'}
+            or plan != _derived({key: plan[key] for key in fields})
+            or type(plan['version']) is not int or plan['version'] != (2 if joined else 1)
+            or joined and plan['profile'] != JOINED_PLAN_PROFILE
             or plan['repository_id'] != job['repository_id'] or plan['repository'] != policy['repository']
             or plan['target_branch'] != policy['target_branch'] or plan['description'] != policy['description']
             or plan['evaluation_digest'] != digest(manifest['descriptor'])): reports.fail('plan_binding_invalid')
@@ -312,6 +395,10 @@ def _validate_plan(job, manifest):
                 or len(raw) > policy['public_file_bytes']): reports.fail('plan_bytes_changed')
         total += len(raw); found.add(item['path'])
     if total > policy['public_total_bytes']: reports.fail('public_byte_limit', 413)
+    if joined:
+        changes = {item['path']: base64.b64decode(item['content_base64'], validate=True) for item in plan['files']}
+        if plan['native_origin'] != joined_origin_document(job, binding, manifest['descriptor'], changes): reports.fail('joined_origin_changed')
+
 
 
 def _validate_completed(application, job, *, check=None, live=False, verify_originals=False):
@@ -331,7 +418,7 @@ def _validate_completed(application, job, *, check=None, live=False, verify_orig
             or result['parent_result_digest'] != binding['parent']['result_digest']
             or result['parent_result_digest'] != job['payload']['parent_result_digest']): reports.fail('manifest_invalid')
     parent, actual = _parent(application, job['repository_id'], job['payload']['evaluation_job_id'],
-        verify_originals=verify_originals or (live and profile == reports.DOMAIN_PROFILE),
+        verify_originals=verify_originals or (live and profile in (reports.DOMAIN_PROFILE, reports.JOINED_PROFILE)),
         check=check, validate_shape=False, profile=profile)
     if not _same(actual, binding['parent']): reports.fail('parent_changed')
     if manifest['descriptor'] != _descriptor(manifest['export_id'], binding, manifest['public_manifest']):

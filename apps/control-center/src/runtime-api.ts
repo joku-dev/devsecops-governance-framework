@@ -7,7 +7,8 @@ import { validateProposalReferencePage, validateProposalReferenceJob } from './p
 import type { ProposalReference } from './proposal-reference-types.ts';
 import { validateSourceCase } from './source-case-types.ts';
 import type { RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession, RuntimeReportArtifact } from './runtime-types.ts';
-import { validateNativeResult, validateProposalReview } from './runtime-types.ts';
+import { validateNativeResult, validateProposalReview, validateAssuranceContracts, validateAssuranceReferencePage, validateAssuranceReference, validateAssuranceMemberPage, validateNativeManualJoinedHistory, joinedManualProfile } from './runtime-types.ts';
+import type { AssuranceReferenceKind } from './runtime-types.ts';
 
 const root = '/api/runtime/v1';
 
@@ -120,6 +121,37 @@ async function sourceCase(job: RuntimeJob, signal?: AbortSignal) {
   return validateSourceCase(value, job);
 }
 
+async function proposalReview(job: RuntimeJob, signal?: AbortSignal) {
+  const response = await fetch(root + `/jobs/${encodeURIComponent(job.id)}/proposal-review`, {
+    signal, credentials: 'same-origin', cache: 'no-store',
+  });
+  if (!response.ok) await failedResponse(response);
+  const maximum = 5 * 1024 * 1024, declared = response.headers.get('Content-Length');
+  // Preserve legacy JSON responses without a media-type header; bound actual bytes independently.
+  if (!response.body || declared !== null && !/^[0-9]+$/.test(declared)) {
+    await response.body?.cancel(); throw new RuntimeApiError(502, 'proposal_review_response_invalid');
+  }
+  if (declared !== null && Number(declared) > maximum) {
+    await response.body.cancel(); throw new RuntimeApiError(413, 'proposal_review_response_too_large');
+  }
+  const reader = response.body.getReader(), chunks: Uint8Array[] = []; let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      size += value.byteLength;
+      if (size > maximum) { await reader.cancel(); throw new RuntimeApiError(413, 'proposal_review_response_too_large'); }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  if (!size || declared !== null && Number(declared) !== size) throw new RuntimeApiError(502, 'proposal_review_response_invalid');
+  const raw = new Uint8Array(size); let offset = 0;
+  for (const chunk of chunks) { raw.set(chunk, offset); offset += chunk.byteLength; }
+  let value: unknown;
+  try { value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); }
+  catch { throw new RuntimeApiError(502, 'proposal_review_response_invalid'); }
+  return validateProposalReview(value, job);
+}
+
 async function referenceJson(path: string, maximum: number, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(root + path, { signal, credentials: 'same-origin', cache: 'no-store' });
   if (!response.ok) await failedResponse(response);
@@ -161,6 +193,20 @@ function mutation(csrf: string, body?: unknown, idempotencyKey?: string): Reques
 }
 
 export const runtimeApi = {
+  assuranceContracts: async (repository: string, signal?: AbortSignal) => validateAssuranceContracts(await referenceJson(`/repositories/${encodeURIComponent(repository)}/assurance-contracts`, 128 * 1024, signal), repository),
+  assuranceReferences: async (repository: string, kind: AssuranceReferenceKind, cursor: string | null = null, signal?: AbortSignal) => {
+    const query = new URLSearchParams({ kind, limit: '20' }); if (cursor !== null) query.set('cursor', cursor);
+    return validateAssuranceReferencePage(await referenceJson(`/repositories/${encodeURIComponent(repository)}/assurance-references?${query}`, 128 * 1024, signal), repository, kind);
+  },
+  assuranceReference: async (repository: string, jobId: string, kind: AssuranceReferenceKind, signal?: AbortSignal) => validateAssuranceReference(await referenceJson(`/repositories/${encodeURIComponent(repository)}/assurance-references/${encodeURIComponent(jobId)}?kind=${encodeURIComponent(kind)}`, 128 * 1024, signal), repository, kind),
+  assuranceMembers: async (repository: string, jobId: string, cursor: string | null = null, signal?: AbortSignal) => {
+    const query = new URLSearchParams({ limit: '20' }); if (cursor !== null) query.set('cursor', cursor);
+    return validateAssuranceMemberPage(await referenceJson(`/repositories/${encodeURIComponent(repository)}/assurance-references/${encodeURIComponent(jobId)}/members?${query}`, 128 * 1024, signal), repository, jobId);
+  },
+  nativeManualJoinedResults: async (repository: string, cursor: string | null = null, signal?: AbortSignal) => {
+    const query = new URLSearchParams({ limit: '20', profile: joinedManualProfile }); if (cursor !== null) query.set('cursor', cursor);
+    return validateNativeManualJoinedHistory(await referenceJson(`/repositories/${encodeURIComponent(repository)}/native-manual-results?${query}`, 5 * 1024 * 1024, signal), repository);
+  },
   packageUpdateStatus: async (cursor: string | null = null, updateId?: string, signal?: AbortSignal) => {
     const query = new URLSearchParams({ limit: '20' });
     if (cursor !== null) query.set('cursor', cursor);
@@ -201,7 +247,7 @@ export const runtimeApi = {
   jobs: (repository: string) => request<{ jobs: RuntimeJob[] }>(`/repositories/${encodeURIComponent(repository)}/jobs`),
   evidence: (repository: string) => request<{ evidence: Record<string, unknown>[] }>(`/repositories/${encodeURIComponent(repository)}/evidence`),
   events: (job: string) => request<{ events: Record<string, unknown>[] }>(`/jobs/${encodeURIComponent(job)}/events`),
-  proposalReview: async (job: RuntimeJob, signal?: AbortSignal) => validateProposalReview(await request<unknown>(`/jobs/${encodeURIComponent(job.id)}/proposal-review`, { signal }), job),
+  proposalReview,
   submit: (kind: RuntimeJobKind, repository_id: string, payload: Record<string, unknown>, csrf: string, key: string) => request<{ job: RuntimeJob }>('/jobs', mutation(csrf, { kind, repository_id, payload }, key)),
   cancel: (job: string, csrf: string) => request<{ job: RuntimeJob }>(`/jobs/${encodeURIComponent(job)}/cancel`, mutation(csrf)),
   approve: (job: string, plan_digest: string, csrf: string) => request<{ job: RuntimeJob }>(`/jobs/${encodeURIComponent(job)}/approve`, mutation(csrf, { plan_digest })),

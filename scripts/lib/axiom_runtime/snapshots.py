@@ -22,15 +22,22 @@ import tempfile
 
 from .backups import BackupError, MAX_CONTENT_BYTES, open_snapshot, seal_snapshot
 from .contracts import canonical_json, repository_identity
-from .store import SCHEMA, SCHEMA_V2, SCHEMA_VERSION
+from .store import SCHEMA, SCHEMA_V2, SCHEMA_V3, SCHEMA_VERSION
 
 LEASE_NAME = '.runtime-operations.lock'
 RESTORE_MARKER = '.restore-incomplete'
 LEASE_LOCK_KEY = (19800817, 4)
 SNAPSHOT_PROFILE = 'axiom-quiesced-runtime-state-v1'
 LINEAGE_CLOSURE_PROFILE = 'axiom-native-source-lineage-v1'
+HISTORY_CLOSURE_PROFILE = 'axiom-native-assurance-history-v1'
 SOURCE_BLOCK_CLOSURE_PROFILE = 'axiom-native-source-block-import-v2'
-DEFAULT_CLOSURE_PROFILES = (LINEAGE_CLOSURE_PROFILE, SOURCE_BLOCK_CLOSURE_PROFILE)
+PRODUCER_CLAIM_CLOSURE_PROFILE = 'axiom-native-producer-semantic-claim-v2'
+DEFAULT_CLOSURE_PROFILES = (LINEAGE_CLOSURE_PROFILE, HISTORY_CLOSURE_PROFILE, SOURCE_BLOCK_CLOSURE_PROFILE, PRODUCER_CLAIM_CLOSURE_PROFILE)
+KNOWN_CLOSURE_PROFILE_SETS = ((), (LINEAGE_CLOSURE_PROFILE,),
+    (LINEAGE_CLOSURE_PROFILE, SOURCE_BLOCK_CLOSURE_PROFILE),
+    (LINEAGE_CLOSURE_PROFILE, HISTORY_CLOSURE_PROFILE),
+    (LINEAGE_CLOSURE_PROFILE, HISTORY_CLOSURE_PROFILE, PRODUCER_CLAIM_CLOSURE_PROFILE),
+    (LINEAGE_CLOSURE_PROFILE, HISTORY_CLOSURE_PROFILE, SOURCE_BLOCK_CLOSURE_PROFILE), DEFAULT_CLOSURE_PROFILES)
 _TABLE_NAMES_V2 = ('axiom_runtime_schema','axiom_runtime_repositories','axiom_runtime_jobs',
                        'axiom_runtime_events','axiom_runtime_approvals','axiom_runtime_sessions')
 
@@ -130,7 +137,7 @@ def declared_closure_profiles(context):
     if 'required_closure_profiles' not in context:
         return ()
     value = context['required_closure_profiles']
-    if type(value) is not list or tuple(value) not in ((LINEAGE_CLOSURE_PROFILE,), DEFAULT_CLOSURE_PROFILES):
+    if type(value) is not list or not value or tuple(value) not in KNOWN_CLOSURE_PROFILE_SETS:
         raise BackupError('snapshot_closure_profiles_unsupported')
     return tuple(value)
 
@@ -157,6 +164,25 @@ def require_closure_features(context, *, job=None, metadata=None):
             or type(source) is dict and source.get('adapter_id') == 'documents-v2')
         if blocks_needed and SOURCE_BLOCK_CLOSURE_PROFILE not in supported:
             raise BackupError('snapshot_source_blocks_closure_feature_required')
+    joined_profiles = {'native-typed-assurance-joined-v2', 'ha-cpswms-l1-measured-joined-v3',
+        'ha-cpswms-l1-staging-consolidated-joined-v2', 'native-manual-joined-assurance-intake-v1'}
+    request = job.get('payload') if type(job) is dict else None
+    result = job.get('result') if type(job) is dict else None
+    producer_needed = type(job) is dict and job.get('kind') == 'verify_assurance_proof' and (
+        type(request) is dict and 'claim_profile' in request or type(result) is dict and 'claim_profile' in result)
+    if producer_needed and PRODUCER_CLAIM_CLOSURE_PROFILE not in supported:
+        raise BackupError('snapshot_producer_claim_closure_feature_required')
+    history_needed = type(job) is dict and (job.get('kind') == 'capture_assurance_history'
+        or type(request) is dict and (request.get('profile') in joined_profiles
+            or request.get('export_profile') == 'axiom-native-joined-assurance-report-v1'))
+    if type(metadata) is dict:
+        history_needed = history_needed or metadata.get('origin') in ('axiom-native-history-capture-v1', 'axiom-native-linked-assurance-v1','axiom-native-linked-assurance-v2')
+        reserved = metadata.get('_deterministic_receipt')
+        history_needed = history_needed or metadata.get('profile') in ('native-manual-joined-assurance-intake-v1','axiom-native-joined-assurance-report-v1') or (type(reserved) is dict and reserved.get('purpose') in ('native-manual-joined-record-v1','native-manual-joined-attempt-v1','native-manual-joined-conflict-v1'))
+    if history_needed and context.get('schema_version') != 4:
+        raise BackupError('snapshot_assurance_history_schema_version')
+    if history_needed and HISTORY_CLOSURE_PROFILE not in supported:
+        raise BackupError('snapshot_assurance_history_closure_feature_required')
 
 
 def snapshot_context(config, *, deployment_id, runtime_revision, snapshot_id, signing_key_id,
@@ -175,7 +201,7 @@ def snapshot_context(config, *, deployment_id, runtime_revision, snapshot_id, si
     except (ValueError, KeyError, TypeError):
         raise BackupError('snapshot_configuration_invalid') from None
     schema_for(schema_version)
-    if type(closure_profiles) not in (tuple, list) or tuple(closure_profiles) not in ((), (LINEAGE_CLOSURE_PROFILE,), DEFAULT_CLOSURE_PROFILES):
+    if type(closure_profiles) not in (tuple, list) or tuple(closure_profiles) not in KNOWN_CLOSURE_PROFILE_SETS:
         raise BackupError('snapshot_closure_profiles_unsupported')
     context = {'profile': SNAPSHOT_PROFILE, 'deployment_id': deployment_id, 'snapshot_id': snapshot_id,
             'runtime_revision': runtime_revision, 'database_driver': driver, 'schema_version': schema_version,
@@ -196,15 +222,20 @@ def _columns(schema, names):
 
 
 TABLES_V2 = _columns(SCHEMA_V2, _TABLE_NAMES_V2)
-TABLES = _columns(SCHEMA, (*_TABLE_NAMES_V2, 'axiom_runtime_assurance_proofs', 'axiom_runtime_assurance_replay'))
+_TABLE_NAMES_V3 = (*_TABLE_NAMES_V2, 'axiom_runtime_assurance_proofs', 'axiom_runtime_assurance_replay')
+TABLES_V3 = _columns(SCHEMA_V3, _TABLE_NAMES_V3)
+TABLES = _columns(SCHEMA, (*_TABLE_NAMES_V3, 'axiom_runtime_assurance_history_heads', 'axiom_runtime_assurance_history_entries'))
 SCHEMA_DIGEST = hashlib.sha512('\n'.join(SCHEMA).encode()).hexdigest()
 SCHEMA_DIGEST_V2 = hashlib.sha512('\n'.join(SCHEMA_V2).encode()).hexdigest()
+SCHEMA_DIGEST_V3 = hashlib.sha512('\n'.join(SCHEMA_V3).encode()).hexdigest()
 
 
 def schema_for(version):
-    if type(version) is not int or version not in (2, 3):
+    if type(version) is not int or version not in (2, 3, 4):
         raise BackupError('snapshot_schema_mismatch')
-    return (SCHEMA_V2, TABLES_V2, SCHEMA_DIGEST_V2) if version == 2 else (SCHEMA, TABLES, SCHEMA_DIGEST)
+    return {2: (SCHEMA_V2, TABLES_V2, SCHEMA_DIGEST_V2),
+            3: (SCHEMA_V3, TABLES_V3, SCHEMA_DIGEST_V3),
+            4: (SCHEMA, TABLES, SCHEMA_DIGEST)}[version]
 _FILE = re.compile(r'(?:blobs/[a-f0-9]{128}\.blob|receipts/[a-f0-9]{128}/[a-f0-9]{32}\.receipt)')
 
 
@@ -260,12 +291,17 @@ def _check_database_layout(connection, driver, version=SCHEMA_VERSION):
         if driver=='sqlite': columns=tuple(row[1] for row in connection.execute('PRAGMA table_info('+name+')'))
         else: columns=tuple(first(row) for row in connection.execute('SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=%s ORDER BY ordinal_position',(name,)))
         if columns!=expected: raise BackupError('snapshot_database_layout_mismatch')
-    if version != 3: return
+    if version not in (3, 4): return
     required = {
         'axiom_runtime_assurance_proofs': {('p', ('id',)), ('u', ('repository_id','id')),
             ('f', ('repository_id',), 'axiom_runtime_repositories', ('id',))},
         'axiom_runtime_assurance_replay': {('p', ('repository_id','execution_key')),
             ('f', ('repository_id','first_proof_id'), 'axiom_runtime_assurance_proofs', ('repository_id','id'))}}
+    if version == 4:
+        required.update({
+            'axiom_runtime_assurance_history_heads': {('p', ('scope_id',))},
+            'axiom_runtime_assurance_history_entries': {('p', ('id',)), ('u', ('scope_id', 'sequence')),
+                ('f', ('scope_id',), 'axiom_runtime_assurance_history_heads', ('scope_id',))}})
     for name,expected in required.items():
         actual=set()
         if driver=='sqlite':
@@ -390,8 +426,11 @@ def _read_tables(connection, version=SCHEMA_VERSION):
         raise BackupError('snapshot_native_result_stream_profile_required')
     if any(row[kind] == 'verify_assurance_proof' for row in tables['axiom_runtime_jobs']):
         raise BackupError('snapshot_assurance_proof_stream_profile_required')
-    if version == 3 and any(tables[name] for name in ('axiom_runtime_assurance_proofs', 'axiom_runtime_assurance_replay')):
+    if version in (3, 4) and any(tables[name] for name in ('axiom_runtime_assurance_proofs', 'axiom_runtime_assurance_replay')):
         raise BackupError('snapshot_assurance_proof_stream_profile_required')
+    if (any(row[kind] == 'capture_assurance_history' for row in tables['axiom_runtime_jobs'])
+            or version == 4 and any(tables[name] for name in ('axiom_runtime_assurance_history_heads', 'axiom_runtime_assurance_history_entries'))):
+        raise BackupError('snapshot_assurance_history_stream_profile_required')
     state = columns_by_table['axiom_runtime_jobs'].index('state')
     if any(row[state] not in TERMINAL for row in tables['axiom_runtime_jobs']): raise BackupError('snapshot_active_jobs_present')
     return tables
@@ -428,7 +467,7 @@ def _parsed_state(raw):
                 or type(value['tables']) is not dict
                 or type(value['evidence']) is not list or len(value['evidence']) > 4096): raise BackupError('snapshot_state_contract_invalid')
         version = value['tables'].get('axiom_runtime_schema')
-        if version not in ([[1,2]], [[1,3]]): raise BackupError('snapshot_schema_mismatch')
+        if version not in ([[1,2]], [[1,3]], [[1,4]]): raise BackupError('snapshot_schema_mismatch')
         _, tables, schema_digest = schema_for(version[0][1])
         if value['schema_digest'] != schema_digest or set(value['tables']) != set(tables):
             raise BackupError('snapshot_state_contract_invalid')
