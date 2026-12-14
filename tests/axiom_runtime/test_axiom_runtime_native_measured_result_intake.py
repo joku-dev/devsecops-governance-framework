@@ -7,6 +7,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import sys
+import time
 import unittest
 from unittest.mock import patch
 
@@ -17,6 +18,7 @@ import test_axiom_runtime_native_report_jobs as fixture
 from lib import native_manual_measured_result as core
 from lib.axiom_runtime import native_result_intake as intake, native_reports, native_report_jobs
 from lib.axiom_runtime.contracts import RuntimeFault, canonical_json, digest, principal_key
+from lib.axiom_measurements.diagnostics import NATIVE_CONTEXT_PREFIX, native_intake_context
 
 
 class MeasuredIntakeFixture(unittest.TestCase):
@@ -29,8 +31,75 @@ class MeasuredIntakeFixture(unittest.TestCase):
         self.counter = 0
 
     def report(self, kind='assess_measured', *, full=False):
+        started = time.monotonic()
         self.parent = self.fixture.create_parent(kind, full=full)
-        return self.fixture.prepare_report(self.parent)
+        parent_seconds = time.monotonic() - started
+        started = time.monotonic()
+        report = self.fixture.prepare_report(self.parent)
+        # PG has its own setUp. Bind lazily to this report, never a later parent.
+        if not hasattr(self, '_intake_contexts'): self._intake_contexts = {}
+        self._intake_contexts[report['id']] = {
+            'parent_job_id': self.parent['id'], 'source_kind': self.parent['kind'],
+            'phase_seconds': {'parent': parent_seconds, 'prepare_report': time.monotonic() - started}}
+        return report
+
+    def _intake_failure(self, report, queued, result, expected, timings, elapsed, last_step, exception=False):
+        """Best-effort test observation after the worker; never a handler hook."""
+        try:
+            report = report if type(report) is dict else {}
+            queued = queued if type(queued) is dict else {}
+            result = result if type(result) is dict else {}
+            payload = report.get('payload') if type(report.get('payload')) is dict else {}
+            context = getattr(self, '_intake_contexts', {}).get(report.get('id'), {})
+            bound = payload.get('evaluation_job_id') == context.get('parent_job_id') and context.get('parent_job_id') is not None
+            data = {'profile': 'axiom-native-intake-test/1', 'test_id': self.id(),
+                'source_kind': context.get('source_kind') if bound else None,
+                'parent_job_id': context.get('parent_job_id') if bound else None,
+                'report_parent_job_id': payload.get('evaluation_job_id'), 'report_job_id': report.get('id'),
+                'queued_job_id': queued.get('id'), 'intake_job_id': result.get('id'),
+                'attempt': result.get('attempt'), 'state': result.get('state'), 'expected_state': expected,
+                'job_error': result.get('error'), 'error_present': result.get('error') is not None,
+                'exception_present': exception, 'phase_seconds': {**(context.get('phase_seconds', {}) if bound else {}), **timings},
+                'elapsed_seconds': elapsed, 'last_completed_step': last_step}
+            safe = native_intake_context(data)
+            identifier = safe['intake_job_id'] or safe['queued_job_id']
+            if identifier is not None and (safe['intake_job_id'] is None or safe['intake_job_id'] == safe['queued_job_id']):
+                try: data['events'] = self.app.jobs.events(identifier)[-8:]
+                except Exception: data['events'] = None
+                # Three targeted metadata reads, only after an unexpected outcome.
+                # An expected address is not proof of a published receipt/phase.
+                if safe['attempt'] is not None and safe['attempt'] > 0 and safe['report_job_id'] is not None:
+                    from lib.axiom_runtime.evidence import EvidenceError
+                    processing = core.identity(self.repo, safe['report_job_id'])['processing_key']
+                    slots = []
+                    for slot in ('started', 'record', 'finished'):
+                        purpose = intake.RECORD_PURPOSE if slot == 'record' else intake.ATTEMPT_PURPOSE
+                        key = processing if slot == 'record' else core.key([identifier, safe['attempt'], slot])
+                        expected_id = intake._slot_id(self.repo, purpose, key, profile=core.PROFILE)
+                        row = {'slot': slot, 'expected_id': expected_id, 'read_status': 'unavailable'}
+                        try:
+                            receipt = self.app.evidence._record(self.repo, expected_id)
+                            meta = receipt['metadata']
+                            reserved = {'version': 1, 'purpose': purpose, 'key': key,
+                                        'repository_id': self.repo, 'profile': core.PROFILE}
+                            binding = (receipt.get('id') == expected_id and receipt.get('repository_id') == self.repo
+                                and meta.get('profile') == core.PROFILE and meta.get('processing_key') == processing
+                                and meta.get('classification') == ('recorded_manual_result' if slot == 'record' else 'local_native_intake_attempt')
+                                and meta.get('_deterministic_receipt') == reserved
+                                and meta.get('phase') == (None if slot == 'record' else slot))
+                            row.update(observed_id=receipt.get('id'), present=True, metadata_binding_ok=binding,
+                                       phase=meta.get('phase') if binding else None, read_status='observed')
+                        except EvidenceError as error:
+                            if str(error) == 'evidence_not_found': row.update(present=False, read_status='absent')
+                        except Exception: pass
+                        slots.append(row)
+                    data['receipt_slots'] = slots
+            safe = native_intake_context(data)
+            if safe is not None:
+                print(NATIVE_CONTEXT_PREFIX + json.dumps(safe, separators=(',', ':'), allow_nan=False), file=sys.stderr, flush=True)
+        except Exception:
+            # A broken observer/output must not replace the real assertion/error.
+            pass
 
     def enqueue(self, report, *, actor=None):
         self.counter += 1; actor = actor or self.actor; key = 'SYNTHETIC-measured-intake-'+str(self.counter)
@@ -39,8 +108,22 @@ class MeasuredIntakeFixture(unittest.TestCase):
         return self.app.jobs.submit(intake.KIND, self.repo, prepared, actor=actor, idempotency_key=key)
 
     def run_intake(self, report, *, actor=None, expected='succeeded'):
-        queued = self.enqueue(report, actor=actor)
-        result = self.app.jobs.run_one(self.app.handlers, worker_id='SYNTHETIC-measured-intake')
+        started = time.monotonic(); step = None; timings = {}; queued = result = None
+        try:
+            begin = time.monotonic()
+            try: queued = self.enqueue(report, actor=actor)
+            finally: timings['enqueue'] = time.monotonic() - begin
+            step = 'enqueue'
+            begin = time.monotonic()
+            try: result = self.app.jobs.run_one(self.app.handlers, worker_id='SYNTHETIC-measured-intake')
+            finally: timings['run_one'] = time.monotonic() - begin
+            step = 'run_one'
+        except Exception:
+            self._intake_failure(report, queued, result, expected, timings, time.monotonic() - started, step, exception=True)
+            raise
+        if (type(result) is not dict or type(queued) is not dict
+                or result.get('id') != queued.get('id') or result.get('state') != expected):
+            self._intake_failure(report, queued, result, expected, timings, time.monotonic() - started, step)
         self.assertEqual(result['id'], queued['id']); self.assertEqual(result['state'], expected, result.get('error'))
         return result
 
@@ -227,6 +310,128 @@ class MeasuredIntakeFixture(unittest.TestCase):
             with create_runtime(target) as application:
                 self.assertEqual(intake.history(application, self.repo, profile=core.PROFILE), expected)
                 for job in application.jobs.list_jobs(self.repo): validate_closure(application, application.jobs.get(job['id']))
+
+
+class IntakeDiagnosticTests(unittest.TestCase):
+    """Diagnostic-only doubles plus one real SQLite failed job; no PG qualification."""
+    def diagnostic_fixture(self, result, *, events=None):
+        from types import SimpleNamespace
+        case = MeasuredIntakeFixture(methodName='runTest')
+        queued = {'id': 'job_'+'1'*32}
+        case.repo = 'repo_'+'a'*128  # Valid grammar, explicitly synthetic identity.
+        case.enqueue = lambda *a, **k: queued
+        def unavailable(*a, **k): raise RuntimeError('SYNTHETIC-PRIVATE-READBACK')
+        case.app = SimpleNamespace(handlers={}, jobs=SimpleNamespace(
+            run_one=lambda *a, **k: result, events=events or unavailable),
+            evidence=SimpleNamespace(_record=unavailable))
+        return case
+
+    def capture_failure(self, case, report):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        stream = StringIO()
+        with redirect_stderr(stream), self.assertRaises(AssertionError): case.run_intake(report)
+        lines = stream.getvalue().splitlines(); self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].startswith(NATIVE_CONTEXT_PREFIX))
+        return json.loads(lines[0][len(NATIVE_CONTEXT_PREFIX):])
+
+    def test_real_failed_sqlite_job_keeps_assertion_and_observes_actual_events_and_absence(self):
+        import base64
+        import tempfile
+        from lib.axiom_runtime.bootstrap import create_runtime
+        with tempfile.TemporaryDirectory(prefix='axiom-SYN-intake-diagnostic-') as name:
+            issuer = 'https://SYNTHETIC.invalid'
+            repository = {'provider': 'github', 'instance': 'https://github.com', 'native_id': '1', 'path': 'SYN/diagnostic'}
+            config = {'state_root': str(Path(name)/'state'), 'database': {'driver': 'sqlite'},
+                'evidence_key_base64': base64.b64encode(bytes(range(32))).decode(), 'repositories': [repository],
+                'oidc': {'issuer': issuer, 'audience': 'SYN', 'jwks_url': issuer+'/jwks', 'grants': {}}}
+            with create_runtime(config) as application:
+                repo = application.jobs.repositories()[0]['id']
+                config['oidc']['grants'] = {'SYN-diagnostic': {repo: ['operator']}}
+                case = self.diagnostic_fixture(None); case.app = application; case.repo = repo
+                report = {'id': 'job_'+'f'*32}
+                # Direct trusted test submission intentionally lacks the required
+                # retained report binding. This is a genuine failed handler.
+                queued = application.jobs.submit(intake.KIND, repo,
+                    {'profile': core.PROFILE, 'report_job_id': report['id']},
+                    actor=principal_key(issuer, 'SYN-diagnostic'), idempotency_key='SYN-diagnostic')
+                case.enqueue = lambda *a, **k: queued
+                value = self.capture_failure(case, report)
+                actual = application.jobs.events(queued['id'])
+                self.assertEqual(value['events'], [{'sequence': e['sequence'], 'kind': e['kind']} for e in actual])
+                self.assertEqual(value['state'], 'failed'); self.assertEqual(value['intake_job_id'], queued['id'])
+                self.assertIsNone(value['handler_checkpoint']); self.assertIsNone(value['handler_seconds'])
+                self.assertGreaterEqual(value['phase_seconds']['run_one'], 0)
+                self.assertEqual(application.evidence.list(repo), [])
+                self.assertTrue(all(r['present'] is False and r['phase'] is None for r in value['receipt_slots']))
+
+    def test_stale_or_missing_parent_binding_and_unknown_error_stay_unknown(self):
+        result = {'id': 'job_'+'1'*32, 'state': 'failed', 'attempt': 0, 'error': 'SYNTHETIC-PRIVATE'}
+        case = self.diagnostic_fixture(result)
+        report = {'id': 'job_'+'2'*32, 'payload': {'evaluation_job_id': 'job_'+'4'*32, 'private': 'SYNTHETIC-PRIVATE'}}
+        case._intake_contexts = {report['id']: {'parent_job_id': 'job_'+'3'*32,
+            'source_kind': 'assess_measured', 'phase_seconds': {'parent': 99}}}
+        value = self.capture_failure(case, report)
+        self.assertIsNone(value['source_kind']); self.assertIsNone(value['parent_job_id'])
+        self.assertIsNone(value['phase_seconds']['parent']); self.assertIsNone(value['job_error'])
+        self.assertTrue(value['error_present']); self.assertIsNone(value['events'])
+        self.assertNotIn('SYNTHETIC-PRIVATE', json.dumps(value))
+
+    def test_normal_success_and_expected_failure_add_no_reads_or_output(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        for state in ('succeeded', 'failed'):
+            result = {'id': 'job_'+'1'*32, 'state': state}
+            def no_read(*a): raise AssertionError('normal path diagnostic read')
+            case = self.diagnostic_fixture(result, events=no_read); out = StringIO()
+            with redirect_stderr(out): returned = case.run_intake({'id': 'job_'+'2'*32}, expected=state)
+            self.assertIs(returned, result); self.assertEqual(out.getvalue(), '')
+
+    def test_enqueue_exception_and_broken_emitter_preserve_original_exception(self):
+        from contextlib import redirect_stderr
+        class BrokenStream:
+            def write(self, text): raise OSError('SYNTHETIC broken stderr')
+            def flush(self): pass
+        case = self.diagnostic_fixture(None); error = RuntimeError('SYNTHETIC-original')
+        def fail(*a, **k): raise error
+        case.enqueue = fail
+        with redirect_stderr(BrokenStream()), self.assertRaises(RuntimeError) as caught:
+            case.run_intake({'id': 'job_'+'2'*32})
+        self.assertIs(caught.exception, error)
+
+    def test_lazy_report_context_uses_report_parent_not_last_parent(self):
+        from types import SimpleNamespace
+        case = self.diagnostic_fixture({'id': 'job_'+'1'*32, 'state': 'failed'})
+        parents = [{'id': 'job_'+'3'*32, 'kind': 'assess_measured'},
+                   {'id': 'job_'+'4'*32, 'kind': 'assess_consolidated'}]
+        case.fixture = SimpleNamespace(create_parent=lambda *a, **k: parents.pop(0),
+            prepare_report=lambda parent: {'id': 'job_'+('5' if parent['kind']=='assess_measured' else '6')*32,
+                'payload': {'evaluation_job_id': parent['id']}})
+        first = case.report(); case.report('assess_consolidated')
+        value = self.capture_failure(case, first)
+        self.assertEqual(value['source_kind'], 'assess_measured')
+        self.assertEqual(value['parent_job_id'], first['payload']['evaluation_job_id'])
+
+    def test_receipt_address_without_matching_metadata_does_not_invent_phase(self):
+        from lib.axiom_runtime.evidence import EvidenceError
+        result = {'id': 'job_'+'1'*32, 'state': 'failed', 'attempt': 1,
+                  'error': 'native_manual_deadline_exceeded'}
+        case = self.diagnostic_fixture(result)
+        report = {'id': 'job_'+'2'*32}
+        processing = core.identity(case.repo, report['id'])['processing_key']
+        started = intake._slot_id(case.repo, intake.ATTEMPT_PURPOSE,
+                                  core.key([result['id'], 1, 'started']), profile=core.PROFILE)
+        def metadata_only(repo, identifier):
+            if identifier != started: raise EvidenceError('evidence_not_found')
+            return {'id': identifier, 'repository_id': repo, 'metadata': {
+                'profile': core.PROFILE, 'classification': 'local_native_intake_attempt',
+                'processing_key': processing, 'phase': 'started',
+                '_deterministic_receipt': {'version': 1, 'purpose': 'SYNTHETIC-wrong-purpose'}}}
+        case.app.evidence._record = metadata_only
+        value = self.capture_failure(case, report)
+        row = value['receipt_slots'][0]
+        self.assertTrue(row['present']); self.assertFalse(row['metadata_binding_ok'])
+        self.assertIsNone(row['phase'])
 
 
 class NativeMeasuredIntakeTests(MeasuredIntakeFixture):

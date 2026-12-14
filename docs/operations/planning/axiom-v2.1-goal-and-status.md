@@ -1,5 +1,22 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 14. Dezember — Fehlenden Kontext des nativen Intake-Timeouts erfassen
+
+[GCR-2026-254](../../governance/change-requests/GCR-2026-254-v2.1-native-intake-test-diagnostics.md)
+ergänzt ausschließlich die bestehende Testfixture und private Logdiagnose.
+Bei unerwarteten Ergebnissen werden tatsächliche Auftragsart, Kennungen,
+äußere Laufzeiten sowie verfügbare Ereignis-/Receiptmetadaten begrenzt erfasst.
+Assertions,90s-Produktgrenze und alle Source-/Lease-/Integritätsprüfungen bleiben
+unverändert. Fehlende innere Checkpoints oder nicht lesbare Metadaten bleiben
+unbekannt. Die64KiB-Tracebackgrenze bleibt; ein kleiner strukturierter Kontext
+kann im ohnehin vollständig gehashten Stream auch vor spätem Cleanup liegen.
+
+Der ursprüngliche0373-PG-Lauf bleibt mit15Tests/4151.893s/1Fehler fehlgeschlagen.
+Die einzelne unveränderte Methode besteht lokal aufMac/PG17 in375.233s; damit
+ist der Linux-Timeout nicht reproduziert oder behoben. Weder diese Diagnostik
+noch lokale Gegenproben qualifizieren neue Linux-Artefakte oder das Gesamtgoal.
+GitLab bleibt ausdrücklich offen, IdP später und persönlicheVMunverfügbar.
+
 ## 14. Dezember — Späte PostgreSQL-CLI-Fehler begrenzen
 
 [GCR-2026-253](../../governance/change-requests/GCR-2026-253-v2.1-postgresql-cli-failure-boundary.md)
