@@ -1,5 +1,20 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — Zeitgrenzen für Evidenz
+
+[Die Korrektur der Zeitprüfung](../../governance/change-requests/GCR-2026-260-v2.1-evidence-freshness-boundaries.md)
+betrifft neue Bewertungen im gemeinsamen Evidenzdienst. Ein Nachweis darf
+genau so alt sein wie die Richtlinie erlaubt. Bereits ein Sekundenbruchteil
+darüber führt zum Befund. Dasselbe gilt für einen Zeitpunkt in der Zukunft.
+Die ganzzahlige Altersanzeige bleibt erhalten. Maßgeblich ist das Prüfergebnis.
+Historische Entscheidungen, Freigaben und der Report-only-Modus bleiben erhalten.
+
+Der signierte Vorgänger `ce868fd9` bestand den lokalen Pflichtlauf mit
+1.614 Tests und die drei Betriebstests im frisch installierten, testsignierten
+Mac-Paket. Die Prüfung lehnte eine manipulierte Kopie ab. Diese Ergebnisse
+gelten für den Vorgänger. Die direkte GitHub-Qualifikation des Quellabrufs
+und die unabhängige Bestätigung des Producers bleiben gesondert nachzuweisen.
+
 ## 15. Dezember — GitHub-Quellabruf und Messstand für `419bb9df`
 
 Der signierte Stand `419bb9df` und der Testmerge `3edb8871` von

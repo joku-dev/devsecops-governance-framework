@@ -175,6 +175,36 @@ class MeasuredAssuranceTests(unittest.TestCase):
         self.assertNotIn('typed_result_pointer', rows['DSCB-L1-REQ-010']['evidence'][0])
         self.assertEqual('missing', rows['DSCB-L1-REQ-013']['coverage'])
 
+    def test_full105_fractional_expiry_reaches_typed_control_and_join(self):
+        from lib.axiom_runtime.assurance_join_jobs import _base_rows
+
+        inputs, context, legacy = fixture(full=True)
+        binding = service.prepare_measured(inputs, context)
+        at = '2026-09-17T10:01:00.000001Z'
+        base = service.assess_measured(inputs, context, expected_binding=binding, verified_at=at)
+        result = base['measured_result']
+        self.assertEqual(legacy.normalized(), result['measured_assessment'])
+        typed = result['container_evidence']['typed']
+        self.assertEqual('2026-09-16T10:01:00Z', typed['vulnerability_scan']['produced_at'])
+        rows = {row['control_id']: row for row in result['control_assurance']['controls']}
+        for kind, control, expected in (('vulnerability_scan', '009', 'fail'), ('sbom', '006', 'pass')):
+            checks = {row['id']: row['result'] for row in typed[kind]['trust']['checks']}
+            self.assertEqual(expected, checks['freshness_evaluated'])
+            self.assertEqual(expected, rows['DSCB-L1-REQ-' + control]['freshness']['result'])
+            self.assertEqual('integrity_verified', typed[kind]['trust']['effective_level'])
+        role = next(name for name in inputs if name.endswith('/vulnerabilities.json') and name.startswith('image-'))
+        # A fresh join must check the original timestamp even if a prior check passed.
+        earlier = service.assess_measured(inputs, context, expected_binding=binding,
+                                          verified_at='2026-09-17T10:01:00Z')
+        original = deepcopy(earlier)
+        checked = earlier['measured_result']['container_evidence']['typed']['vulnerability_scan']['trust']['checks']
+        self.assertEqual('pass', next(row['result'] for row in checked if row['id'] == 'freshness_evaluated'))
+        joined = _base_rows('assess_measured', role, earlier, context, context['roles'][role], 'not_evaluated', at)
+        self.assertEqual(original, earlier)
+        self.assertEqual('fail', joined['freshness_evaluated'])
+        self.assertFalse(result['official_compliance_result'])
+        self.assertFalse(result['production_approval'])
+
     def test_full105_oci_originals_use_the_shared_verifier_without_inventing_custody(self):
         inputs, context, legacy = fixture(full=True, oci=True)
         with patch.object(containers, 'build_typed_trust_capture', side_effect=AssertionError('Legacy fake custody forbidden')):

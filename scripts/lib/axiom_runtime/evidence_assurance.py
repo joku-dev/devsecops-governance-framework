@@ -352,8 +352,8 @@ def _checks(context, policy, scan, verified_at):
     produced = evidence_trust._parse_timestamp(scan.get('produced_at'))
     if produced is not None:
         age = (datetime.fromisoformat(verified_at.replace('Z', '+00:00')) - produced).total_seconds()
-        # The V1 helper truncates to integral seconds. Do not silently call a
-        # fractionally future/expired scan current at the exact boundary.
+        # Preserve the scanner-specific diagnostic for out-of-window ages.
+        # Never turn a more precise failure from the shared check into a pass.
         if age < 0 or age > policy['maximum_age_seconds']:
             freshness.update(result='fail', age_seconds_precise=age,
                 reason='Production time is later than verification time.' if age < 0

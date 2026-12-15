@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import lru_cache
 import hashlib
 import json
+import re
 
 import yaml
 
@@ -183,6 +184,16 @@ def _evaluate_baseline(baseline: dict | None, selected_ref: str | None) -> dict:
     }
 
 
+def _submicrosecond_digits(value: str) -> str:
+    """Preserve RFC 3339 fractions beyond datetime's six decimal places.
+
+    At equal microseconds, compare the remaining decimal digits lexically.
+    Removing trailing zeros makes equivalent precisions compare equal.
+    """
+    match = re.search(r"[.,][0-9]{6}([0-9]+)(?=Z|[+-])", value)
+    return match.group(1).rstrip("0") if match else ""
+
+
 def evaluate_freshness(
     policy: dict,
     *,
@@ -223,15 +234,24 @@ def evaluate_freshness(
     evaluated = _parse_timestamp(evaluated_at)
     if mode != "max_age" or produced is None or evaluated is None:
         return check
-    age_seconds = int((evaluated - produced).total_seconds())
+    elapsed = evaluated - produced
+    # age_seconds is the existing whole-second display field. Never use it
+    # to decide whether an instant lies inside the inclusive policy window.
+    age_seconds = int(elapsed.total_seconds())
     check["age_seconds"] = age_seconds
     maximum_age = policy["maximum_age_seconds"]
-    if age_seconds < 0:
+    observed = (elapsed, _submicrosecond_digits(evaluated_at))
+    production_tail = _submicrosecond_digits(produced_at)
+    if observed < (timedelta(0), production_tail):
         check["result"] = defaults["future_timestamp_result"]
         check["reason"] = "Evidence production time is later than the verification time."
-    elif age_seconds > maximum_age:
+    elif observed > (timedelta(seconds=maximum_age), production_tail):
         check["result"] = defaults["expired_result"]
-        check["reason"] = f"Evidence age {age_seconds}s exceeds the provisional maximum {maximum_age}s."
+        check["reason"] = (
+            f"Evidence age exceeds the provisional maximum {maximum_age}s by less than one second."
+            if age_seconds == maximum_age
+            else f"Evidence age {age_seconds}s exceeds the provisional maximum {maximum_age}s."
+        )
     else:
         check["result"] = "pass"
         check["reason"] = f"Evidence age {age_seconds}s is within the provisional maximum {maximum_age}s."

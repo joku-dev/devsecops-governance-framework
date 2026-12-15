@@ -197,6 +197,20 @@ class ConsolidatedAssuranceTests(unittest.TestCase):
         inputs,parent,ctx,_=self.case()
         with self.assertRaisesRegex(RuntimeFault,'timestamp_invalid'):self.assess(inputs,parent,ctx,verified_at='2026-09-16T10:06:00')
 
+    def test_runtime_evidence_exact_30m_cutoff_does_not_promote_partial_control(self):
+        inputs, parent, ctx, _ = self.case()
+        # The synthetic deployment finishes at 10:05:50 UTC.
+        for at, expected in [('2026-09-16T10:35:50Z', 'pass'), ('2026-09-16T10:35:50.000001Z', 'fail')]:
+            with self.subTest(at=at):
+                result = self.assess(inputs, parent, ctx, verified_at=at)
+                row = next(item for item in result['control_assurance']['controls']
+                           if item['control_id'] == 'DSCB-L1-REQ-016')
+                present = next(item for item in row['evidence'] if item['status'] == 'present')
+                self.assertEqual(expected, present['freshness']['result'])
+                self.assertEqual('partial', row['coverage'])
+                self.assertEqual('not_evaluated', row['freshness']['result'])
+                self.assertFalse(result['blocking_authorized'])
+
     def test_prepared_budget_context_and_loaded_registry_drift_are_fail_closed(self):
         inputs,parent,ctx,_=self.case();binding=service.prepare_consolidation(inputs,parent,ctx)
         with self.assertRaisesRegex(RuntimeFault,'binding_changed'):
