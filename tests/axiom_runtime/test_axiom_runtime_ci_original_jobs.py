@@ -101,6 +101,26 @@ class CIOriginalJobsTests(unittest.TestCase):
         self.assertEqual(failed['state'], 'failed')
         self.assertEqual(list(app.originals.receipt_ids(self.repository_id)), [])
 
+    def test_github_conflicting_job_attempt_cannot_publish_originals_or_facts(self):
+        for kind in ('collect_ci_originals', 'capture_ci_facts'):
+            with self.subTest(kind=kind):
+                app, wire, binary, _ = self.build()
+                if kind == 'collect_ci_originals':
+                    wire.jobs[0]['run_attempt'] = 1
+                    binary.after = lambda: wire.jobs[0].update(run_attempt=2)
+                    job = self.capture(app)
+                    self.assertEqual(binary.calls, 1)
+                else:
+                    wire.jobs.append(dict(wire.jobs[0], id=8, run_attempt=2))
+                    self.submit(app, kind, fixture.SELECTOR)
+                    job = app.jobs.run_one(app.handlers)
+                    self.assertEqual(binary.calls, 0)
+                self.assertEqual((job['state'], job['error']), ('failed', 'ci_job_binding_mismatch'))
+                self.assertIsNone(job['result'])
+                self.assertEqual(list(app.originals.receipt_ids(self.repository_id)), [])
+                self.assertEqual(app.evidence.list(self.repository_id), [])
+                app.originals.assert_quiescent()
+
     def test_postpublication_crash_reuses_job_slot_receipts(self):
         app, _, _, _ = self.build(); app.jobs.clock = lambda: 100.0
         self.submit(app, 'collect_ci_originals', {**fixture.SELECTOR, 'job_id': '7', 'artifact_id': '9'})

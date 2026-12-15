@@ -1,5 +1,29 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — GitHub-Jobs und Laufversuche
+
+Der lokal signierte Stand `847ecd56` bestand die Pflichtvalidierung mit
+1.629 Repository-Tests und 43 gezielte Prüfungen am Kandidatenbaum.
+Beim direkten Paketwechsel von `cff76466` auf dem Mac blieben frühere
+Ergebnisse und Ereignisse auf SQLite und PostgreSQL 17.12 erhalten.
+Beide Testläufe verwendeten synthetische Identitäten und drei gezielte
+Prozessabbrüche. Der neue Worker schloss den Ersatzauftrag ab.
+
+Die [Messung](../agents/axiom-v2.1-measurement.md) um 17:45 Uhr MEZ
+ergab für `847ecd56` lokal 28 von 29 technische Outcomes und 10 von 13
+Pflichtgates. Im Vollprofil waren es 24 von 32 und 10 von 15. Für O24
+fehlte die Linux-Prüfung dieses Pakets. Die vier Ubuntu-Installationen
+im [PR-Lauf](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49579610502)
+gehören zu `89667dd5`. Der [Reviewbericht](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49579610582)
+kennzeichnete den veröffentlichten Nachweis als veraltet.
+
+Anschließend zeigten synthetische Gegenproben auf `847ecd56`, dass der
+GitHub-Adapter abweichende Laufversuche einzelner Jobs akzeptierte.
+Die bisherigen positiven Nachweise decken diesen Fall für O03 und O04
+nicht ab. [GCR-2026-270](../../governance/change-requests/GCR-2026-270-v2.1-github-job-attempt.md)
+ergänzt die Prüfung. Eine erneute fachliche Bewertung sowie Paket- und
+CI-Nachweise für den Nachfolger stehen aus.
+
 ## 15. Dezember — PostgreSQL und Wiederherstellung
 
 Der signierte lokale Stand `2ca2d2c5` enthält die Änderungen an den Testhilfen.

@@ -101,6 +101,46 @@ class RuntimeCIArtifactTests(unittest.TestCase):
                 self.assertTrue(all(method == 'GET' for method, _ in wire.requests))
                 self.assertNotIn('SYNTHETIC-CI-TOKEN', json.dumps(metadata))
 
+    def test_github_job_attempt_must_match_when_reported(self):
+        for attempt in (2, True, 1.0, '1', None):
+            with self.subTest(attempt=attempt):
+                registry, wire, binary, _ = self.system()
+                wire.jobs[0]['run_attempt'] = attempt
+                with self.assertRaises(RuntimeFault) as raised:
+                    self.collect(registry)
+                self.assertEqual(raised.exception.code, 'ci_job_binding_mismatch')
+                self.assertEqual(binary.calls, [])
+
+        registry, wire, binary, _ = self.system()
+        wire.expected_attempt = 2
+        wire.run['run_attempt'] = wire.jobs[0]['run_attempt'] = 2
+        selector = {**SELECTOR, 'attempt': 2}
+        _, _, metadata = registry.collect(REPOSITORY, selector, job_id='7', artifact_id='9')
+        self.assertEqual(metadata['ci']['attempt'], 2)
+        self.assertEqual(metadata['binding']['artifact_attempt'], 'unavailable')
+        self.assertEqual(metadata['binding']['artifact_job'], 'unavailable')
+        self.assertEqual(metadata['producer_provenance'], 'unverified')
+        self.assertEqual(len(binary.calls), 1)
+
+    def test_github_job_attempt_change_after_download_publishes_no_evidence(self):
+        registry, wire, binary, profile = self.system()
+        wire.jobs[0]['run_attempt'] = 1
+        binary.after = lambda: wire.jobs[0].update(run_attempt=2)
+        config = self.runtime_config(profile)
+        app = create_runtime(config)
+        self.addCleanup(app.close)
+        app.ci = registry
+        payload = app.prepare_submission('collect_ci', self.repository_id,
+            {**SELECTOR, 'job_id': '7', 'artifact_id': '9'})
+        job = app.jobs.submit('collect_ci', self.repository_id, payload,
+            idempotency_key='attempt-change', actor=principal_key(config['oidc']['issuer'], 'operator'))
+        result = app.jobs.run_one(app.handlers)
+        self.assertEqual(len(binary.calls), 1)
+        self.assertEqual((result['id'], result['state'], result['error']),
+                         (job['id'], 'failed', 'ci_job_binding_mismatch'))
+        self.assertIsNone(result['result'])
+        self.assertEqual(app.evidence.list(self.repository_id), [])
+
     def test_changed_terminal_run_observation_refuses_durable_capture(self):
         for provider, artifact_id, changed in (
             ('github-actions', '9', {'conclusion': 'failure'}),

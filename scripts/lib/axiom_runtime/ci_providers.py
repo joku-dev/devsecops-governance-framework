@@ -128,7 +128,11 @@ class GitHubActionsAdapter:
         jobs, artifacts = [], []
         try:
             for row in client.pages(route + '/actions/runs/' + selector['run_id'] + '/attempts/' + str(selector['attempt']) + '/jobs', field='jobs'):
-                if _native_id(row['run_id']) != selector['run_id'] or row['head_sha'] != selector['revision']:
+                # The endpoint selects the attempt. A job may omit its own
+                # attempt, but cannot contradict it or supply a non-integer.
+                if (_native_id(row['run_id']) != selector['run_id'] or row['head_sha'] != selector['revision']
+                        or ('run_attempt' in row and (type(row['run_attempt']) is not int
+                                                     or row['run_attempt'] != selector['attempt']))):
                     raise RuntimeFault('ci_job_binding_mismatch', 409)
                 jobs.append(CIJob(_native_id(row['id']), row['name'], row['status']))
             for row in client.pages(route + '/actions/runs/' + selector['run_id'] + '/artifacts', field='artifacts'):
