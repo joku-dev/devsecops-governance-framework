@@ -1,5 +1,19 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — Gemeinsame Auswertung der lokalen Demo
+
+Der signierte Stand `e44d5908` bestand alle 1.635 Repository-Tests und den
+strengen Dokumentationsbau. Auf dem Mac erfasste der installierte Dienst
+mit Testsignatur 224 Implementierungspfade unter 621 Änderungen. Der
+[Integrations-PR](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+stand bei dieser Prüfung noch auf `89667dd5`.
+
+[GCR-2026-272](../../governance/change-requests/GCR-2026-272-v2.1-demo-scenarios.md)
+verbindet EP-115 mit der gemeinsamen Kontrollauswertung. Die lokale Demo
+übernimmt die zehn Richtlinienergebnisse jedes Beispiels direkt aus dessen
+Kontrollbericht. Befunde bleiben sichtbar. Fehlerhafte Auswertungen stoppen
+die Berichtserstellung. Die Beispiele belegen keine Verbraucherabnahme.
+
 ## 15. Dezember — Dokumentationsabgleich nach Implementierungsänderungen
 
 Für den signierten Stand `fb4efd0d` bestätigte die Messung um 18:15 Uhr MEZ

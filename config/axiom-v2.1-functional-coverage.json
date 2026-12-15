@@ -120,6 +120,11 @@
           "kind": "shared_service",
           "path": "scripts/control_evaluation.py",
           "symbol": "evaluate_policies"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/control_evaluation.py",
+          "symbol": "generate_control_evaluation_report"
         }
       ]
     },
@@ -1206,7 +1211,7 @@
     },
     {
       "service_id": "SVC-authoring-communication",
-      "name": "Retained development-only document/presentation authoring tools",
+      "name": "Local demo scenarios and retained development authoring tools",
       "routes": [
         {
           "kind": "retained_operator_route",
@@ -1219,6 +1224,15 @@
         {
           "kind": "retained_operator_route",
           "path": "scripts/publishing/build_executive_presentation.mjs"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/demo_scenarios.py",
+          "symbol": "scenario_summary"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/run_demo.py"
         }
       ]
     }
@@ -7474,6 +7488,41 @@
       "path": "tests/test_reconcile_documentation_after_merge.py",
       "symbol": "DocumentationRefreshTests.test_reserved_markers_in_proposal_rejected_and_strange_paths_stay_one_line",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c162b26f2fbfd43b",
+      "kind": "test_definition",
+      "path": "tests/test_demo_scenarios.py",
+      "symbol": "DemoScenarioTests.test_examples_use_one_policy_evaluation_per_control_report",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-50f0f7a36127b188",
+      "kind": "test_definition",
+      "path": "tests/test_demo_scenarios.py",
+      "symbol": "DemoScenarioTests.test_control_error_never_becomes_a_finding_or_pass",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-d5e0ff2b900ce338",
+      "kind": "test_definition",
+      "path": "tests/test_demo_scenarios.py",
+      "symbol": "DemoScenarioTests.test_missing_extra_or_inconsistent_results_are_rejected",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-9423a1ef2b22f851",
+      "kind": "test_definition",
+      "path": "tests/test_demo_scenarios.py",
+      "symbol": "DemoScenarioTests.test_foreign_input_cannot_be_substituted",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-610458cec7ae5306",
+      "kind": "test_definition",
+      "path": "tests/test_demo_scenarios.py",
+      "symbol": "DemoScenarioTests.test_failed_second_evaluation_does_not_replace_first_summary",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -12863,22 +12912,30 @@
     },
     {
       "subject_id": "EP-115",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
       "service_ids": [
-        "SVC-authoring-communication"
+        "SVC-authoring-communication",
+        "SVC-controls"
       ],
-      "positive_evidence_ids": [],
-      "negative_evidence_ids": [],
+      "positive_evidence_ids": [
+        "TEST-c162b26f2fbfd43b"
+      ],
+      "negative_evidence_ids": [
+        "TEST-50f0f7a36127b188",
+        "TEST-d5e0ff2b900ce338",
+        "TEST-9423a1ef2b22f851",
+        "TEST-610458cec7ae5306"
+      ],
       "gap_ids": [
         "GAP-authoring-communication"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "99856099a37f590d33b5eb4eead783889f3bad13f6a72fb3c0291b22389f43c8",
+        "binding_revision": 2,
+        "sha256": "9262ecb7104e59068b177eeb71cd01ac86de22e005c183e4d19964fe8357e050",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-272 derives both example views from a single guarded policy evaluation per scenario. Semantic acceptance stays open.",
         "semantic_qualification": "pending"
       }
     },

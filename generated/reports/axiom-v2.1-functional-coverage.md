@@ -9,12 +9,12 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | Inventory | Subjects | Partial mapping | Pending mapping | Accepted |
 | --- | ---: | ---: | ---: | ---: |
 | areas | 22 | 22 | 0 | 0 |
-| entrypoints | 135 | 111 | 24 | 0 |
+| entrypoints | 135 | 112 | 23 | 0 |
 | ci_workflows | 37 | 35 | 2 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **154**. Intentional changes with qualification pending: **18**.
-Referenced test definitions: **893**; this ledger makes **no test-execution claim**.
+Current source bindings checked: **172**. Historical byte/mode equality: **153**. Intentional changes with qualification pending: **19**.
+Referenced test definitions: **898**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -28,7 +28,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 
 - **SVC-source** — Format-neutral source import and candidate authority: `scripts/lib/axiom_runtime/sources.py:import_source`, `scripts/lib/axiom_runtime/application.py:RuntimeApplication.execute`, `scripts/lib/axiom_runtime/source_lifecycle.py:import_version`, `scripts/lib/axiom_runtime/source_jobs.py:execute`, `scripts/lib/axiom_runtime/sources.py:DocumentSourceAdapterV2.parse`, `scripts/lib/axiom_runtime/sources.py:document_source_adapter`, `scripts/lib/requirement_lifecycle.py:build_native_case`
 - **SVC-source-reports** — Source lineage/impact/intake and model report service (retained helpers; native orchestration open): `scripts/generate_source_lineage_report.py`, `scripts/generate_governance_change_impact_report.py`, `scripts/generate_source_document_requirement_delta.py`
-- **SVC-controls** — Shared source-bound DevSecOps assessment: `scripts/lib/axiom_runtime/assessments.py:assess`, `scripts/control_evaluation.py:evaluate_single_control`, `scripts/lib/axiom_runtime/domain_reports.py:render`, `scripts/lib/native_manual_domain_result.py:build_record`, `scripts/control_evaluation.py:evaluate_policies`
+- **SVC-controls** — Shared source-bound DevSecOps assessment: `scripts/lib/axiom_runtime/assessments.py:assess`, `scripts/control_evaluation.py:evaluate_single_control`, `scripts/lib/axiom_runtime/domain_reports.py:render`, `scripts/lib/native_manual_domain_result.py:build_record`, `scripts/control_evaluation.py:evaluate_policies`, `scripts/control_evaluation.py:generate_control_evaluation_report`
 - **SVC-architecture** — Shared source-bound architecture gate assessment: `scripts/lib/axiom_runtime/assessments.py:assess`, `scripts/generate_architecture_governance_report.py`, `scripts/lib/axiom_runtime/domain_reports.py:render`, `scripts/lib/native_manual_domain_result.py:build_record`
 - **SVC-opa-validation** — Pinned OPA and governed repository validation: `scripts/install_validation_opa.py`, `scripts/bootstrap_validation_env.sh`, `scripts/validate_all.sh`, `scripts/lib/axiom_runtime/assessments.py:_opa_identity`
 - **SVC-ci-evidence** — Independent CI adapters, bounded acquisition and common encrypted evidence: `scripts/lib/axiom_runtime/ci.py:CIRegistry`, `scripts/lib/axiom_runtime/ci_artifacts.py:verified_members`, `scripts/lib/axiom_runtime/evidence.py:EvidenceStore`, `scripts/lib/axiom_runtime/evidence_context.py`, `scripts/lib/axiom_runtime/archive_streaming.py:verify_archive`, `scripts/lib/axiom_runtime/ci_original_jobs.py:execute`, `scripts/lib/axiom_runtime/provider_fact_jobs.py:execute`
@@ -48,7 +48,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - **SVC-viewer** — Retained viewer projection and installed protected Control Center consumer: `apps/control-center/src/RuntimeView.tsx`, `services/control-center-api/axiom_control_center/runtime_api.py`, `scripts/generate_status_viewer.py`, `services/control-center-api/axiom_control_center/runtime_api.py:create_runtime_api.report_artifact`, `scripts/lib/native_result_view.py:project_candidates`, `scripts/lib/viewer_app.py:project`, `apps/control-center/src/NativeResultView.tsx`, `apps/control-center/src/ProposalReferencesView.tsx`, `apps/control-center/src/NativeManualResultView.tsx`, `scripts/lib/portable_intake/candidate_index.py:project_native_manual_domain`, `services/control-center-api/axiom_control_center/runtime_api.py:create_runtime_api.native_manual_results`, `apps/control-center/src/native-manual-domain-result-types.ts`, `scripts/lib/document_consistency_view.py:build_redacted_snapshot`, `scripts/lib/axiom_runtime/document_review.py:project_installed`
 - **SVC-readiness-capacity** — Retained readiness/onboarding/capacity decision aids: `scripts/generate_blocking_readiness.py`, `scripts/generate_portfolio_onboarding_status.py`, `scripts/simulate_consumer_scale.py`, `scripts/generate_multi_consumer_readiness.py`, `scripts/lib/readiness_projection.py:recorded_mode`, `scripts/lib/release_integrity.py:verify_release_integrity`
 - **SVC-documentation** — Shared documentation proposals and retained operator review: `scripts/lib/documentation_reconciliation.py:prepare_proposal`, `scripts/reconcile_documentation_after_merge.py`, `docs/operations/planning/axiom-v2.1-goal-and-status.md`
-- **SVC-authoring-communication** — Retained development-only document/presentation authoring tools: `scripts/render_governance_documents.py`, `scripts/publishing/build_executive_whitepaper.py`, `scripts/publishing/build_executive_presentation.mjs`
+- **SVC-authoring-communication** — Local demo scenarios and retained development authoring tools: `scripts/render_governance_documents.py`, `scripts/publishing/build_executive_whitepaper.py`, `scripts/publishing/build_executive_presentation.mjs`, `scripts/lib/demo_scenarios.py:scenario_summary`, `scripts/run_demo.py`
 
 ## Areas
 
@@ -195,7 +195,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-112` | `scripts/report_agent_review_status.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-113` | `scripts/run_agent_reviews.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-114` | `scripts/run_consumer_lifecycle.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
-| `EP-115` | `scripts/run_demo.py` | SVC-authoring-communication | pending | 0/0 | GAP-authoring-communication |
+| `EP-115` | `scripts/run_demo.py` | SVC-authoring-communication, SVC-controls | partial | 1/4 | GAP-authoring-communication |
 | `EP-116` | `scripts/run_governance_lifecycle_action_demo.py` | SVC-lifecycle | partial | 2/2 | GAP-lifecycle |
 | `EP-117` | `scripts/run_governance_lifecycle_closure_demo.py` | SVC-lifecycle | partial | 1/2 | GAP-lifecycle |
 | `EP-118` | `scripts/run_governance_lifecycle_exception_demo.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
@@ -1175,6 +1175,11 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-e0eddf5bb51f0c67`: `tests/test_reconcile_documentation_after_merge.py:DocumentationRefreshTests.test_git_range_skips_api_documentation_without_writes` — execution not claimed.
 - `TEST-c90aafd95a6a6dfa`: `tests/test_reconcile_documentation_after_merge.py:DocumentationRefreshTests.test_malformed_inventory_markers_leave_all_surfaces_untouched` — execution not claimed.
 - `TEST-222714a8b04b23f3`: `tests/test_reconcile_documentation_after_merge.py:DocumentationRefreshTests.test_reserved_markers_in_proposal_rejected_and_strange_paths_stay_one_line` — execution not claimed.
+- `TEST-c162b26f2fbfd43b`: `tests/test_demo_scenarios.py:DemoScenarioTests.test_examples_use_one_policy_evaluation_per_control_report` — execution not claimed.
+- `TEST-50f0f7a36127b188`: `tests/test_demo_scenarios.py:DemoScenarioTests.test_control_error_never_becomes_a_finding_or_pass` — execution not claimed.
+- `TEST-d5e0ff2b900ce338`: `tests/test_demo_scenarios.py:DemoScenarioTests.test_missing_extra_or_inconsistent_results_are_rejected` — execution not claimed.
+- `TEST-9423a1ef2b22f851`: `tests/test_demo_scenarios.py:DemoScenarioTests.test_foreign_input_cannot_be_substituted` — execution not claimed.
+- `TEST-610458cec7ae5306`: `tests/test_demo_scenarios.py:DemoScenarioTests.test_failed_second_evaluation_does_not_replace_first_summary` — execution not claimed.
 
 ## Open mapping questions
 

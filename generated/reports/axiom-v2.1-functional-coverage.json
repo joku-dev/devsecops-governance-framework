@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "896ef95d2e3538072ff3fd28e204a7a906610eb09d59b686b51bc91ff40da0ba",
+  "coverage_canonical_sha256": "3cdbe82854d83ffdd3097531244f9f3d8e31d2d89c7d6db104439caf2fcc29ed",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -6258,6 +6258,41 @@
       "kind": "test_definition",
       "path": "tests/test_reconcile_documentation_after_merge.py",
       "symbol": "DocumentationRefreshTests.test_reserved_markers_in_proposal_rejected_and_strange_paths_stay_one_line"
+    },
+    {
+      "evidence_id": "TEST-c162b26f2fbfd43b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_demo_scenarios.py",
+      "symbol": "DemoScenarioTests.test_examples_use_one_policy_evaluation_per_control_report"
+    },
+    {
+      "evidence_id": "TEST-50f0f7a36127b188",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_demo_scenarios.py",
+      "symbol": "DemoScenarioTests.test_control_error_never_becomes_a_finding_or_pass"
+    },
+    {
+      "evidence_id": "TEST-d5e0ff2b900ce338",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_demo_scenarios.py",
+      "symbol": "DemoScenarioTests.test_missing_extra_or_inconsistent_results_are_rejected"
+    },
+    {
+      "evidence_id": "TEST-9423a1ef2b22f851",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_demo_scenarios.py",
+      "symbol": "DemoScenarioTests.test_foreign_input_cannot_be_substituted"
+    },
+    {
+      "evidence_id": "TEST-610458cec7ae5306",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_demo_scenarios.py",
+      "symbol": "DemoScenarioTests.test_failed_second_evaluation_does_not_replace_first_summary"
     }
   ],
   "functional_acceptance": false,
@@ -6499,6 +6534,11 @@
           "kind": "shared_service",
           "path": "scripts/control_evaluation.py",
           "symbol": "evaluate_policies"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/control_evaluation.py",
+          "symbol": "generate_control_evaluation_report"
         }
       ],
       "service_id": "SVC-controls"
@@ -7585,7 +7625,7 @@
       "service_id": "SVC-documentation"
     },
     {
-      "name": "Retained development-only document/presentation authoring tools",
+      "name": "Local demo scenarios and retained development authoring tools",
       "routes": [
         {
           "kind": "retained_operator_route",
@@ -7598,6 +7638,15 @@
         {
           "kind": "retained_operator_route",
           "path": "scripts/publishing/build_executive_presentation.mjs"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/demo_scenarios.py",
+          "symbol": "scenario_summary"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/run_demo.py"
         }
       ],
       "service_id": "SVC-authoring-communication"
@@ -13853,30 +13902,38 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "99856099a37f590d33b5eb4eead783889f3bad13f6a72fb3c0291b22389f43c8",
+      "current_sha256": "9262ecb7104e59068b177eeb71cd01ac86de22e005c183e4d19964fe8357e050",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-272 derives both example views from a single guarded policy evaluation per scenario. Semantic acceptance stays open.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "99856099a37f590d33b5eb4eead783889f3bad13f6a72fb3c0291b22389f43c8"
+        "sha256": "9262ecb7104e59068b177eeb71cd01ac86de22e005c183e4d19964fe8357e050"
       },
       "gap_ids": [
         "GAP-authoring-communication"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
-      "negative_evidence_ids": [],
+      "negative_evidence_ids": [
+        "TEST-50f0f7a36127b188",
+        "TEST-d5e0ff2b900ce338",
+        "TEST-9423a1ef2b22f851",
+        "TEST-610458cec7ae5306"
+      ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/114",
       "original_path": "scripts/run_demo.py",
       "original_sha256": "99856099a37f590d33b5eb4eead783889f3bad13f6a72fb3c0291b22389f43c8",
-      "positive_evidence_ids": [],
-      "service_ids": [
-        "SVC-authoring-communication"
+      "positive_evidence_ids": [
+        "TEST-c162b26f2fbfd43b"
       ],
-      "status": "pending",
+      "service_ids": [
+        "SVC-authoring-communication",
+        "SVC-controls"
+      ],
+      "status": "partial",
       "subject_id": "EP-115"
     },
     {
@@ -17105,8 +17162,8 @@
       },
       "entrypoints": {
         "accepted": 0,
-        "partial": 111,
-        "pending": 24,
+        "partial": 112,
+        "pending": 23,
         "subjects": 135
       },
       "operating_workflows": {
@@ -17117,12 +17174,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 154,
-    "intentional_source_changes_qualification_pending": 18,
-    "partial": 184,
-    "pending": 26,
+    "historical_byte_and_mode_equal": 153,
+    "intentional_source_changes_qualification_pending": 19,
+    "partial": 185,
+    "pending": 25,
     "subjects": 210,
-    "test_definitions_referenced": 893,
+    "test_definitions_referenced": 898,
     "test_execution_claims": 0
   }
 }
