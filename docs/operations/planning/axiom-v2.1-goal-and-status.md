@@ -1,5 +1,28 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — Aktuellen measured Parent je vollständiger Graphprüfung einmal laden
+
+[GCR-2026-257](../../governance/change-requests/GCR-2026-257-v2.1-measured-current-parent-load.md)
+führt innerhalb derselben vollständigen measured/consolidated-Graphprüfung den
+bisher vorgeschalteten Metadaten-Parent und den anschließend vollständig
+geprüften Parent zusammen. Der vollständige Validator lädt den Parent selbst;
+kein früheres geprüftes Objekt oder Cache wird eingespeist. Vorbereitung,
+Worker und finale echte Graphprüfung bleiben getrennt. Sämtliche Original-,
+Artefakt-, Receipt-, Source-, Lease-, Cancel-, Admission- und Publishguards
+sowie die90s-Grenze bleiben erhalten. Aktuelle Qualifikation und Review dieses
+Inkrements sind gesondert nachzuweisen.
+
+Die aktuelle07-PostgreSQL-Qualifikation scheitert mit21Tests/4234.936s/1Fehler
+beim konsolidierten measured-v1 Intake, vor Snapshot/Restore. Die lokale
+unveränderte Fixture-Präfixprobe besteht mit27.738s profiliertem Intake;
+sie reproduziert den Linux-Fehler nicht und führt keinen Restore aus.
+Ihr größerer gemessener Anteil liegt bei Parent-/Guardprüfungen, nicht beim
+kleinen Pure-Core-Digest. Verschachtelte Profilzeiten werden nicht addiert;
+Thread-/Server-CPU-Vollständigkeit und erreichte Gesamteinsparungen bleiben
+unbelegt. Native Paketwechsel-/VM- und Security-Abnahme sowie die vollständige
+Runtime bleiben offen. GitLab bleibt offen, IdP später und persönliche VM
+vorerst nicht verfügbar.
+
 ## 15. Dezember — Fehlenden Zustand nach dem nativen Paketwechsel erhalten
 
 [GCR-2026-256](../../governance/change-requests/GCR-2026-256-v2.1-package-update-state-diagnostics.md)
@@ -92,7 +115,7 @@ Runtime-/PG-/Security-/Gesamtliefer- und reale Authority-/Ziel-/Humanbedingungen
 bleiben getrennt; GitLab-Zielwahl offen, echte IdP-Wahl später, persönlicheVM
 vorerst nicht verfügbar. Frühere Abschnitte behalten ihren datierten Scope.
 
-Stand: 14. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
+Stand: 15. Dezember 2026. Kennung: `AXIOM-V2.1-FUNCTIONAL-PARITY-001`.
 Status: **aktiv; Gesamtziel und Betriebsabnahme offen**. Die Präzisierung vom 4. Dezember verlangt fachliche Gleichwertigkeit und gemeinsame anbieterneutrale Dienste mit tatsächlich angeschlossenen Adaptern. Vorhandene kontrollierte Operator- und Authoringwege sind zulässig; aus historischen CLI-Namen folgt keine neue Runtimekopie.
 
 ## Qualifikationsdiagnostik und einzelne CodeQL-Befunde

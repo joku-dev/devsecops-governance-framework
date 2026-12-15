@@ -607,6 +607,148 @@ class NativeMeasuredIntakeTests(MeasuredIntakeFixture):
         with self.assertRaises(RuntimeFault):intake.validate_snapshot(self.app, done)
 
 
+
+class NativeMeasuredCurrentParentTests(MeasuredIntakeFixture):
+    """SYNTHETIC actual SQLite graphs; no PG/VM or timing qualification."""
+
+    def test_single_current_parent_prefix_retains94_and105_semantics_and_three_graphs(self):
+        import base64
+        import inspect
+        for kind, full in (('assess_measured', False), ('assess_consolidated', True)):
+            with self.subTest(kind=kind):
+                report = self.report(kind, full=full); modes = []; graphs = []; owned = []; records = []
+                original_get = self.app.jobs.get; original_put = self.app.evidence.put_deterministic
+                def observe_get(identifier):
+                    # Observe only direct semantic job reads, then forward to the
+                    # authenticated store. No global/profile hook or helper patch.
+                    frame = inspect.currentframe().f_back
+                    try:
+                        if identifier == report['id'] and frame.f_code is intake._graph.__code__:
+                            graphs.append(frame.f_locals['verify_originals'])
+                        if identifier == self.parent['id'] and frame.f_code is native_report_jobs._parent.__code__:
+                            modes.append(frame.f_locals['verify_originals'])
+                            if frame.f_back.f_code is native_report_jobs._validate_completed_with_parent.__code__:
+                                owned.append(frame.f_locals['verify_originals'])
+                    finally: del frame
+                    return original_get(identifier)
+                def observe_put(*args, **kwargs):
+                    if kwargs['purpose'] == intake.RECORD_PURPOSE: records.append(kwargs['content'])
+                    return original_put(*args, **kwargs)
+                with patch.object(self.app.jobs, 'get', new=observe_get), \
+                        patch.object(self.app.evidence, 'put_deterministic', new=observe_put):
+                    completed = self.run_intake(report)
+                counts = {'graph': len(graphs), 'parent': len(modes), 'owned_full_parent': len(owned)}
+                self.assertEqual(graphs, [False, True, False])
+                self.assertEqual(counts, {'graph': 3, 'parent': 3, 'owned_full_parent': 1})
+                self.assertEqual(modes, [False, True, False])
+                self.assertEqual(owned, [True])
+                self.assertEqual(len(records), 1); record = json.loads(records[0])
+                prepared = completed['payload']['intake_binding']['graph']
+                self.assertEqual(digest(record), prepared['record_digest'])
+                self.assertEqual(record['source']['semantic_digest'], prepared['semantic_digest'])
+                self.assertEqual(prepared['parent']['result_digest'], digest(self.parent['result']))
+                projection = next(row for row in report['result']['plan']['files'] if row['path'].endswith('/assessment.json'))
+                self.assertEqual(record['assessment'], json.loads(base64.b64decode(projection['content_base64'])))
+                self.assertEqual(len(record['assessment']['technical']), 16)
+                self.assertEqual(len(record['assessment']['assurance']), 16)
+                self.assertEqual(record['assessment']['coverage']['measured_original_count'], 105 if full else 94)
+                print('SYNTHETIC_CURRENT_PARENT_PREFIX ' + json.dumps({'source_kind': kind, 'counts': counts,
+                    'parent_modes': modes, 'scope': 'one SYN SQLite prepare-worker-final prefix; direct instance-port observation, no profiler'}), flush=True)
+
+    def test_full_parent_rejects_backing_archive_and_consolidated_staging_ciphertext(self):
+        for kind in ('assess_measured', 'assess_consolidated'):
+            with self.subTest(kind=kind):
+                report = self.report(kind, full=kind == 'assess_consolidated')
+                if kind == 'assess_measured':
+                    originals = self.parent['result']['assessment']['measured_result']['originals']
+                    target = next(row['custody']['archive_reference'] for row in originals.values()
+                        if row['custody'].get('archive_reference') is not None)
+                else:
+                    target = next(iter(self.parent['payload']['staging_originals'].values()))
+                receipt = self.app.originals.get_receipt(self.repo, target['id'])
+                path = self.app.originals.root / 'objects' / (receipt['object_id'] + '.blob')
+                before = path.read_bytes(); reached = []; verify = self.app.originals.verify_closure
+                queued = self.enqueue(report); retained = {row['id'] for row in self.app.evidence.list(self.repo)}
+                def corrupt(repo, identifier, *, check=lambda: None):
+                    if identifier == target['id']:
+                        reached.append(identifier); path.write_bytes(before[:-1] + bytes([before[-1] ^ 1]))
+                    return verify(repo, identifier, check=check)
+                try:
+                    with patch.object(self.app.originals, 'verify_closure', new=corrupt):
+                        result = self.app.jobs.run_one(self.app.handlers)
+                    self.assertEqual(result['id'], queued['id']); self.assertEqual(result['state'], 'failed')
+                    self.assertIsNone(result['result']); self.assertTrue(reached)
+                    self.assertEqual({row['id'] for row in self.app.evidence.list(self.repo)}, retained)
+                finally: path.write_bytes(before)
+                self.app.originals.assert_quiescent()
+
+    def test_full_graph_rebinds_both_private_bodies_and_returned_verified_receipts(self):
+        report = self.report(); original = self.app.originals.read_verified
+        for name in ('assessment.json', 'report.md'):
+            identifier = report['result']['native_export']['artifacts'][name]['reference']['id']
+            for change in ('body', 'receipt'):
+                with self.subTest(artifact=name, change=change):
+                    queued = self.enqueue(report); retained = {row['id'] for row in self.app.evidence.list(self.repo)}; reached = []
+                    def changed(repo, evidence_id, **kwargs):
+                        raw, receipt = original(repo, evidence_id, **kwargs)
+                        if evidence_id == identifier:
+                            reached.append(evidence_id)
+                            if change == 'body': raw = bytes([raw[0] ^ 1]) + raw[1:]
+                            else:
+                                receipt = deepcopy(receipt); receipt['metadata']['artifact_name'] = 'SYNTHETIC-wrong-slot'
+                        return raw, receipt
+                    with patch.object(self.app.originals, 'read_verified', new=changed):
+                        result = self.app.jobs.run_one(self.app.handlers)
+                    self.assertEqual(result['id'], queued['id']); self.assertEqual(result['state'], 'failed')
+                    self.assertEqual(result['error'], 'native_report_artifact_' + ('bytes_changed' if change == 'body' else 'receipt_changed'))
+                    self.assertIsNone(result['result']); self.assertEqual(reached, [identifier])
+                    self.assertEqual({row['id'] for row in self.app.evidence.list(self.repo)}, retained)
+
+    def test_cancel_and_operating_lease_failure_during_full_original_read_publish_nothing(self):
+        report = self.report(); verify = self.app.originals.verify_closure; lease = self.app.assert_operating_lease
+        for failure in ('cancel', 'lease'):
+            with self.subTest(failure=failure):
+                queued = self.enqueue(report); retained = {row['id'] for row in self.app.evidence.list(self.repo)}; reached = []
+                def operating_lease():
+                    if failure == 'lease' and reached: raise RuntimeFault('SYNTHETIC_operating_lease_lost', 503)
+                    return lease()
+                def abort(repo, identifier, *, check=lambda: None):
+                    if not reached:
+                        reached.append(identifier)
+                        if failure == 'cancel': self.app.jobs.cancel(queued['id'], actor=self.actor)
+                    return verify(repo, identifier, check=check)
+                with patch.object(self.app, 'assert_operating_lease', new=operating_lease), \
+                        patch.object(self.app.originals, 'verify_closure', new=abort):
+                    result = self.app.jobs.run_one(self.app.handlers)
+                self.assertEqual(result['id'], queued['id']); self.assertTrue(reached); self.assertIsNone(result['result'])
+                self.assertEqual(result['state'], 'cancelled' if failure == 'cancel' else 'failed')
+                self.assertEqual(result['error'], None if failure == 'cancel' else 'SYNTHETIC_operating_lease_lost')
+                self.assertEqual({row['id'] for row in self.app.evidence.list(self.repo)}, retained)
+                self.app.originals.assert_quiescent()
+
+    def test_parent_drift_after_finished_publication_is_seen_by_real_final_graph(self):
+        report = self.report(); queued = self.enqueue(report); finished = []; observed = []
+        get = self.app.jobs.get; publish = self.app.evidence.put_deterministic
+        def changed_get(identifier):
+            value = get(identifier)
+            if finished and identifier == self.parent['id']:
+                observed.append(identifier); value = deepcopy(value)
+                value['result']['assessment_content_digest']['value'] = '0' * 128
+            return value
+        def after_finished(*args, **kwargs):
+            value = publish(*args, **kwargs)
+            if kwargs['metadata'].get('phase') == 'finished': finished.append(value['receipt']['id'])
+            return value
+        with patch.object(self.app.jobs, 'get', new=changed_get), \
+                patch.object(self.app.evidence, 'put_deterministic', new=after_finished):
+            result = self.app.jobs.run_one(self.app.handlers)
+        self.assertEqual(result['id'], queued['id']); self.assertTrue(finished); self.assertTrue(observed)
+        self.assertEqual(result['state'], 'failed'); self.assertIsNone(result['result'])
+        self.assertEqual(result['error'], 'measured_job_historical_result_binding_mismatch')
+        self.assertEqual(intake.history(self.app, self.repo, profile=core.PROFILE)['entries'], [])
+        intake.validate_snapshot(self.app, result)
+
+
 class NativeMeasuredPostgreSQLTests(MeasuredIntakeFixture):
     """Only explicitly provisioned disposable snapshot_source/target databases."""
     def setUp(self):

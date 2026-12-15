@@ -196,15 +196,20 @@ def _graph(application, repo, identifier, *, verify_originals=False, check=None,
     export_profile = measured_core.EXPORT_PROFILE if profile == measured_core.PROFILE else parents.PROFILE
     if report['repository_id'] != repo or report['payload'].get('export_profile') != export_profile:
         core.fail('report_profile_invalid')
-    parent, actual = reports._parent(application, repo, report['payload']['evaluation_job_id'],
-        verify_originals=False, check=check, validate_shape=False, profile=export_profile)
+    if profile == measured_core.PROFILE and verify_originals:
+        manifest, parent, actual = reports._validate_completed_with_parent(application, report,
+            live=False, verify_originals=True, check=check)
+    else:
+        parent, actual = reports._parent(application, repo, report['payload']['evaluation_job_id'],
+            verify_originals=False, check=check, validate_shape=False, profile=export_profile)
     if profile == PROFILE:
         value = parent['result']['evaluation']; binding = value['binding']
         if (binding['domain'] != 'devsecops' or binding['profile'] != 'released-l1'
                 or type(binding['selected_item_count']) is not int or binding['selected_item_count'] != 16
                 or binding['baseline'] != core.BASELINE or binding['authority'] != 'released_snapshot'):
             core.fail('source_profile_unsupported')
-    manifest = report['result'].get('native_export')
+    if profile != measured_core.PROFILE or not verify_originals:
+        manifest = report['result'].get('native_export')
     if (type(manifest) is not dict or manifest.get('profile') != export_profile
             or manifest.get('classification') != 'derived_report'
             or manifest.get('parent') != actual or manifest.get('binding') != report['payload']['export_binding']
@@ -212,7 +217,8 @@ def _graph(application, repo, identifier, *, verify_originals=False, check=None,
             or report['payload']['parent_result_digest'] != actual['result_digest']):
         core.fail('report_binding_invalid')
     if verify_originals:
-        reports._validate_completed(application, report, live=False, verify_originals=True, check=check)
+        if profile != measured_core.PROFILE:
+            reports._validate_completed(application, report, live=False, verify_originals=True, check=check)
     else:
         # Only bounded public files and authenticated small job/receipt facts.
         reports._validate_plan(report, manifest)

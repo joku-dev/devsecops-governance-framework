@@ -401,7 +401,12 @@ def _validate_plan(job, manifest):
 
 
 
-def _validate_completed(application, job, *, check=None, live=False, verify_originals=False):
+def _validate_completed_with_parent(application, job, *, check=None, live=False, verify_originals=False):
+    """Own the current parent load and the complete retained-report validation.
+
+    The returned parent is the one compared with verified assessment.json bytes
+    in this invocation. No caller-supplied parent or earlier validation is used.
+    """
     _request(job['payload'], prepared=True); reports.checkpoint(check)
     result = job['result']; profile = job['payload']['export_profile']
     if type(result) is not dict or set(result) != RESULT_FIELDS: reports.fail('result_invalid')
@@ -433,6 +438,12 @@ def _validate_completed(application, job, *, check=None, live=False, verify_orig
             or not _same(_policy(application, job['repository_id'], profile=profile), binding['publication'])):
         reports.fail('binding_changed')
     reports.checkpoint(check)
+    return manifest, parent, actual
+
+
+def _validate_completed(application, job, *, check=None, live=False, verify_originals=False):
+    manifest, _, _ = _validate_completed_with_parent(application, job, check=check,
+        live=live, verify_originals=verify_originals)
     return manifest
 
 
