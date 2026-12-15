@@ -66,6 +66,11 @@
           "kind": "shared_service",
           "path": "scripts/lib/axiom_runtime/sources.py",
           "symbol": "document_source_adapter"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/lib/requirement_lifecycle.py",
+          "symbol": "build_native_case"
         }
       ]
     },
@@ -995,6 +1000,15 @@
           "kind": "shared_service",
           "path": "scripts/lib/requirement_lifecycle.py",
           "symbol": "validate_case_extraction"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/publish_document_consistency_projection.py",
+          "symbol": "validate_decisions"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": ".github/workflows/requirement-lifecycle.yml"
         }
       ]
     },
@@ -1116,6 +1130,11 @@
         {
           "kind": "shared_service",
           "path": "apps/control-center/src/native-manual-domain-result-types.ts"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/document_consistency_view.py",
+          "symbol": "build_redacted_snapshot"
         }
       ]
     },
@@ -7302,6 +7321,55 @@
       "path": "tests/test_open_gap_report.py",
       "symbol": "OpenGapReportTests.test_zero_gaps_keeps_csv_contract_and_replaces_previous_findings",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-0d3602001a16a0b0",
+      "kind": "test_definition",
+      "path": "tests/test_document_consistency_projection.py",
+      "symbol": "ProjectionDecisionTests.test_complete_bound_decisions_in_any_order",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-d678a75a1669fc8d",
+      "kind": "test_definition",
+      "path": "tests/test_document_consistency_view.py",
+      "symbol": "DocumentConsistencyViewTests.test_projection_is_an_explicit_allowlist",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-09d23475bfd873cc",
+      "kind": "test_definition",
+      "path": "tests/test_document_consistency_view.py",
+      "symbol": "DocumentConsistencyViewTests.test_one_time_public_snapshot_is_redacted_and_stale_after_source_approval",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-babd21fa76c9f030",
+      "kind": "test_definition",
+      "path": "tests/test_document_consistency_projection.py",
+      "symbol": "ProjectionDecisionTests.test_missing_duplicate_and_incomplete_decisions_are_refused",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-a5c4fe8bf0f08b5a",
+      "kind": "test_definition",
+      "path": "tests/test_document_consistency_projection.py",
+      "symbol": "ProjectionDecisionTests.test_unknown_stale_or_invalid_decisions_are_refused",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-330fb0189f53b465",
+      "kind": "test_definition",
+      "path": "tests/test_document_consistency_view.py",
+      "symbol": "DocumentConsistencyViewTests.test_semantic_prose_and_evidence_never_enter_public_projection",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e2b2b8191071fb03",
+      "kind": "test_definition",
+      "path": "tests/test_document_consistency_view.py",
+      "symbol": "DocumentConsistencyViewTests.test_manifest_or_source_change_marks_projection_stale",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -12246,23 +12314,23 @@
       "status": "partial",
       "accepted": false,
       "service_ids": [
-        "SVC-scm-publication"
+        "SVC-requirements-dcr",
+        "SVC-viewer"
       ],
       "positive_evidence_ids": [
-        "TEST-0715b6934e35fa95",
-        "TEST-3f34b188b54683a1",
-        "TEST-fde8302677014e10",
-        "TEST-d6242b927b9fb074"
+        "TEST-0d3602001a16a0b0",
+        "TEST-d678a75a1669fc8d",
+        "TEST-09d23475bfd873cc"
       ],
       "negative_evidence_ids": [
-        "TEST-839dafde3b528cd1",
-        "TEST-ecc7820cc4ded09b",
-        "TEST-f9c68524eeb8f78c",
-        "TEST-15dd04d13f93452e",
-        "TEST-f557e9a0105aae91"
+        "TEST-babd21fa76c9f030",
+        "TEST-a5c4fe8bf0f08b5a",
+        "TEST-330fb0189f53b465",
+        "TEST-e2b2b8191071fb03"
       ],
       "gap_ids": [
-        "GAP-scm-publication"
+        "GAP-requirements-dcr",
+        "GAP-viewer"
       ],
       "current_source_binding": {
         "binding_revision": 1,
@@ -14151,35 +14219,25 @@
       "status": "partial",
       "accepted": false,
       "service_ids": [
-        "SVC-lifecycle"
+        "SVC-requirements-dcr",
+        "SVC-source"
       ],
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da",
-        "TEST-3497c6be2a2ea97d",
-        "TEST-58c1b73859e2fea1",
-        "TEST-689088870307d7e4",
-        "TEST-85c571e52b61e6fb",
-        "TEST-0ac5c0b35a4a7140",
-        "TEST-f86e3443b3d1fc33",
-        "TEST-fd3ca5daaf3e02b0"
+        "TEST-0289c0cd64c47a52",
+        "TEST-2170c243ad4a95d8",
+        "TEST-fd3ca5daaf3e02b0",
+        "TEST-894f33b93d5f45b2"
       ],
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f",
-        "TEST-722f531e1e31c7b8",
-        "TEST-b5ce798b0c7ae961",
-        "TEST-689088870307d7e4",
-        "TEST-b88efb0d323762fe",
+        "TEST-5f1abd0729f9c167",
+        "TEST-96a4a2bb5fa921ab",
         "TEST-85c571e52b61e6fb",
-        "TEST-d8e900065146ff8e",
-        "TEST-c6c7054b36160048",
-        "TEST-f7accfec71bee440",
-        "TEST-2de452ebb741fc4f",
-        "TEST-f86e3443b3d1fc33",
-        "TEST-e47adb0ba45041d3",
-        "TEST-1c15345ff48a39aa"
+        "TEST-eb1740f8213ed34f",
+        "TEST-0dbc29cf20adcef0"
       ],
       "gap_ids": [
-        "GAP-lifecycle"
+        "GAP-requirements-dcr",
+        "GAP-source"
       ],
       "current_source_binding": {
         "binding_revision": 5,

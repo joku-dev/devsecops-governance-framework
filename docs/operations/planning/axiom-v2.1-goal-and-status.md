@@ -300,6 +300,12 @@ gesamte V2.1-Goal automatisch. Messbaseline, IDs, Gewichte und bisherige
 Messstichtage bleiben erhalten. Aktuelle Pflichtvalidierung und Reviews gehören
 zum jeweiligen Quellstand und sind gesondert nachzuweisen.
 
+[GCR-2026-265](../../governance/change-requests/GCR-2026-265-v2.1-functional-routing.md)
+ordnet `EP-099` der Prüfung von Dokumententscheidungen und der redigierten
+Viewer-Projektion zu. `CI-031` verweist auf den Anforderungsprozess und die
+Quellenaufnahme. Beide Zuordnungen bleiben partiell. Die übrigen 208,
+die historischen Ausführungsnachweise und die Abnahme bleiben unverändert.
+
 ## Quellenfall über API und frische Wiederherstellung
 
 [GCR-2026-249](../../governance/change-requests/GCR-2026-249-v2.1-source-bridge-operating-qualification.md)

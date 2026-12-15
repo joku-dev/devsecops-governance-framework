@@ -45,6 +45,38 @@ class FunctionalCoverageTests(unittest.TestCase):
     def changed(self,edit):
         data=self.document(coverage.COVERAGE);edit(data);self.save(coverage.COVERAGE,data)
 
+    def test_projection_and_requirement_workflow_use_their_own_evidence(self):
+        mappings = {row['subject_id']: row for row in self.current['mappings']}
+        evidence = {row['evidence_id']: row for row in self.current['evidence']}
+        routes = {row['service_id']: row['routes'] for row in self.current['services']}
+        workflow = '.github/workflows/requirement-lifecycle.yml'
+        self.assertIn(workflow, {r['path'] for r in routes['SVC-requirements-dcr']})
+        for service, symbol in (('SVC-requirements-dcr', 'validate_decisions'),
+                                ('SVC-viewer', 'build_redacted_snapshot')):
+            self.assertIn(symbol, {r.get('symbol') for r in routes[service]})
+
+        for subject, services, modules in (
+            ('EP-099', {'SVC-requirements-dcr', 'SVC-viewer'},
+             {'tests.test_document_consistency_projection', 'tests.test_document_consistency_view'}),
+            ('CI-031', {'SVC-requirements-dcr', 'SVC-source'},
+             {'tests.test_requirement_lifecycle_operator', 'tests.test_requirement_owner',
+              'tests.test_requirement_derivation'}),
+        ):
+            row = mappings[subject]
+            with self.subTest(subject=subject):
+                self.assertEqual(set(row['service_ids']), services)
+                self.assertEqual(set(row['gap_ids']), {s.replace('SVC-', 'GAP-') for s in services})
+                for field in ('positive_evidence_ids', 'negative_evidence_ids'):
+                    selected = {evidence[key]['path'][:-3].replace('/', '.') for key in row[field]}
+                    self.assertTrue(modules <= selected)
+                    if subject == 'CI-031':
+                        command = next(line for line in (self.root/workflow).read_text().splitlines()
+                                       if 'python -m unittest ' in line)
+                        self.assertTrue(selected <= set(command.split()))
+                    else:
+                        self.assertEqual(selected, modules)
+
+
     def test_exact210_original_subjects_and172_current_sources_are_retained_without_acceptance(self):
         report=coverage.build_report(self.root);summary=report['summary']
         self.assertEqual(summary['subjects'],210)
