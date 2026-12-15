@@ -143,6 +143,38 @@ class DomainAssessmentTests(unittest.TestCase):
                 else: value['payload']['target_repository']['path'] = 'other/service'
                 with self.subTest(domain=domain, change=change), self.assertRaises(RuntimeFault): self.prepare(value)
 
+    def test_live_run_context_cannot_disagree_with_domain_or_pipeline(self):
+        for profile in ('released-l1', 'repository-model'):
+            original = bundle(profile=profile)
+            original['payload']['pipeline'].update(pipeline_run_id='123', event='push')
+            original['payload']['run_context'] = {
+                'repository_id': REPOSITORY['path'], 'commit_id': REVISION,
+                'event': 'push', 'run_id': '123', 'run_attempt': '1'}
+            binding = self.prepare(original)
+            for field, value in (('repository_id', 'other/repository'), ('commit_id', 'b' * 40),
+                                 ('run_id', '999'), ('event', 'pull_request')):
+                changed = deepcopy(original)
+                changed['payload']['run_context'][field] = value
+                with self.subTest(profile=profile, field=field), patch.object(service, '_opa_identity') as opa:
+                    with self.assertRaisesRegex(RuntimeFault, 'assessment_run_context_mismatch'):
+                        self.prepare(changed)
+                    with self.assertRaisesRegex(RuntimeFault, 'assessment_run_context_mismatch'):
+                        service.assess(changed, REPOSITORY, opa=OPA, expected_binding=binding)
+                    opa.assert_not_called()
+                    # Historical custody verifies retained bytes under the recorded contract.
+                    self.assertEqual(service._admit(changed, REPOSITORY)[0], changed)
+
+    def test_optional_context_does_not_create_new_pipeline_claims(self):
+        value = bundle(profile='released-l1')
+        value['payload']['run_context'] = {'event': 'push', 'run_id': '123'}
+        for key in ('event', 'pipeline_run_id'):
+            value['payload']['pipeline'].pop(key, None)
+        baseline = deepcopy(value)
+        result = self.assess(value)
+        self.assertEqual(value, baseline)
+        self.assertEqual(result['evidence_trust'], 'unverified')
+        self.assertFalse(result['blocking_authorized'])
+
     def test_invalid_profiles_fields_schemas_markers_and_json_fail_before_opa(self):
         values = []
         for key, changed in [('domain', ['architecture']), ('profile', 'arbitrary-code'), ('schema_version', True), ('revision', 'short')]:

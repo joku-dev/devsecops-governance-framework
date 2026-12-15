@@ -193,14 +193,13 @@ class RuntimeApplication:
         if kind == 'assess_evidence':
             if not self.opa:
                 raise RuntimeFault('opa_not_configured', 503)
-            from .assessments import prepare_assessment
+            from .assessments import prepare_assessment, verify_domain_acquisition
             raw, receipt = self.evidence.get(repository_id, payload['evidence_id'])
             try:
                 bundle = strict_json(raw)
             except (ValueError, TypeError, UnicodeError):
                 raise RuntimeFault('assessment_bundle_invalid') from None
-            from .evidence_context import verify_acquired_context
-            verify_acquired_context(bundle, receipt, self.jobs)
+            verify_domain_acquisition(bundle, receipt, self.jobs)
             def lineage_check():
                 # Preparing a working-model binding now captures immutable
                 # lineage. Recheck the existing configured operator before
@@ -354,11 +353,10 @@ class RuntimeApplication:
             from .evidence_assurance_jobs import execute
             return execute(self, job, cancelled)
         if job['kind'] == 'assess_evidence':
-            from .assessments import assess
-            from .evidence_context import verify_acquired_context
+            from .assessments import assess, verify_domain_acquisition
             content, receipt = self.evidence.get(repository_id, payload['evidence_id'])
             bundle = strict_json(content)
-            verify_acquired_context(bundle, receipt, self.jobs)
+            verify_domain_acquisition(bundle, receipt, self.jobs)
             result = assess(bundle, self.jobs.repository(repository_id), opa=self.opa,
                             expected_binding=payload['binding'], cancelled=cancelled,
                             lineage_store=self.evidence)

@@ -168,6 +168,16 @@ They declare positive test claims for `team/service`, native ID42 and revision
 isolated fixture repository to reproduce them. Actual assessments need their
 actual identity/revision/input rather than copied positive declarations.
 
+For DevSecOps, supply a consistent `run_context` when present. Its
+`repository_id` and `commit_id` must match the subject. Its `run_id` and
+`event` must agree with the corresponding pipeline fields when both are
+present. A conflict returns `assessment_run_context_mismatch`. Check the
+original run before preparing a corrected envelope. Keep the original bytes
+and identify any mapping to the declared envelope. A captured run ID is
+checked independently even when `pipeline.pipeline_run_id` is absent.
+An unknown artifact attempt stays unknown. See
+[GCR-2026-264](../../governance/change-requests/GCR-2026-264-v2.1-domain-run-context.md).
+
 `released-l1` evaluates the unchanged selected released package:16 DevSecOps L1
 controls or four architecture gates. `repository-model` evaluates current source
 bytes:46 DevSecOps model controls or four architecture gates. The latter is a

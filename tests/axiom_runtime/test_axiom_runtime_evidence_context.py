@@ -1,6 +1,9 @@
 """Known CI contradictions and custody gaps fail before shared assessment."""
 from copy import deepcopy
+import json
 import unittest
+
+import test_axiom_runtime_assessments as domain
 
 import test_axiom_runtime_ci_artifacts as fixtures
 from test_axiom_runtime_ci import REPOSITORY, SELECTOR, REVISION
@@ -83,6 +86,64 @@ class EvidenceContextTests(unittest.TestCase):
                 verify_acquired_context({'revision': REVISION, 'payload': changed['payload']}, receipt, app.jobs)
         with self.assertRaisesRegex(RuntimeFault, 'evaluation_ci_payload_repository_mismatch'):
             verify_acquired_context({**bundle, 'payload': {'repository': {'repository_id': 'other/repository'}}}, receipt, app.jobs)
+
+    @unittest.skipUnless(domain.OPA.is_file(), 'Pinned OPA required')
+    def test_live_submission_and_worker_check_the_retained_ci_run(self):
+        value = domain.bundle(profile='released-l1')
+        value['repository'] = REPOSITORY
+        payload = value['payload']
+        payload['repository']['repository_id'] = payload['target_repository']['path'] = REPOSITORY['path']
+        payload['pipeline'].pop('pipeline_run_id', None)
+        payload['run_context'] = {'run_id': '999'}
+        raw = fixtures.archive_bytes([('input.json', json.dumps(value).encode())])
+        registry, _, _, profile = self.system(raw=raw)
+        config = self.runtime_config(profile)
+        config['opa'] = str(domain.OPA)
+        app = create_runtime(config)
+        self.addCleanup(app.close)
+        app.ci = registry
+        actor = principal_key(config['oidc']['issuer'], 'operator')
+        request = {**SELECTOR, 'job_id': '7', 'artifact_id': '9'}
+        capture = app.prepare_submission('collect_ci', self.repository_id, request, actor=actor)
+        app.jobs.submit('collect_ci', self.repository_id, capture, actor=actor, idempotency_key='capture')
+        result = app.jobs.run_one(app.handlers)
+        self.assertEqual(result['state'], 'succeeded', result.get('error'))
+        evidence = {'evidence_id': result['result']['members'][0]['evidence_id']}
+        with self.assertRaisesRegex(RuntimeFault, 'evaluation_ci_payload_run_mismatch'):
+            app.prepare_submission('assess_evidence', self.repository_id, evidence, actor=actor)
+        # A domain-only binding cannot substitute for the live worker's custody check.
+        binding = domain.service.prepare_assessment(value, REPOSITORY, opa=domain.OPA)
+        app.jobs.submit('assess_evidence', self.repository_id, {**evidence, 'binding': binding},
+                        actor=actor, idempotency_key='stale-assessment')
+        failed = app.jobs.run_one(app.handlers)
+        self.assertEqual(failed['state'], 'failed')
+        self.assertEqual(failed['error'], 'evaluation_ci_payload_run_mismatch')
+        self.assertIsNone(failed['result'])
+
+    def test_domain_run_claim_is_checked_even_without_a_pipeline_run_id(self):
+        from lib.axiom_runtime.assessments import verify_domain_acquisition
+        app, receipt, _ = self.captured()
+        bundle = {'domain': 'devsecops', 'revision': REVISION, 'payload': {'run_context': {'run_id': '999'}}}
+        with self.assertRaisesRegex(RuntimeFault, 'evaluation_ci_payload_run_mismatch'):
+            verify_domain_acquisition(bundle, receipt, app.jobs)
+        bundle['payload']['run_context'] = {'run_id': '123', 'run_attempt': '2'}
+        with self.assertRaisesRegex(RuntimeFault, 'evaluation_ci_attempt_mismatch'):
+            verify_domain_acquisition(bundle, receipt, app.jobs)
+        for attempt in (1, '1'):
+            bundle['payload']['run_context']['run_attempt'] = attempt
+            verify_domain_acquisition(bundle, receipt, app.jobs)
+
+    def test_domain_source_head_and_unobserved_attempt_stay_unverified(self):
+        from lib.axiom_runtime.assessments import verify_domain_acquisition
+        app, receipt, _ = self.captured('github-actions')
+        bundle = {'domain': 'devsecops', 'revision': 'b' * 40,
+                  'payload': {'run_context': {'run_id': '123', 'run_attempt': '2'}}}
+        proof = verify_domain_acquisition(bundle, receipt, app.jobs)
+        self.assertEqual(proof['artifact_attempt'], 'unavailable')
+        self.assertEqual(proof['producer_provenance'], 'unverified')
+        bundle['payload']['run_context']['run_id'] = '999'
+        with self.assertRaisesRegex(RuntimeFault, 'evaluation_ci_payload_run_mismatch'):
+            verify_domain_acquisition(bundle, receipt, app.jobs)
 
     def test_new_domain_envelope_checks_known_tested_revision(self):
         app, receipt, _ = self.captured()

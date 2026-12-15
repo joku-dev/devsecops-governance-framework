@@ -1,5 +1,20 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — Konsistenz des Laufkontexts
+
+Auf `feat/axiom-v2.1` liegt der signierte Stand `6910b8ed` lokal vor
+[PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450).
+Der [VM-Lauf für den Vorgänger](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49536709162)
+bestand mit zwölf Aktionen einschließlich fünf vorgesehener Ablehnungen.
+Die [Consumer-Prüfung](axiom-v2.1-real-target-qualification.md) bestätigte die
+fachlichen Ausgaben für die zugeordneten Eingaben. Acht synthetische
+Gegenproben zeigten jedoch, dass beide DevSecOps-Profile widersprüchliche
+Angaben im Laufkontext akzeptierten.
+[GCR-2026-264](../../governance/change-requests/GCR-2026-264-v2.1-domain-run-context.md)
+ergänzt die Prüfung für neue Aufträge. Der frühere positive Nachweis
+für O10-C2 deckt diese Fälle nicht ab. Die Messung für `cff76466` bleibt
+historisch. Paket-, CI- und Abnahmenachweise sind revisionsgebunden.
+
 ## 15. Dezember — Bindung des Artefakts an das Laufergebnis
 
 Der signierte Stand `cff76466` ist in [PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)

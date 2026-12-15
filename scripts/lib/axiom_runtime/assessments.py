@@ -218,6 +218,36 @@ def _admit(bundle, repository):
     return normalized, identity
 
 
+def verify_domain_acquisition(bundle, receipt, jobs):
+    """Check live run claims only against facts bound to this captured member."""
+    from .evidence_context import verify_acquired_context
+    proof = verify_acquired_context(bundle, receipt, jobs)
+    if proof['origin'] != 'provider_observed_acquisition' or bundle.get('domain') != 'devsecops':
+        return proof
+    context = bundle.get('payload', {}).get('run_context')
+    if not isinstance(context, dict):
+        return proof  # The domain schema handles absent or malformed context.
+    observed = receipt['metadata']['ci']
+    if 'run_id' in context and context['run_id'] != observed['run_id']:
+        raise RuntimeFault('evaluation_ci_payload_run_mismatch', 409)
+    if 'run_attempt' in context and proof['artifact_attempt'] != 'unavailable':
+        attempt = context['run_attempt']
+        if type(attempt) not in (int, str) or str(attempt) != str(observed['attempt']):
+            raise RuntimeFault('evaluation_ci_attempt_mismatch', 409)
+    return proof
+
+
+def _check_run_context(payload):
+    # Compare overlapping declarations without treating them as producer proof.
+    context = payload.get('run_context', {})
+    pipeline = payload['pipeline']
+    if (('repository_id' in context and context['repository_id'] != payload['repository']['repository_id'])
+            or ('commit_id' in context and context['commit_id'] != pipeline['commit_id'])
+            or ('run_id' in context and 'pipeline_run_id' in pipeline and context['run_id'] != pipeline['pipeline_run_id'])
+            or ('event' in context and 'event' in pipeline and context['event'] != pipeline['event'])):
+        raise RuntimeFault('assessment_run_context_mismatch', 409)
+
+
 def prepare_assessment(bundle, repository, *, opa, cancelled=lambda: False, lineage_store=None):
     normalized, _ = _admit(bundle, repository)
     with _publication_read(normalized['profile']):
@@ -233,7 +263,9 @@ def _prepare_assessment(bundle, repository, *, opa, cancelled, lineage_store=Non
         validator = Draft202012Validator(_json(schema))
         if next(validator.iter_errors(normalized['payload']), None) is not None:
             raise RuntimeFault('assessment_payload_schema_invalid')
-        if normalized['domain'] == 'architecture':
+        if normalized['domain'] == 'devsecops':
+            _check_run_context(normalized['payload'])
+        else:
             markers = normalized['payload']['architecture']['marker_assessments']
             if len({item['id'] for item in markers}) != len(markers):
                 raise RuntimeFault('assessment_duplicate_marker')

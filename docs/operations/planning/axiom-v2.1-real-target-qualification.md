@@ -118,6 +118,35 @@ checkout, permanent credentials, independent review and real write authority
 remain open. The local experiment used a synthetic operator and no live Runtime
 HTTP connection. It did not publish an intake result or change consumer state.
 
+## Consumer comparison on 15 December 2026
+
+The installed test-signed Mac package for `6910b8ed` processed recorded
+GitHub responses for `joku-dev/ha-CPsWMS` at `4d3f7149`. The connector
+retrieved the original archives. The local runtime used a simulated operator
+and a read-only replay transport. No remote write was performed.
+
+- [Measured evidence](https://github.com/joku-dev/ha-CPsWMS/actions/runs/49048475987)
+  supplied nine archives. The 94-original and 105-original paths reproduced
+  all 16 normalized V1 decisions, including the scan finding and two gaps.
+  The separate baseline reference did not establish producer attestation.
+- [Architecture](https://github.com/joku-dev/ha-CPsWMS/actions/runs/49048475924)
+  supplied four passing gates and four advisories. Both runtime profiles
+  matched V1. Individual requirements remain unassessed.
+- [DevSecOps](https://github.com/joku-dev/ha-CPsWMS/actions/runs/49048476374)
+  supplied the same run input in three archives. All 46 current-model control
+  rows matched V1. Sixteen applied and passed. The other thirty were
+  inapplicable. The released L1 results retained their package source paths.
+
+The domain comparison used a private, explicit mapping into declared inputs.
+The architecture runner path and short commit were checked against this
+checkout layout and full release ID before using the repository path and
+full revision. For DevSecOps the repository ID was copied from the verified
+run context. Original members were kept separately. A raw historical member
+alone is not a native assessment envelope. This experiment establishes no
+automatic conversion, trusted checkout, official compliance or live target
+acceptance. The scan finding above concerns measured container data, whereas
+the general control report evaluates a different declared input.
+
 ## Concrete information needed for the next target
 
 GitLab selection is explicitly deferred. If selected later, record the project
