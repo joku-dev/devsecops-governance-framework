@@ -1,6 +1,6 @@
-"""Read an existing public review-metadata artifact with an ephemeral CI token.
+"""Read public review metadata and exact checkout SCM source with a CI token.
 
-No artifact upload, operator configuration, package, raw evidence or log export.
+No SCM writes, artifact upload, operator configuration, package or raw-data export.
 The disposable worker state is removed; only fixed-schema checks are printed.
 """
 from __future__ import annotations
@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import subprocess
 import sys
 import tempfile
 from urllib.error import HTTPError
@@ -27,6 +28,17 @@ from lib.axiom_runtime.bootstrap import create_runtime
 from lib.axiom_runtime.ci import CIRegistry
 from lib.axiom_runtime.ci_providers import ReadClient
 from lib.axiom_runtime.contracts import RuntimeFault, principal_key, repository_identity
+from lib.axiom_runtime.providers import HTTPSJSONTransport, ProviderRegistry
+
+SCM_PATH = '.github/workflows/axiom-runtime.yml'
+SCM_BYTES = 128 * 1024
+SCM_FAILURES = frozenset({
+    'github_scm_checkout_invalid', 'github_scm_checkout_changed', 'github_scm_tree_mismatch',
+    'github_scm_capture_failed', 'github_scm_original_mismatch', 'github_scm_authority_invalid',
+    'github_scm_negative_reason_mismatch', 'github_scm_negative_retention_changed',
+    'github_scm_read_only_required', 'scm_source_tree_path_missing', 'scm_source_blob_mismatch',
+    'scm_source_response_invalid', 'scm_source_http_401', 'scm_source_http_403',
+})
 
 NEGATIVE_REASONS = {
     'wrong_revision': 'ci_run_binding_mismatch',
@@ -50,7 +62,7 @@ PUBLIC_FAILURE_REASONS = frozenset({
 def failure_summary(error):
     """Project only finite diagnostics; unexpected exceptions cannot expose inputs."""
     reason = (error.code if isinstance(error, RuntimeFault) and type(error.code) is str
-              and error.code in PUBLIC_FAILURE_REASONS else 'github_qualification_unexpected_failure')
+              and error.code in PUBLIC_FAILURE_REASONS | SCM_FAILURES else 'github_qualification_unexpected_failure')
     return {'qualification_status': 'failed', 'reason': reason}
 
 
@@ -66,6 +78,144 @@ def evidence_snapshot(root):
         digest = hashlib.sha512(path.read_bytes()).hexdigest() if path.is_file() else None
         snapshot[path.relative_to(root).as_posix()] = (info.st_ino, info.st_mode, digest)
     return snapshot
+
+
+def checkout_source(root=ROOT):
+    """Fixed tracked path at actual HEAD, not the selected artifact producer."""
+    def git(*args):
+        value = subprocess.run(['git', *args], cwd=root, capture_output=True, timeout=10)
+        if value.returncode or len(value.stdout) > SCM_BYTES:
+            raise RuntimeFault('github_scm_checkout_invalid')
+        return value.stdout
+    try:
+        commit = git('rev-parse', '--verify', 'HEAD').decode().strip()
+        tree = git('rev-parse', 'HEAD^{tree}').decode().strip()
+        row = git('ls-tree', '-z', commit, '--', SCM_PATH)
+        mode, kind, tail = row.split(b' ', 2)
+        blob, path = tail.split(b'\t', 1)
+        if (mode not in (b'100644', b'100755') or kind != b'blob' or path != SCM_PATH.encode() + b'\0'
+                or not all(re.fullmatch('[a-f0-9]{40}', value) for value in (commit, tree, blob.decode()))):
+            raise ValueError()
+        size = int(git('cat-file', '-s', blob.decode()).decode().strip())
+        if not 0 < size <= SCM_BYTES:
+            raise ValueError()
+        tracked = git('cat-file', 'blob', blob.decode())
+        if len(tracked) != size:
+            raise ValueError()
+        descriptor = os.open(Path(root) / SCM_PATH, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, 'rb') as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                raise ValueError()
+            raw = stream.read(SCM_BYTES + 1)
+            after = os.fstat(stream.fileno())
+        stable = lambda info: (info.st_dev, info.st_ino, info.st_size, info.st_mode, info.st_mtime_ns, info.st_ctime_ns)
+        if (stable(before) != stable(after) or raw != tracked
+                or len(raw) > SCM_BYTES
+                or hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest() != blob.decode()):
+            raise ValueError()
+        missing = 'axiom-scm-qualification-absent-' + commit
+        if git('ls-tree', '-z', commit, '--', missing):
+            raise ValueError()
+        return {'commit': commit, 'tree': tree, 'blob': blob.decode(), 'raw': raw, 'missing': missing}
+    except RuntimeFault:
+        raise
+    except (OSError, ValueError, UnicodeError, subprocess.SubprocessError):
+        raise RuntimeFault('github_scm_checkout_invalid') from None
+
+
+class CheckoutSCMWitness(HTTPSJSONTransport):
+    """Preserve _Client cancellation dispatch; small-file response budget stays 4 MiB.
+
+    scm_sources expands only exact HTTPSJSONTransport to 48 MiB. This subclass
+    deliberately retains its delegate's ordinary 4 MiB limit; workflow <=128 KiB.
+    """
+    def __init__(self, delegate, repository, checkout):
+        super().__init__()
+        self.delegate = delegate
+        self.commit_path = '/repos/' + repository['path'] + '/git/commits/' + checkout['commit']
+        self.tree, self.commit, self.commit_reads = checkout['tree'], checkout['commit'], 0
+
+    def request(self, method, url, *, headers, payload=None, cancelled=lambda: False):
+        parsed = urlsplit(url)
+        if (method != 'GET' or payload is not None or parsed.scheme != 'https'
+                or parsed.hostname != 'api.github.com' or parsed.port not in (None, 443)
+                or parsed.username is not None or parsed.password is not None):
+            raise RuntimeFault('github_scm_read_only_required')
+        arguments = {'headers': headers, 'payload': payload}
+        if isinstance(self.delegate, HTTPSJSONTransport):
+            arguments['cancelled'] = cancelled
+        value = self.delegate.request(method, url, **arguments)
+        if parsed.path == self.commit_path:
+            self.commit_reads += 1
+            if (type(value) is not dict or value.get('sha') != self.commit
+                    or type(value.get('tree')) is not dict or value['tree'].get('sha') != self.tree):
+                raise RuntimeFault('github_scm_tree_mismatch')
+        return value
+
+
+def qualify_scm_source(app, repository, actor, checkout_root=ROOT):
+    """Real queue/provider/original path; transport is SYN only in explicit tests."""
+    from lib.axiom_runtime import provider_fact_jobs
+    identity, normalized = repository_identity(repository)
+    if normalized['provider'] != 'github' or normalized['instance'] != 'https://github.com':
+        raise RuntimeFault('github_scm_authority_invalid')
+    checkout = checkout_source(checkout_root)
+    registry = app.provider_registry()
+    witness = CheckoutSCMWitness(registry.transport, repository, checkout)
+    previous = app.providers
+    app.providers = ProviderRegistry(registry.config, witness)
+    try:
+        job = read_job(app, identity, actor, 'capture_scm_source',
+            {'commit': checkout['commit'], 'path': SCM_PATH}, 'qualify-checkout-workflow-source')
+        if job.get('state') != 'succeeded':
+            raise RuntimeFault('github_scm_capture_failed')
+        if witness.commit_reads != 1:
+            raise RuntimeFault('github_scm_tree_mismatch')
+        result = job['result']
+        expected = {'schema_version': 1, 'profile': 'scm-original-v1', 'repository_id': identity,
+            'repository': normalized, 'commit': checkout['commit'], 'path': SCM_PATH,
+            'git_blob_sha1': checkout['blob'], 'content_sha512': 'sha512:' + hashlib.sha512(checkout['raw']).hexdigest(),
+            'sha256': 'sha256:' + hashlib.sha256(checkout['raw']).hexdigest(), 'size_bytes': len(checkout['raw']),
+            'custody': 'provider_observed_repository_commit_blob', 'producer_attestation': 'not_verified',
+            'governance_assessment': False, 'blocking_authorized': False}
+        if (result.get('profile') != 'scm-source-capture-v1' or result.get('repository_id') != identity
+                or result.get('source_facts') != expected or result.get('authority') != 'provider_observed'
+                or result.get('producer_attestation') != 'not_verified'
+                or any(result.get(key) is not False or result['source_facts'].get(key) is not False
+                       for key in ('governance_assessment', 'blocking_authorized'))):
+            raise RuntimeFault('github_scm_authority_invalid')
+        provider_fact_jobs.validate_snapshot(app, job)
+        reference = result['original_reference']
+        raw, receipt = app.originals.read_verified(identity, reference['id'], maximum_bytes=SCM_BYTES)
+        if (raw != checkout['raw'] or receipt['verification'] !=
+                {'content': 'sha512_verified', 'signature': 'unsigned', 'provenance': 'not_established'}
+                or receipt['metadata'] != provider_fact_jobs.metadata(job, source_facts=expected)
+                or receipt['stage_facts']['actor'] != actor):
+            raise RuntimeFault('github_scm_original_mismatch')
+        before_originals = evidence_snapshot(app.originals.root)
+        before_evidence = evidence_snapshot(app.evidence.root)
+        negative = read_job(app, identity, actor, 'capture_scm_source',
+            {'commit': checkout['commit'], 'path': checkout['missing']}, 'qualify-absent-checkout-source')
+        if (negative.get('state') != 'failed' or negative.get('result') is not None
+                or negative.get('error') != 'scm_source_tree_path_missing'):
+            raise RuntimeFault('github_scm_negative_reason_mismatch')
+        if witness.commit_reads != 2:
+            raise RuntimeFault('github_scm_tree_mismatch')
+        if (evidence_snapshot(app.originals.root) != before_originals
+                or evidence_snapshot(app.evidence.root) != before_evidence):
+            raise RuntimeFault('github_scm_negative_retention_changed')
+        if checkout_source(checkout_root) != checkout:
+            raise RuntimeFault('github_scm_checkout_changed')
+        return {'checkout_commit': checkout['commit'], 'checkout_tree': checkout['tree'],
+            'workflow_git_blob_sha1': checkout['blob'], 'size_bytes': len(raw),
+            'checkout_bytes_verified': True, 'provider_tree_verified': True,
+            'original_verified': True, 'authority': 'provider_observed', 'producer_attestation': 'not_verified',
+            'governance_assessment': False, 'blocking_authorized': False,
+            'absent_path_rejected': True, 'absent_path_reason': 'scm_source_tree_path_missing',
+            'negative_originals_and_evidence_unchanged': True}
+    finally:
+        app.providers = previous
 
 
 def read_job(app, identity, actor, kind, payload, key):
@@ -199,7 +349,10 @@ def qualify():
         issuer = 'https://ephemeral-ci-test.invalid'
         config = {'state_root': str(root / 'state'), 'database': {'driver': 'sqlite'},
             'evidence_key_base64': base64.b64encode(os.urandom(32)).decode(), 'repositories': [repository],
-            'ci_integrations': {identity: profile}, 'oidc': {'issuer': issuer, 'audience': 'test',
+            'ci_integrations': {identity: profile}, 'integrations': {identity: {'token_file': str(secret)}},
+            'originals': {'quota_bytes': 8 * 1024**2, 'max_original_bytes': SCM_BYTES,
+                'deployment_id': 'github-scm-qualification', 'key_id': 'ephemeral-runtime-key'},
+            'oidc': {'issuer': issuer, 'audience': 'test',
             'jwks_url': issuer + '/jwks', 'grants': {'ephemeral-test-operator': {identity: ['operator']}}}}
         app = create_runtime(config)
         try:
@@ -221,14 +374,16 @@ def qualify():
                 app.evidence.get(identity, member['evidence_id'])
             negatives = qualify_negative_reads(app, repository, profile, selector, job['id'], str(selected['id']),
                 principal_key(issuer, 'ephemeral-test-operator'), root)
+            scm = qualify_scm_source(app, repository, principal_key(issuer, 'ephemeral-test-operator'))
             print(json.dumps({'qualification_status': 'passed', 'provider': 'github-actions',
                 'source_run_id': selector['run_id'], 'source_attempt': selector['attempt'],
                 'source_revision': selector['revision'], 'artifact_id': str(selected['id']),
                 'member_count': len(capture['members']), 'provider_digest_checked': True,
                 'artifact_job_binding': 'unavailable', 'artifact_attempt_binding': 'unavailable',
-                'producer_provenance': 'unverified', 'governance_assessment': False, **negatives}))
+                'producer_provenance': 'unverified', 'governance_assessment': False,
+                'scm_source': scm, **negatives}))
         finally:
-            app.evidence.close(); app.jobs.store.close()
+            app.close()
 
 
 if __name__ == '__main__':

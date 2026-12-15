@@ -1,5 +1,31 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — GitHub-Quellabruf und Messstand für `419bb9df`
+
+Der signierte Stand `419bb9df` und der Testmerge `3edb8871` von
+[PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+haben denselben Git-Baum. Die Messung vom 15. Dezember um 09:03 UTC ergibt
+lokal 58 von 58 Kriterien, 29 von 29 Outcomes und 10 von 13 Pflichtgates.
+Im Vollprofil sind 54 von 65 Kriterien, 25 von 32 Outcomes und 10 von 15
+Pflichtgates belegt. Beide Profile bleiben ohne Abnahme. Die Messung trennt
+übertragbare frühere Nachweise von den aktuellen Ausführungen. Sie enthält
+keine Gesamtprozent- oder Terminprognose.
+
+Das frische testsignierte Mac-Paket bestand drei Betriebstests. Die Prüfung
+lehnte eine manipulierte Kopie ab. Vier native Linux-Profile, der Wechsel von
+Schema 2 auf 4 mit neuer Workerarbeit und die Control-Center-Jobs bestanden.
+Zum Messzeitpunkt liefen PostgreSQL, Ubuntu 3.13 und die separate Ubuntu-VM.
+Die acht CodeQL-Befunde, die Veröffentlichung des aktuellen PR-Reviewnachweises
+und die realen Ziel- und Freigabeentscheidungen blieben offen.
+
+Der [GitHub-Nachweis](axiom-v2.1-real-target-qualification.md) unterscheidet
+den tatsächlichen CI-Artefaktabruf vom lokalen Test mit aufgezeichneten
+GitHub-Antworten. [GCR-2026-259](../../governance/change-requests/GCR-2026-259-v2.1-github-scm-source-qualification.md)
+ergänzt im bestehenden Job den lesenden SCM-Test für den ausgecheckten Commit.
+Seine direkte Ausführung auf GitHub ist gesondert nachzuweisen. Der Test
+erteilt keine Schreib- oder Freigaberechte. GitLab bleibt offen, die echte
+IdP-Entscheidung folgt später.
+
 ## 15. Dezember — Terminale Qualifikation und begrenzte PG-Testdiagnose
 
 Der bewertete, signierte und gepushte Stand `c727a656` besitzt denselben Baum

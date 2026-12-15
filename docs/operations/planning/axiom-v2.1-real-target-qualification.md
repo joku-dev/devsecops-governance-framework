@@ -57,14 +57,14 @@ members, from completed source run `49294642744`, attempt 1, revision
 digest verification and preserves the same unavailable/unverified facts. This
 refreshes the bounded real positive proof without replacing historical EV-CI-012.
 
-The existing `tests/ci_artifacts/qualify_github.py` selects a completed real
-fixture and executes that same runtime path with an ephemeral Actions token.
-The next increment adds actual read-only refusal checks for a wrong expected
-revision, an artifact absent from the real catalog and an invalid synthetic
-bearer credential. Each check must reject for its precise expected reason;
-rate limiting, unrelated exceptions and unexpected success cannot pass it.
-Local deterministic tests establish the harness contract. Hosted execution of
-the new checks remains pending until its own exact job succeeds.
+[Job 152383132968](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49498601651/job/152383132968)
+ran at PR merge `3edb8871` on 15 December 2026. Its tree matched `419bb9df`.
+It read two members from artifact `16857824179` of run `49498601594`, attempt 1,
+revision `419bb9df`. It verified the provider digest and rejected the wrong
+revision, absent artifact and synthetic invalid credential with the three
+expected reasons. Retained evidence stayed unchanged. Artifact-to-job and
+artifact-to-attempt binding remain unavailable. Producer provenance remains
+unverified.
 
 These are partial proofs for the named GitHub profile. O31-C1/C2 remain unknown
 for the full Goal while required targets, credentials and combinations are not
@@ -72,9 +72,30 @@ fully bound and qualified. Missing provider facts are retained as unknown.
 No official result index, Trust level, source approval or measurement score is
 promoted by this planning document.
 
+## GitHub SCM source capture
+
+[The SCM qualification](../../governance/change-requests/GCR-2026-259-v2.1-github-scm-source-qualification.md)
+uses the existing job and its read-only token. It checks the fixed path
+`.github/workflows/axiom-runtime.yml` at the actual checkout. The artifact
+producer revision is an independent value and need not equal the checkout.
+The worker retains the source in the disposable OriginalStore. A verified
+readback must match the checkout, and a missing path must leave stored content
+unchanged. No additional job, API permission or provider write is required.
+
+A separate local experiment used GitHub connector responses for `419bb9df`
+and `3edb8871`. The connector returned decoded text, which the test transport
+re-encoded as a Git blob response. Both installed-runtime captures resolved
+the same 27,556 bytes and blob `45ddf791f4ae4e802f5182211c58824f2e48162f`.
+Both originals survived closing and reopening the local store. A missing path
+and a directory were refused. The existing Draft PR was normalized separately.
+This experiment used a synthetic local identity. The direct HTTPS and token
+path requires its own subsequent hosted execution. Draft creation, independent
+review, operator credential provisioning and real target selection remain open.
+
 ## Concrete information needed for the next target
 
-For GitLab, record the project URL/native ID, instance and API/backend version,
+GitLab selection is explicitly deferred. If selected later, record the project
+URL/native ID, instance and API/backend version,
 SCM repository versus CI project identity, and required operations. Distinguish
 read-only catalog/artifact access from a specifically authorized draft action.
 Bind each actual qualification to source revision, target identity, credential
