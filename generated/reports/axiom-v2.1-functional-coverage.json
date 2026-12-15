@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "031f6eda10c3d19a4e35924711eec38f6aac7cf1fc0419e621c55cc48bb8f6a0",
+  "coverage_canonical_sha256": "8fafa5d4806f4f35f2d624e623e47c90ac6850db0b11c8ebd0dd0c8e22c02d1a",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -6174,6 +6174,48 @@
       "kind": "test_definition",
       "path": "tests/test_document_consistency_view.py",
       "symbol": "DocumentConsistencyViewTests.test_manifest_or_source_change_marks_projection_stale"
+    },
+    {
+      "evidence_id": "TEST-a7cefefc58938711",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_document_review.py",
+      "symbol": "InstalledDocumentReviewTests.test_signed_snapshot_stays_stale_without_git"
+    },
+    {
+      "evidence_id": "TEST-a92e6119765ead24",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_document_review.py",
+      "symbol": "InstalledDocumentReviewTests.test_private_decisions_project_without_installation_writes"
+    },
+    {
+      "evidence_id": "TEST-1f8d1c2e4d83e738",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_document_review.py",
+      "symbol": "InstalledDocumentReviewTests.test_invalid_identity_tamper_and_untrusted_inputs_refused"
+    },
+    {
+      "evidence_id": "TEST-6dabe89ef405c19b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_document_review.py",
+      "symbol": "InstalledDocumentReviewTests.test_partial_or_stale_reviews_never_fall_back_to_saved_snapshot"
+    },
+    {
+      "evidence_id": "TEST-176efba6c46c5501",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_document_review.py",
+      "symbol": "InstalledDocumentReviewTests.test_signed_but_incomplete_register_population_is_refused"
+    },
+    {
+      "evidence_id": "TEST-7ae55282dc2fa5a0",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_document_consistency_projection.py",
+      "symbol": "ProjectionDecisionTests.test_ambiguous_findings_and_substituted_manifest_are_refused"
     }
   ],
   "functional_acceptance": false,
@@ -6917,6 +6959,11 @@
         {
           "kind": "shared_service",
           "path": "tests/native_linux/qualify.py"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/packaging.py",
+          "symbol": "verified_installed_members"
         }
       ],
       "service_id": "SVC-packaging"
@@ -7304,6 +7351,11 @@
         {
           "kind": "retained_operator_route",
           "path": ".github/workflows/requirement-lifecycle.yml"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/package_axiom_runtime.py",
+          "symbol": "main"
         }
       ],
       "service_id": "SVC-requirements-dcr"
@@ -7430,6 +7482,11 @@
           "kind": "shared_service",
           "path": "scripts/lib/document_consistency_view.py",
           "symbol": "build_redacted_snapshot"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/axiom_runtime/document_review.py",
+          "symbol": "project_installed"
         }
       ],
       "service_id": "SVC-viewer"
@@ -13173,26 +13230,30 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "810f4086755290b8aab2876ba43b6e32ba0bae5dcc4b5b14720311243366965f",
+      "current_sha256": "5b83692a987e0fb76812aa29502a79bc0635384476e0c2e250bc77bcfa1e1a15",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-267 binds decisions and projection to one manifest read and rejects duplicate finding IDs. The signed package path uses verified source membership and a read-only projection. No human approval or acceptance is inferred.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "810f4086755290b8aab2876ba43b6e32ba0bae5dcc4b5b14720311243366965f"
+        "sha256": "5b83692a987e0fb76812aa29502a79bc0635384476e0c2e250bc77bcfa1e1a15"
       },
       "gap_ids": [
         "GAP-requirements-dcr",
         "GAP-viewer"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-babd21fa76c9f030",
         "TEST-a5c4fe8bf0f08b5a",
         "TEST-330fb0189f53b465",
-        "TEST-e2b2b8191071fb03"
+        "TEST-e2b2b8191071fb03",
+        "TEST-1f8d1c2e4d83e738",
+        "TEST-6dabe89ef405c19b",
+        "TEST-176efba6c46c5501",
+        "TEST-7ae55282dc2fa5a0"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/98",
@@ -13201,7 +13262,9 @@
       "positive_evidence_ids": [
         "TEST-0d3602001a16a0b0",
         "TEST-d678a75a1669fc8d",
-        "TEST-09d23475bfd873cc"
+        "TEST-09d23475bfd873cc",
+        "TEST-a7cefefc58938711",
+        "TEST-a92e6119765ead24"
       ],
       "service_ids": [
         "SVC-requirements-dcr",
@@ -16986,12 +17049,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 156,
-    "intentional_source_changes_qualification_pending": 16,
+    "historical_byte_and_mode_equal": 155,
+    "intentional_source_changes_qualification_pending": 17,
     "partial": 181,
     "pending": 29,
     "subjects": 210,
-    "test_definitions_referenced": 881,
+    "test_definitions_referenced": 887,
     "test_execution_claims": 0
   }
 }

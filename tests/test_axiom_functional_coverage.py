@@ -57,7 +57,8 @@ class FunctionalCoverageTests(unittest.TestCase):
 
         for subject, services, modules in (
             ('EP-099', {'SVC-requirements-dcr', 'SVC-viewer'},
-             {'tests.test_document_consistency_projection', 'tests.test_document_consistency_view'}),
+             {'tests.test_document_consistency_projection', 'tests.test_document_consistency_view',
+              'tests.axiom_runtime.test_axiom_runtime_document_review'}),
             ('CI-031', {'SVC-requirements-dcr', 'SVC-source'},
              {'tests.test_requirement_lifecycle_operator', 'tests.test_requirement_owner',
               'tests.test_requirement_derivation'}),

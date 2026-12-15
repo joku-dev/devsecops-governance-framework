@@ -306,6 +306,13 @@ Viewer-Projektion zu. `CI-031` verweist auf den Anforderungsprozess und die
 Quellenaufnahme. Beide Zuordnungen bleiben partiell. Die übrigen 208,
 die historischen Ausführungsnachweise und die Abnahme bleiben unverändert.
 
+[GCR-2026-267](../../governance/change-requests/GCR-2026-267-v2.1-installed-document-review.md)
+ergänzt für `EP-099` die [Dokumentprojektion im signierten Paket](../guides/axiom-v2-runtime-platforms.md#installed-document-review).
+Der Befehl prüft die Release-ID, alle Paketdateien und den Quellenbestand.
+Die Ausgabe erfolgt ohne Git-Index. Die ursprüngliche Veröffentlichung im
+Checkout bleibt getrennt. Die neue Dateibindung bleibt bis zur fachlichen
+Abnahme offen.
+
 ## Quellenfall über API und frische Wiederherstellung
 
 [GCR-2026-249](../../governance/change-requests/GCR-2026-249-v2.1-source-bridge-operating-qualification.md)

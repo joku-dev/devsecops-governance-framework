@@ -40,16 +40,16 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _registered_requirement_sources(root: Path) -> list[dict]:
+def _registered_requirement_sources(root: Path, tracked_paths: frozenset[str] | None = None) -> list[dict]:
     """Return tracked, registered requirements extracts that define the review population."""
     register = yaml.safe_load((root / "model/documents/source-document-register.yaml").read_text(encoding="utf-8"))
-    tracked = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "docs/governance/source-documents/*.requirements.md"],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.splitlines()
-    tracked_paths = set(tracked)
+    if tracked_paths is None:
+        tracked_paths = frozenset(subprocess.run(
+            ["git", "-C", str(root), "ls-files", "docs/governance/source-documents/*.requirements.md"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines())
     return [
         item
         for item in register.get("documents", [])
@@ -57,10 +57,10 @@ def _registered_requirement_sources(root: Path) -> list[dict]:
     ]
 
 
-def _population_commitments(root: Path) -> tuple[str, str]:
+def _population_commitments(root: Path, tracked_paths: frozenset[str] | None) -> tuple[str, str]:
     """Hash the register and tracked requirement-source population without exposing paths."""
     register_hash = _sha256(root / SOURCE_REGISTER)
-    population = _registered_requirement_sources(root)
+    population = _registered_requirement_sources(root, tracked_paths)
     rows = []
     source_root = (root / "docs/governance/source-documents").resolve()
     for item in population:
@@ -73,7 +73,8 @@ def _population_commitments(root: Path) -> tuple[str, str]:
     return register_hash, hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _freshness(root: Path, report: dict, manifest: dict, manifest_path: Path, manifest_bytes: bytes | None = None) -> dict:
+def _freshness(root: Path, report: dict, manifest: dict, manifest_path: Path, manifest_bytes: bytes | None,
+               tracked_paths: frozenset[str] | None) -> dict:
     try:
         actual_manifest_hash = hashlib.sha256(manifest_bytes).hexdigest() if manifest_bytes is not None else _sha256(manifest_path)
         manifest_matches = actual_manifest_hash == report["scope"]["source_manifest_sha256"]
@@ -83,7 +84,7 @@ def _freshness(root: Path, report: dict, manifest: dict, manifest_path: Path, ma
             source_path.relative_to((root / "docs/governance/source-documents").resolve())
             source_results.append(source_path.is_file() and _sha256(source_path) == source["content_sha256"])
         sources_match = all(source_results)
-        register_hash, population_hash = _population_commitments(root)
+        register_hash, population_hash = _population_commitments(root, tracked_paths)
         status = "current" if manifest_matches and sources_match else "stale"
     except (OSError, KeyError, TypeError, ValueError):
         manifest_matches = None
@@ -102,12 +103,12 @@ def _freshness(root: Path, report: dict, manifest: dict, manifest_path: Path, ma
     }
 
 
-def _refresh_public_snapshot(root: Path, snapshot: dict) -> dict:
+def _refresh_public_snapshot(root: Path, snapshot: dict, tracked_paths: frozenset[str] | None) -> dict:
     """Refresh freshness from aggregate commitments; the source manifest stays private."""
     _validate(snapshot, root / PROJECTION_SCHEMA)
     result = json.loads(json.dumps(snapshot))
     try:
-        register_hash, population_hash = _population_commitments(root)
+        register_hash, population_hash = _population_commitments(root, tracked_paths)
         register_matches = register_hash == result["freshness"]["source_register_sha256"]
         population_matches = population_hash == result["freshness"]["source_population_sha256"]
         result["freshness"]["status"] = "current" if register_matches and population_matches else "stale"
@@ -124,11 +125,11 @@ def _refresh_public_snapshot(root: Path, snapshot: dict) -> dict:
 
 
 def project_public(root: Path, report: dict | None = None, manifest: dict | None = None,
-                   manifest_bytes: bytes | None = None) -> dict:
+                   manifest_bytes: bytes | None = None, *, tracked_paths: frozenset[str] | None = None) -> dict:
     """Return an explicit allowlist projection without excerpts or semantic prose."""
     snapshot_path = root / PUBLIC_SNAPSHOT
     if report is None and manifest is None and snapshot_path.is_file():
-        return _refresh_public_snapshot(root, _json(snapshot_path))
+        return _refresh_public_snapshot(root, _json(snapshot_path), tracked_paths)
     report_path = root / REPORT
     manifest_path = root / MANIFEST
     report = report if report is not None else _json(report_path)
@@ -141,7 +142,7 @@ def project_public(root: Path, report: dict | None = None, manifest: dict | None
     missing_sources = sorted(set(source_ids) - set(source_by_id))
     if missing_sources:
         raise ValueError(f"report sources are absent from manifest: {', '.join(missing_sources)}")
-    population = _registered_requirement_sources(root)
+    population = _registered_requirement_sources(root, tracked_paths)
     population_ids = {item["id"] for item in population}
     scoped_population_ids = set(source_ids) & population_ids
     if set(source_ids) - population_ids:
@@ -175,7 +176,7 @@ def project_public(root: Path, report: dict | None = None, manifest: dict | None
         "audience": "public_redacted",
         "review_id": report["review_id"],
         "overall_status": report["overall_status"],
-        "freshness": _freshness(root, report, manifest, manifest_path, manifest_bytes),
+        "freshness": _freshness(root, report, manifest, manifest_path, manifest_bytes, tracked_paths),
         "scope": {"source_count": len(source_ids), "source_ids": list(source_ids)},
         "semantic_comparison_coverage": {
             "assessed_count": None,
@@ -232,9 +233,10 @@ def project_public(root: Path, report: dict | None = None, manifest: dict | None
 
 
 def build_redacted_snapshot(root: Path, report: dict, manifest: dict, manifest_bytes: bytes,
-                            comparison_count: int) -> dict:
+                            comparison_count: int, *, tracked_paths: frozenset[str] | None = None) -> dict:
     """Build the one-time allowlisted snapshot from validated private review inputs."""
-    projection = project_public(root, report=report, manifest=manifest, manifest_bytes=manifest_bytes)
+    projection = project_public(root, report=report, manifest=manifest, manifest_bytes=manifest_bytes,
+                                tracked_paths=tracked_paths)
     if projection["freshness"]["status"] != "current":
         raise ValueError("review manifest or source files are stale; refusing publication snapshot")
     projection["scope"]["source_ids"] = []
@@ -247,7 +249,7 @@ def build_redacted_snapshot(root: Path, report: dict, manifest: dict, manifest_b
     }
     projection["limitations"]["message"] = (
         "One-time redacted, report-only pilot projection. Structural inventory is not semantic coverage. "
-        "Three targeted comparisons do not represent exhaustive review or prove consistency, compliance, "
+        f"{comparison_count} targeted comparisons do not represent exhaustive review or prove consistency, compliance, "
         "implementation or normative approval. Human decision details are withheld."
     )
     projection["freshness"]["source_register_matches"] = True

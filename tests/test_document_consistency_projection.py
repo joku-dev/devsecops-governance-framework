@@ -47,6 +47,13 @@ class ProjectionDecisionTests(unittest.TestCase):
     def test_complete_bound_decisions_in_any_order(self):
         self.check_decisions(self.paths[::-1])
 
+    def test_ambiguous_findings_and_substituted_manifest_are_refused(self):
+        with self.assertRaisesRegex(ValueError, "manifest bytes"):
+            validate_decisions(self.report, {}, self.path, self.paths)
+        self.report["findings"].append(self.report["findings"][0].copy())
+        with self.assertRaisesRegex(ValueError, "duplicate report finding"):
+            self.check_decisions(self.paths)
+
     def test_missing_duplicate_and_incomplete_decisions_are_refused(self):
         for paths, message in (([], "no human decision"), (self.paths[:1], "do not cover"),
                                (self.paths + self.paths[:1], "duplicate decision")):

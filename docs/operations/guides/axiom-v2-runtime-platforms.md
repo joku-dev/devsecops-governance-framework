@@ -340,6 +340,40 @@ They are installed as `web/`; set `web_root` to `"web"` in runtime configuration
 This package-relative mount avoids embedding an archive or release hash in the
 configuration or assets. No caller-supplied path from a request selects assets.
 
+### Installed document review
+
+Run the trusted operator tools with an externally pinned registry and the
+release ID from the approved installation record. The destination supplies
+data only. No Git checkout or temporary index is required.
+
+```bash
+.venv-axiom-runtime/bin/python -B scripts/package_axiom_runtime.py document-review \
+  --destination "$AXIOM_RELEASE" --trust-registry "$OPERATOR_REGISTRY" \
+  --release-id "$EXPECTED_RELEASE_ID"
+```
+
+With no review inputs, the command prints the existing public snapshot as
+JSON and recomputes freshness. Stale data stays visible with its limitations.
+For a new redacted projection, supply all of the private inputs together.
+
+```bash
+.venv-axiom-runtime/bin/python -B scripts/package_axiom_runtime.py document-review \
+  --destination "$AXIOM_RELEASE" --trust-registry "$OPERATOR_REGISTRY" \
+  --release-id "$EXPECTED_RELEASE_ID" --report "$PRIVATE_REPORT" \
+  --manifest "$PRIVATE_MANIFEST" --decision "$DECISION_ONE" \
+  --decision "$DECISION_TWO" --comparison-count 3
+```
+
+Repeat `--decision` once per finding. The comparison count is the actual
+number of targeted comparisons and can differ from the finding count.
+Keep the inputs in an operator-controlled directory outside the release.
+The command verifies all package members and the current requirement
+population before emitting one redacted result to stdout. Invalid release
+identity, missing members, stale private inputs or inconsistent decisions
+cause exit 2 with no result. There is no publication, ownership approval
+or write to the installed release. The Git-based publisher remains available
+in a working checkout.
+
 ## Native macOS
 
 Use Python 3.13 and an isolated environment. Verify/extract with the trusted

@@ -6,6 +6,7 @@ does not execute packaged Python and never replaces an existing release.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 import gzip
 import hashlib
 import io
@@ -554,6 +555,22 @@ def verify_package(archive: str | Path, registry: KeyRegistry) -> dict:
 
 
 def verify_installed(destination: str | Path, registry: KeyRegistry, *, expected_release_id: str | None = None) -> dict:
+    summary, _ = _verify_installation(destination, registry, expected_release_id, None)
+    return summary
+
+
+def verified_installed_members(destination: str | Path, registry: KeyRegistry, *,
+                               expected_release_id: str, select: Callable[[str], bool]) -> dict[str, bytes]:
+    """Return selected bytes from the same reads that passed full installation verification."""
+    if not expected_release_id:
+        raise PackageError("package_release_identity_required")
+    _, members = _verify_installation(destination, registry, expected_release_id, select)
+    return members
+
+
+def _verify_installation(destination: str | Path, registry: KeyRegistry, expected_release_id: str | None,
+                         select: Callable[[str], bool] | None) -> tuple[dict, dict[str, bytes]]:
+    members = {}
     root = Path(destination)
     if root.is_symlink() or not root.is_dir():
         raise PackageError("package_installed_root_invalid")
@@ -584,12 +601,14 @@ def verify_installed(destination: str | Path, registry: KeyRegistry, *, expected
         raw, mode = _read_source(root, name)
         if len(raw) != entry["size"] or mode != entry["mode"] or hashlib.sha512(raw).hexdigest() != entry["sha512"]:
             raise PackageError("package_installed_content_mismatch")
+        if select is not None and select(name):
+            members[name] = raw
         if name.startswith("releases/") or name == COMPATIBILITY_REGISTRY:
             baseline_payload[name] = (raw, mode)
     exclusions = [row["package"] for row in manifest["source"]["release_admission"]["excluded"]]
     if _verify_release_payload(baseline_payload, excluded=exclusions) != manifest["source"]["release_admission"]:
         raise PackageError("package_release_admission_binding_mismatch")
-    return {"release_id": release_id, "files": len(files), "web_root": manifest["web_root"], "signature": signature}
+    return {"release_id": release_id, "files": len(files), "web_root": manifest["web_root"], "signature": signature}, members
 
 
 def extract_package(archive_path: str | Path, destination: str | Path, registry: KeyRegistry) -> dict:

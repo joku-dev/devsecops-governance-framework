@@ -32,7 +32,27 @@ def main(argv=None):
             command.add_argument("--destination", required=True)
         if name == "verify-installed":
             command.add_argument("--release-id")
+    review = commands.add_parser("document-review", help="Print a redacted projection from a verified installation")
+    review.add_argument("--trust-registry", required=True, type=Path)
+    review.add_argument("--destination", required=True, type=Path)
+    review.add_argument("--release-id", required=True)
+    review.add_argument("--report", type=Path)
+    review.add_argument("--manifest", type=Path)
+    review.add_argument("--decision", type=Path, action="append")
+    review.add_argument("--comparison-count", type=int)
     args = parser.parse_args(argv)
+    if args.action == "document-review":
+        from lib.axiom_runtime.document_review import project_installed
+        try:
+            result = project_installed(args.destination, args.trust_registry, args.release_id,
+                                       report=args.report, manifest=args.manifest,
+                                       decisions=args.decision, comparison_count=args.comparison_count)
+        except Exception:
+            # Schema and parsing diagnostics can contain private review material.
+            print("AXIOM document review refused.", file=sys.stderr)
+            return 2
+        print(json.dumps(result, sort_keys=True))
+        return 0
     registry = load_trust_registry(args.trust_registry)
     if args.action == "build":
         result = build_package(args.source_root, args.archive, signer=CryptographySigner(registry),
