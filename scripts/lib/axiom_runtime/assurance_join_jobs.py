@@ -909,6 +909,26 @@ def _historical_source(private):
     return yaml.safe_load(snapshot['files'][MODEL]['content_utf8'])
 
 
+def _job_fingerprint(job):
+    # Payload and result have separate byte limits. Do not combine their
+    # bodies under a single document limit. Bind every public field.
+    return digest({name: digest(value) for name, value in job.items()})
+
+
+def _publication_key(application, entry):
+    return ('validated_joined_job', id(application.jobs.store), entry['id'], digest(entry))
+
+
+def require_validated_job(application, job, entry, memo):
+    """Match both the supplied and freshly read job to this completed entry."""
+    expected = memo.get(_publication_key(application, entry))
+    if (entry['entry_kind'] != 'assessment' or entry['publication']['job_id'] != job['id']
+            or job['state'] != 'succeeded' or expected is None
+            or _job_fingerprint(job) != expected
+            or _job_fingerprint(application.jobs.get(job['id'])) != expected):
+        _fail('historical_job_changed', 503)
+
+
 def validate_entry(application, entry, *, memo, check=None):
     """Recorded exact-prefix decision and complete immutable child graph.
 
@@ -984,14 +1004,24 @@ def validate_entry(application, entry, *, memo, check=None):
         _fail('historical_result_changed', 503)
     if job['state'] == 'succeeded' and job['result'] != {**result, 'assurance_history': history.public_reference(entry)}:
         _fail('historical_job_result_changed', 503)
+    if job['state'] == 'succeeded':
+        memo[_publication_key(application, entry)] = _job_fingerprint(job)
     return True
 
 
 def validate_snapshot(application, job):
     if not is_joined(job['kind'], job['payload']): _fail('historical_job_kind_invalid', 503)
-    _historical_inputs(application, job, None)
     from .assurance_history_jobs import validate_entry_children
-    view = history.validate_store_snapshot(application,
+    # A successful job must be covered by validate_entry, including its
+    # historical inputs and measured parent. Unpublished jobs need their
+    # own input check even when the history contains no entry for them.
+    succeeded = job['state'] == 'succeeded'
+    if not succeeded:
+        _historical_inputs(application, job, None)
+    memo = {}
+    view = history.validate_store_snapshot(application, closure_memo=memo,
         validate_children=lambda e, m, c: validate_entry_children(application, e, m, c))
     entry = history.find_publication(view, job['id'])
-    if job['state'] == 'succeeded' and entry is None: _fail('historical_publication_missing', 503)
+    if succeeded:
+        if entry is None: _fail('historical_publication_missing', 503)
+        require_validated_job(application, job, entry, memo)

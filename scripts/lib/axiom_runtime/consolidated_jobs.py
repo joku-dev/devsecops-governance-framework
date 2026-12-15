@@ -68,6 +68,7 @@ def _measured_parent(application,repo,identifier,*,cancelled=None,verify_origina
             entry = assurance_history.find_publication(view,parent['id'])
             if entry is None: _fail('joined_parent_publication_required',503)
             assurance_history_jobs.validate_entry_children(application,entry,historical_memo,check)
+            assurance_join_jobs.require_validated_job(application,parent,entry,historical_memo)
     else:
         measured_jobs.validate_snapshot(application,parent,verify_originals=verify_originals,check=check)
     if check is not None:check()

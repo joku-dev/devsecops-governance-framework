@@ -133,7 +133,14 @@ class JoinedMeasuredFamilyTests(unittest.TestCase):
             self.assertEqual(fixture.app.jobs.get(parent['id']), saved)
             self.assert_unproved_linked2(linked)
             self.assertTrue(all(value is False for value in linked['authority'].values()))
+            # The full history must authenticate this very job and its joined
+            # parent. A second observation must not inherit the previous proof.
+            from lib.axiom_runtime.contracts import RuntimeFault
             joins.validate_snapshot(fixture.app, job)
+            changed = deepcopy(job)
+            changed['attempt'] += 1
+            with self.assertRaisesRegex(RuntimeFault, 'historical_job_changed'):
+                joins.validate_snapshot(fixture.app, changed)
             if os.environ.get('AXIOM_JOINED_TEST_EXPORT'):
                 output = Path(os.environ['AXIOM_JOINED_TEST_EXPORT']); output.parent.mkdir(parents=True, exist_ok=True)
                 output.write_text(json.dumps({'classification': 'ACTUAL_COMMON_WORKERS_SPARSE_PROOFS_SYNTHETIC_PROVIDERS_NO_119_ATTESTATION_CREDIT',

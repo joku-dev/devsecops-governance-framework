@@ -163,11 +163,14 @@ def _recorded_graph(application, repo, bound, check=None, budget=None):
 def _joined_graph(application, repo, identifier, *, verify_originals=False, check=None):
     report = reports._proposal(application, application.jobs.get(identifier))
     if report['repository_id'] != repo or report['payload'].get('export_profile') != joined_core.EXPORT_PROFILE: joined_core.fail('report_profile_invalid')
-    parent, actual = reports._parent(application, repo, report['payload']['evaluation_job_id'], verify_originals=False,
-        check=check, profile=joined_core.EXPORT_PROFILE)
-    manifest = report['result']['native_export']
-    if verify_originals: reports._validate_completed(application, report, live=False, verify_originals=True, check=check)
-    else: reports._validate_plan(report, manifest)
+    if verify_originals:
+        # Use the very parent compared to the verified private assessment.
+        _, parent, actual = reports._validate_completed_with_parent(application, report,
+            live=False, verify_originals=True, check=check)
+    else:
+        parent, actual = reports._parent(application, repo, report['payload']['evaluation_job_id'],
+            verify_originals=False, check=check, profile=joined_core.EXPORT_PROFILE)
+        reports._validate_plan(report, report['result']['native_export'])
     projections = []
     for item in report['result']['plan']['files']:
         if item['path'].endswith('/assessment.json'):

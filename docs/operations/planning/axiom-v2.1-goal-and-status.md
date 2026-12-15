@@ -1,4 +1,20 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
+## 15. Dezember — Große signierte Ergebnisberichte
+
+Der [Integrations-PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+erreichte den signierten Stand `a61add5e`. Alle vier nativen
+[Linux-Installationen](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49627858623)
+bestanden. Die gesonderte Prüfung effektiver Zugriffslisten blieb bei
+der Messung um 20:36 Uhr MEZ offen. Lokal waren 27 von 29 technischen
+Outcomes und 10 von 13 Pflichtgates belegt, im Gesamtgoal 23 von 32 und
+10 von 15. Beide Meilensteine blieben offen.
+
+Der vorherige Ubuntu-Lauf scheiterte bei der Aufnahme des großen
+Gruppenberichts und beim Legacy-Fall. [GCR-2026-274](../../governance/change-requests/GCR-2026-274-v2.1-joined-publication-validation.md)
+bindet die geprüfte Veröffentlichung an den tatsächlich gelesenen Auftrag
+und vermeidet die doppelte Prüfung seiner Historie. Für O14 sind Aufnahme,
+Wiederholung, Historie und Wiederherstellung erneut nachzuweisen. Das
+Zeitlimit von 90 Sekunden und die Prüfungen der Originale bleiben bestehen.
 
 ## 15. Dezember — PostgreSQL-Verbindungen im Worker
 
