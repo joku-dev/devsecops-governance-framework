@@ -1,5 +1,50 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — Terminale Qualifikation und begrenzte PG-Testdiagnose
+
+Der bewertete, signierte und gepushte Stand `c727a656` besitzt denselben Baum
+wie der tatsächliche PR-Testmerge `ea4c7d1c`. Sämtliche aktuellen Runtime-,
+VM- und Control-Center-Jobs sind abgeschlossen. Ubuntu besteht mit1029
+Runtimefällen/82sichtbaren Skips sowie169API-Fällen; direkter119-Pfad und
+separate Legacy-119-Variante erreichen tatsächlichen Bericht, Manualhistorie,
+signierten frischen SQLite-Restore und vollständige Ergebnis-Closure.
+Das VM-Aggregat einschließlich nativen Paketwechsels und alle vier nativen
+Linux-Profile sowie das Control Center bestehen innerhalb ihrer jeweiligen
+SYN-/Artefakt-/Umgebungsgrenzen.
+
+PostgreSQL besteht alle14Capture-/Restore-/Fencing-Module sowie die getrennten
+14Proof-/Migrationsfälle. Sein späterer12-Fälle-Fixture-/Historienlauf enthält
+drei Errors: eine Bereinigung und zwei folgende Setups verweigern dieselbe
+andere Backend-PID142136. Typ, Start und Eigentümer bleiben unbekannt.
+Das Runtime-Aggregat verweigert korrekt `required_test_incomplete:postgres`.
+Eine lokale einmalige Vierfallfolge besteht, reproduziert den Fehler aber
+nicht. [GCR-2026-258](../../governance/change-requests/GCR-2026-258-v2.1-schema4-ci-observation.md)
+beschreibt die begrenzte zusätzliche CI-Beobachtung bei unverändertem Guard,
+OWNERportal, Prüfsoll, Vorlauf und Fehlerstatus; eine Ursachenbehebung oder
+erneute erfolgreiche Hosted-Qualifikation wird daraus nicht abgeleitet.
+
+Der tatsächliche Messsnapshot am15.Dezember07:25:06UTC bewertet für
+`c727a656` lokal58/58technische Kriterien und29/29Outcomes, im Vollprofil
+54pass/0fail/11unknown und25/32Outcomes. Die begrenzte O26-Backup-/Restore-
+Vereinigung umfasst zwölf Zustandsfamilien und neun Negativgruppen;
+aktuelle Restore-Originale ergänzen quellengebundene übertragbare Verträge.
+Der spätere Fixturefehler bleibt ein fehlgeschlagenes Pflichtgate.
+Lokal sind10/13Gates, im Vollprofil10/15Gates erfüllt; **beide Profile sind
+weiterhin nicht bereit**. Alle2034vorherigen Ledgerzeilen und alten Snapshots
+bleiben erhalten; acht Nachweise, zwei Wiederverifikationen und zwei neue
+Snapshots ergänzen den Stand auf2046Zeilen. Keine neuen Produkttests für diese
+Messung, Original-Skill-Validierung, neue Implementierungsdurchsatz- oder
+Gesamtprozent-/Prognosebehauptung.
+
+G03-C1/C2 bleiben wegen der PG-Errors und acht CodeQL/GAS-Befunden
+(sieben high, einer medium) offen. Der aktuelle private PR-Entwurf ersetzt
+keine öffentliche Body-/Receipt-Publikation; deren Hold bleibt bestehen.
+Reale Owner-/Producer-/Consent-/Zielnachweise und menschliche Gesamtabnahme
+bleiben erforderlich. GitLab bleibt auf Nutzerentscheidung offen, die echte
+IdP-Entscheidung folgt später und die persönliche VM ist nicht verfügbar.
+Die folgenden Abschnitte behalten ihre datierten ursprünglichen Quellen und
+Ergebnisse; sie werden nicht zu aktuellen Erfolgen umbenannt.
+
 ## 15. Dezember — Aktuellen measured Parent je vollständiger Graphprüfung einmal laden
 
 [GCR-2026-257](../../governance/change-requests/GCR-2026-257-v2.1-measured-current-parent-load.md)

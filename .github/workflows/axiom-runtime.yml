@@ -257,6 +257,7 @@ jobs:
           from psycopg import sql
           from psycopg.conninfo import make_conninfo
           from schema4_postgres_fixture import load
+          from schema4_postgres_observation import start_observation
           # Separate fresh least-privilege domain; the original fourteen proof
           # and successor cases above retain their existing resource contract.
           owner = 'axiom_schema4_test_owner'
@@ -295,14 +296,19 @@ jobs:
           os.environ['AXIOM_SCHEMA4_TEST_POSTGRES_CONFIG'] = str(path)
           status = 1
           postflight_ok = False
+          observation = None
           try:
+              observation = start_observation(
+                  Path(os.environ['RUNNER_TEMP']) / 'schema4-diagnostic-safe',
+                  os.environ.get('AXIOM_SCHEMA4_DIAGNOSTIC_SOURCE_SHA', ''), os.environ.get('GITHUB_WORKFLOW_SHA', ''),
+                  base, names, nonce, claim)
               load(empty=True)
               suite = unittest.defaultTestLoader.loadTestsFromNames([
                   'test_axiom_runtime_assurance_history_postgresql.NativePostgreSQLAssuranceHistoryTests',
                   'test_axiom_runtime_producer_semantic_claim.ProducerSemanticClaimPostgreSQLTests'])
               if suite.countTestCases() != 12:
                   raise RuntimeError('schema4_ci_expected_twelve_cases')
-              result = unittest.TextTestRunner(verbosity=2).run(suite)
+              result = unittest.TextTestRunner(verbosity=2, resultclass=observation.result_class()).run(suite)
               status = 0 if result.testsRun == 12 and result.wasSuccessful() and not result.skipped else 1
           finally:
               # Runs even on test failure; never hides it or drops a foreign
@@ -312,12 +318,29 @@ jobs:
                   postflight_ok = True
               except Exception:
                   print('schema4_ci_postflight_refused', file=sys.stderr)
-              path.unlink()
+              try:
+                  path.unlink()
+              finally:
+                  if observation is not None:
+                      observation.finish()
           raise SystemExit(status if postflight_ok else 1)
           PYSCHEMA4
         env:
           PYTHONPATH: scripts:services/control-center-api:tests/axiom_runtime
           AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+          AXIOM_SCHEMA4_DIAGNOSTIC_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+      - name: Retain bounded synthetic schema4 backend diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: synthetic-schema4-backend-diagnostics
+          path: |
+            ${{ runner.temp }}/schema4-diagnostic-safe/binding.json
+            ${{ runner.temp }}/schema4-diagnostic-safe/admin.jsonl
+            ${{ runner.temp }}/schema4-diagnostic-safe/lifecycle.jsonl
+            ${{ runner.temp }}/schema4-diagnostic-safe/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
   native-installation:
     needs: [test-plan, github-artifact-qualification]

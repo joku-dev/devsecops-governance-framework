@@ -13,11 +13,13 @@ from pathlib import Path
 import re
 import stat
 import sys
+import time
 from threading import Lock
 
 OWNER = 'axiom_schema4_test_owner'
 KINDS = ('main', 'proof', 'restore', 'package')
 ENV = 'AXIOM_SCHEMA4_TEST_POSTGRES_CONFIG'
+_OBSERVATION = None  # Test diagnostics only; never consulted for admission.
 
 
 # Diagnostic correlation only: never consulted by admission or cleanup.
@@ -31,6 +33,14 @@ _BACKEND_TYPES = frozenset(('client backend', 'autovacuum launcher', 'autovacuum
     'startup', 'walreceiver', 'walsender', 'walwriter', 'walsummarizer'))
 _STATES = frozenset(('active', 'idle', 'idle in transaction', 'idle in transaction (aborted)',
     'fastpath function call', 'disabled'))
+
+
+def _observation_time():
+    try:
+        value = time.monotonic_ns()
+        return value if type(value) is int and value >= 0 else None
+    except Exception:
+        return None
 
 
 def _pid(value):
@@ -185,9 +195,17 @@ class Mapping:
             diagnostic_own = _remember_connection(db, kind, self.nonce)
             # Same safety predicate, one bounded witness snapshot; no second
             # query can lose a backend that vanished after the refusal decision.
+            query_started = _observation_time()
             other_backends = db.execute('SELECT pid,backend_type,state,backend_start FROM pg_stat_activity '
                 'WHERE datname=current_database() AND pid<>pg_backend_pid() ORDER BY pid LIMIT 9').fetchall()
+            query_finished = _observation_time()
             if other_backends:
+                try:
+                    if _OBSERVATION is not None:
+                        _OBSERVATION.guard(kind, self.nonce, phase, other_backends,
+                            query_started, query_finished)
+                except Exception:
+                    pass
                 try:
                     _backend_diagnostic(other_backends, kind, self.nonce, phase, diagnostic_own)
                 except Exception:
