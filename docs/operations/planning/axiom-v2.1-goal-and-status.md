@@ -1,5 +1,22 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — Bindung des Artefakts an das Laufergebnis
+
+Der signierte Stand `cff76466` ist in [PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+enthalten. Der [GitHub-Abruf](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49536709883/job/152514925995)
+und die vier Linux-Installationen bestanden. Die [Messung](../agents/axiom-v2.1-measurement.md)
+um 13:28 Uhr MEZ verzeichnet lokal 29 von 29 technische Outcomes und im
+Vollprofil 25 von 32. Die Abnahme bleibt offen. Der [CodeQL-Check](https://github.com/joku-dev/devsecops-governance-framework/runs/152516260794)
+meldete neun Befunde. Die vollständige Runtime-Suite, PostgreSQL und das
+VM-Deployment liefen am Stichtag noch.
+
+[Die Gegenprüfung mit Consumer-Daten](axiom-v2.1-real-target-qualification.md)
+ergänzt die lesenden Nachweise. Drei separate synthetische Gegenproben zeigten,
+dass der gepufferte Abruf auf `cff76466` Änderungen der Laufbeobachtung während
+des Downloads übersah. [GCR-2026-263](../../governance/change-requests/GCR-2026-263-v2.1-ci-observation-binding.md)
+bindet die Übernahme an beide Beobachtungen. Die Messung gilt für den Vorgänger.
+Ein neuer Paket- und CI-Nachweis bleibt erforderlich.
+
 ## 15. Dezember — Diagnose des VM-Abbruchs
 
 Der signierte Stand `367f8f0c` bestand lokal 1.617 Tests. Die folgenden GitHub-Befunde

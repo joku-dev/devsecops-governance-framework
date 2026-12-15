@@ -92,6 +92,32 @@ This experiment used a synthetic local identity. The direct HTTPS and token
 path requires its own subsequent hosted execution. Draft creation, independent
 review, operator credential provisioning and real target selection remain open.
 
+## Observed GitHub reads on 15 December 2026
+
+[Job 152514925995](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49536709883/job/152514925995)
+verified the 28,126 workflow bytes for test merge `0f76d90c` against the
+provider tree, checkout and stored original. The tree matched `cff76466`.
+The CI adapter acquired two members from artifact `16877704921` of
+[run 49536709127](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49536709127).
+Wrong revision, missing artifact, invalid credential and absent SCM path
+were refused. This exercises the read-only hosted credential.
+
+A separate local experiment used the installed `cff76466` package and
+recorded GitHub responses from [ha-CPsWMS run 49048475987](https://github.com/joku-dev/ha-CPsWMS/actions/runs/49048475987),
+attempt 1, main revision `4d3f7149`. The connector supplied the workflow as
+decoded text. The local transport verified its Git blob identity and replayed
+the projected metadata and the original 7,230-byte ZIP `16648327147`.
+The SCM and CI jobs retained the workflow, run facts, archive and three
+members. Both storage paths reproduced the original bytes after reopening.
+Seven synthetic refusal cases preserved the stored inventory. The report
+references all 16 L1 control IDs and remains report-only.
+
+The upload log corroborates the digest, size and ID. The artifact API still
+leaves job and attempt binding unavailable. Producer provenance, exact tested
+checkout, permanent credentials, independent review and real write authority
+remain open. The local experiment used a synthetic operator and no live Runtime
+HTTP connection. It did not publish an intake result or change consumer state.
+
 ## Concrete information needed for the next target
 
 GitLab selection is explicitly deferred. If selected later, record the project

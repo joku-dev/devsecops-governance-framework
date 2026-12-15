@@ -101,6 +101,47 @@ class RuntimeCIArtifactTests(unittest.TestCase):
                 self.assertTrue(all(method == 'GET' for method, _ in wire.requests))
                 self.assertNotIn('SYNTHETIC-CI-TOKEN', json.dumps(metadata))
 
+    def test_changed_terminal_run_observation_refuses_durable_capture(self):
+        for provider, artifact_id, changed in (
+            ('github-actions', '9', {'conclusion': 'failure'}),
+            ('github-actions', '9', {'event': 'push'}),
+            ('gitlab-ci', '7', {'status': 'failed'}),
+        ):
+            with self.subTest(provider=provider, changed=changed):
+                registry, wire, binary, profile = self.system(provider)
+                # The selected job and archive stay identical. Only the run
+                # observation changes between the two provider reads.
+                binary.after = lambda: wire.run.update(changed)
+                config = self.runtime_config(profile)
+                app = create_runtime(config)
+                try:
+                    app.ci = registry
+                    payload = app.prepare_submission('collect_ci', self.repository_id,
+                        {**SELECTOR, 'job_id': '7', 'artifact_id': artifact_id})
+                    job = app.jobs.submit('collect_ci', self.repository_id, payload,
+                        idempotency_key='drift-' + provider + '-' + next(iter(changed)),
+                        actor=principal_key(config['oidc']['issuer'], 'operator'))
+                    result = app.jobs.run_one(app.handlers)
+                    self.assertEqual(len(binary.calls), 1)
+                    self.assertEqual((result['id'], result['state'], result['error']),
+                                     (job['id'], 'failed', 'ci_capture_changed'))
+                    self.assertIsNone(result['result'])
+                    self.assertEqual(app.evidence.list(self.repository_id), [])
+                finally:
+                    app.close()
+
+    def test_stable_failure_remains_collectible_despite_unrelated_catalog_addition(self):
+        registry, wire, binary, _ = self.system()
+        wire.run['conclusion'] = 'failure'
+        other = dict(wire.artifacts[0], id=10, name='unrelated')
+        binary.after = lambda: wire.artifacts.append(other)
+        raw, _, metadata = self.collect(registry)
+        self.assertEqual(raw, binary.raw)
+        self.assertEqual(metadata['ci']['conclusion'], 'failure')
+        self.assertEqual(metadata['binding']['artifact_job'], 'unavailable')
+        self.assertEqual(metadata['producer_provenance'], 'unverified')
+        self.assertFalse(metadata['blocking_authorized'])
+
     def test_wrong_job_revision_or_artifact_and_expiry_prevent_download(self):
         cases = [('job', 'ci_job_binding_mismatch'), ('artifact', 'ci_artifact_binding_mismatch'),
                  ('expired', 'ci_artifact_expired'), ('missing', 'ci_selection_not_found')]

@@ -133,8 +133,19 @@ The proposal retains four runtime matrix jobs but changes three to smokes. It
 adds two planners and two aggregate runner jobs: 17 jobs for a broad-risk PR,
 16 for ordinary runtime changes, 15 for UI-only and 14 for explanatory guides;
 the full entry adds two more runner jobs (19 total). Job count is not the saving.
-Summed duration and time to feedback after this change remain unmeasured; no
-time or cost saving is claimed. No long test's waits or assertions were changed.
+
+Two completed PR observations used 17 jobs each. Times are h:mm:ss from the
+GitHub job timestamps. Elapsed time spans the first start to the last finish.
+Summed time includes parallel jobs. Neither includes earlier queue time.
+
+| Runtime and VM runs | Four runtime jobs | All jobs summed | Elapsed | First passing smoke |
+|---|---:|---:|---:|---:|
+| [c727a656 runtime](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49451332490) / [VM](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49451332506) | 3:34:12 | 7:31:50 | 3:33:18 | 35 s |
+| [419bb9df runtime](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49498601651) / [VM](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49498601653) | 3:34:32 | 7:55:48 | 3:33:55 | 34 s |
+
+Both PostgreSQL jobs failed. The second deployment timed out. The original
+four-suite estimate lacks a complete job timeline. These observations cannot
+establish net savings. Preserve the deadlines, checks and required failures.
 
 ## Reading the disposable VM job
 

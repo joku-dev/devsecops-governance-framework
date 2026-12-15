@@ -252,8 +252,11 @@ class CIRegistry:
             raise RuntimeFault('ci_archive_provider_digest_mismatch', 422)
         members = verified_members(raw, cancelled=cancelled)
         after = self._catalog(adapter, profile, selector, cancelled)
-        if (artifact not in after.artifacts or job not in after.jobs
-                or after.observation.state != 'completed'):
+        # A terminal run may still change its conclusion or revision role.
+        # Bind the receipt to the same observation and selected entries on
+        # both reads, while allowing unrelated catalog entries to change.
+        if (after.observation != before.observation
+                or artifact not in after.artifacts or job not in after.jobs):
             raise RuntimeFault('ci_capture_changed', 409)
         # GitHub's artifact API has no job/run-attempt identity. Do not infer it
         # from a caller-selected job, upload-step name or overlapping timestamps.
