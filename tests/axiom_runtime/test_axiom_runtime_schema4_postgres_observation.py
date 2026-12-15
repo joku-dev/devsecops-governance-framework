@@ -12,7 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import create_autospec, patch
 
 import schema4_postgres_fixture as fixture
 import schema4_postgres_observation as subject
@@ -276,14 +276,16 @@ class FailureBoundaryTests(unittest.TestCase):
             with self.subTest(kind=type(interruption).__name__), tempfile.TemporaryDirectory() as temp, \
                  patch.dict(os.environ, {'RUNNER_TEMP': temp}):
                 portal = Path(temp) / 'SYN-private-portal'; portal.write_text('SYNTHETIC config'); portal.chmod(0o600)
-                def abort(*args): raise interruption
+                abort = create_autospec(subject.start_observation, side_effect=interruption)
                 checked = []
                 ns = {'observation': None, 'start_observation': abort, 'load': lambda **kw: checked.append(kw),
                       'Path': Path, 'os': os, 'sys': sys, 'path': portal,
-                      'base': DSN, 'names': NAMES, 'nonce': NONCE, 'claim': CLAIM}
+                      'base': DSN.replace('port=5432', 'port=5433'), 'names': NAMES, 'nonce': NONCE, 'claim': CLAIM}
                 with self.assertRaises(type(interruption)) as caught:
                     exec(compile(ast.Module(body=[boundary], type_ignores=[]), '<actual-workflow-boundary>', 'exec'), ns)
                 self.assertIs(caught.exception, interruption)
+                abort.assert_called_once()
+                self.assertEqual(abort.call_args.kwargs['expected_port'], 5433)
                 self.assertFalse(portal.exists())
                 self.assertEqual(checked, [{'empty': True}])
 
