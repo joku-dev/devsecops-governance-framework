@@ -1,4 +1,14 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
+## 15. Dezember — Dateizugriff im installierten Linux-Paket
+
+Für den signierten lokalen Stand `feb4b724` sind 28 von 29 lokalen
+Outcomes und 24 von 32 im Gesamtgoal technisch nachgewiesen. O24 bleibt
+lokal offen. Die vier Installationsläufe auf `a61add5e` gelten für den
+Vorgänger. [GCR-2026-275](../../governance/change-requests/GCR-2026-275-v2.1-installed-linux-acl.md)
+ergänzt die Prüfung effektiver Dateirechte unter dem Dienstkonto. Der
+Nachweis am neuen Paket auf Ubuntu 24.04 und 26.04 für x86_64 und ARM64
+steht aus. GitLab bleibt offen. Die IdP-Entscheidung folgt später.
+
 ## 15. Dezember — Große signierte Ergebnisberichte
 
 Der [Integrations-PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)

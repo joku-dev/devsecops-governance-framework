@@ -1,5 +1,6 @@
 """SYNTHETIC Ansible diagnostics; actual systemd runs only on disposable guests."""
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -10,6 +11,61 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('native_linux_qualification', ROOT/'tests/native_linux/qualify.py')
 qualification = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(qualification)
+spec = importlib.util.spec_from_file_location('installed_acl', ROOT/'tests/native_linux/installed_acl.py')
+installed_acl = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(installed_acl)
+
+
+class InstalledCredentialTests(unittest.TestCase):
+    def test_synthetic_acl_bytes_distinguish_masked_and_effective_access(self):
+        from lib.axiom_runtime.permissions import _private_access_acl
+        outcomes = {name: _private_access_acl(raw, mode=0o440, owner=0, reader=1234)
+                    for name, raw in qualification.credential_acls(1234, 2345).items()}
+        self.assertEqual(outcomes, {'reader': True, 'masked-user': True, 'extra-user': False,
+                                    'owning-group': False, 'named-group': False})
+
+    def test_only_exact_reader_refusal_counts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary)/'credential'
+            path.write_bytes(b'SYNTHETIC private configuration')
+            def refuse(_):
+                raise ValueError('runtime_configuration_requires_private_regular_file')
+            installed_acl.check_read(refuse, path, False)
+            installed_acl.check_read(Path.read_bytes, path, True)
+            with self.assertRaises(ValueError):
+                installed_acl.check_read(refuse, path, True)
+            with self.assertRaises(ValueError):
+                installed_acl.check_read(Path.read_bytes, path, False)
+            for error in (PermissionError(), ValueError('unrelated')):
+                def fail(_):
+                    raise error
+                with self.assertRaises(type(error)):
+                    installed_acl.check_read(fail, path, False)
+            path.unlink()
+            with self.assertRaises(FileNotFoundError):
+                installed_acl.check_read(refuse, path, False)
+
+    def test_probe_binds_real_and_effective_identity_and_reader_bytes(self):
+        digest = hashlib.sha256((ROOT/'scripts/lib/axiom_runtime/permissions.py').read_bytes()).hexdigest()
+        for real, effective in [(0, 0), (0, 1234), (1234, 0), (1234, 2345)]:
+            with patch.object(installed_acl.os, 'getuid', return_value=real), \
+                    patch.object(installed_acl.os, 'geteuid', return_value=effective), \
+                    self.assertRaisesRegex(ValueError, 'service_identity'):
+                installed_acl.probe(ROOT, ROOT, real, digest)
+        with patch.object(installed_acl.os, 'getuid', return_value=1234), \
+                patch.object(installed_acl.os, 'geteuid', return_value=1234), \
+                self.assertRaisesRegex(ValueError, 'source_mismatch'):
+            installed_acl.probe(ROOT, ROOT, 1234, '0'*64)
+
+    def test_kernel_acl_error_cannot_be_a_successful_probe(self):
+        import pwd
+        from types import SimpleNamespace
+        with patch.object(pwd, 'getpwnam', return_value=SimpleNamespace(pw_uid=1234, pw_gid=2345)), \
+                patch.object(qualification.os, 'chown'), \
+                patch.object(qualification.os, 'setxattr', create=True, side_effect=OSError('unsupported')), \
+                patch.object(qualification.subprocess, 'run') as child, self.assertRaises(OSError):
+            qualification.require_installed_acl(ROOT, 'SYNTHETIC')
+        child.assert_not_called()
 
 
 class NativeSecurityRefusalTests(unittest.TestCase):

@@ -19,6 +19,7 @@ import re
 import shutil
 import ssl
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,52 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT/'scripts'), str(ROOT/'services/control-center-api'),
                 str(ROOT/'services/control-center-api/tests')]
+
+
+def credential_acls(uid, gid):
+    """Linux POSIX ACL xattr v2. Each case has identical 0440 mode bits."""
+    undefined = 0xffffffff
+    def acl(*, extra_user=0, owning_group=0, named_group=False):
+        entries = [(1, 4, undefined), (2, 4, uid)]
+        if extra_user:
+            entries.append((2, extra_user, uid + 1))
+        entries.append((4, owning_group, undefined))
+        if named_group:
+            entries.append((8, 4, gid + 1))
+        entries.extend([(16, 4, undefined), (32, 0, undefined)])
+        return struct.pack('<I', 2) + b''.join(struct.pack('<HHI', *entry) for entry in entries)
+    return {'reader': acl(), 'masked-user': acl(extra_user=2), 'extra-user': acl(extra_user=4),
+            'owning-group': acl(owning_group=4), 'named-group': acl(named_group=True)}
+
+
+def require_installed_acl(installed, account):
+    import pwd
+    user = pwd.getpwnam(account)
+    if user.pw_uid <= 0 or user.pw_gid <= 0:
+        raise ValueError('unprivileged_acl_reader_required')
+    digest = hashlib.sha256((ROOT/'scripts/lib/axiom_runtime/permissions.py').read_bytes()).hexdigest()
+    fixtures = credential_acls(user.pw_uid, user.pw_gid)
+    with tempfile.TemporaryDirectory(prefix='axiom-synthetic-acl-', dir='/var/tmp') as temporary:
+        directory = Path(temporary)
+        os.chown(directory, 0, user.pw_gid)
+        directory.chmod(0o710)
+        for name, acl in fixtures.items():
+            path = directory/name
+            path.write_bytes(b'SYNTHETIC private configuration')
+            os.setxattr(path, 'system.posix_acl_access', acl)
+            info = path.stat()
+            if (info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o440
+                    or os.getxattr(path, 'system.posix_acl_access') != acl):
+                raise ValueError('kernel_acl_fixture_mismatch')
+        # Send only the probe on stdin. The runner checkout can be private.
+        result = subprocess.run(['runuser', '-u', account, '--', '/usr/bin/python3', '-I', '-B', '-S',
+                                 '-', str(installed), temporary, str(user.pw_uid), digest],
+                                input=Path(__file__).with_name('installed_acl.py').read_bytes(),
+                                cwd='/', capture_output=True, timeout=30, check=True)
+        expected = {'reader_sha256': digest, 'cases': list(fixtures), 'passed': True}
+        if result.stdout != (json.dumps(expected) + '\n').encode():
+            raise ValueError('installed_acl_proof_incomplete')
+        return expected
 
 
 def require_security_probe_refusal(log: Path, reason: str) -> None:
@@ -552,6 +599,8 @@ def main():
             assert (config_dir/'runtime.json').stat().st_mode & 0o777 == 0o600
             assert (config_dir/'runtime.json').stat().st_uid == 0
             run(['runuser', '-u', prefix, '--', 'test', '!', '-r', config_dir/'runtime.json'], 'private-config-boundary')
+            record['checks']['installed-private-configuration-acl'] = require_installed_acl(installed, prefix)
+            save()
             run(['systemctl', 'is-active', *units], 'services-active')
             properties = subprocess.check_output(['systemctl', 'show', units[0], '-p', 'User', '-p', 'ProtectSystem',
                 '-p', 'ProtectHome', '-p', 'PrivateTmp', '-p', 'NoNewPrivileges'], text=True)

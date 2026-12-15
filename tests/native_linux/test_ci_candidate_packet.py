@@ -21,6 +21,10 @@ class ActualCandidatePacketTests(unittest.TestCase):
     def setUp(self):
         self.f = candidate_fixture.NativeCandidateAdmission(methodName='runTest')
         self.f.setUp(); self.addCleanup(self.f.doCleanups)
+        reader = self.f.source / 'scripts/lib/axiom_runtime/permissions.py'
+        reader.parent.mkdir(parents=True)
+        reader.write_bytes((ROOT / reader.relative_to(self.f.source)).read_bytes())
+        self.reader_digest = hashlib.sha256(reader.read_bytes()).hexdigest()
         key = self.f.source / 'config/test-public.pub'; key.parent.mkdir()
         key.write_bytes(self.f.public.read_bytes())
         profile = json.loads(self.f.registry_path.read_text())
@@ -52,9 +56,11 @@ class ActualCandidatePacketTests(unittest.TestCase):
             'source_revision': self.source,
             'qualified_source_tree': self.f.git('rev-parse', 'HEAD^{tree}').decode().strip(),
             'expected_profile': self.expected_profile, **self.expected_profile,
-            'checks': {name: {'passed': True} for name in ('native-https-tls13-and-refusals',
+            'checks': {'installed-private-configuration-acl': {'passed': True, 'reader_sha256': self.reader_digest,
+                'cases': ['reader', 'masked-user', 'extra-user', 'owning-group', 'named-group']},
+                **{name: {'passed': True} for name in ('native-https-tls13-and-refusals',
                 'authenticated-worker-evidence', 'staged-tls-keeps-active-material',
-                'restart-durable-state-and-idempotency', 'tamper-rejected', 'package-inputs-preserved')}}
+                'restart-durable-state-and-idempotency', 'tamper-rejected', 'package-inputs-preserved')}}}
 
     def prepare(self):
         return ci.candidate_packet(self.f.source, self.sender, self.source, self.digest, self.profile)
@@ -112,6 +118,21 @@ class ActualCandidatePacketTests(unittest.TestCase):
         summary.write_text(json.dumps(mismatched))
         with self.assertRaisesRegex(ValueError, 'summary_mismatch'):
             ci.candidate_result(self.sender, summary, 'install', self.source, self.digest, root=self.f.source, expected_profile=self.expected_profile)
+
+    def test_missing_partial_or_foreign_installed_acl_evidence_refuses(self):
+        binding, _ = self.prepare()
+        summary = self.f.root / 'incomplete-acl.json'
+        for field, value in [(None, None), ('passed', 1), ('passed', False),
+                             ('reader_sha256', '0'*64), ('cases', ['reader', 'masked-user'])]:
+            record = self.install_summary(binding)
+            acl = record['checks'].pop('installed-private-configuration-acl')
+            if field:
+                acl[field] = value
+                record['checks']['installed-private-configuration-acl'] = acl
+            summary.write_text(json.dumps(record))
+            with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, 'operating_checks'):
+                ci.candidate_result(self.sender, summary, 'install', self.source, self.digest,
+                                    root=self.f.source, expected_profile=self.expected_profile)
 
     def test_failed_or_rebuilt_summary_cannot_be_a_supplied_rc_success(self):
         binding, _ = self.prepare()

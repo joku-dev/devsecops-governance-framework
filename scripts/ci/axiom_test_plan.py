@@ -308,6 +308,13 @@ def candidate_result(directory, summary, family, source, digest, *, root=None, e
         raise ValueError('supplied_candidate_installation_required')
     if family == 'install':
         identity = checked_source(source, root)
+        reader = subprocess.check_output(['git', 'show', source + ':scripts/lib/axiom_runtime/permissions.py'],
+                                         cwd=root)
+        acl = observed.get('checks', {}).get('installed-private-configuration-acl')
+        if (type(acl) is not dict or acl.get('passed') is not True
+                or acl.get('reader_sha256') != hashlib.sha256(reader).hexdigest()
+                or acl.get('cases') != ['reader', 'masked-user', 'extra-user', 'owning-group', 'named-group']):
+            raise ValueError('candidate_source_profile_or_operating_checks_mismatch')
         required_checks = ('native-https-tls13-and-refusals', 'authenticated-worker-evidence',
             'staged-tls-keeps-active-material', 'restart-durable-state-and-idempotency',
             'tamper-rejected', 'package-inputs-preserved')
