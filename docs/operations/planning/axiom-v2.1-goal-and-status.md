@@ -1,5 +1,20 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — PostgreSQL-Verbindungen im Worker
+
+Auf dem signierten Stand c3239407 benötigte die lokale Demo 20 statt 40
+direkte OPA-Abfragen bei neun bytegleichen Berichten. Alle 1.640
+Repository-Tests bestanden. Die installierte Auswertung auf dem Mac
+verwendete eine Testsignatur und zwei externe synthetische Beispiele.
+
+Im [GitHub-Lauf auf 89667dd5](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49579610502/job/152667162854)
+erreichte der Producer-Test sein Zeitlimit. Die
+[lokale Untersuchung](../../governance/change-requests/GCR-2026-273-v2.1-worker-heartbeats.md)
+zeigte häufige Verbindungsaufbauten beim Prüfen des Worker-Auftrags.
+Die Wiederverwendung ist auf dieselbe Ausführung und denselben Thread
+beschränkt. Jede Prüfung liest den Zustand in einer eigenen Transaktion.
+Der Nachweis auf GitHub bleibt offen und für die Abnahme erforderlich.
+
 ## 15. Dezember — Gemeinsame Auswertung der lokalen Demo
 
 Der signierte Stand `e44d5908` bestand alle 1.635 Repository-Tests und den

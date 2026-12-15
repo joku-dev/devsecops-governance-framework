@@ -22,6 +22,7 @@ import math
 import os
 from pathlib import Path
 import sqlite3
+import threading
 import time
 import uuid
 
@@ -161,12 +162,21 @@ class BaseStore:
         except Exception:
             raise RuntimeFault("database_document_integrity_failed", 503) from None
 
-    @contextmanager
     def transaction(self, *, write=True):
+        return self._transaction(write=write)
+
+    @contextmanager
+    def heartbeat_transactions(self):
+        yield self.transaction
+
+    @contextmanager
+    def _transaction(self, *, write=True, connection=None):
         lease = getattr(self, 'runtime_lease', None)
         if lease is not None:
             lease.assert_current()
-        connection = self._connect()
+        owned = connection is None
+        if owned:
+            connection = self._connect()
         try:
             connection.execute("BEGIN IMMEDIATE" if self.dialect == "sqlite" and write else "BEGIN")
             if lease is not None and self.dialect == 'postgresql':
@@ -184,7 +194,8 @@ class BaseStore:
                 pass
             raise
         finally:
-            connection.close()
+            if owned:
+                connection.close()
 
     def migrate(self):
         with self.transaction() as session:
@@ -315,6 +326,50 @@ class PostgresStore(BaseStore):
         label(dsn, maximum=8192, code="runtime_database_configuration_invalid")
         self.dsn = dsn
         self.migrate()
+
+    @contextmanager
+    def heartbeat_transactions(self):
+        """Reuse only the worker thread's transport during one claimed job.
+
+        Each checkpoint starts a new transaction and Session. Renewal threads,
+        nested calls and publication never borrow an active transaction.
+        """
+        owner = threading.current_thread()
+        connection = None
+        busy = False
+        active = True
+
+        @contextmanager
+        def checkpoint():
+            nonlocal connection, busy
+            if threading.current_thread() is not owner or busy or not active:
+                with self.transaction() as session:
+                    yield session
+                return
+            busy = True
+            try:
+                if connection is None:
+                    if self.runtime_lease is not None:
+                        self.runtime_lease.assert_current()
+                    connection = self._connect()
+                with self._transaction(connection=connection) as session:
+                    yield session
+            except BaseException:
+                # A failed BEGIN, stream, commit or rollback must never leave
+                # an ambiguous session available for the next checkpoint.
+                if connection is not None:
+                    failed, connection = connection, None
+                    failed.close()
+                raise
+            finally:
+                busy = False
+
+        try:
+            yield checkpoint
+        finally:
+            active = False
+            if connection is not None:
+                connection.close()
 
     def _connect(self):
         try:

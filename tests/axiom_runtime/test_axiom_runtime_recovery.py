@@ -512,6 +512,91 @@ class PostgreSQLQueueRecoveryTests(RecoveryFixture, unittest.TestCase):
     test_large_finished_input_checkpoint_resume_actual_worker_capacity = QueueRecoveryTests.test_large_finished_input_checkpoint_resume_actual_worker_capacity
     test_retired_source_refuses_new_intake_before_reservation_but_keeps_read_inventory = QueueRecoveryTests.test_retired_source_refuses_new_intake_before_reservation_but_keeps_read_inventory
 
+    def test_worker_reuses_transport_but_rechecks_committed_cancel_and_each_transaction(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import patch
+        from lib.axiom_runtime.contracts import JobCancelled
+        from psycopg.pq import TransactionStatus
+
+        jobs = self.app.jobs
+        queued = self.queue_evidence()
+        sessions, identifiers, observations = [], [], []
+        original = recovery.assert_execution
+
+        def observe(service, session, row, **kwargs):
+            result = original(service, session, row, **kwargs)
+            sessions.append(session)
+            identifiers.append(session.execute('SELECT txid_current() AS id').fetchone()['id'])
+            return result
+
+        def handler(job, check):
+            with patch.object(recovery, 'assert_execution', side_effect=observe):
+                observations.append(check())
+                self.assertEqual(sessions[-1].connection.info.transaction_status, TransactionStatus.IDLE)
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    observations.append(pool.submit(check).result(timeout=10))
+                observations.append(check())
+            jobs.cancel(job['id'], actor=self.actor)
+            with patch.object(recovery, 'assert_execution', side_effect=observe):
+                observations.append(check())
+            raise JobCancelled(cleanup_confirmed=True)
+
+        done = jobs.run_one({queued['kind']: handler})
+        self.assertEqual((done['id'], done['state']), (queued['id'], 'cancelled'))
+        self.assertEqual(observations, [False, False, False, True])
+        self.assertEqual(len(set(identifiers)), 4)
+        self.assertEqual(len({id(session) for session in sessions}), 4)
+        self.assertIs(sessions[0].connection, sessions[2].connection)
+        self.assertIs(sessions[0].connection, sessions[3].connection)
+        self.assertIsNot(sessions[0].connection, sessions[1].connection)
+        self.assertTrue(all(session.connection.closed for session in sessions))
+
+    def test_checkpoint_error_rolls_back_discards_transport_and_reauthenticates_history(self):
+        jobs = self.app.jobs
+        first = self.queue_evidence('first')
+        other = self.queue_evidence('other')
+        with jobs.store.heartbeat_transactions() as checkpoint:
+            with checkpoint() as session:
+                recovery.assert_anchor_closure(jobs, session)
+                initial = session.connection
+            with self.assertRaisesRegex(RuntimeError, 'synthetic rollback'):
+                with checkpoint() as session:
+                    self.assertIs(session.connection, initial)
+                    session.execute('DELETE FROM axiom_runtime_events WHERE job_id=?', (first['id'],))
+                    raise RuntimeError('synthetic rollback')
+            self.assertTrue(initial.closed)
+            with checkpoint() as session:
+                replacement = session.connection
+                self.assertIsNot(replacement, initial)
+                recovery.assert_anchor_closure(jobs, session)
+                self.assertEqual(session.execute(
+                    'SELECT count(*) AS n FROM axiom_runtime_events WHERE job_id=?',
+                    (first['id'],)).fetchone()['n'], 1)
+            with jobs.store.transaction() as writer:
+                writer.execute('DELETE FROM axiom_runtime_events WHERE job_id=?', (other['id'],))
+            with self.assertRaises(RuntimeFault) as refused:
+                with checkpoint() as session:
+                    self.assertIs(session.connection, replacement)
+                    recovery.assert_anchor_closure(jobs, session)
+            self.assertEqual(refused.exception.code, 'job_execution_integrity_failed')
+            self.assertTrue(replacement.closed)
+
+    def test_checkpoint_scope_releases_on_abort_and_keeps_nested_work_separate(self):
+        store = self.app.jobs.store
+        with self.assertRaisesRegex(RuntimeError, 'synthetic abort'):
+            with store.heartbeat_transactions() as checkpoint:
+                with checkpoint() as outer:
+                    with checkpoint() as inner:
+                        self.assertIsNot(outer.connection, inner.connection)
+                    self.assertTrue(inner.connection.closed)
+                self.assertFalse(outer.connection.closed)
+                raise RuntimeError('synthetic abort')
+        self.assertTrue(outer.connection.closed)
+        with checkpoint() as late:
+            self.assertIsNot(late.connection, outer.connection)
+        self.assertTrue(late.connection.closed)
+
+
     def test_anchor_stream_checks_every_row_once_and_releases_connection_on_failure(self):
         import psycopg
         from unittest.mock import patch

@@ -574,8 +574,8 @@ class RuntimeJobs:
             self._event(session, row["id"], "started", worker_id)
             return self._job(session, self._row(session, row["id"])), token
 
-    def _heartbeat(self, job_id, token, lease_seconds):
-        with self.store.transaction() as session:
+    def _heartbeat(self, job_id, token, lease_seconds, *, transaction=None):
+        with (transaction or self.store.transaction)() as session:
             row = self._row(session, job_id, locked=True)
             recovery.assert_execution(self, session, row)
             if row["claim_token"] != token or row["state"] not in ("running", "cancellation_requested") or row["lease_until"] <= self.clock():
@@ -654,7 +654,7 @@ class RuntimeJobs:
                 return bool(fence['cancellation_requested']) or bool(stop_event is not None and stop_event.is_set())
             if stop_event is not None and stop_event.is_set():
                 self.cancel(job["id"], actor=worker_id)
-            return self._heartbeat(job["id"], token, lease_seconds)
+            return self._heartbeat(job["id"], token, lease_seconds, transaction=checkpoint)
 
         @contextmanager
         def publication_session():
@@ -692,11 +692,12 @@ class RuntimeJobs:
         renewal = threading.Thread(target=heartbeat, name="axiom-job-lease", daemon=True)
         renewal.start()
         try:
-            if cancellation_check():
-                # No callback was started: there are no handler processes or
-                # remote effects to clean up for this execution attempt.
-                return self._finish(job["id"], token, state="cancelled")
-            result = handlers[job["kind"]](job, cancellation_check)
+            with self.store.heartbeat_transactions() as checkpoint:
+                if cancellation_check():
+                    # No callback was started: there are no handler processes or
+                    # remote effects to clean up for this execution attempt.
+                    return self._finish(job["id"], token, state="cancelled")
+                result = handlers[job["kind"]](job, cancellation_check)
             if type(result) is not dict:
                 raise RuntimeFault("handler_result_invalid")
             canonical_json(result)
