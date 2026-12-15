@@ -1,5 +1,20 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — PostgreSQL und VM-Abnahme
+
+Auf `feat/axiom-v2.1` bleibt [PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+im Entwurf. Auf `419bb9df` scheiterte die
+[Schema-4-Prüfung](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49498601651/job/152383132801)
+nach einer abgewiesenen Bereinigung. Der separate
+[GitHub-VM-Test](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49498601653/job/152383061801)
+erreichte nach elf bestätigten Aktionen die Zeitgrenze. Beide Befunde blockieren G03-C1.
+
+[GCR-2026-261](../../governance/change-requests/GCR-2026-261-v2.1-schema4-service-isolation.md)
+trennt die zwölf Schema-4-Fälle vom allgemeinen PostgreSQL-Dienst.
+Die zehn bestandenen PostgreSQL-Pakettests und die zwölf separaten
+Quellbaumtests auf dem Mac gelten für `4ae67808` mit regulärer Wartung.
+Die neue Dienstkonfiguration erfordert einen eigenen GitHub-Nachweis.
+
 ## 15. Dezember — Zeitgrenzen für Evidenz
 
 [Die Korrektur der Zeitprüfung](../../governance/change-requests/GCR-2026-260-v2.1-evidence-freshness-boundaries.md)

@@ -285,6 +285,67 @@ class WorkflowContract(unittest.TestCase):
     def load(self, name):
         return yaml.load((ROOT / ".github/workflows" / name).read_text(), Loader=yaml.BaseLoader)
 
+    def test_schema4_maintenance_is_isolated_and_the_original_gate_remains_required(self):
+        job = self.load('axiom-runtime.yml')['jobs']['postgres']
+        main = job['services']['postgres']
+        isolated = job['services']['schema4']
+        self.assertEqual(main['ports'], ['5432:5432'])
+        self.assertNotIn('POSTGRES_INITDB_ARGS', main['env'])
+        self.assertEqual(isolated['image'], main['image'])
+        self.assertRegex(isolated['image'], r'^postgres:17-alpine@sha256:[0-9a-f]{64}$')
+        self.assertEqual(isolated['ports'], ['127.0.0.1:5433:5432'])
+        self.assertEqual(isolated['env']['POSTGRES_INITDB_ARGS'],
+                         '--set=cluster_name=axiom_schema4_syn --set=autovacuum=off')
+        self.assertNotEqual(main['env']['POSTGRES_PASSWORD'], isolated['env']['POSTGRES_PASSWORD'])
+        self.assertNotIn('AXIOM_SCHEMA4_CI_DSN', job['env'])
+        self.assertIn('@127.0.0.1:5432/', job['env']['AXIOM_RUNTIME_TEST_POSTGRES_DSN'])
+        step, = [v for v in job['steps'] if 'AXIOM_SCHEMA4_CI_DSN' in v.get('env', {})]
+        self.assertEqual(step['env']['AXIOM_SCHEMA4_CI_DSN'],
+                         'postgresql://postgres:' + isolated['env']['POSTGRES_PASSWORD'] + '@127.0.0.1:5433/axiom_test')
+        self.assertNotIn('continue-on-error', step)
+        self.assertNotIn('if', step)
+        script = step['run']
+        self.assertNotIn('AXIOM_RUNTIME_TEST_POSTGRES_DSN', script)
+        self.assertIn('expected_port=5433', script)
+        self.assertEqual(script.count('load(empty=True)'), 2)
+        self.assertIn('result.testsRun == 12 and result.wasSuccessful() and not result.skipped', script)
+        self.assertIn('raise SystemExit(status if postflight_ok else 1)', script)
+
+    def test_schema4_rejects_an_unqualified_service_before_creating_resources(self):
+        job = self.load('axiom-runtime.yml')['jobs']['postgres']
+        step, = [v for v in job['steps'] if 'AXIOM_SCHEMA4_CI_DSN' in v.get('env', {})]
+        code = '\n'.join(step['run'].splitlines()[1:-1])
+        compile(code, '<schema4-step>', 'exec')
+        self.assertIn('from schema4_ci_service import require_isolated_service', code)
+        self.assertLess(code.index('require_isolated_service(db)'), code.index('db.execute('))
+        path = ROOT / 'tests/axiom_runtime/schema4_ci_service.py'
+        spec = importlib.util.spec_from_file_location('schema4_ci_service', path)
+        service = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(service)
+        db = mock.Mock()
+        db.info.host, db.info.port, db.info.server_version = '127.0.0.1', 5433, 170012
+        identity = ('axiom_test', 'postgres', True)
+        profile = ('axiom_schema4_syn', 'off', 'on', 'on')
+        db.execute.return_value.fetchone.side_effect = [identity, profile]
+        service.require_isolated_service(db)
+        for key, value in [('port', 5432), ('host', 'other'), ('server_version', 160012),
+                           ('server_version', 180000)]:
+            with self.subTest(key=key, value=value), mock.patch.object(db.info, key, value):
+                with self.assertRaisesRegex(RuntimeError, 'schema4_ci_setup_endpoint_refused'):
+                    service.require_isolated_service(db)
+        for row in [('other', 'postgres', True), ('axiom_test', 'other', True),
+                    ('axiom_test', 'postgres', False), None]:
+            db.execute.return_value.fetchone.side_effect = [row]
+            with self.assertRaisesRegex(RuntimeError, 'schema4_ci_setup_endpoint_refused'):
+                service.require_isolated_service(db)
+        for index, wrong in enumerate(['', 'on', 'off', 'off']):
+            bad = list(profile)
+            bad[index] = wrong
+            db.execute.return_value.fetchone.side_effect = [identity, tuple(bad)]
+            with self.subTest(index=index), self.assertRaisesRegex(RuntimeError, 'schema4_ci_service_profile_refused'):
+                service.require_isolated_service(db)
+        self.assertTrue(all(call.args[0].startswith('SELECT ') for call in db.execute.call_args_list))
+
     def test_existing_job_ids_and_four_installation_profiles_survive(self):
         runtime = self.load("axiom-runtime.yml"); vm = self.load("vm-installation.yml")
         self.assertTrue({"native", "postgres", "native-installation", "github-artifact-qualification"} <= set(runtime["jobs"]))

@@ -28,6 +28,17 @@ status, generated content, agent contracts and unknown roots reach the selector.
 Missing/ambiguous inputs broaden the operating gates or fail planning. A failed
 PostgreSQL check remains blocking for affected PRs and all full/release runs.
 
+The PostgreSQL job uses the same pinned PostgreSQL 17 image twice. The main
+service on port 5432 keeps normal maintenance for capture, restore, fencing,
+proof and migration tests. Only the twelve schema4 history and producer cases
+use a separate disposable service on loopback port 5433. Routine autovacuum
+is disabled at initialization of that service because these tests require
+exclusive database access even during cleanup. The step checks service identity,
+maintenance and durability settings before provisioning. Every other backend
+still causes refusal, including any background worker. Do not apply this
+synthetic fixture setting to a persistent or operational database.
+See [GCR-2026-261](../../governance/change-requests/GCR-2026-261-v2.1-schema4-service-isolation.md).
+
 Platform breadth is a separate, explicit axis. Cumulative workflow/lock changes
 do not permanently force four full suites on a long-lived PR. This version does
 not implement automatic incremental matrix expansion or reuse earlier green
