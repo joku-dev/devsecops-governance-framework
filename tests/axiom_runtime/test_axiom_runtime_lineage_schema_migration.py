@@ -93,9 +93,14 @@ class MarkedSchema2LineageMigrationTests(NativeLineageFixture):
             self.assertIs(type(schema3_sql), tuple)
             self.assertTrue(all(type(statement) is str for statement in schema3_sql))
             self._schema3_bridge_sha256 = hashlib.sha256(json.dumps(schema3_sql,separators=(',',':')).encode()).hexdigest()
-            for name in ('store.py', 'recovery.py', 'package_updates.py'):
+            # Keep the schema-2 writer and its worker transaction API together.
+            # The current worker requires heartbeat_transactions(), absent in
+            # that store. Restore and migration below run against current ROOT.
+            for name in ('store.py', 'jobs.py', 'recovery.py', 'package_updates.py'):
                 path='scripts/lib/axiom_runtime/'+name
                 raw=subprocess.check_output(['git','-C',str(ROOT),'show',SCHEMA2_BASE+':'+path])
+                if name=='jobs.py':
+                    self._old_worker_sha256 = hashlib.sha256(raw).hexdigest()
                 if name=='store.py':
                     self._old_creator_sha256 = hashlib.sha256(raw).hexdigest()
                     raw += ('\nSCHEMA_V2 = SCHEMA\nSCHEMA_V3 = ' + repr(schema3_sql) + '\n').encode()
@@ -145,8 +150,11 @@ class MarkedSchema2LineageMigrationTests(NativeLineageFixture):
             self.assertEqual({row[0] for row in actual.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'axiom_runtime_%'")},set(TABLES_V2))
             _check_database_layout(actual,'sqlite',2)
         print(json.dumps({'actual_old2_six_table_layout': True, 'old_creator_revision': SCHEMA2_BASE,
+            'old_worker_sha256': self._old_worker_sha256,
             'old_creator_sha256': self._old_creator_sha256, 'data_only_current_schema3_bridge_sha256': self._schema3_bridge_sha256,
             'scope': 'current capture over genuine old2 SQL with modern SYN lineage; not an old delivered package'}),flush=True)
+        self.assertEqual(hashlib.sha256((self.f.root/'scripts/lib/axiom_runtime/jobs.py').read_bytes()).hexdigest(),
+                         self._old_worker_sha256)
         self.assertEqual(context['schema_version'],2)
         # This producer retains the genuine old six-table schema, but uses the
         # current capture code and therefore declares its exact reader features.
