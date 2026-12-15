@@ -1,5 +1,15 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — Diagnose des VM-Abbruchs
+
+Der signierte Stand `367f8f0c` bestand lokal 1.617 Tests. Die folgenden GitHub-Befunde
+beziehen sich auf den früheren Stand `419bb9df`.
+[GCR-2026-262](../../governance/change-requests/GCR-2026-262-v2.1-vm-phase-evidence.md)
+macht im nächsten VM-Lauf Beginn und Dauer der einzelnen Ansible-Aufgaben
+sichtbar. Alle fünf erwarteten Ablehnungen müssen an der vorgesehenen Stelle
+eintreten. Der lokale synthetische Gegenversuch mit demselben Fehlercode an
+der falschen Stelle wurde abgewiesen. Die reale Abnahme bleibt offen.
+
 ## 15. Dezember — PostgreSQL und VM-Abnahme
 
 Auf `feat/axiom-v2.1` bleibt [PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)

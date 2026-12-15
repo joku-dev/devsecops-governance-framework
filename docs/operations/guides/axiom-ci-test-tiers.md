@@ -135,3 +135,26 @@ adds two planners and two aggregate runner jobs: 17 jobs for a broad-risk PR,
 the full entry adds two more runner jobs (19 total). Job count is not the saving.
 Summed duration and time to feedback after this change remain unmeasured; no
 time or cost saving is claimed. No long test's waits or assertions were changed.
+
+## Reading the disposable VM job
+
+Search for `AXIOM_VM_PHASE` in the deployment step. Each JSON record identifies
+the action number, operation and expected synthetic Git revision. Use the job's
+checkout for the tested source identity. The controller measures monotonic
+nanoseconds from the start of each playbook. An action includes its tasks.
+Never sum the action duration with the nested task durations. Setup, assertions,
+restore work between actions and follow-up jobs are outside those timers.
+A start without a terminal record leaves the result and duration unknown.
+
+Only selected task labels and fixed statuses cross the callback channel.
+Console text, task arguments and results stay in private files on the runner.
+The harness checks completed validation for all nine non-import plays, smoke
+and receipt for activations, and a separate unchanged-service smoke on play 03.
+Plays 01 and 06 must fail at activation, 08 at import, 09 at backup verification
+and 11 at the schema guard. The first four require the corresponding recovery
+and final refusal. Each negative play requires exit 2. Every play must release
+the lock. A timeout, missing completion or unrelated error still fails the job.
+
+Run `python3 -m unittest discover -s tests -p 'test_vm*.py'` for local checks.
+Use the disposable Ubuntu workflow for deployment. Never run this deployment
+on the workstation or a persistent VM.

@@ -12,11 +12,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -30,6 +33,115 @@ def run(args, **kwargs):
         print(result.stdout[-4000:]);print(result.stderr[-4000:],file=sys.stderr)
         raise subprocess.CalledProcessError(result.returncode,args,result.stdout,result.stderr)
     return result.stdout.strip()
+
+
+# Controlled failures require the intended Ansible task and recovery, not
+# just a nonzero process exit. The two activation failures can surface at
+# service start or at authenticated smoke depending on systemd scheduling.
+REFUSALS = {
+    1: ({'activate_start', 'activate_smoke'}, 'recovery_disable'),
+    6: ({'activate_start', 'activate_smoke'}, 'recovery_smoke'),
+    8: ({'import'}, 'recovery_smoke'),
+    9: ({'backup_verify'}, 'recovery_smoke'),
+    11: ({'schema_guard'}, None),
+}
+
+
+def check_action(number, action, code, events):
+    expected = REFUSALS.get(number)
+    if code != (2 if expected else 0):
+        raise AssertionError(f'VM action {number}: unexpected exit {code}')
+    if not events or events[-1] != ('unlock', 'ok'):
+        raise AssertionError(f'VM action {number}: missing lock release')
+    if action != 'import-drafts' and ('validation', 'ok') not in events:
+        raise AssertionError(f'VM action {number}: candidate validation incomplete')
+    failures = [(phase, status) for phase, status in events if status in ('failed', 'unreachable')]
+    if not expected:
+        required = ['unchanged_smoke'] if number == 3 else ['activate_smoke', 'receipt']
+        if action == 'import-drafts':
+            required.insert(0, 'import')
+        if failures or any((phase, 'ok') not in events for phase in required):
+            raise AssertionError(f'VM action {number}: missing success or unexpected task failure')
+        return
+    allowed, recovered = expected
+    if not failures or failures[0][0] not in allowed or failures[0][1] != 'failed':
+        raise AssertionError(f'VM action {number}: wrong refusal phase')
+    if recovered:
+        refusal = ('recovery_refusal', 'failed')
+        if (failures[1:] != [refusal] or
+                (recovered, 'ok') not in events[events.index(failures[0])+1:events.index(refusal)]):
+            raise AssertionError(f'VM action {number}: recovery incomplete')
+    elif len(failures) != 1:
+        raise AssertionError(f'VM action {number}: extra failure')
+
+
+def observe_action(command, environment, log, number, action, target, phases):
+    """Stream only typed controller events. Ordinary Ansible output stays private."""
+    if (action not in ('install', 'update', 'rollback', 'import-drafts')
+            or number not in range(1, 13) or not re.fullmatch('[a-f0-9]{40}', target)):
+        raise ValueError('invalid synthetic VM action identity')
+    start = time.monotonic_ns()
+    events = []
+    active = {}
+    last = start
+
+    def emit(phase, status, now, elapsed=None, code=None):
+        print('AXIOM_VM_PHASE ' + json.dumps(dict(
+            number=number, action=action, expected_fixture_revision=target, phase=phase, status=status,
+            offset_ns=now-start, duration_ns=elapsed, exit_code=code), separators=(',', ':')), flush=True)
+
+    def receive(packet):
+        nonlocal last
+        # A separate inherited channel avoids parsing or trusting console text.
+        if len(packet) > 96:
+            raise ValueError('oversized VM event')
+        phase, status, stamp = packet.decode('ascii').split()
+        if (phase not in phases or status not in ('start', 'ok', 'failed', 'skipped', 'unreachable')
+                or not re.fullmatch('[0-9]{1,20}', stamp) or len(events) >= 48):
+            raise ValueError('invalid VM event')
+        now = int(stamp)
+        if not last <= now <= time.monotonic_ns():
+            raise ValueError('invalid VM timestamp')
+        last = now
+        if status == 'start':
+            if active or any(key == phase for key, _ in events):
+                raise ValueError('overlapping or repeated VM phase')
+            active[phase] = now
+            emit(phase, status, now)
+        else:
+            if phase not in active:
+                raise ValueError('unpaired VM result')
+            events.append((phase, status))
+            emit(phase, status, now, now-active.pop(phase))
+
+    emit('action', 'start', start)
+    reader, writer = socket.socketpair(type=socket.SOCK_DGRAM)
+    with reader, writer, open(log, 'xb', opener=lambda path, flags: os.open(path, flags, 0o600)) as private:
+        # Do not strand Ansible on a full channel if the controller rejects a packet.
+        writer.setblocking(False)
+        fd = writer.fileno()
+        env = dict(environment, ANSIBLE_CALLBACK_PLUGINS=str(ROOT/'tests/integration/vm_callbacks'),
+                   ANSIBLE_CALLBACKS_ENABLED='axiom_vm_phases', AXIOM_VM_PHASE_FD=str(fd))
+        with subprocess.Popen(command, stdout=private, stderr=subprocess.STDOUT,
+                              env=env, pass_fds=(fd,)) as child:
+            reader.settimeout(0.2)
+            while child.poll() is None:
+                try:
+                    receive(reader.recv(97))
+                except socket.timeout:
+                    continue
+            reader.setblocking(False)
+            while True:
+                try:
+                    receive(reader.recv(97))
+                except BlockingIOError:
+                    break
+    end = time.monotonic_ns()
+    emit('action', 'exit', end, end-start, child.returncode)
+    if active:
+        raise AssertionError(f'VM action {number}: incomplete phase')
+    check_action(number, action, child.returncode, events)
+    print(f'{number:02} {action}: expected exit {child.returncode}', flush=True)
 
 
 def rebind_fixture_coverage(fixture, changed_paths, validation_python):
@@ -120,7 +232,9 @@ def main():
     backups = vm.private_directory(temporary / 'backups')
     counter = 0
 
-    def apply(action, revision='', expected=0, **extra):
+    from vm_callbacks.axiom_vm_phases import PHASES
+
+    def apply(action, revision='', **extra):
         nonlocal counter
         counter += 1
         variables = {'vm_action': action, 'vm_revision': revision,
@@ -134,14 +248,9 @@ def main():
                    str(ROOT/'infra/ansible/site.yml'), '--extra-vars', '@'+str(path)]
         environment = dict(os.environ, ANSIBLE_CONFIG=str(ROOT/'infra/ansible/ansible.cfg'),
                            ANSIBLE_LOCAL_TEMP=str(temporary/'ansible-tmp'))
-        result = subprocess.run(command, text=True, capture_output=True, env=environment)
-        log = temporary / f'{counter:02}-{action}.log'
-        log.write_text(result.stdout + result.stderr)
-        if (result.returncode == 0) != (expected == 0):
-            print(result.stdout[-5000:] + result.stderr[-2000:], flush=True)
-            raise AssertionError(f'{action}: unexpected exit {result.returncode}; private log {log}')
-        print(f'{counter:02} {action}: expected exit {result.returncode}', flush=True)
-        return result.stdout
+        # In this fixture each rollback targets first, as do the draft imports.
+        observe_action(command, environment, temporary / f'{counter:02}-{action}.log',
+                       counter, action, revision or first, frozenset(PHASES.values()))
 
     def receipt():
         return json.loads(run(['sudo', 'cat', '/etc/axiom/deployment.json']))
@@ -150,7 +259,7 @@ def main():
         return run(['systemctl', 'show', 'axiom-workbench', '-p', 'MainPID', '--value'])
 
     try:
-        apply('install', broken, expected=1)
+        apply('install', broken)
         assert subprocess.run(['systemctl','is-active','--quiet','axiom-workbench']).returncode != 0
         enabled = subprocess.run(['systemctl','is-enabled','axiom-workbench'], capture_output=True, text=True)
         assert enabled.stdout.strip() == 'disabled'
@@ -174,7 +283,7 @@ def main():
         assert run(['sudo', 'sha256sum', str(state/draft_id/'draft.json')]).split()[0] == before
         apply('rollback')
         assert receipt()['current_revision'] == first
-        apply('update', broken, expected=1)
+        apply('update', broken)
         assert receipt()['current_revision'] == first, 'Failed activation changed the accepted receipt'
         assert run(['systemctl', 'is-active', 'axiom-workbench']) == 'active'
         assert run(['sudo', 'sha256sum', str(state/draft_id/'draft.json')]).split()[0] == before
@@ -190,7 +299,7 @@ def main():
         vm.bundle_drafts(source, [selected], bundle)
         apply('import-drafts', vm_import_bundle=str(bundle))
         assert run(['sudo', 'cat', str(state/selected/'draft.json')]) == (folder/'draft.json').read_text()
-        apply('import-drafts', expected=1, vm_import_bundle=str(bundle))
+        apply('import-drafts', vm_import_bundle=str(bundle))
         assert run(['systemctl', 'is-active', 'axiom-workbench']) == 'active'
         # A failed controller-side backup verification must prevent import and
         # recover the service, even though stopping it was already necessary.
@@ -204,7 +313,7 @@ def main():
         bad_verifier.write_text('import sys,runpy\n'
             'if sys.argv[1] == "verify": raise SystemExit("Synthetic backup-verification failure")\n'
             + 'runpy.run_path('+repr(str(ROOT/'scripts/lib/vm_deployment.py'))+',run_name="__main__")\n')
-        apply('import-drafts', expected=1, vm_import_bundle=str(blocked_bundle),
+        apply('import-drafts', vm_import_bundle=str(blocked_bundle),
               vm_controller_helper=str(bad_verifier))
         assert subprocess.run(['sudo','test','-e',str(state/blocked)]).returncode != 0
         assert run(['systemctl','is-active','axiom-workbench']) == 'active'
@@ -214,7 +323,6 @@ def main():
         vm.restore_backup(next(backups.glob('*.zip')), recovery)
         run(['sudo', 'systemctl', 'restart', 'axiom-workbench'])
         # Main helper retries are exercised by activation; after restart wait through its retry loop.
-        import time
         for attempt in range(12):
             result = subprocess.run(['sudo','/usr/bin/python3','/usr/local/lib/axiom/vm_deployment.py','smoke',
                 '--port','8766','--environment','/etc/axiom/workbench.env'], capture_output=True)
@@ -282,7 +390,7 @@ c.close()
             time.sleep(1)
         else:raise AssertionError('Portable activation did not retain authenticated Workbench operation')
         preserved_pid=pid()
-        apply('rollback',expected=1)  # old engine cannot open schema2, even on same code revision
+        apply('rollback')  # old engine cannot open schema2, even on same code revision
         assert receipt()['consumer_engine']=='portable-v1' and pid()==preserved_pid
         assert run(['sudo','sha256sum',str(state/draft_id/'draft.json')]).split()[0]==before
         assert run(['sudo','sha256sum','/etc/axiom/workbench.env']).split()[0]==key_hash
