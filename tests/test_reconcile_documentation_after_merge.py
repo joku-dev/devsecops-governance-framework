@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import shutil
+import sys
 import tempfile
 import unittest
 import subprocess
@@ -80,15 +82,157 @@ class DocumentationRefreshTests(unittest.TestCase):
             source = root / "docs/page.md"
             source.parent.mkdir()
             source.write_text(
+                "<picture><img src='photo.png'></picture> [explicit](/picture) </LICENSE>\n"
                 "[present](../README.md) [missing](missing.md) [web](https://example.test)\n",
                 encoding="utf-8",
             )
             (root / "README.md").write_text("home\n", encoding="utf-8")
             with (
                 patch.object(refresh, "ROOT", root),
-                patch.object(refresh.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "docs/page.md\n", "")),
+                patch.object(refresh.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "docs/page.md\0", "")),
             ):
-                self.assertEqual(refresh.link_audit(), [("docs/page.md", "missing.md")])
+                self.assertEqual(refresh.link_audit(), [
+                    ("docs/page.md", "/LICENSE"), ("docs/page.md", "/picture"), ("docs/page.md", "missing.md")
+                ])
+
+    def _render_git_range(self, root, base, merge):
+        files = [root / name for name in ("README.md", "catalog.md", "inventory.md", "audit.md")]
+        args = argparse.Namespace(base=base, merge=merge, pr=42, title="Update runtime",
+                                  body="## Summary\n- Keep C:\\runtime\\1 intact.", docs_build_status="passed")
+        with patch.multiple(refresh, ROOT=root, README=files[0], CATALOG=files[1],
+                            INVENTORY=files[2], AUDIT=files[3]):
+            return refresh.render(args)
+
+    def _repo(self, root):
+        def git(*args):
+            return subprocess.check_output(["git", "-c", "commit.gpgsign=false",
+                "-c", "user.name=Documentation Fixture", "-c", "user.email=fixture@example.invalid",
+                *args], cwd=root, text=True).strip()
+
+        git("init", "--quiet")
+        for path in ("README.md", "catalog.md", "inventory.md"):
+            (root / path).write_text("Existing content\n", encoding="utf-8")
+        git("add", ".")
+        git("commit", "--quiet", "-m", "Synthetic documentation baseline")
+        return git
+
+    def test_git_range_refreshes_api_and_deployment_changes_individually(self):
+        for path in ("services/control-center-api/axiom_control_center/runtime_api.py",
+                     "infra/ansible/activate.yml", "config/portable-operations.json",
+                     "requirements-deployment.lock"):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                git = self._repo(root)
+                base = git("rev-parse", "HEAD")
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text("synthetic\n", encoding="utf-8")
+                git("add", ".")
+                git("commit", "--quiet", "-m", "Synthetic functional change")
+                head = git("rev-parse", "HEAD")
+                for _ in range(2):
+                    self.assertTrue(self._render_git_range(root, base, head))
+                for name in ("README.md", "catalog.md", "inventory.md", "audit.md"):
+                    value = (root / name).read_text(encoding="utf-8")
+                    self.assertEqual(value.count("PR #42"), 1)
+                    self.assertIn(head[:12], value)
+                self.assertIn(path, (root / "inventory.md").read_text(encoding="utf-8"))
+                self.assertIn(r"C:\runtime\1", (root / "README.md").read_text(encoding="utf-8"))
+
+    def test_git_range_retains_removal_when_moved_to_docs_and_unicode_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git = self._repo(root)
+            (root / "scripts").mkdir()
+            (root / "scripts/Überblick.py").write_text("synthetic\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "--quiet", "-m", "Synthetic helper")
+            base = git("rev-parse", "HEAD")
+            (root / "docs").mkdir()
+            git("mv", "scripts/Überblick.py", "docs/guide.md")
+            git("commit", "--quiet", "-m", "Move out of implementation")
+            self.assertTrue(self._render_git_range(root, base, git("rev-parse", "HEAD")))
+            text = (root / "inventory.md").read_text(encoding="utf-8")
+            self.assertIn("scripts/Überblick.py", text)
+            self.assertNotIn("docs/guide.md", text)
+
+    def test_git_range_skips_api_documentation_without_writes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git = self._repo(root)
+            base = git("rev-parse", "HEAD")
+            page = root / "services/control-center-api/README.md"
+            page.parent.mkdir(parents=True)
+            page.write_text("Guide\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "--quiet", "-m", "Synthetic explanation")
+            self.assertFalse(self._render_git_range(root, base, git("rev-parse", "HEAD")))
+            self.assertEqual(git("status", "--porcelain"), "")
+
+    def test_malformed_inventory_markers_leave_all_surfaces_untouched(self):
+        for markers in ("<!-- DOCS_REFRESH_INVENTORY:start -->",
+                        "<!-- DOCS_REFRESH_INVENTORY:end --><!-- DOCS_REFRESH_INVENTORY:start -->",
+                        "<!-- DOCS_REFRESH_INVENTORY:start -->" * 2 + "<!-- DOCS_REFRESH_INVENTORY:end -->"):
+            with self.subTest(markers=markers), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                self._repo(root)
+                (root / "inventory.md").write_text(markers, encoding="utf-8")
+                with patch.object(refresh, "changed_paths", return_value=["scripts/entry.py"]):
+                    with self.assertRaisesRegex(ValueError, "DOCS_REFRESH_INVENTORY"):
+                        self._render_git_range(root, "base", "merge")
+                self.assertEqual((root / "README.md").read_bytes(), b"Existing content\n")
+                self.assertEqual((root / "catalog.md").read_bytes(), b"Existing content\n")
+                self.assertEqual((root / "inventory.md").read_text(encoding="utf-8"), markers)
+                self.assertFalse((root / "audit.md").exists())
+
+    def test_workflow_command_reports_required_only_for_implementation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git = self._repo(root)
+            for relative in ("scripts/reconcile_documentation_after_merge.py",
+                             "scripts/lib/documentation_reconciliation.py"):
+                (root / relative).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(Path(refresh.__file__).resolve().parents[1] / relative, root / relative)
+            docs = root / "docs/operations/guides"
+            docs.mkdir(parents=True)
+            for name in ("repository-function-catalog.md", "repository-technical-function-inventory.md"):
+                (docs / name).write_text("Human text\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "--quiet", "-m", "Synthetic workflow context")
+            for filename, required in (("docs/Übersicht.md", False), ("services/api/server.py", True)):
+                base = git("rev-parse", "HEAD")
+                (root / filename).parent.mkdir(exist_ok=True, parents=True)
+                (root / filename).write_text("[Missing](missing.md)\n", encoding="utf-8")
+                git("add", filename)
+                git("commit", "--quiet", "-m", "Synthetic PR")
+                head = git("rev-parse", "HEAD")
+                output = root / "step.txt"
+                command = [sys.executable, "-B", "scripts/reconcile_documentation_after_merge.py",
+                           "--base", base, "--merge", head, "--pr", "42", "--title", "Test",
+                           "--github-output", str(output)]
+                subprocess.run(command, cwd=root, check=True, capture_output=True)
+                self.assertEqual(output.read_text(), f"required={str(required).lower()}\n")
+                output.unlink()
+                audit = root / "generated/reports/documentation-refresh-audit.md"
+                if not required:
+                    self.assertFalse(audit.exists())
+                    self.assertEqual(git("status", "--porcelain"), "")
+                    continue
+                subprocess.run([*command, "--docs-build-status", "passed"], cwd=root,
+                               check=True, capture_output=True)
+                self.assertIn("docs/Übersicht.md", audit.read_text(encoding="utf-8"))
+                self.assertIn("mkdocs build --strict\x60: passed", audit.read_text(encoding="utf-8"))
+                self.assertIn(filename, audit.read_text(encoding="utf-8"))
+                for doc in docs.glob("*.md"):
+                    value = doc.read_text(encoding="utf-8")
+                    self.assertTrue(value.startswith("Human text\n"))
+                    self.assertEqual(value.count("PR #42"), 1)
+
+    def test_reserved_markers_in_proposal_rejected_and_strange_paths_stay_one_line(self):
+        with self.assertRaisesRegex(ValueError, "DOCS_REFRESH_INVENTORY"):
+            refresh.replace_block("Header", "DOCS_REFRESH_INVENTORY", "<!-- DOCS_REFRESH_INVENTORY:end -->")
+        proposal = refresh.prepare_proposal(["scripts/a\x60b\nc.py"], number=5,
+                                            revision="a" * 40, title="Example", body="")
+        self.assertEqual(proposal.inventory, "- \x60\x60scripts/a\x60b\\nc.py\x60\x60")
 
 
 if __name__ == "__main__":

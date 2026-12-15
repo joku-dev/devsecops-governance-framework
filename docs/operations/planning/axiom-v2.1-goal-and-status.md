@@ -1,5 +1,22 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — Dokumentationsabgleich nach Implementierungsänderungen
+
+Für den signierten Stand `fb4efd0d` bestätigte die Messung um 18:15 Uhr MEZ
+lokal 28 von 29 technischen Outcomes und 10 von 13 Pflichtgates. Im Vollprofil
+waren es 24 von 32 und 10 von 15. Die Prüfung von O03 und O04 berücksichtigte
+widersprüchliche GitHub-Laufversuche. Der direkte Paketwechsel auf dem Mac
+bestand mit SQLite auch nach drei Prozessabbrüchen. Für O24 fehlt der
+Linux-Nachweis dieses Pakets. Alle fünf [GitHub-VM-Jobs](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49579610442)
+bestanden auf dem früheren PR-Stand `89667dd5`.
+
+[GCR-2026-271](../../governance/change-requests/GCR-2026-271-v2.1-documentation-reconciliation.md)
+verbindet den Abgleich für FP-22, EP-106 und CI-017 mit Änderungen an Diensten,
+Deployment, Konfiguration und Abhängigkeiten. Die [Funktionszuordnung](https://github.com/joku-dev/devsecops-governance-framework/blob/feat/axiom-v2.1/generated/reports/axiom-v2.1-functional-coverage.md)
+trennt die lokalen Prüffälle von der offenen redaktionellen Abnahme,
+Vorschau und Veröffentlichung. Eine Paketaussage zum neuen Stand setzt
+die erneute Prüfung des betroffenen Pakets voraus.
+
 ## 15. Dezember — GitHub-Jobs und Laufversuche
 
 Der lokal signierte Stand `847ecd56` bestand die Pflichtvalidierung mit

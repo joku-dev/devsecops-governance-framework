@@ -1187,8 +1187,13 @@
     },
     {
       "service_id": "SVC-documentation",
-      "name": "Retained documentation reconciliation and central V2.1 state",
+      "name": "Shared documentation proposals and retained operator review",
       "routes": [
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/documentation_reconciliation.py",
+          "symbol": "prepare_proposal"
+        },
         {
           "kind": "retained_operator_route",
           "path": "scripts/reconcile_documentation_after_merge.py"
@@ -7427,6 +7432,48 @@
       "path": "tests/test_document_consistency_projection.py",
       "symbol": "ProjectionDecisionTests.test_ambiguous_findings_and_substituted_manifest_are_refused",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-8948314a6ef9065f",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_git_range_refreshes_api_and_deployment_changes_individually",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b9644244ba47268d",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_git_range_retains_removal_when_moved_to_docs_and_unicode_paths",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-7a52ff5d4872b990",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_workflow_command_reports_required_only_for_implementation",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e0eddf5bb51f0c67",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_git_range_skips_api_documentation_without_writes",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c90aafd95a6a6dfa",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_malformed_inventory_markers_leave_all_surfaces_untouched",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-222714a8b04b23f3",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_reserved_markers_in_proposal_rejected_and_strange_paths_stay_one_line",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -7537,7 +7584,7 @@
     },
     {
       "gap_id": "GAP-documentation",
-      "description": "Source reconciliation tools and central status exist; complete semantic reconciliation and required output publication remain explicit human/governed steps.",
+      "description": "Local Git range and workflow command checks cover proposed documentation changes and refusals. Semantic review, live PR creation, preview and publication remain separate.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
@@ -9064,15 +9111,22 @@
     },
     {
       "subject_id": "FP-22",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
       "service_ids": [
         "SVC-documentation"
       ],
       "positive_evidence_ids": [
-        "TEST-6834c2f3f516e0c8"
+        "TEST-6834c2f3f516e0c8",
+        "TEST-8948314a6ef9065f",
+        "TEST-b9644244ba47268d",
+        "TEST-7a52ff5d4872b990"
       ],
-      "negative_evidence_ids": [],
+      "negative_evidence_ids": [
+        "TEST-e0eddf5bb51f0c67",
+        "TEST-c90aafd95a6a6dfa",
+        "TEST-222714a8b04b23f3"
+      ],
       "gap_ids": [
         "GAP-documentation"
       ]
@@ -12565,24 +12619,31 @@
     },
     {
       "subject_id": "EP-106",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
       "service_ids": [
         "SVC-documentation"
       ],
       "positive_evidence_ids": [
-        "TEST-6834c2f3f516e0c8"
+        "TEST-6834c2f3f516e0c8",
+        "TEST-8948314a6ef9065f",
+        "TEST-b9644244ba47268d",
+        "TEST-7a52ff5d4872b990"
       ],
-      "negative_evidence_ids": [],
+      "negative_evidence_ids": [
+        "TEST-e0eddf5bb51f0c67",
+        "TEST-c90aafd95a6a6dfa",
+        "TEST-222714a8b04b23f3"
+      ],
       "gap_ids": [
         "GAP-documentation"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "35f3160271f000a2078d2f337ce0e2c2c61b11405b886e1d01a154bf059391d4",
+        "binding_revision": 2,
+        "sha256": "b8c431f9afba45eadf9c3e5118a271bf5657fe9d1eeb16e2ecb5aee5ec86c499",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-271 delegates to shared documentation proposals and retains both sides of Git moves. Human review remains required.",
         "semantic_qualification": "pending"
       }
     },
@@ -13851,15 +13912,22 @@
     },
     {
       "subject_id": "CI-017",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
       "service_ids": [
         "SVC-documentation"
       ],
       "positive_evidence_ids": [
-        "TEST-6834c2f3f516e0c8"
+        "TEST-6834c2f3f516e0c8",
+        "TEST-8948314a6ef9065f",
+        "TEST-b9644244ba47268d",
+        "TEST-7a52ff5d4872b990"
       ],
-      "negative_evidence_ids": [],
+      "negative_evidence_ids": [
+        "TEST-e0eddf5bb51f0c67",
+        "TEST-c90aafd95a6a6dfa",
+        "TEST-222714a8b04b23f3"
+      ],
       "gap_ids": [
         "GAP-documentation"
       ],

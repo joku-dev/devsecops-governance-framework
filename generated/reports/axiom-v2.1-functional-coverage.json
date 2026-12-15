@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "8fafa5d4806f4f35f2d624e623e47c90ac6850db0b11c8ebd0dd0c8e22c02d1a",
+  "coverage_canonical_sha256": "896ef95d2e3538072ff3fd28e204a7a906610eb09d59b686b51bc91ff40da0ba",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -6216,6 +6216,48 @@
       "kind": "test_definition",
       "path": "tests/test_document_consistency_projection.py",
       "symbol": "ProjectionDecisionTests.test_ambiguous_findings_and_substituted_manifest_are_refused"
+    },
+    {
+      "evidence_id": "TEST-8948314a6ef9065f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_git_range_refreshes_api_and_deployment_changes_individually"
+    },
+    {
+      "evidence_id": "TEST-b9644244ba47268d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_git_range_retains_removal_when_moved_to_docs_and_unicode_paths"
+    },
+    {
+      "evidence_id": "TEST-7a52ff5d4872b990",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_workflow_command_reports_required_only_for_implementation"
+    },
+    {
+      "evidence_id": "TEST-e0eddf5bb51f0c67",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_git_range_skips_api_documentation_without_writes"
+    },
+    {
+      "evidence_id": "TEST-c90aafd95a6a6dfa",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_malformed_inventory_markers_leave_all_surfaces_untouched"
+    },
+    {
+      "evidence_id": "TEST-222714a8b04b23f3",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_reserved_markers_in_proposal_rejected_and_strange_paths_stay_one_line"
     }
   ],
   "functional_acceptance": false,
@@ -6326,7 +6368,7 @@
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
-      "description": "Source reconciliation tools and central status exist; complete semantic reconciliation and required output publication remain explicit human/governed steps.",
+      "description": "Local Git range and workflow command checks cover proposed documentation changes and refusals. Semantic review, live PR creation, preview and publication remain separate.",
       "gap_id": "GAP-documentation",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
@@ -7524,8 +7566,13 @@
       "service_id": "SVC-readiness-capacity"
     },
     {
-      "name": "Retained documentation reconciliation and central V2.1 state",
+      "name": "Shared documentation proposals and retained operator review",
       "routes": [
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/documentation_reconciliation.py",
+          "symbol": "prepare_proposal"
+        },
         {
           "kind": "retained_operator_route",
           "path": "scripts/reconcile_documentation_after_merge.py"
@@ -9142,15 +9189,22 @@
         "GAP-documentation"
       ],
       "kind": "areas",
-      "negative_evidence_ids": [],
+      "negative_evidence_ids": [
+        "TEST-e0eddf5bb51f0c67",
+        "TEST-c90aafd95a6a6dfa",
+        "TEST-222714a8b04b23f3"
+      ],
       "original_json_pointer": "/areas/21",
       "positive_evidence_ids": [
-        "TEST-6834c2f3f516e0c8"
+        "TEST-6834c2f3f516e0c8",
+        "TEST-8948314a6ef9065f",
+        "TEST-b9644244ba47268d",
+        "TEST-7a52ff5d4872b990"
       ],
       "service_ids": [
         "SVC-documentation"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "FP-22",
       "title": "Dokumentation nach Implementierungs-Merges abgleichen"
     },
@@ -13483,32 +13537,39 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "35f3160271f000a2078d2f337ce0e2c2c61b11405b886e1d01a154bf059391d4",
+      "current_sha256": "b8c431f9afba45eadf9c3e5118a271bf5657fe9d1eeb16e2ecb5aee5ec86c499",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-271 delegates to shared documentation proposals and retains both sides of Git moves. Human review remains required.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "35f3160271f000a2078d2f337ce0e2c2c61b11405b886e1d01a154bf059391d4"
+        "sha256": "b8c431f9afba45eadf9c3e5118a271bf5657fe9d1eeb16e2ecb5aee5ec86c499"
       },
       "gap_ids": [
         "GAP-documentation"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
-      "negative_evidence_ids": [],
+      "negative_evidence_ids": [
+        "TEST-e0eddf5bb51f0c67",
+        "TEST-c90aafd95a6a6dfa",
+        "TEST-222714a8b04b23f3"
+      ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/105",
       "original_path": "scripts/reconcile_documentation_after_merge.py",
       "original_sha256": "35f3160271f000a2078d2f337ce0e2c2c61b11405b886e1d01a154bf059391d4",
       "positive_evidence_ids": [
-        "TEST-6834c2f3f516e0c8"
+        "TEST-6834c2f3f516e0c8",
+        "TEST-8948314a6ef9065f",
+        "TEST-b9644244ba47268d",
+        "TEST-7a52ff5d4872b990"
       ],
       "service_ids": [
         "SVC-documentation"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "EP-106"
     },
     {
@@ -15151,18 +15212,25 @@
       ],
       "historical_byte_and_mode_equal": true,
       "kind": "ci_workflows",
-      "negative_evidence_ids": [],
+      "negative_evidence_ids": [
+        "TEST-e0eddf5bb51f0c67",
+        "TEST-c90aafd95a6a6dfa",
+        "TEST-222714a8b04b23f3"
+      ],
       "original_git_mode": "100644",
       "original_json_pointer": "/ci_workflows/16",
       "original_path": ".github/workflows/documentation-refresh.yml",
       "original_sha256": "3e4ed2ffa574dd6748b30b435ebeebb99c687ff71f5dfb2a832e05d0c1df684b",
       "positive_evidence_ids": [
-        "TEST-6834c2f3f516e0c8"
+        "TEST-6834c2f3f516e0c8",
+        "TEST-8948314a6ef9065f",
+        "TEST-b9644244ba47268d",
+        "TEST-7a52ff5d4872b990"
       ],
       "service_ids": [
         "SVC-documentation"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "CI-017"
     },
     {
@@ -17025,20 +17093,20 @@
     "by_kind": {
       "areas": {
         "accepted": 0,
-        "partial": 21,
-        "pending": 1,
+        "partial": 22,
+        "pending": 0,
         "subjects": 22
       },
       "ci_workflows": {
         "accepted": 0,
-        "partial": 34,
-        "pending": 3,
+        "partial": 35,
+        "pending": 2,
         "subjects": 37
       },
       "entrypoints": {
         "accepted": 0,
-        "partial": 110,
-        "pending": 25,
+        "partial": 111,
+        "pending": 24,
         "subjects": 135
       },
       "operating_workflows": {
@@ -17049,12 +17117,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 155,
-    "intentional_source_changes_qualification_pending": 17,
-    "partial": 181,
-    "pending": 29,
+    "historical_byte_and_mode_equal": 154,
+    "intentional_source_changes_qualification_pending": 18,
+    "partial": 184,
+    "pending": 26,
     "subjects": 210,
-    "test_definitions_referenced": 887,
+    "test_definitions_referenced": 893,
     "test_execution_claims": 0
   }
 }

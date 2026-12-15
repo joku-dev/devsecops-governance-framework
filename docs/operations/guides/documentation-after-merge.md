@@ -9,9 +9,15 @@ und einen Auditbericht. Die Änderungen werden nie direkt nach `main` geschriebe
 
 ## Ablauf
 
-1. Ein PR wird nach `main` gemergt. Der Workflow prüft, ob Implementierung in
-   Skripten, Workflows, Modellen, Policies, Schemas, Architektur, Anwendungen,
-   Pipeline-Baselines oder Agent-Konfiguration geändert wurde.
+1. Nach dem Merge in `main` prüft der Workflow die geänderten Pfade.
+   Neben Skripten, Workflows, Modellen, Policies, Schemas, Architektur,
+   Anwendungen, Pipeline-Baselines, Beispielen, dem Adoption Package und
+   Agent-Konfigurationen berücksichtigt er auch `services/`, `infra/` und
+   `config/`. In diesen drei Verzeichnissen sind `.md`- und `.rst`-Dateien,
+   Unterverzeichnisse namens `tests` und `.gitignore` ausgenommen. Im
+   Repository-Stamm lösen auch `requirements-*.lock` und `requirements-*.txt`
+   den Abgleich aus. Bei Verschiebungen zählt der frühere Pfad ebenso wie
+   der neue. So bleibt das Entfernen einer Implementierung sichtbar.
 2. Für solche PRs übernimmt der Generator die nummerierte PR-Zusammenfassung
    und die geänderten Pfade. Bei rein dokumentarischen Änderungen endet der
    Lauf ohne Folge-PR; dadurch entsteht keine Rekursion.
@@ -25,6 +31,15 @@ und einen Auditbericht. Die Änderungen werden nie direkt nach `main` geschriebe
    auf README, Katalog, Navigation und betroffene Betriebs- oder Governance-
    Dokumente. Erst ein menschlich freigegebener Merge veröffentlicht die
    Dokumentationsänderungen auf `main`.
+
+## Wenn ein Abschnitt nicht aktualisiert werden kann
+
+Der Generator prüft vor dem Schreiben die Markierungen in README,
+Funktionskatalog und technischem Inventar. Fehlen beide Markierungen,
+hängt er den Abschnitt an. Bei einer einzelnen, vertauschten oder
+mehrfach vorhandenen Markierung bricht er ab. Den betroffenen Abschnitt
+im Dokument prüfen, genau ein zusammengehöriges Paar herstellen und den
+Abgleich mit demselben Git-Bereich wiederholen.
 
 ## Grenzen
 
