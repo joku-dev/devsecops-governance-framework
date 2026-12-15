@@ -76,13 +76,22 @@ def _closed_connection(record):
             record['lifecycle'] = 'closed'
 
 
+def _diagnostic_label(value, allowed):
+    # Return only literals from the diagnostic vocabulary, never row objects.
+    if type(value) is str:
+        for label in allowed:
+            if value == label:
+                return label
+    return 'unknown'
+
+
 def _backend_diagnostic(rows, kind, nonce, phase, own):
     # These are the exact rows that caused refusal in the single guard query.
     # Diagnostics cannot authorize work,
     # retry, wait, kill a backend or replace the stable refusal on any failure.
     output = {'profile': 'schema4-backend-refusal-diagnostic-v1',
-        'database_role': kind if kind in KINDS else 'unknown',
-        'phase': phase if phase in _PHASES else 'unknown',
+        'database_role': _diagnostic_label(kind, KINDS),
+        'phase': _diagnostic_label(phase, _PHASES),
         'observer_pid': _pid(own['pid']) if own else None,
         'status': 'unavailable', 'rows': [], 'truncated': False,
         'correlation_is_authority': False}
@@ -100,11 +109,18 @@ def _backend_diagnostic(rows, kind, nonce, phase, own):
             matches = [record for record in history if pid is not None and started is not None
                 and record['kind'] == kind and record['nonce'] == nonce
                 and record['pid'] == pid and record['backend_start'] == started]
+            correlation = 'unmatched'
+            if matches:
+                lifecycle = matches[-1]['lifecycle']
+                if type(lifecycle) is str and lifecycle == 'open':
+                    correlation = 'observed_helper_open'
+                elif type(lifecycle) is str and lifecycle == 'closed':
+                    correlation = 'observed_helper_closed'
             projected.append({'pid': pid,
-                'backend_type': backend_type if type(backend_type) is str and backend_type in _BACKEND_TYPES else 'unknown',
-                'state': state if type(state) is str and state in _STATES else 'unknown',
+                'backend_type': _diagnostic_label(backend_type, _BACKEND_TYPES),
+                'state': _diagnostic_label(state, _STATES),
                 'backend_start': started,
-                'helper_correlation': ('observed_helper_' + matches[-1]['lifecycle']) if matches else 'unmatched'})
+                'helper_correlation': correlation})
         output.update(status='observed', rows=projected, truncated=len(rows) > _DIAGNOSTIC_ROWS)
     except Exception:
         pass

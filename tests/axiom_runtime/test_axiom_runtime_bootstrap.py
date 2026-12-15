@@ -44,11 +44,15 @@ class NativeRuntimeTests(unittest.TestCase):
         self.assertEqual(reason(PermissionError(errno.EACCES, secret, '/private/'+secret)), 'runtime_os_error_13')
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)/'private-runtime.json'
-            path.write_text(secret); path.chmod(0o644)
+            # The permission counterexample is public and contains no credentials.
+            public_example = b'{"fixture":"SYNTHETIC-readable-config"}'
+            path.write_bytes(public_example)
+            path.chmod(0o644)
             result = subprocess.run([sys.executable, str(ROOT/'scripts/axiom_runtime.py'),
                 'check-config', '--config', str(path)], capture_output=True, timeout=20)
             self.assertEqual(result.returncode, 2)
             self.assertIn(b'[reason=runtime_configuration_requires_private_regular_file]', result.stderr)
+            self.assertNotIn(b'SYNTHETIC-readable-config', result.stdout+result.stderr)
             self.assertNotIn(secret.encode(), result.stdout+result.stderr)
             self.assertNotIn(str(path).encode(), result.stdout+result.stderr)
 

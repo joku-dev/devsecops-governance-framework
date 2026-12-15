@@ -19,7 +19,7 @@ import tempfile
 import threading
 import unittest
 from unittest.mock import patch
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 from fastapi import FastAPI
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -53,6 +53,11 @@ class MeasuredPipelineAPITests(unittest.TestCase):
             inputs, _, legacy = domain_fixture.fixture(full=True)
         self.wire = wire_fixture.Wire(legacy, inputs); self.visits = []
         self.ca, cert, key = make_tls(self.folder)
+        # Only the synthetic registry supplies redirect targets. The request
+        # can select a target but cannot contribute any bytes to its header.
+        storage = {key: '/storage/' + key for key in self.wire.archives
+                   if key.isascii() and key.isdecimal()}
+        self.assertEqual(set(storage), set(self.wire.archives))
         outer = self
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *_): pass
@@ -68,10 +73,10 @@ class MeasuredPipelineAPITests(unittest.TestCase):
                     self.send_response(403); self.end_headers(); return
                 if parsed.path.endswith('/zip') and '/actions/artifacts/' in parsed.path:
                     identifier = parsed.path.split('/')[-2]
-                    if identifier not in outer.wire.archives:
+                    if identifier not in storage or identifier not in outer.wire.archives:
                         self.send_response(404); self.end_headers(); return
                     self.send_response(302)
-                    self.send_header('Location', outer.origin + '/storage/' + quote(identifier, safe=''))
+                    self.send_header('Location', outer.origin + storage[identifier])
                     self.end_headers(); return
                 try:
                     route = parsed.path.removeprefix('/api/v3') + ('?' + parsed.query if parsed.query else '')
@@ -117,7 +122,10 @@ class MeasuredPipelineAPITests(unittest.TestCase):
         self.addCleanup(client.close)
         base = '/api/v3/repos/' + self.repository['path'] + '/actions/artifacts/'
         headers = {'Authorization': 'Bearer ' + self.wire.token}
-        for identifier in ('not-registered', '%0D%0AX-Injected%3A%20yes'):
+        # Even a late addition to the backing store cannot extend the redirect registry.
+        injected = '%0D%0AX-Injected%3A%20yes'
+        self.wire.archives[injected] = b'synthetic'
+        for identifier in ('not-registered', injected, '999999999999999999999', '%2F..%2F'):
             client.request('GET', base + identifier + '/zip', headers=headers)
             response = client.getresponse()
             self.assertEqual(response.status, 404)

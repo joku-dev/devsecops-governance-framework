@@ -1,5 +1,22 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — Installierte Dokumentenprüfung und Testdaten
+
+Auf `feat/axiom-v2.1` enthält der signierte Commit `31f9c7b0` die
+[Dokumentenprüfung ohne Git](../../governance/change-requests/GCR-2026-267-v2.1-installed-document-review.md).
+Das lokal installierte Mac-Paket mit Testsignatur prüfte 1.818 Dateien vor
+und nach zwei Positivfällen und neun erwarteten Ablehnungen. Die gespeicherte
+Projektion blieb veraltet. Die Neuberechnung verwendete synthetische Daten.
+
+[PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+stand bei dieser Prüfung auf `89667dd5`. Der zugehörige
+[CodeQL-Check](https://github.com/joku-dev/devsecops-governance-framework/runs/152669004311)
+meldete neun Fundstellen in Tests und Testhilfen.
+[GCR-2026-268](../../governance/change-requests/GCR-2026-268-v2.1-test-data-boundaries.md)
+beschreibt die Änderungen und Gegenproben. Ein erneuter Scan und die vollständige
+CI-Abnahme stehen aus. Die Messung von `cff76466` bleibt historisch.
+GitLab bleibt offen. Der echte IdP folgt später.
+
 ## 15. Dezember — Konsistenz des Laufkontexts
 
 Auf `feat/axiom-v2.1` liegt der signierte Stand `6910b8ed` lokal vor

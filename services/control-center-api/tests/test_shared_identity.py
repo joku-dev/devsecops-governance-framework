@@ -28,7 +28,9 @@ class SharedIdentityTests(unittest.IsolatedAsyncioTestCase):
         self.directory=tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         root=Path(self.directory.name)
-        self.provider=TestProvider()
+        # Public fixture value shared only with this in-process provider.
+        fixture_id = 'synthetic-oidc-' + root.name
+        self.provider=TestProvider(client_secret=fixture_id)
         repository={'provider':'github','instance':'https://github.com','native_id':'42','path':'group/project'}
         self.repository_id=repository_identity(repository)[0]
         self.config={
@@ -39,7 +41,7 @@ class SharedIdentityTests(unittest.IsolatedAsyncioTestCase):
                     'jwks_url':self.provider.issuer+'/jwks',
                     'grants':{'test-reader':{self.repository_id:['operator']},
                               'test-noaccess':{self.repository_id:['viewer']}},
-                    'browser':{'client_id':self.provider.client_id,'client_secret':self.provider.client_secret,
+                    'browser':{'client_id':self.provider.client_id,'client_secret':fixture_id,
                         'authorization_endpoint':self.provider.issuer+'/authorize',
                         'token_endpoint':self.provider.issuer+'/token',
                         'redirect_uri':ORIGIN+'/api/v1/auth/callback',
@@ -57,7 +59,12 @@ class SharedIdentityTests(unittest.IsolatedAsyncioTestCase):
         self.idp=httpx2.AsyncClient(transport=httpx2.ASGITransport(app=self.provider.app),base_url=self.provider.issuer)
 
     def save_config(self):
-        self.path.write_text(json.dumps(self.config));self.path.chmod(0o600)
+        # Exercise real file reloads. No readable intermediate file or partial JSON.
+        with tempfile.NamedTemporaryFile(mode='w', dir=self.path.parent, delete=False) as pending:
+            self.assertEqual(Path(pending.name).stat().st_mode & 0o777, 0o600)
+            json.dump(self.config, pending)
+        Path(pending.name).replace(self.path)
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
 
     def make_app(self):
         return create_api(load_config(self.path), self.application,

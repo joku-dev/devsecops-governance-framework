@@ -22,7 +22,7 @@ SPEC.loader.exec_module(qualifier)
 from lib.axiom_runtime.contracts import JobCancelled, RuntimeFault, principal_key, repository_identity
 from lib.axiom_runtime.providers import HTTPSJSONTransport, ProviderHTTPError, ProviderRegistry
 
-SECRET = 'SYNTHETIC-token-and-body-canary-never-live'
+SYNTHETIC_MARKER = 'SYNTHETIC-token-and-body-canary-never-live'
 REPOSITORY = {'provider': 'github', 'instance': 'https://github.com', 'native_id': '71', 'path': 'SYNTHETIC/source'}
 ISSUER = 'https://SYNTHETIC-identity.invalid'
 
@@ -44,7 +44,7 @@ class SyntheticGitHub(HTTPSJSONTransport):
     def request(self, method, url, *, headers, payload=None, cancelled=lambda: False):
         if cancelled():
             raise JobCancelled(cleanup_confirmed=True)
-        if headers.get('Authorization') != 'Bearer ' + SECRET:
+        if headers.get('Authorization') != 'Bearer ' + SYNTHETIC_MARKER:
             raise ProviderHTTPError(401)
         self.calls.append((method, urlsplit(url).path, callable(cancelled)))
         if method != 'GET' or payload is not None:
@@ -55,18 +55,18 @@ class SyntheticGitHub(HTTPSJSONTransport):
         if suffix == '/git/commits/' + self.checkout['commit']:
             self.commit_calls += 1
             return {'sha': self.checkout['commit'],
-                    'tree': {'sha': '0' * 40 if self.wrong_tree else self.checkout['tree']}, 'access_token': SECRET}
+                    'tree': {'sha': '0' * 40 if self.wrong_tree else self.checkout['tree']}, 'access_token': SYNTHETIC_MARKER}
         if suffix.startswith('/git/trees/'):
             if self.commit_calls == 2:
                 self.on_negative()
                 if self.negative_error:
                     raise ProviderHTTPError(self.negative_error)
             oid = suffix.rsplit('/', 1)[-1]
-            return {'sha': oid, 'truncated': False, 'tree': deepcopy(self.trees[oid]), 'secret': SECRET}
+            return {'sha': oid, 'truncated': False, 'tree': deepcopy(self.trees[oid]), 'secret': SYNTHETIC_MARKER}
         if suffix == '/git/blobs/' + self.checkout['blob']:
             raw = self.checkout['raw'] + (b'SYNTHETIC-tamper' if self.wrong_bytes else b'')
             return {'sha': self.checkout['blob'], 'size': len(raw), 'encoding': 'base64',
-                    'content': base64.b64encode(raw).decode(), 'secret': SECRET}
+                    'content': base64.b64encode(raw).decode(), 'secret': SYNTHETIC_MARKER}
         raise AssertionError('Unexpected SYNTHETIC request')
 
 
@@ -77,7 +77,11 @@ class GitHubSCMQualificationTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.checkout = qualifier.checkout_source(ROOT)
         self.transport = SyntheticGitHub(self.checkout)
-        token = self.root / 'SYN-token'; token.write_text(SECRET); token.chmod(0o600)
+        # Only a synthetic transport marker enters this file, private from creation.
+        with tempfile.NamedTemporaryFile(mode='w', dir=self.root, delete=False) as fixture:
+            token = Path(fixture.name)
+            self.assertEqual(token.stat().st_mode & 0o777, 0o600)
+            fixture.write(SYNTHETIC_MARKER)
         self.identity = repository_identity(REPOSITORY)[0]
         self.actor = principal_key(ISSUER, 'SYN-operator')
         self.config = {'state_root': str(self.root / 'state'), 'database': {'driver': 'sqlite'},
@@ -115,7 +119,7 @@ class GitHubSCMQualificationTests(unittest.TestCase):
         self.assertIs(receipt['metadata']['source_facts']['blocking_authorized'], False)
         self.assertIs(self.app.providers, self.registry)
         encoded = json.dumps(result)
-        for forbidden in (SECRET, 'https://', '.github/', self.checkout['raw'].decode()):
+        for forbidden in (SYNTHETIC_MARKER, 'https://', '.github/', self.checkout['raw'].decode()):
             self.assertNotIn(forbidden, encoded)
         self.assertEqual(self.transport.commit_calls, 2)
         self.assertTrue(all(method == 'GET' and cancellable for method, _, cancellable in self.transport.calls))
@@ -197,7 +201,7 @@ class GitHubSCMQualificationTests(unittest.TestCase):
         witness = qualifier.CheckoutSCMWitness(self.transport, REPOSITORY, self.checkout)
         with self.assertRaises(JobCancelled):
             witness.request('GET', 'https://api.github.com/repos/' + REPOSITORY['path'],
-                            headers={'Authorization': 'Bearer ' + SECRET}, cancelled=lambda: True)
+                            headers={'Authorization': 'Bearer ' + SYNTHETIC_MARKER}, cancelled=lambda: True)
         with self.assertRaises(RuntimeFault) as raised:
             witness.request('POST', 'https://api.github.com/repos/' + REPOSITORY['path'], headers={})
         self.assertEqual(raised.exception.code, 'github_scm_read_only_required')
@@ -230,9 +234,9 @@ class GitHubSCMQualificationTests(unittest.TestCase):
             self.assertEqual(self.transport.calls, [])
 
     def test_failure_summary_is_finite_and_fork_entrypoint_still_refuses(self):
-        for error in (RuntimeError(SECRET), RuntimeFault(SECRET)):
+        for error in (RuntimeError(SYNTHETIC_MARKER), RuntimeFault(SYNTHETIC_MARKER)):
             summary = qualifier.failure_summary(error)
-            self.assertNotIn(SECRET, json.dumps(summary))
+            self.assertNotIn(SYNTHETIC_MARKER, json.dumps(summary))
             self.assertEqual(summary['reason'], 'github_qualification_unexpected_failure')
         with patch.dict(os.environ, {'GITHUB_ACTIONS': 'true', 'GITHUB_REPOSITORY': 'SYNTHETIC/fork'}):
             with self.assertRaises(RuntimeFault) as raised:

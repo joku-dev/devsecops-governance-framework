@@ -115,6 +115,13 @@ class BackendDiagnosticReaderTests(unittest.TestCase):
         self.assertEqual(result['observer_pid'], 72)
         self.assertEqual(result['rows'][0]['helper_correlation'], 'observed_helper_closed')
         self.assertFalse(result['correlation_is_authority'])
+        # A corrupt record must never become raw diagnostic text or authorize work.
+        with subject._HELPER_LOCK:
+            witness = next(entry for entry in subject._HELPER_CONNECTIONS if entry['pid'] == 71)
+            witness['lifecycle'] = 'SYNTHETIC-secret-invalid'
+        invalid = self.use(self.connection(73, [(71, 'client backend', 'idle', self.started)]), refused=True)
+        self.assertEqual(invalid['rows'][0]['helper_correlation'], 'unmatched')
+        self.assertFalse(invalid['correlation_is_authority'])
         self.assertEqual(result['rows'][0]['pid'], 71)
         self.assertEqual(result['rows'][0]['backend_start'], self.started.isoformat(timespec='microseconds'))
 

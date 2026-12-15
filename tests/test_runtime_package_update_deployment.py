@@ -886,7 +886,11 @@ class CheckpointSignerAndCaptureDiagnostics(unittest.TestCase):
 
     def test_capture_failure_projection_uses_existing_public_enum_and_preserves_failed_exit(self):
         with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp); log = folder/'capture.log'; secret = 'PRIVATE_DSN_TOKEN_KEY_PATH_ARGS'
+            folder = Path(tmp)
+            log = folder/'capture.log'
+            log.touch(mode=0o600, exist_ok=False)
+            self.assertEqual(log.stat().st_mode & 0o777, 0o600)
+            marker = 'SYNTHETIC_unlisted_argument_' + folder.name
             line = lambda code: ('AXIOM package update failed. [reason='+code+']\n').encode()
             known = ['runtime_configuration_incomplete','runtime_configuration_or_operation_failed','runtime_os_error_13']
             raw = b''.join(line(code) for code in known) + (update.STARTUP_REASON_PREFIX+'runtime_os_error_0]\n').encode()
@@ -895,11 +899,11 @@ class CheckpointSignerAndCaptureDiagnostics(unittest.TestCase):
             self.assertEqual(result,{'inspection':'completed','reason_codes':sorted(known+['runtime_os_error_0']),
                                      'matched_messages':4,'truncated':False})
             invalid = [line('package_update_private_secret'),line('runtime_os_error_4096'),line('runtime_os_error_01'),
-                       b'prefix '+line(known[0]),line(known[0]).rstrip()+b' '+secret.encode()+b'\n',
-                       b'\xff'+line(known[0]),b'X'*1025+b'\n',secret.encode()+b'\n']
+                       b'prefix '+line(known[0]),line(known[0]).rstrip()+b' '+marker.encode()+b'\n',
+                       b'\xff'+line(known[0]),b'X'*1025+b'\n',marker.encode()+b'\n']
             log.write_bytes(b''.join(invalid)); result = update.capture_cli_failure_codes(log)
             self.assertEqual(result['reason_codes'],[]); self.assertEqual(result['matched_messages'],0)
-            self.assertNotIn(secret,json.dumps(result)); self.assertNotIn('package_update_private_secret',json.dumps(result))
+            self.assertNotIn(marker,json.dumps(result)); self.assertNotIn('package_update_private_secret',json.dumps(result))
             log.write_bytes(b''.join(line(code) for code in sorted(update.PUBLIC_STARTUP_REASONS)))
             result = update.capture_cli_failure_codes(log)
             self.assertEqual(len(result['reason_codes']),8); self.assertEqual(result['matched_messages'],27)
@@ -913,7 +917,7 @@ class CheckpointSignerAndCaptureDiagnostics(unittest.TestCase):
             alias = folder/'alias'; os.link(log,alias)
             self.assertEqual(update.capture_cli_failure_codes(log)['inspection'],'unavailable'); alias.unlink()
             self.assertEqual(update.capture_cli_failure_codes(folder/'missing')['inspection'],'unavailable')
-            log.write_bytes(line(known[0])+secret.encode()+b'\n')
+            log.write_bytes(line(known[0])+marker.encode()+b'\n')
             main = next(node for node in ast.parse((ROOT/'tests/integration/run_package_update.py').read_bytes()).body
                         if isinstance(node,ast.FunctionDef) and node.name == 'main')
             function = next(node for node in main.body if isinstance(node,ast.FunctionDef) and node.name == 'update')
@@ -934,7 +938,7 @@ class CheckpointSignerAndCaptureDiagnostics(unittest.TestCase):
                 namespace['update']('capture',{'private_key_path':'SYNTHETIC_PRIVATE_PATH'},'capture')
             self.assertEqual({key:record['checks']['capture'][key] for key in retained},retained)
             self.assertEqual(record['checks']['capture']['public_cli_failure']['reason_codes'],[known[0]])
-            self.assertNotIn(secret,json.dumps(record)); self.assertEqual(len(saves),1)
+            self.assertNotIn(marker,json.dumps(record)); self.assertEqual(len(saves),1)
             with self.assertRaisesRegex(ValueError,'^plan_failed$'):namespace['update']('plan',{},'plan')
             self.assertEqual(len(saves),1); self.assertEqual(len(calls),2)
             # This extracts the actual closure but mocks commands/ACLs; no host,
@@ -1078,20 +1082,22 @@ class NativeInspectionProcessDiagnostics(unittest.TestCase):
     def test_phase_and_stack_projection_never_exports_private_text(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)/'own.log'
-            secret = 'PRIVATE_DSN_TOKEN_KEY_ARGUMENT'
-            path.write_text(update.INSPECT_PHASE_PREFIX+'history_domain_begin 123\n'+secret+'\n'+
-                '  File "'+secret+'", line 42 in history\n')
+            path.touch(mode=0o600, exist_ok=False)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            marker = 'SYNTHETIC_unlisted_argument_' + path.parent.name
+            path.write_text(update.INSPECT_PHASE_PREFIX+'history_domain_begin 123\n'+marker+'\n'+
+                '  File "'+marker+'", line 42 in history\n')
             value = update.inspect_phase_from_log(path)
             self.assertEqual(value['last_phase'],'history_domain_begin')
             self.assertEqual(value['stack_functions'],['history'])
-            self.assertNotIn(secret,json.dumps(value))
+            self.assertNotIn(marker,json.dumps(value))
             link = Path(temporary)/'link'; link.symlink_to(path)
             self.assertEqual(update.inspect_phase_from_log(link)['inspection'],'unavailable')
             bad={'server_version':170007,'python_version':'3.13.18','driver_version':'3.3.9',
-                 'settings_probe':{'lock_timeout':'0','statement_timeout':'0'},'backends':[], 'dsn':secret}
+                 'settings_probe':{'lock_timeout':'0','statement_timeout':'0'},'backends':[], 'dsn':marker}
             path.write_text(update.INSPECT_PG_PREFIX+json.dumps(bad)+'\n')
             self.assertIsNone(update.inspect_phase_from_log(path)['pg_observation'])
-            self.assertNotIn(secret,json.dumps(update.inspect_phase_from_log(path)))
+            self.assertNotIn(marker,json.dumps(update.inspect_phase_from_log(path)))
             path.write_bytes(b'X'*70000+b'\n'+(update.INSPECT_PHASE_PREFIX+'close_begin 456\n').encode())
             value=update.inspect_phase_from_log(path)
             self.assertTrue(value['truncated']); self.assertIsNone(value['log_sha256'])
