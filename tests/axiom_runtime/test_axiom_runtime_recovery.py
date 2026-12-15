@@ -512,6 +512,76 @@ class PostgreSQLQueueRecoveryTests(RecoveryFixture, unittest.TestCase):
     test_large_finished_input_checkpoint_resume_actual_worker_capacity = QueueRecoveryTests.test_large_finished_input_checkpoint_resume_actual_worker_capacity
     test_retired_source_refuses_new_intake_before_reservation_but_keeps_read_inventory = QueueRecoveryTests.test_retired_source_refuses_new_intake_before_reservation_but_keeps_read_inventory
 
+    def test_anchor_stream_checks_every_row_once_and_releases_connection_on_failure(self):
+        import psycopg
+        from unittest.mock import patch
+        identifiers = sorted(self.queue_evidence('stream-' + str(n))['id'] for n in range(5))
+        original = psycopg.Cursor.stream
+        queries, observed, closed = [], [], []
+
+        def track(cursor, query, *, size):
+            queries.append((query, size))
+            try:
+                yield from original(cursor, query, size=size)
+            finally:
+                closed.append(cursor)
+
+        check = self.app.jobs._validate_metadata_state
+        def validate(session, row):
+            observed.append(row['id'])
+            self.assertIn('_snapshot_events', row)
+            self.assertNotIn('payload', row)
+            self.assertNotIn('result', row)
+            return check(session, row)
+
+        with patch.object(psycopg.Cursor, 'stream', track), patch.object(
+                self.app.jobs, '_validate_metadata_state', side_effect=validate):
+            with self.app.jobs.store.transaction(write=False) as session:
+                recovery.assert_anchor_closure(self.app.jobs, session)
+                recovery.assert_anchor_closure(self.app.jobs, session)
+                self.assertEqual(observed, identifiers)
+                self.assertEqual(len(queries), 1)
+                self.assertEqual(queries[0][1], 1)
+                self.assertIn('ORDER BY j.id', queries[0][0])
+                self.assertEqual(session.execute('SELECT 1 AS value').fetchone()['value'], 1)
+            for position in (0, 2, 4):
+                observed.clear()
+                with self.assertRaisesRegex(RuntimeFault, 'job_metadata_integrity_failed'):
+                    with self.app.jobs.store.transaction() as session:
+                        session.execute('UPDATE axiom_runtime_jobs SET actor=? WHERE id=?',
+                                        ('synthetic-mismatch', identifiers[position]))
+                        try:
+                            recovery.assert_anchor_closure(self.app.jobs, session)
+                        finally:
+                            self.assertFalse(getattr(session, '_recovery_closure_checked', False))
+                            self.assertNotEqual(session.connection.info.transaction_status,
+                                                psycopg.pq.TransactionStatus.ACTIVE)
+                self.assertEqual(observed, identifiers[:position])
+            self.assertEqual(len(queries), 4)
+            self.assertEqual(len(closed), 4)
+            self.assertTrue(all(cursor.closed for cursor in closed))
+        # Corruptions rolled back and each fresh transaction must revalidate.
+        with self.app.jobs.store.transaction(write=False) as session:
+            recovery.assert_anchor_closure(self.app.jobs, session)
+            self.assertTrue(session._recovery_closure_checked)
+
+    def test_anchor_stream_missing_events_never_queries_the_busy_connection(self):
+        import psycopg
+        from unittest.mock import patch
+        self.queue_evidence('missing-projection')
+        original = psycopg.Cursor.stream
+        def incomplete(cursor, query, *, size):
+            with closing(original(cursor, query, size=size)) as rows:
+                for row in rows:
+                    del row['_snapshot_events']
+                    yield row
+        with patch.object(psycopg.Cursor, 'stream', incomplete):
+            with self.assertRaisesRegex(RuntimeFault, 'job_event_integrity_failed'):
+                with self.app.jobs.store.transaction(write=False) as session:
+                    with patch.object(self.app.jobs, '_validate_metadata_state',
+                                      side_effect=AssertionError('event query fallback')):
+                        recovery.assert_anchor_closure(self.app.jobs, session)
+
     def test_global_closure_keeps_one_statement_snapshot_across_legitimate_cancel(self):
         from unittest.mock import patch
         job = self.queue_evidence('global-interleave')

@@ -6,7 +6,7 @@ needs an external monotonic anchor; acknowledgement never proves remote effects.
 from __future__ import annotations
 
 import base64
-from contextlib import contextmanager, ExitStack
+from contextlib import closing, contextmanager, ExitStack
 import hashlib
 import hmac
 import json
@@ -224,6 +224,22 @@ def assert_execution(jobs, session, row, *, held_ok=False):
     return True
 
 
+@contextmanager
+def _anchor_rows(jobs, session):
+    with closing(session.connection.cursor()) as cursor:
+        if session.dialect == 'postgresql':
+            # One statement snapshot, one job at a time. A live stream owns the
+            # connection, so all event checks must use the projected chain.
+            query = 'SELECT ' + jobs._snapshot_columns(headers_only=True) + ' FROM axiom_runtime_jobs j ORDER BY j.id'
+            with closing(cursor.stream(query, size=1)) as rows:
+                yield rows
+        else:
+            columns = ('id,kind,repository_id,actor,idempotency_key,request_digest,plan_digest,header,state_document,'
+                       'state,created_at,updated_at,attempt,error,worker_id,lease_until,claim_token,cancellation_requested')
+            cursor.execute('SELECT ' + columns + ' FROM axiom_runtime_jobs ORDER BY id')
+            yield iter(cursor.fetchone, None)
+
+
 def assert_anchor_closure(jobs, session):
     """Authenticate every header/event before declaring recovery history absent.
 
@@ -243,22 +259,11 @@ def assert_anchor_closure(jobs, session):
         if repository_identity(public_repository(document))[0] != identifier:
             fail('repository_integrity_failed', 503)
         anchors[identifier]=anchor(document)
-    if session.dialect == 'postgresql':
-        import uuid
-        cursor = session.connection.cursor(name='recovery_closure_' + uuid.uuid4().hex)
-    else:
-        cursor = session.connection.cursor()
     seen_update_jobs=set()
-    try:
-        columns=('id,kind,repository_id,actor,idempotency_key,request_digest,plan_digest,header,state_document,'
-            'state,created_at,updated_at,attempt,error,worker_id,lease_until,claim_token,cancellation_requested')
-        if session.dialect == 'postgresql':
-            # One statement snapshot binds each header/state to its entire event
-            # chain. No foreign job lock or payload/result body is introduced.
-            cursor.execute('SELECT ' + jobs._snapshot_columns(headers_only=True) + ' FROM axiom_runtime_jobs j ORDER BY j.id')
-        else:
-            cursor.execute('SELECT '+columns+' FROM axiom_runtime_jobs ORDER BY id')
-        while (row := cursor.fetchone()) is not None:
+    with _anchor_rows(jobs, session) as rows:
+        for row in rows:
+            if session.dialect == 'postgresql' and '_snapshot_events' not in row:
+                raise RuntimeFault('job_event_integrity_failed', 503)
             jobs._validate_identity_header(row); jobs._validate_metadata_state(session, row)
             events = jobs._event_headers(session, row)
             markers = [event['data'] for event in events if event['kind'] == 'recovery_required']
@@ -275,7 +280,6 @@ def assert_anchor_closure(jobs, session):
                 selected = anchors.get(row['repository_id'])
                 if selected is None or markers[-1] != {'checkpoint_id': selected['checkpoint_id'], 'context_digest': digest(selected['context'])}:
                     fail('anchor_history_mismatch', 503)
-    finally: cursor.close()
     for document in documents.values():
         selected=anchor(document)
         if selected is not None and selected.get('profile')=='axiom-runtime-package-update-v1' and set(selected['source_job_ids'])-seen_update_jobs:

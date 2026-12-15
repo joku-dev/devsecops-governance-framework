@@ -1,5 +1,19 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — PostgreSQL und Wiederherstellung
+
+Der signierte lokale Stand `2ca2d2c5` enthält die Änderungen an den Testhilfen.
+Die 109 gezielten Fälle einschließlich der separaten HTTPS- und PostgreSQL-Läufe
+sowie die 1.629 Repository-Tests bestanden. Das Mac-Paket mit Testsignatur
+enthielt 1.819 Dateien. [PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+stand bei dieser Prüfung auf `89667dd5`. Der [macOS-Lauf](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49579610502/job/152667163723)
+erhielt keinen Runner. Der erneute CodeQL-Scan und die CI-Abnahme bleiben offen.
+
+[GCR-2026-269](../../governance/change-requests/GCR-2026-269-v2.1-recovery-stream.md)
+ändert den Datenabruf bei der Prüfung der Wiederherstellungsanker. Der frühere
+PostgreSQL-Timeout bleibt ein offener CI-Befund. Die lokale Profilierung
+auf `cff76466` erklärt die Ursache auf dem GitHub-Runner bisher nicht.
+
 ## 15. Dezember — Installierte Dokumentenprüfung und Testdaten
 
 Auf `feat/axiom-v2.1` enthält der signierte Commit `31f9c7b0` die
