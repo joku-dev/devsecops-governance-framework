@@ -37,11 +37,93 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 A_REVISION = '59c51c8baad0baf3416e5e0a275ee7e415970cc2'
 DISPOSABLE_MARKER = Path('/run/axiom-package-update-disposable.json')
+HARNESS_ASSERTION_CODES = frozenset((
+    'fresh_B_work_not_completed', 'old_job_immutable_fields_changed',
+    'old_event_prefix_changed', 'retained_storage_bytes_changed',
+    'unknown_replayed_after_admit',
+))
+B_JOB_LIMIT = 8
+B_JOB_KINDS = frozenset(('intake_native_result', 'prepare_proposal', 'apply_proposal',
+    'assess_evidence', 'assess_measured', 'assess_consolidated'))
+B_JOB_STATES = frozenset(('queued', 'awaiting_approval', 'running', 'cancellation_requested',
+    'succeeded', 'failed', 'cancelled', 'outcome_unknown'))
+B_EVENT_KINDS = B_JOB_STATES | frozenset(('submitted', 'started', 'approved',
+    'approval_revoked', 'approval_required', 'lease_recovered', 'recovery_review_released',
+    'package_update_required', 'cancel_requested'))
+B_WORKER_REASONS = frozenset(('handler_failed', 'handler_unavailable', 'worker_lease_lost',
+    'worker_lease_expired', 'cleanup_unconfirmed', 'native_manual_deadline_exceeded',
+    'native_manual_joined_deadline_exceeded'))
 
 
 def require(value, code):
     if not value:
-        raise ValueError(code)
+        error = ValueError(code)
+        if type(code) is str and len(code) <= 64 and code in HARNESS_ASSERTION_CODES:
+            error._qualification_assertion_code = code
+        raise error
+
+
+def harness_assertion_code(error):
+    """Only a finite mark from require; never inspect exception arguments/text."""
+    code = getattr(error, '_qualification_assertion_code', None) if type(error) is ValueError else None
+    return code if type(code) is str and len(code) <= 64 and code in HARNESS_ASSERTION_CODES else None
+
+
+def b_work_observation(before, current, seeded):
+    """Project already-loaded private inspect data; no runtime or process reads."""
+    def token(value, allowed):
+        return value if type(value) is str and len(value) <= 96 and value in allowed else None if value is None else 'other'
+    def job_id(value):
+        return type(value) is str and re.fullmatch(r'job_[a-f0-9]{32}', value) is not None
+    value = {'inspection':'unavailable', 'new_job_count':None, 'new_jobs':None,
+        'new_jobs_truncated':False, 'new_jobs_all_succeeded':None,
+        'immutable_jobs_preserved':None, 'event_prefix_preserved':None,
+        'storage_preserved':None, 'unknown_preserved':None}
+    if type(before) is not dict or type(current) is not dict: return value
+    old, jobs = before.get('immutable_jobs'), current.get('immutable_jobs')
+    if (type(old) is not dict or type(jobs) is not dict or len(old) >= 100 or len(jobs) >= 100
+            or any(not job_id(i) or type(row) is not dict for rows in (old,jobs) for i,row in rows.items())):
+        return value
+    new = sorted(set(jobs) - set(old))
+    states, events = current.get('job_states'), current.get('events')
+    states = states if type(states) is dict else {}
+    events = events if type(events) is dict else {}
+    projected = []
+    for identifier in new[:B_JOB_LIMIT]:
+        state = token(states.get(identifier), B_JOB_STATES)
+        history = events.get(identifier)
+        last = history[-1] if type(history) is list and history and type(history[-1]) is dict else {}
+        kind = token(last.get('kind'), B_EVENT_KINDS)
+        sequence = last.get('sequence')
+        if type(sequence) is not int or not 1 <= sequence < 2**31: sequence = None
+        data = last.get('data')
+        reason = (token(data.get('error'), B_WORKER_REASONS)
+            if state in ('failed','cancelled','outcome_unknown') and kind == state and type(data) is dict else None)
+        projected.append({'id':identifier, 'kind':token(jobs[identifier].get('kind'), B_JOB_KINDS),
+            'state':state, 'worker_reason':reason, 'last_event_kind':kind, 'last_event_sequence':sequence})
+    value.update(inspection='completed', new_job_count=len(new), new_jobs=projected,
+        new_jobs_truncated=len(new)>B_JOB_LIMIT,
+        immutable_jobs_preserved=all(jobs.get(i)==row for i,row in old.items()))
+    if type(current.get('job_states')) is dict and all(i in states for i in new):
+        value['new_jobs_all_succeeded'] = bool(new) and all(states[i]=='succeeded' for i in new)
+    old_events = before.get('events')
+    if (type(old_events) is dict and type(current.get('events')) is dict
+            and all(type(rows) is list for rows in old_events.values())):
+        value['event_prefix_preserved'] = all(type(events.get(i)) is list
+            and events[i][:len(rows)]==rows for i,rows in old_events.items())
+    old_storage, storage = before.get('storage_files'), current.get('storage_files')
+    if type(old_storage) is dict and type(storage) is dict:
+        value['storage_preserved'] = all(storage.get(name)==checksum for name,checksum in old_storage.items())
+    unknown = seeded.get('unknown') if type(seeded) is dict else None
+    if job_id(unknown) and unknown in states:
+        value['unknown_preserved'] = states[unknown]=='outcome_unknown'
+    return value
+
+
+def record_b_work_observation(record, before, current, seeded):
+    """Observation failure must not replace the original qualification check."""
+    try: record['B_work_observation'] = b_work_observation(before, current, seeded)
+    except Exception: record['B_work_observation'] = {'inspection':'unavailable'}
 
 
 def digest(path, algorithm='sha256'):
@@ -1314,6 +1396,7 @@ def main(argv=None):
             current=child('inspect',base/'releases'/summaries['B']['release_id'],'B-poll-'+str(_));new=set(current['immutable_jobs'])-set(before['immutable_jobs'])
             if new and all(current['job_states'][j]=='succeeded'for j in new):break
             time.sleep(1)
+        record_b_work_observation(record,before,current,seeded)
         require(new and all(current['job_states'][j]=='succeeded'for j in new),'fresh_B_work_not_completed');compare_retained(before,current,compare_history=False)
         require(current['job_states'][seeded['unknown']]=='outcome_unknown','unknown_replayed_after_admit')
         # A schema match is not compatibility. A genuinely requested downgrade
@@ -1324,7 +1407,8 @@ def main(argv=None):
         play('recover-trusted-B-after-rollback-refusal',extra=selection)
         record.update(status='passed',actual_A_and_B_signed=True,actual_update_checkpoint_and_fresh_PostgreSQL_restore=True,actual_service_activation_and_retry=True,unknown_preserved=True,new_B_jobs=sorted(new),configured_provider_publication=False,producer_provenance=False,human_acceptance=False,whole_Goal_complete=False)
     except BaseException as error:
-        record.update(status='failed',failure_type=type(error).__name__,failure='native_qualification_failed');raise
+        record.update(status='failed',failure_type=type(error).__name__,failure='native_qualification_failed',
+            failure_assertion_code=harness_assertion_code(error));raise
     finally:
         # Own unique units only. Never remove state or rewind database/history.
         primary_error = sys.exc_info()[1]; cleanup_errors = []

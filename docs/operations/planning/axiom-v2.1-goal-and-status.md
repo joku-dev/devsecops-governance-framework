@@ -1,5 +1,24 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 15. Dezember — Fehlenden Zustand nach dem nativen Paketwechsel erhalten
+
+[GCR-2026-256](../../governance/change-requests/GCR-2026-256-v2.1-package-update-state-diagnostics.md)
+ergänzt die vorhandene Wegwerf-Qualifikation um einen begrenzten
+Assertion-/Auftragszustand. Der aktuelle `07f60978`-Job `152110507053`
+scheitert nach 90 erfolgreichen Inspektionsaufrufen. Die genaue anschließende
+Assertion und der Workergrund fehlen im Originalartefakt; eine nicht
+abgeschlossene neue B-Arbeit ist eine Hypothese. Der erwartete Health-Fehler
+wurde bereits überwunden. Rollback und anschließende Recovery wurden nicht
+erreicht. Der frühere `0373e611`-Erfolg ersetzt diese aktuelle Abnahme nicht.
+
+Die Diagnose übernimmt ausschließlich bereits geladene Daten und feste
+zulässige Codes. Keine Produktänderung, zusätzliche Runtime-/DB-Abfrage,
+Timeoutverlängerung oder abgeschwächte Assertion. Aktuelle Pflichtvalidierung
+und Review dieser Ergänzung bleiben gesondert nachzuweisen. Die vier aktuellen
+nativen Linux-Installationsprofile bestehen; vollständige Runtime-/PG-/VM-
+und Security-Abnahme bleibt offen. GitLab bleibt offen, IdP später und die
+persönliche VM vorerst nicht verfügbar.
+
 ## 14. Dezember — Geprüften Parent innerhalb eines Joined-Records wiederverwenden
 
 [GCR-2026-255](../../governance/change-requests/GCR-2026-255-v2.1-joined-parent-validation-reuse.md)

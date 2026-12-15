@@ -941,6 +941,139 @@ class CheckpointSignerAndCaptureDiagnostics(unittest.TestCase):
             # private-key cryptography, signing or native capture is invoked.
 
 
+class PackageUpdateFailureSummaryDiagnostics(unittest.TestCase):
+    SECRET = 'SYNTHETIC-PRIVATE-CANARY-postgresql://private/token'
+
+    def snapshots(self, state='failed', reason='native_manual_joined_deadline_exceeded'):
+        old, new = 'job_'+'0'*32, 'job_'+'1'*32
+        before = {'immutable_jobs': {old: {'id':old, 'kind':'apply_proposal', 'attempt':0,
+            'actor':self.SECRET, 'payload':{'private':self.SECRET}, 'result':None}},
+            'events':{old:[{'sequence':1, 'kind':'submitted', 'data':{'private':self.SECRET}}]},
+            'storage_files':{'evidence/'+self.SECRET:'a'*64}, 'job_states':{old:'outcome_unknown'}}
+        current = deepcopy(before)
+        current['immutable_jobs'][new] = {'id':new, 'kind':'intake_native_result', 'attempt':1,
+            'actor':self.SECRET, 'payload':self.SECRET, 'result':self.SECRET}
+        current['job_states'][new] = state
+        current['events'][new] = [{'sequence':1, 'kind':'started', 'data':{'private':self.SECRET}},
+            {'sequence':2, 'kind':state, 'actor':self.SECRET, 'data':{'error':reason, 'private':self.SECRET}}]
+        return before, current, {'unknown':old}, old, new
+
+    def test_require_marks_the_same_value_error_and_foreign_errors_stay_unknown(self):
+        for code in update.HARNESS_ASSERTION_CODES:
+            with self.subTest(code=code), self.assertRaises(ValueError) as caught:
+                update.require(False, code)
+            self.assertIs(type(caught.exception), ValueError)
+            self.assertEqual(caught.exception.args, (code,))
+            self.assertEqual(update.harness_assertion_code(caught.exception), code)
+            self.assertIsNone(update.harness_assertion_code(ValueError(code)))
+        with self.assertRaises(ValueError) as caught: update.require(False, self.SECRET)
+        self.assertIsNone(update.harness_assertion_code(caught.exception))
+        foreign = ValueError(self.SECRET); foreign._qualification_assertion_code = self.SECRET
+        self.assertIsNone(update.harness_assertion_code(foreign))
+        self.assertIsNone(update.require(True, 'fresh_B_work_not_completed'))
+
+    def test_states_and_only_the_matching_terminal_event_reason_are_projected(self):
+        for state in ('queued','running','succeeded','failed','outcome_unknown'):
+            with self.subTest(state=state):
+                before,current,seeded,_,new = self.snapshots(state=state)
+                value = update.b_work_observation(before,current,seeded); row = value['new_jobs'][0]
+                self.assertEqual((row['id'],row['kind'],row['state']), (new,'intake_native_result',state))
+                self.assertEqual((row['last_event_kind'],row['last_event_sequence']), (state,2))
+                expected = 'native_manual_joined_deadline_exceeded' if state in ('failed','outcome_unknown') else None
+                self.assertEqual(row['worker_reason'], expected)
+                self.assertEqual(value['new_jobs_all_succeeded'], state=='succeeded')
+        before,current,seeded,_,new = self.snapshots(reason=self.SECRET)
+        self.assertEqual(update.b_work_observation(before,current,seeded)['new_jobs'][0]['worker_reason'], 'other')
+        current['events'][new][-1]['kind'] = 'started'
+        self.assertIsNone(update.b_work_observation(before,current,seeded)['new_jobs'][0]['worker_reason'])
+        current['events'][new][-1].update(kind=self.SECRET,sequence=True)
+        row = update.b_work_observation(before,current,seeded)['new_jobs'][0]
+        self.assertEqual(row['last_event_kind'],'other'); self.assertIsNone(row['last_event_sequence'])
+        self.assertIsNone(row['worker_reason']); self.assertNotIn(self.SECRET,json.dumps(row))
+
+    def test_projection_is_bounded_and_never_exports_private_fields(self):
+        before,current,seeded,_,new = self.snapshots(reason=self.SECRET)
+        template = deepcopy(current['immutable_jobs'][new]); events = deepcopy(current['events'][new])
+        for number in range(2,13):
+            identifier = 'job_'+format(number,'032x')
+            current['immutable_jobs'][identifier] = {**template,'id':identifier,'kind':self.SECRET}
+            current['job_states'][identifier] = self.SECRET
+            current['events'][identifier] = deepcopy(events)
+        value = update.b_work_observation(before,current,seeded)
+        self.assertEqual(value['new_job_count'], 12)
+        self.assertEqual(len(value['new_jobs']), update.B_JOB_LIMIT)
+        self.assertTrue(value['new_jobs_truncated'])
+        encoded = json.dumps(value)
+        self.assertLess(len(encoded.encode()),4096); self.assertNotIn(self.SECRET,encoded)
+        self.assertTrue(all(set(row)=={'id','kind','state','worker_reason','last_event_kind','last_event_sequence'}
+                            for row in value['new_jobs']))
+
+    def test_retention_breaks_keep_the_original_assertions_and_finite_codes(self):
+        before,current,seeded,old,_ = self.snapshots()
+        cases = (
+            ('immutable_jobs_preserved','old_job_immutable_fields_changed',
+             lambda value: value['immutable_jobs'][old].update(attempt=1)),
+            ('event_prefix_preserved','old_event_prefix_changed',
+             lambda value: value['events'][old].clear()),
+            ('storage_preserved','retained_storage_bytes_changed',
+             lambda value: value['storage_files'].clear()),
+        )
+        for field,code,change in cases:
+            with self.subTest(code=code):
+                changed = deepcopy(current); change(changed)
+                self.assertFalse(update.b_work_observation(before,changed,seeded)[field])
+                with self.assertRaises(ValueError) as caught:
+                    update.compare_retained(before,changed,compare_history=False)
+                self.assertEqual(update.harness_assertion_code(caught.exception),code)
+        current['job_states'][old] = 'succeeded'
+        self.assertFalse(update.b_work_observation(before,current,seeded)['unknown_preserved'])
+        with self.assertRaises(ValueError) as caught:
+            update.require(current['job_states'][old]=='outcome_unknown','unknown_replayed_after_admit')
+        self.assertEqual(update.harness_assertion_code(caught.exception),'unknown_replayed_after_admit')
+
+    def test_empty_new_and_missing_observations_are_not_invented(self):
+        before,current,seeded,_,new = self.snapshots()
+        del current['immutable_jobs'][new]
+        value = update.b_work_observation(before,current,seeded)
+        self.assertEqual(value['new_job_count'],0); self.assertEqual(value['new_jobs'],[])
+        self.assertFalse(value['new_jobs_all_succeeded'])
+        with self.assertRaises(ValueError) as caught:
+            update.require(value['new_jobs_all_succeeded'],'fresh_B_work_not_completed')
+        self.assertEqual(update.harness_assertion_code(caught.exception),'fresh_B_work_not_completed')
+        before,current,seeded,_,new = self.snapshots()
+        del current['events']; del current['storage_files']; del current['job_states'][new]
+        value = update.b_work_observation(before,current,{})
+        self.assertIsNone(value['new_jobs'][0]['state']); self.assertIsNone(value['new_jobs'][0]['worker_reason'])
+        self.assertIsNone(value['new_jobs_all_succeeded']); self.assertIsNone(value['event_prefix_preserved'])
+        self.assertIsNone(value['storage_preserved']); self.assertIsNone(value['unknown_preserved'])
+        self.assertEqual(update.b_work_observation(None,None,None)['inspection'],'unavailable')
+        current['immutable_jobs'][self.SECRET] = current['immutable_jobs'].pop(new)
+        value = update.b_work_observation(before,current,seeded)
+        self.assertEqual(value['inspection'],'unavailable'); self.assertNotIn(self.SECRET,json.dumps(value))
+
+    def test_broken_diagnostic_cannot_replace_the_actual_require_failure(self):
+        before,current,seeded,_,_ = self.snapshots()
+        record = {'checks':{'B-poll-89':{'exit_code':0,'timed_out':False}}}; original = deepcopy(record['checks'])
+        with patch.object(update,'b_work_observation',side_effect=RuntimeError(self.SECRET)):
+            with self.assertRaises(ValueError) as caught:
+                update.record_b_work_observation(record,before,current,seeded)
+                update.require(False,'fresh_B_work_not_completed')
+        self.assertEqual(update.harness_assertion_code(caught.exception),'fresh_B_work_not_completed')
+        self.assertEqual(record['checks'],original)
+        self.assertEqual(record['B_work_observation'],{'inspection':'unavailable'})
+        self.assertNotIn(self.SECRET,json.dumps(record))
+
+    def test_entrypoint_remains_generic_for_marked_and_foreign_value_errors(self):
+        def marked(*args): update.require(False,'fresh_B_work_not_completed')
+        for failure in (marked, ValueError(self.SECRET)):
+            stream = io.StringIO()
+            with patch.object(update,'main',side_effect=failure), contextlib.redirect_stderr(stream):
+                self.assertEqual(update.entrypoint([]),1)
+            self.assertIn('[reason=qualification_failed]',stream.getvalue())
+            self.assertNotIn(self.SECRET,stream.getvalue())
+            self.assertNotIn('fresh_B_work_not_completed',stream.getvalue())
+
+
 class NativeInspectionProcessDiagnostics(unittest.TestCase):
     def test_phase_and_stack_projection_never_exports_private_text(self):
         with tempfile.TemporaryDirectory() as temporary:
