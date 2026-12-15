@@ -7,6 +7,7 @@ Identical content in another job/slot never imports that receipt's authority.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from functools import partial
 import hashlib
 import json
 import re
@@ -83,8 +84,15 @@ def retain_stream(application,job,reader,*,size_bytes,content_digest,sha256,meta
             yield
     try:
         checkpoint();authority(job);repository_id=job['repository_id'];retained=[]
+        # functools.wraps copies callback attributes. Never bypass a wrapper's
+        # own stop condition by invoking the inner worker directly.
+        scan = getattr(cancelled, 'receipt_scan', None)
+        if not isinstance(scan, partial) or scan.func is not cancelled:
+            scan = cancelled
         for identifier in originals.receipt_ids(repository_id):
-            checkpoint();receipt=originals.get_receipt(repository_id,identifier)
+            application.assert_operating_lease()
+            if scan():raise JobCancelled(cleanup_confirmed=True)
+            receipt=originals.get_receipt(repository_id,identifier)
             facts=receipt.get('stage_facts')
             if type(facts) is not dict:_fail('receipt_binding_invalid')
             if facts.get('idempotency_key')!=key:continue

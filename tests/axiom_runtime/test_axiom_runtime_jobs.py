@@ -102,6 +102,63 @@ class RuntimeJobsTests(unittest.TestCase):
         self.assertEqual(self.assertFault("job_not_found", self.jobs.get, "job_missing").status, 404)
         self.assertFault("repository_not_found", self.jobs.submit, "evaluate", "missing", {}, idempotency_key="key", actor="operator")
 
+    def test_receipt_scan_observes_stop_and_revocation_with_fresh_lease(self):
+        self.jobs.clock = lambda: 100.0
+        for reason in ('stop', 'revoke'):
+            job = self.approved(key=reason)
+            stop = threading.Event()
+            checks = []
+
+            def handler(running, cancelled):
+                checks.append(cancelled.receipt_scan())
+                if reason == 'stop':
+                    stop.set()
+                else:
+                    self.jobs.revoke(running['id'], actor='reviewer')
+                checks.append(cancelled.receipt_scan())
+                if checks[-1]:
+                    raise JobCancelled(cleanup_confirmed=True)
+                return {}
+
+            result = self.jobs.run_one({'apply_proposal': handler}, stop_event=stop)
+            self.assertEqual(result['id'], job['id'])
+            self.assertEqual(result['state'], 'cancelled')
+            self.assertEqual(checks, [False, True])
+
+    def test_receipt_scan_fails_closed_after_background_lease_loss(self):
+        self.jobs.clock = lambda: 100.0
+        job = self.submit()
+        checked = []
+        heartbeat = self.jobs._heartbeat
+        failed = threading.Event()
+
+        def renew(*args, **kwargs):
+            if threading.current_thread().name == 'axiom-job-lease':
+                thread.append(threading.current_thread())
+                failed.set()
+                raise RuntimeFault('worker_lease_lost', 409)
+            return heartbeat(*args, **kwargs)
+
+        def handler(running, cancelled):
+            if failed.wait(timeout=5):
+                # The event precedes the renewal thread's lost flag. Wait for
+                # that thread to exit before testing the synchronous callback.
+                thread[0].join(timeout=5)
+                try:
+                    cancelled.receipt_scan()
+                except RuntimeFault as error:
+                    checked.append(error.code)
+                    raise
+            return {}
+
+        thread = []
+        with patch.object(self.jobs, '_heartbeat', side_effect=renew):
+            result = self.jobs.run_one({'evaluate': handler}, lease_seconds=0.3)
+        self.assertEqual(checked, ['worker_lease_lost'])
+        self.assertEqual(result['id'], job['id'])
+        self.assertEqual(result['state'], 'running')
+
+
     def test_mutation_waits_for_exact_separate_approval(self):
         job = self.submit("apply_proposal")
         self.assertEqual(job["state"], "awaiting_approval")

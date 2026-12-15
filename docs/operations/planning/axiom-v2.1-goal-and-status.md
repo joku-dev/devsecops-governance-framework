@@ -1,4 +1,22 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
+
+## 16. Dezember — Linux-Dienstkonto und Prüfung von Originalbelegen
+
+Für den signierten Stand [`bf3dcd99`](https://github.com/joku-dev/devsecops-governance-framework/commit/bf3dcd995c3867a3aa5c5ae0a31c31098805037f)
+belegen die [vier Linux-Installationen](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49671367475)
+beide Kriterien von O24. Die Messung um 00:26 Uhr MEZ ergab lokal 29 von
+29 technischen Outcomes und 10 von 13 Pflichtkriterien, im Gesamtziel
+25 von 32 und 10 von 15. Beide Meilensteine blieben offen. Die vollständige
+CI, der Legacy-Fall auf der privaten VM und der Abschluss von
+[PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+standen aus. GitLab bleibt offen. Die echte IdP-Entscheidung folgt später.
+
+[GCR-2026-276](../../governance/change-requests/GCR-2026-276-v2.1-sqlite-receipt-scan.md)
+begrenzt wiederholte SQLite-Schreibvorgänge beim Lesen vorhandener Belege.
+Jeder Beleg behält seine eigene Prüfung. Für den geänderten Paketinhalt
+müssen die Installationsnachweise erneuert werden.
+
+
 ## 15. Dezember — Dateizugriff im installierten Linux-Paket
 
 Für den signierten lokalen Stand `feb4b724` sind 28 von 29 lokalen

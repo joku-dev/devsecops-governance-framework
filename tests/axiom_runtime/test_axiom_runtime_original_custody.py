@@ -29,6 +29,111 @@ class OriginalCustodyTests(unittest.TestCase):
             self.assertEqual(reader.tell(),3);return result
         return self.app.jobs.run_one({'collect_ci':handler})
 
+    def test_receipt_scan_rechecks_claim_expiry_and_state_without_resealing_fresh_lease(self):
+        jobs = self.app.jobs
+        jobs.clock = lambda: 100.0
+        job_id = self.submit()['id']
+        _, token = jobs._claim('reader', 3)
+        def row():
+            with jobs.store.transaction(write=False) as session:
+                return dict(session.execute('SELECT * FROM axiom_runtime_jobs WHERE id=?', (job_id,)).fetchone())
+        def poll():
+            return jobs._heartbeat(job_id, token, 3, receipt_scan=True)
+        initial = row()
+        jobs.clock = lambda: 100.25
+        self.assertFalse(poll())
+        self.assertEqual(row(), initial)
+        with self.assertRaises(RuntimeFault) as bad:
+            jobs._heartbeat(job_id, 'wrong', 3, receipt_scan=True)
+        self.assertEqual(bad.exception.code, 'worker_lease_lost')
+        jobs.clock = lambda: 100.5
+        self.assertFalse(poll())
+        self.assertEqual(row()['lease_until'], 103.5)
+        self.assertNotEqual(row()['state_document'], initial['state_document'])
+        jobs.clock = lambda: 103.5
+        with self.assertRaises(RuntimeFault) as expired:
+            poll()
+        self.assertEqual(expired.exception.code, 'worker_lease_lost')
+
+    def test_receipt_scan_authenticates_again_even_during_fresh_lease(self):
+        jobs = self.app.jobs
+        jobs.clock = lambda: 100.0
+        job_id = self.submit()['id']
+        _, token = jobs._claim('reader', 300)
+        self.assertFalse(jobs._heartbeat(job_id, token, 300, receipt_scan=True))
+        with jobs.store.transaction() as session:
+            session.execute('UPDATE axiom_runtime_jobs SET lease_until=? WHERE id=?', (401.0, job_id))
+        with self.assertRaises(RuntimeFault) as changed:
+            jobs._heartbeat(job_id, token, 300, receipt_scan=True)
+        self.assertEqual(changed.exception.code, 'job_execution_integrity_failed')
+
+    def test_receipt_walk_honours_wrapped_cancellation_before_first_read(self):
+        from functools import wraps
+        self.submit('seed')
+        self.assertEqual(self.run_capture()['state'], 'succeeded')
+        self.submit('wrapped')
+        calls = []
+
+        def handler(job, cancelled):
+            @wraps(cancelled)
+            def bounded():
+                calls.append('check')
+                return len(calls) == 2 or cancelled()
+            return custody.retain_stream(self.app, job, io.BytesIO(self.raw),
+                                         cancelled=bounded, **self.expected(job))
+
+        with patch.object(self.app.originals, 'get_receipt', wraps=self.app.originals.get_receipt) as read:
+            result = self.app.jobs.run_one({'collect_ci': handler})
+        self.assertEqual(result['state'], 'cancelled')
+        self.assertEqual(calls, ['check', 'check'])
+        read.assert_not_called()
+
+
+    def test_receipt_walk_observes_committed_cancellation_before_next_read(self):
+        jobs = self.app.jobs
+        jobs.clock = lambda: 100.0
+        for i in range(2):
+            self.submit('seed-' + str(i))
+            self.assertEqual(self.run_capture()['state'], 'succeeded')
+        job_id = self.submit('interrupted')['id']
+        original = self.app.originals.get_receipt
+        seen = []
+        def read(repo, identifier):
+            receipt = original(repo, identifier)
+            seen.append(identifier)
+            if len(seen) == 1:
+                jobs.cancel(job_id, actor=self.actor)
+            return receipt
+        with patch.object(self.app.originals, 'get_receipt', side_effect=read):
+            result = self.run_capture()
+        self.assertEqual(result['state'], 'cancelled')
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(len(list(self.app.originals.receipt_ids(self.repo_id))), 2)
+
+    def test_receipt_scan_bound_does_not_change_default_renewal_or_publication_fence(self):
+        jobs = self.app.jobs
+        jobs.clock = lambda: 100.0
+        self.submit()
+        observed = []
+        def handler(job, cancelled):
+            with patch.object(jobs, '_seal_state', wraps=jobs._seal_state) as seal:
+                jobs.clock = lambda: 100.5
+                cancelled.receipt_scan()
+                observed.append(seal.call_count)
+                jobs.clock = lambda: 101.0
+                cancelled.receipt_scan()
+                observed.append(seal.call_count)
+                cancelled()
+                observed.append(seal.call_count)
+                with cancelled.publication_guard():
+                    with patch.object(jobs, '_heartbeat', side_effect=AssertionError('nested heartbeat')):
+                        observed.append(cancelled.receipt_scan())
+            return {}
+        result = jobs.run_one({'collect_ci': handler})
+        self.assertEqual(result['state'], 'succeeded', result.get('error'))
+        self.assertEqual(observed, [0, 1, 2, False])
+
+
     def test_actual_retention_preserves_exact_root_metadata_and_reader_position(self):
         submitted=self.submit();job=self.run_capture();self.assertEqual(job['state'],'succeeded',job.get('error'))
         receipt=job['result'];self.assertEqual(receipt['metadata'],self.expected(submitted)['metadata'])

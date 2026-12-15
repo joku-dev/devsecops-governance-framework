@@ -6,6 +6,7 @@ composition, never imported from a repository or a submitted payload.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from functools import partial
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -574,15 +575,26 @@ class RuntimeJobs:
             self._event(session, row["id"], "started", worker_id)
             return self._job(session, self._row(session, row["id"])), token
 
-    def _heartbeat(self, job_id, token, lease_seconds, *, transaction=None):
+    def _heartbeat(self, job_id, token, lease_seconds, *, transaction=None, receipt_scan=False):
         with (transaction or self.store.transaction)() as session:
             row = self._row(session, job_id, locked=True)
             recovery.assert_execution(self, session, row)
             if row["claim_token"] != token or row["state"] not in ("running", "cancellation_requested") or row["lease_until"] <= self.clock():
                 raise RuntimeFault("worker_lease_lost", 409)
             approval = self._approval(session, row) if row["kind"] in MUTATING_KINDS else None
-            session.execute("UPDATE axiom_runtime_jobs SET lease_until=?,updated_at=? WHERE id=?", (self.clock() + lease_seconds, self.clock(), job_id))
-            self._seal_state(session, job_id)
+            # A read-only receipt walk can visit thousands of entries. Keep the
+            # locked, authenticated check per entry. Only the redundant SQLite
+            # write may be omitted, for at most a second or 1/6 of a lease.
+            if receipt_scan and session.dialect == "sqlite":
+                remaining = row["lease_until"] - self.clock()
+                if remaining <= 0:
+                    raise RuntimeFault("worker_lease_lost", 409)
+                fresh = lease_seconds - min(1.0, lease_seconds / 6) < remaining <= lease_seconds
+            else:
+                fresh = False
+            if not fresh:
+                session.execute("UPDATE axiom_runtime_jobs SET lease_until=?,updated_at=? WHERE id=?", (self.clock() + lease_seconds, self.clock(), job_id))
+                self._seal_state(session, job_id)
             return bool(row["cancellation_requested"]) or (row["kind"] in MUTATING_KINDS and (approval is None or approval["revoked_at"] is not None))
 
     def _finish(self, job_id, token, *, state, result=None, error=None):
@@ -642,7 +654,7 @@ class RuntimeJobs:
         stop, lost = threading.Event(), threading.Event()
         publication_scope = threading.local()
 
-        def cancellation_check():
+        def cancellation_check(*, receipt_scan=False):
             if lost.is_set():
                 raise RuntimeFault("worker_lease_lost", 409)
             fence = getattr(publication_scope, 'fence', None)
@@ -654,6 +666,8 @@ class RuntimeJobs:
                 return bool(fence['cancellation_requested']) or bool(stop_event is not None and stop_event.is_set())
             if stop_event is not None and stop_event.is_set():
                 self.cancel(job["id"], actor=worker_id)
+            if receipt_scan:
+                return self._heartbeat(job["id"], token, lease_seconds, transaction=checkpoint, receipt_scan=True)
             return self._heartbeat(job["id"], token, lease_seconds, transaction=checkpoint)
 
         @contextmanager
@@ -678,6 +692,8 @@ class RuntimeJobs:
                 yield
 
         # Trusted in-process capability, never included in a job or HTTP body.
+        if self.store.dialect == "sqlite":
+            cancellation_check.receipt_scan = partial(cancellation_check, receipt_scan=True)
         cancellation_check.publication_guard = publication_guard
         cancellation_check.publication_session = publication_session
 
