@@ -5048,16 +5048,68 @@ def isolated(postgres=False, capability=False):
         else:env.pop('AXIOM_PRODUCER_COMPAT_POSTGRES',None)
         if capability:env['AXIOM_PRODUCER_CAPABILITY']='1'
         else:env.pop('AXIOM_PRODUCER_CAPABILITY',None)
-        try:
-            for source,phase in ((old,'old'),(current,'new')):
-                result=subprocess.run([sys.executable,'-B',str(TEST),'--semantic-child',str(source),str(private),str(folder),phase],
-                    env=env,capture_output=True,text=True,timeout=600)
-                assert result.returncode==0,phase+'\n'+result.stdout+'\n'+result.stderr
-                if result.stdout.strip():print(result.stdout.strip(),flush=True)
-        finally:
-            if postgres:
-                from schema4_postgres_fixture import load
-                mapping=load();mapping.clean(('main',));mapping.preflight(('main',),empty=True)
+        _run_producers(((old, 'old'), (current, 'new')), private, folder, env, postgres)
+
+
+# Child diagnostics are synthetic hints only. Never copy arbitrary stderr,
+# PostgreSQL settings or exception text from the cleanup into a timeout note.
+_STAGES = ('opening', 'claims', 'history_capture', 'joined_conflict',
+           'store_validation', 'race_setup', 'race_workers', 'race_validation', 'closing')
+_PREFIX = 'SYN producer stage '
+
+
+def _stage(name):
+    if os.environ.get('AXIOM_PRODUCER_COMPAT_POSTGRES'):
+        print(_PREFIX + name, file=sys.stderr, flush=True)
+
+
+def _last_stage(stderr):
+    # TimeoutExpired includes bytes even when subprocess.run uses text=True.
+    if isinstance(stderr, bytes):
+        stderr = stderr.decode('utf-8', errors='replace')
+    for line in reversed((stderr or '').splitlines()):
+        if line.startswith(_PREFIX) and line[len(_PREFIX):] in _STAGES:
+            return line[len(_PREFIX):]
+    return 'unknown'
+
+
+def _clean_producer_database():
+    from schema4_postgres_fixture import load
+    mapping = load()
+    mapping.clean(('main',))
+    mapping.preflight(('main',), empty=True)
+
+
+def _run_producers(phases, private, folder, env, postgres):
+    try:
+        for source, phase in phases:
+            try:
+                result = subprocess.run(
+                    [sys.executable, '-B', str(TEST), '--semantic-child',
+                     str(source), str(private), str(folder), phase],
+                    env=env, capture_output=True, text=True, timeout=600)
+            except subprocess.TimeoutExpired as error:
+                error.add_note(f'SYN producer {phase} timed out, last stage {_last_stage(error.stderr)}')
+                raise
+            if result.returncode:
+                if postgres:
+                    raise AssertionError(f'SYN producer {phase} exited {result.returncode}, '
+                                         f'last stage {_last_stage(result.stderr)}')
+                raise AssertionError(phase + '\n' + result.stdout + '\n' + result.stderr)
+            if result.stdout.strip():
+                print(result.stdout.strip(), flush=True)
+    except BaseException as primary:
+        if postgres:
+            try:
+                _clean_producer_database()
+            except Exception:
+                # The test already fails. Keep the primary traceback even if
+                # exclusivity checks must refuse cleanup after a child timeout.
+                primary.add_note('SYN schema4 producer cleanup also failed')
+        raise
+    if postgres:
+        _clean_producer_database()
+
 
 class ProducerSemanticClaimSQLiteTests(unittest.TestCase):
     def test_genuine_v1_first_to_v2_and_known_conflict(self):isolated()
@@ -5160,6 +5212,7 @@ print('actual old private4 reader refused unknown signed semantics')
     print(json.dumps({'actual_signed_current_queued_restore':True,'actual_old_private4_reader_refusal':True,'producer_marker_isolated_from_Source2':True,'current_reader_restores_exact_signed_LHP_variant':True,'genuine_signed_missing_marker_refusal':True,'all_nonterminal_failed_cancelled_states_marker_guard':True}),flush=True)
 
 def child(source, private, folder, phase):
+    _stage('opening')
     source = source.resolve()
     sys.path[:0] = [str(source / 'scripts'), str(source / 'services/control-center-api')]
     from urllib.parse import urlsplit
@@ -5288,6 +5341,7 @@ def child(source, private, folder, phase):
         assert result['id'] == queued['id'] and result['state'] == 'succeeded', result
         return result
     try:
+        _stage('claims')
         selector={'run_id':'42','attempt':1,'revision':source_revision}
         def captured(context_id='8', *, tested=tested_revision, who=None):
             facts=run('capture_ci_facts',selector,who=who)
@@ -5352,7 +5406,9 @@ def child(source, private, folder, phase):
             raw=apply_replay_assessment(candidate,[{'trust':prior}])
             replay=[r for r in raw['checks'] if r['id']=='replay_key_unique'][0]
             assert replay['result']=='pass' and replay['reason']=='An identical replay key already exists; intake is idempotent.',replay
+            _stage('history_capture')
             cutoff=run('capture_assurance_history',{'source_id':'SYNTHETIC-cutoff','revision':config['assurance_history']['sources'][0]['revision']})
+            _stage('joined_conflict')
             payload={'profile':links.STANDALONE,'scan_evidence_id':members[0]['security/vulnerability-scan.json']['id'],'subject_evidence_id':members[0]['artifact.bin']['id'],
                 'revision':tested_revision,'run_facts_job_id':facts['id'],'source_job_id':scm['id'],'history_capture_job_id':cutoff['id'],
                 'proof_jobs':{},'producer_context_jobs':{'subject':contradiction['id']}}
@@ -5365,10 +5421,12 @@ def child(source, private, folder, phase):
                 try:app.prepare_submission(proof.KIND,repo,{**request,extra:proof.PRODUCER_CLAIM_V2},actor=actor)
                 except RuntimeFault:pass
                 else:raise AssertionError('caller chose private semantic version')
+            _stage('store_validation')
             proof.validate_store_snapshot(app);unchanged()
             # New physical execution, two aliases/actors, two real store connections.
             # Both concurrent candidates are v2; neither may reserve by actor/job id.
             import threading
+            _stage('race_setup')
             a,_,_,_=captured('12');b,_,_,_=captured('12',who=other)
             prepared_a=app.prepare_submission(proof.KIND,repo,a,actor=actor)
             prepared_b=app.prepare_submission(proof.KIND,repo,b,actor=other)
@@ -5384,12 +5442,14 @@ def child(source, private, folder, phase):
                     errors.append(traceback.format_exc())
             threads=[threading.Thread(target=worker,args=(runtime,)) for runtime in (app,peer)]
             try:
+                _stage('race_workers')
                 for thread in threads:thread.start()
                 for thread in threads:thread.join()
             finally:
                 for thread in threads:
                     if thread.ident is not None:thread.join()
                 peer.close()
+            _stage('race_validation')
             assert not errors,errors
             assert len(results)==2 and all(r['state']=='succeeded' for r in results),[(r['state'],r.get('error')) for r in results]
             decisions=[r['result']['replay'] for r in results]
@@ -5403,7 +5463,10 @@ def child(source, private, folder, phase):
             print(json.dumps({'backend':app.jobs.store.dialect,'actual_frozen_WIP13_v1_first_and_conflict_preserved':True,'new2_alias_duplicate':True,
                 'valid_issuer_key_time_alias_duplicate':True,'changed_tested_revision_conflict':True,'changed_workflow_same_raw_V1_idempotent':True,
                 'joined_known_physical_conflict_refused':True,'old_first_ciphertext_slot_reference_timestamp_unchanged':True,'new2_independent_connections_atomic_new_and_duplicate':True}),flush=True)
-    finally: app.close()
+    finally:
+        if sys.exception() is None:
+            _stage('closing')
+        app.close()
 
 if __name__=='__main__':
     if len(sys.argv)>1 and sys.argv[1]=='--semantic-child':child(*(Path(v) for v in sys.argv[2:5]),sys.argv[5])
