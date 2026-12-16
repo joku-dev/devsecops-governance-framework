@@ -231,5 +231,10 @@ class BlockingReadinessTests(unittest.TestCase):
         self.assertEqual(assessment["mode_alignment"], "already_blocking_but_not_ready")
 
 
+# Only disposable deployment qualification opts into independent processes.
+if __name__ != "__main__":
+    from tests.disposable_cases import load_tests
+
+
 if __name__ == "__main__":
     unittest.main()

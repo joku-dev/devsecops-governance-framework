@@ -539,3 +539,8 @@ assert not errors,errors
         self.assertEqual(result['status'],'fail')
         self.assertEqual(result['control_id'],'DSCB-L1-REQ-003')
         self.assertEqual(result['decision_basis'],['branch_protection'])
+
+
+# Only disposable deployment qualification opts into independent processes.
+if __name__ != "__main__":
+    from tests.disposable_cases import load_tests

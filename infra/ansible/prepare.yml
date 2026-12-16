@@ -110,6 +110,7 @@
     chdir: '{{ vm_candidate }}'
   environment:
     VALIDATION_VENV: '{{ vm_venv }}'
+    AXIOM_TEST_INDEPENDENT_CASES: "{{ '1' if (vm_disposable_test_workers | default(false)) is sameas true and ansible_connection == 'local' else '0' }}"
   become_user: '{{ vm_user }}'
   changed_when: false
 - name: Prepare the candidate service unit

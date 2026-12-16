@@ -576,3 +576,8 @@ class StateTests(unittest.TestCase):
             with self.assertRaisesRegex(AccessFailure,'storage_budget'):require_storage(self.root,{})
         with patch('lib.portable_intake.bundle.shutil.disk_usage',return_value=usage._replace(free=11*1024**3)):
             require_storage(self.root,{})
+
+
+# Only disposable deployment qualification opts into independent processes.
+if __name__ != "__main__":
+    from tests.disposable_cases import load_tests

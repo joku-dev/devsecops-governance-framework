@@ -588,3 +588,8 @@ class NativeManualLinked2CoreTests(unittest.TestCase):
         self.assertTrue(all(row==original for row in rows))
         rows[0]['assessment']['linked_assurance']['roles'][0]['proof_diagnostics'][0]['recorded_checks'].clear()
         self.assertEqual(core.build_record(**args),original)
+
+
+# Only disposable deployment qualification opts into independent processes.
+if __name__ != "__main__":
+    from tests.disposable_cases import load_tests

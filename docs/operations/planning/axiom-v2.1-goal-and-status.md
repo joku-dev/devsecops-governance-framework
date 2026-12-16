@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 17. Dezember — Vollständige Prüfung auf dem Ubuntu-Runner
+
+[GCR-2026-297](../../governance/change-requests/GCR-2026-297-v2.1-disposable-test-workers.md)
+behandelt zwei Zeitüberschreitungen auf GitHub. Bei `62aaa888` endete die
+Prüfung während der zehnten von zwölf Aktionen. Neun Testmodule können ihre
+unabhängigen Fälle auf bis zu vier Prozesse verteilen. Jede Installation,
+jedes Update und jeder Rückfall erfordern weiterhin die vollständige
+Validierung des jeweiligen Kandidaten. Der [CI-Leitfaden](../guides/axiom-ci-test-tiers.md#independent-test-cases-on-the-disposable-runner)
+beschreibt die Gegenproben. Der gehostete Gesamtlauf und die Abnahme bleiben
+offen. Die private VM bleibt ausgeschlossen.
+
 ## 16. Dezember — Getrennte Nachweise für zwei Stücklisten
 
 [GCR-2026-296](../../governance/change-requests/GCR-2026-296-v2.1-dependency-sbom-replay.md)

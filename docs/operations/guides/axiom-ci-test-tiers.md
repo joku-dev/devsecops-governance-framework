@@ -166,6 +166,33 @@ and 11 at the schema guard. The first four require the corresponding recovery
 and final refusal. Each negative play requires exit 2. Every play must release
 the lock. A timeout, missing completion or unrelated error still fails the job.
 
+### Independent test cases on the disposable runner
+
+The integration controller requests `vm_disposable_test_workers: true` only for
+its local Ansible fixture. Candidate validation still runs `./scripts/validate_all.sh`
+on every non-import play. The environment flag `AXIOM_TEST_INDEPENDENT_CASES=1`
+lets nine test modules distribute their cases over at most four worker processes
+per module. The modules run one after another. Regular deployments, individual
+named tests, debug and fail-fast runs use the standard serial path.
+
+The selected modules cover functional coverage, blocking readiness, installed
+lifecycle overviews, pilot publication, joined evidence history, portable intake,
+requirement derivation, requirement journeys and the lifecycle operator. Each
+case must work with fresh class fixtures, its own temporary state and no shared
+writes. Keep tests that need a shared class lifecycle or process state outside
+these modules. New modules run serially by default. Each worker loads one
+discovered ID and must report exactly one success for it, including successful
+cleanup. A skip, missing result, wrong ID, assertion, exception or lost worker
+fails qualification. No result from another play or revision is reused.
+
+To compare both paths on an isolated checkout with the pinned tools on PATH,
+run `./scripts/validate_all.sh` and then
+`AXIOM_TEST_INDEPENDENT_CASES=1 ./scripts/validate_all.sh`. Compare the discovered
+IDs, outcomes and elapsed times. Use `python3 -m unittest discover -s tests -p
+'test_disposable_cases.py'` to exercise the synthetic failure cases. Keep the
+120-minute job limit and all activation, refusal, recovery and consumer checks.
+For a serial rerun remove the fixture's opt-in and qualify that revision anew.
+
 Run `python3 -m unittest discover -s tests -p 'test_vm*.py'` for local checks.
 Use the disposable Ubuntu workflow for deployment. Never run this deployment
 on the workstation or a persistent VM.

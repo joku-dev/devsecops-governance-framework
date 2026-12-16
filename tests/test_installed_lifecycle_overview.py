@@ -132,3 +132,8 @@ class InstalledOverviewTests(unittest.TestCase):
         self.viewer.write_bytes(b"untouched")
         self.invoke("viewer", "--output", self.viewer, error="overview report differs")
         self.assertEqual(self.viewer.read_bytes(), b"untouched")
+
+
+# Only disposable deployment qualification opts into independent processes.
+if __name__ != "__main__":
+    from tests.disposable_cases import load_tests

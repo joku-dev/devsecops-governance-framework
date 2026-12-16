@@ -241,6 +241,7 @@ def main():
             'vm_deployment_id': f'20261114T0000{counter:02}Z-{counter:012x}',
             'vm_repository_url': f'http://127.0.0.1:{httpd.server_port}/origin.git',
             'vm_controller_backups': str(backups),
+            'vm_disposable_test_workers': True,
             'vm_controller_helper': str(ROOT/'scripts/lib/vm_deployment.py'), **extra}
         path = temporary / 'variables.json'
         path.write_text(json.dumps(variables))
