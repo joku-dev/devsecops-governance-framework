@@ -148,6 +148,21 @@ class RequirementStructuralImportTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertEqual(self.f.state(), before)
 
+    def test_review_queue_reuses_the_bound_adapter_and_retains_all_clauses(self):
+        self.register()
+        self.f.call(*self.import_args())
+        args = ('next-decision', '--case-id', self.case_id, '--queue-json')
+        case = self.f.load(self.case_path)
+        before = self.f.state()
+        queue = json.loads(self.f.call(*args).stdout)
+        self.assertEqual(queue['warnings'], case['source']['extraction']['warnings'])
+        self.assertEqual(queue['open_proposals'][0]['source_basis'], 'documents-v2')
+        self.assertEqual(queue['open_proposals'][0]['statement'], case['proposals'][0]['statement'])
+        self.assertEqual(self.f.state(), before)
+        case['proposals'][0]['statement'] = 'Shortened'
+        self.f.write(self.case_path, json.dumps(case))
+        self.assertEqual(self.f.call(*args, expected=1).stdout, '')
+
     def test_signed_decision_activation_preserve_full_clauses_and_bound_owner_receipts(self):
         self.register()
         self.f.call(*self.import_args())

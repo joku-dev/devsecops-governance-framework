@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter, defaultdict
 from contextlib import redirect_stdout
 from io import StringIO
 from copy import deepcopy
@@ -26,6 +27,8 @@ from lib.requirement_lifecycle import (
     record_decision, render_requirement_markdown, load_yaml as _load_yaml,
     validate_case_extraction,
 )
+from lib.explicit_requirements import extract_explicit_requirements, is_requirement_id
+from lib.source_document_text import extract_source_document
 from lib.requirement_publication import Publication
 from lib import requirement_owner as owner_approval
 from lib.requirement_derivation import Derivation
@@ -99,7 +102,7 @@ def source_entry(source_id: str) -> dict:
     return source
 
 
-def validate_case_source(case: dict) -> None:
+def validate_case_source(case: dict) -> dict:
     """Recheck current source admission before recording/activating decisions.
 
     Git/OS access protects the trusted configuration. Actor/role strings alone
@@ -125,6 +128,7 @@ def validate_case_source(case: dict) -> None:
                 or row['source_version'] != source['version']
                 or row['authority_mode'] not in {'external_authoritative', 'migration_in_progress', 'git_authoritative'}):
             raise ValueError('authority ledger source binding changed since intake')
+        return source
     elif case['intake_type'] == 'native_git':
         if not source_path.is_relative_to(DOC_ROOT / 'native-sources'):
             raise ValueError('native source must stay under its controlled source directory')
@@ -132,6 +136,7 @@ def validate_case_source(case: dict) -> None:
         if (native['id'] != bound['source_id'] or native['owner'] != bound['owner']
                 or native['decision_ref'] != bound['decision_ref']):
             raise ValueError('native source binding changed since intake')
+        return native
     else:
         raise ValueError('unsupported lifecycle intake type')
 
@@ -501,33 +506,125 @@ def report(_) -> None:
     print(f"Canonical requirements: {len(catalog['requirements'])}")
     classification_counts = {}
     open_decisions = 0
+    legacy_locators = 0
     for path in cases:
         case = json.loads(path.read_text(encoding="utf-8"))
         for proposal in case["proposals"]:
             key = proposal["analysis"]["suggested_classification"]
             classification_counts[key] = classification_counts.get(key, 0) + 1
-            open_decisions += proposal["decision"] is None
+            if proposal["decision"] is None:
+                open_decisions += 1
+                if case['intake_type'] == 'source_document' and not is_requirement_id(proposal['source_requirement_id']):
+                    legacy_locators += 1
     print(f"Open human decisions: {open_decisions}")
+    print(f"Open historical locators requiring source review: {legacy_locators}")
     if classification_counts:
-        print("Analysis suggestions: " + ", ".join(f"{key}={classification_counts[key]}" for key in sorted(classification_counts)))
+        print("Stored analysis across all proposals (including historical rows and decisions): " + ", ".join(f"{key}={classification_counts[key]}" for key in sorted(classification_counts)))
     for item in ledger["sources"]:
         coverage = item["coverage"]
         print(f"- {item['source_id']}: {item['authority_mode']} · {coverage['decided']}/{coverage['total']} decided")
 
 
+def review_queue(case):
+    """Compare open proposals with the admitted source without changing the case."""
+    admitted = validate_case_source(case)
+    source = case['source']
+    declarations = defaultdict(list)
+    warnings = []
+    metadata = {}
+    if case['intake_type'] == 'source_document':
+        metadata = {'source_version': admitted['version'], 'register_status': admitted['status']}
+    if case['intake_type'] == 'native_git':
+        method = 'native_git'
+        declaration_count = None
+    elif 'extraction' in source:
+        # validate_case_source already checked the complete documents-v2 projection.
+        method = 'documents-v2'
+        declaration_count = len(case['proposals'])
+        warnings = source['extraction']['warnings']
+    else:
+        method = 'documents-v1'
+        document = extract_source_document(checked_file(source['source_path']))
+        warnings = list(document.warnings)
+        for declaration in extract_explicit_requirements(document):
+            declarations[declaration.identifier].append(declaration)
+        declaration_count = sum(map(len, declarations.values()))
+
+    counts = Counter(p['source_requirement_id'] for p in case['proposals'])
+    rows = []
+    for proposal in case['proposals']:
+        if proposal['decision'] is not None:
+            continue
+        identifier = proposal['source_requirement_id']
+        locator = None
+        if counts[identifier] != 1:
+            basis = 'ambiguous_identifier'
+        elif method == 'native_git':
+            if (identifier != admitted['id'] or any(proposal[k] != admitted[k] for k in
+                    ('title', 'statement', 'domain', 'normative_strength'))):
+                raise ValueError('native proposal differs from its source')
+            basis = 'native_git'
+        elif proposal['domain'] != admitted['governance_domains'][0]:
+            basis = 'domain_mismatch'
+        elif method == 'documents-v2':
+            basis = method
+        elif not is_requirement_id(identifier):
+            basis = 'legacy_locator'
+        elif len(declarations[identifier]) > 1:
+            basis = 'ambiguous_identifier'
+        elif not declarations[identifier]:
+            basis = 'no_declaration'
+        else:
+            declaration = declarations[identifier][0]
+            locator = declaration.source_line.locator
+            matches = (declaration.statement == proposal['statement']
+                       and (declaration.strength or 'REQUIREMENT') == proposal['normative_strength']
+                       and (declaration.context or identifier) == proposal['title'])
+            basis = 'documents-v1' if matches else 'declaration_mismatch'
+        row = {k: proposal[k] for k in ('proposal_id', 'source_requirement_id', 'title',
+                                        'statement', 'normative_strength', 'domain')}
+        row.update(source_basis=basis, locator=locator)
+        if basis in ('native_git', 'documents-v1', 'documents-v2'):
+            row['stored_analysis'] = proposal['analysis']
+        rows.append(row)
+    return {'case_id': case['case_id'], 'source': source, 'warnings': warnings,
+            'review_method': method, 'declaration_count': declaration_count, **metadata,
+            'decision_support_only': True, 'open_proposals': rows}
+
+
 def next_decision(args) -> None:
     case = load_case(args.case_id)
-    proposal = next((item for item in case["proposals"] if item["decision"] is None), None)
-    if proposal is None:
+    if not args.queue_json and all(p['decision'] is not None for p in case['proposals']):
         print(f"{args.case_id} has no open decisions")
         return
-    analysis = proposal["analysis"]
+    queue = review_queue(case)
+    if args.queue_json:
+        print(json.dumps(queue, ensure_ascii=False, indent=2))
+        return
+    proposal = queue['open_proposals'][0]
+    source = queue['source']
     print(f"Case: {args.case_id}")
+    print(f"Source: {source['source_path']} (SHA-256 {source['source_sha256']})")
+    print(f"Owner group: {source['owner']}")
+    print(f"Review method: {queue['review_method']}")
+    if queue['declaration_count'] is not None:
+        print(f"Register: {source['source_id']} version {queue['source_version']} ({queue['register_status']})")
+        print(f"Explicit declarations in source: {queue['declaration_count']}")
     print(f"Proposal: {proposal['proposal_id']} ({proposal['source_requirement_id']})")
+    print(f"Source basis: {proposal['source_basis']}")
+    if proposal['locator']:
+        print(f"Location: {proposal['locator']}")
+    for warning in queue['warnings']:
+        print(f"Source warning: {warning}")
     print(f"Title: {proposal['title']}")
     print(f"Strength/domain: {proposal['normative_strength']} / {proposal['domain']}")
     print(f"Statement: {proposal['statement']}")
-    print(f"Suggestion: {analysis['suggested_classification']} ({analysis['confidence']:.4f}, {analysis['method']})")
+    if 'stored_analysis' not in proposal:
+        print("Source review required. No unique matching declaration was established.")
+        print("The proposal remains open. Review the original source before deciding.")
+        return
+    analysis = proposal['stored_analysis']
+    print(f"Stored suggestion: {analysis['suggested_classification']} ({analysis['confidence']:.4f}, {analysis['method']})")
     print("Candidates:")
     for candidate in analysis["candidate_matches"]:
         print(f"- {candidate['requirement_id']}: {candidate['similarity']:.4f}")
@@ -594,6 +691,8 @@ def parser() -> argparse.ArgumentParser:
     status.set_defaults(handler=report)
     next_item = commands.add_parser("next-decision")
     next_item.add_argument("--case-id", required=True)
+    next_item.add_argument('--queue-json', action='store_true',
+                           help='Show all open proposals and their source basis as read-only JSON')
     next_item.set_defaults(handler=next_decision)
     publication = commands.add_parser("generate-publication")
     publication.set_defaults(handler=generate_publication)

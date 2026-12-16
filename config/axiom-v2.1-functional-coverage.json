@@ -1024,6 +1024,11 @@
           "kind": "retained_operator_route",
           "path": "scripts/package_axiom_runtime.py",
           "symbol": "main"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/manage_requirement_lifecycle.py",
+          "symbol": "review_queue"
         }
       ]
     },
@@ -7523,6 +7528,41 @@
       "path": "tests/test_demo_scenarios.py",
       "symbol": "DemoScenarioTests.test_failed_second_evaluation_does_not_replace_first_summary",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-4a28bc29ac239ae8",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_lifecycle_operator.py",
+      "symbol": "RequirementLifecycleOperatorTests.test_review_queue_distinguishes_legacy_locators_without_reclassifying_them",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-a6449ffa550fa552",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_lifecycle_operator.py",
+      "symbol": "RequirementLifecycleOperatorTests.test_review_queue_withholds_analysis_for_changed_missing_and_ambiguous_declarations",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-4881b60c6a5fb7b8",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_lifecycle_operator.py",
+      "symbol": "RequirementLifecycleOperatorTests.test_review_queue_does_not_select_one_of_two_source_declarations",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-26d9e5ffdebbac33",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_lifecycle_operator.py",
+      "symbol": "RequirementLifecycleOperatorTests.test_review_queue_rechecks_admission_and_excludes_decided_rows",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-a01b7bc4290946fe",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_structural_import.py",
+      "symbol": "RequirementStructuralImportTests.test_review_queue_reuses_the_bound_adapter_and_retains_all_clauses",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -12129,7 +12169,10 @@
         "TEST-c6ec716b7f61b72b",
         "TEST-411d94d91cd839aa",
         "TEST-3c473519ce8d13c8",
-        "TEST-5478799cdb26ae3a"
+        "TEST-5478799cdb26ae3a",
+        "TEST-4a28bc29ac239ae8",
+        "TEST-26d9e5ffdebbac33",
+        "TEST-a01b7bc4290946fe"
       ],
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
@@ -12184,17 +12227,22 @@
         "TEST-f6657346dcc8baa7",
         "TEST-346548adecc0f5c3",
         "TEST-34796014e40f391b",
-        "TEST-27b48453f4081688"
+        "TEST-27b48453f4081688",
+        "TEST-4a28bc29ac239ae8",
+        "TEST-a6449ffa550fa552",
+        "TEST-4881b60c6a5fb7b8",
+        "TEST-26d9e5ffdebbac33",
+        "TEST-a01b7bc4290946fe"
       ],
       "gap_ids": [
         "GAP-requirements-dcr"
       ],
       "current_source_binding": {
-        "binding_revision": 7,
-        "sha256": "f3143285270c3eb51264108417050f5ce56a81dff0e85d8a28196d5f2eb8e3a4",
+        "binding_revision": 8,
+        "sha256": "e046a2abd6ee6d9690aa9fd207ddd7d04cf79265c7960455203dea5c733586a1",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
-        "change_note": "GCR-2026-246: explicit native structural parser binding in formal import and current marked-case validation; older interpretation/history retained; full qualification pending.",
+        "change_note": "GCR-2026-282 adds source checks to the advisory decision queue. Historical proposals and owner actions retain their authority and full qualification remains pending.",
         "semantic_qualification": "pending"
       }
     },

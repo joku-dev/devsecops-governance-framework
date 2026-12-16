@@ -130,6 +130,97 @@ class RequirementLifecycleOperatorTests(unittest.TestCase):
         return self.call('activate','--case-id','RLC-SYNTHETIC','--effective-from','2026-12-12',
             '--commit','a'*40,**kwargs)
 
+    def test_review_queue_distinguishes_legacy_locators_without_reclassifying_them(self):
+        case = self.load(self.case)
+        explicit = case['proposals'][0]
+        legacy = {**deepcopy(explicit), 'proposal_id': 'RLC-SYNTHETIC-P0002',
+                  'source_requirement_id': 'SYNTHETIC-SRC-001-REQ-001',
+                  'statement': '0.2 | Updated requirements and review history'}
+        legacy['analysis']['suggested_classification'] = 'new'
+        legacy['analysis']['confidence'] = 1.0
+        case['proposals'].insert(0, legacy)
+        self.write(self.case, json.dumps(case))
+        before = self.state()
+        args = ('next-decision', '--case-id', 'RLC-SYNTHETIC')
+        text = self.call(*args).stdout
+        self.assertIn('Source review required', text)
+        self.assertIn(legacy['proposal_id'], text)
+        self.assertNotIn('new', text)
+        self.assertNotIn('1.0000', text)
+        queue = json.loads(self.call(*args, '--queue-json').stdout)
+        self.assertTrue(queue['decision_support_only'])
+        self.assertEqual(queue['source'], case['source'])
+        self.assertEqual(queue['declaration_count'], 1)
+        self.assertEqual(queue['source_version'], '2')
+        self.assertEqual(queue['register_status'], 'approved')
+        old, current = queue['open_proposals']
+        self.assertEqual(old['source_basis'], 'legacy_locator')
+        self.assertNotIn('stored_analysis', old)
+        self.assertEqual(current['source_basis'], 'documents-v1')
+        self.assertEqual(current['locator'], 'line:1')
+        self.assertEqual(current['stored_analysis'], explicit['analysis'])
+        self.assertEqual(before, self.state())
+
+    def test_review_queue_withholds_analysis_for_changed_missing_and_ambiguous_declarations(self):
+        args = ('next-decision', '--case-id', 'RLC-SYNTHETIC', '--queue-json')
+        case = self.load(self.case)
+        original = case['proposals'][0]
+        for field, value, reason in (
+                ('statement', 'Changed statement', 'declaration_mismatch'),
+                ('title', 'Changed title', 'declaration_mismatch'),
+                ('domain', 'architecture', 'domain_mismatch'),
+                ('normative_strength', 'SHOULD', 'declaration_mismatch'),
+                ('source_requirement_id', 'DSCB-L1-REQ-099', 'no_declaration')):
+            with self.subTest(field=field):
+                case['proposals'] = [{**original, field: value}]
+                self.write(self.case, json.dumps(case))
+                row, = json.loads(self.call(*args).stdout)['open_proposals']
+                self.assertEqual(row['source_basis'], reason)
+                self.assertNotIn('stored_analysis', row)
+        case['proposals'] = [original, {**original, 'proposal_id': 'RLC-SYNTHETIC-P0002'}]
+        self.write(self.case, json.dumps(case))
+        rows = json.loads(self.call(*args).stdout)['open_proposals']
+        self.assertEqual([r['source_basis'] for r in rows], ['ambiguous_identifier'] * 2)
+        self.assertFalse(any('stored_analysis' in r for r in rows))
+
+    def test_review_queue_does_not_select_one_of_two_source_declarations(self):
+        path = self.root / self.source
+        path.write_bytes(path.read_bytes() * 2)
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        ledger = self.load(self.ledger)
+        ledger['sources'][0]['document_sha256'] = digest
+        self.save(self.ledger, ledger)
+        case = self.load(self.case)
+        case['source']['source_sha256'] = digest
+        self.write(self.case, json.dumps(case))
+        before = self.state()
+        args = ('next-decision', '--case-id', 'RLC-SYNTHETIC', '--queue-json')
+        queue = json.loads(self.call(*args).stdout)
+        self.assertEqual(queue['declaration_count'], 2)
+        row, = queue['open_proposals']
+        self.assertEqual(row['source_basis'], 'ambiguous_identifier')
+        self.assertNotIn('stored_analysis', row)
+        self.assertEqual(self.state(), before)
+
+    def test_review_queue_rechecks_admission_and_excludes_decided_rows(self):
+        args = ('next-decision', '--case-id', 'RLC-SYNTHETIC')
+        self.assertIn('Stored suggestion:', self.call(*args).stdout)
+        original = (self.root / self.source).read_bytes()
+        self.write(self.source, 'Changed after import')
+        self.assertEqual(self.call(*args, '--queue-json', expected=1).stdout, '')
+        (self.root / self.source).write_bytes(original)
+        register = self.load(self.register)
+        register['documents'][0]['status'] = 'candidate'
+        self.save(self.register, register)
+        self.assertEqual(self.call(*args, expected=1).stdout, '')
+        register['documents'][0]['status'] = 'approved'
+        self.save(self.register, register)
+        self.decide()
+        before = self.state()
+        self.assertEqual(json.loads(self.call(*args, '--queue-json').stdout)['open_proposals'], [])
+        self.assertIn('no open decisions', self.call(*args).stdout)
+        self.assertEqual(self.state(), before)
+
     def test_source_hash_approval_owner_version_and_ledger_drift_refuse_before_writes(self):
         initial = {n:(self.root/n).read_bytes() for n in (self.source,self.register,self.ledger)}
         for stage in ('decide','activate'):
@@ -191,6 +282,8 @@ class RequirementLifecycleOperatorTests(unittest.TestCase):
             'normative_strength: MUST\ndomain: devsecops\nowner: SYNTHETIC-owner\n'
             'decision_ref: '+self.decision+'\n---\n\nSYNTHETIC native obligation.\n')
         self.call('start-native','--case-id','RLC-NATIVE','--source-path',source)
+        queue = json.loads(self.call('next-decision', '--case-id', 'RLC-NATIVE', '--queue-json').stdout)
+        self.assertEqual(queue['open_proposals'][0]['source_basis'], 'native_git')
         arguments = ('decide','--case-id','RLC-NATIVE','--proposal-id','RLC-NATIVE-P0001',
             '--disposition','approve','--classification','new','--decided-by','SYNTHETIC-owner',
             '--decision-role','governance-owner','--rationale','SYNTHETIC fixture')

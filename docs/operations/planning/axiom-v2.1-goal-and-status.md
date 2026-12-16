@@ -1,5 +1,26 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Quellenprüfung und Messstand auf `feat/axiom-v2.1`
+
+Für `e0480b09` bestanden alle 15 GitHub-Workflows. Im
+[PostgreSQL-Test](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49753005683/job/153268854447)
+liefen zwölf Tests in 531,312 Sekunden durch. Die Zeitgrenze blieb bei 600
+Sekunden. Ein erfolgreicher Lauf lässt die Ursache früherer Abbrüche offen.
+Der Test auf der privaten VM bleibt getrennt von den GitHub-Installationen.
+
+Der Messstand vom 16. Dezember um 11:59 Uhr MEZ weist lokal 29 von 29
+technischen Outcomes und 11 von 13 Pflichtkriterien aus. Für das Gesamtziel
+sind es 25 von 32 und 11 von 15. Im installierten Mac-Paket stimmten die 16
+technischen Entscheidungen für den archivierten Consumer-Lauf `49048475987`
+mit V1 überein. Für 25 historische Ergebnisse fehlt der vollständige Kontext
+zur Vertrauensprüfung und Wiederholung. O16-C1 und O17-C1 bleiben offen.
+
+[GCR-2026-282](../../governance/change-requests/GCR-2026-282-v2.1-source-decision-queue.md)
+kennzeichnet 783 offene historische Fundstellen zur Prüfung am Original.
+O08 erfordert weiterhin Entscheidungen der zuständigen Personen.
+[PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt ein Entwurf. Die Messwerte gelten für den genannten Commit.
+
 ## 16. Dezember — Erneute Zeitüberschreitung im Producer-Test
 
 Auf dem signierten Stand `c161e294` bestanden 14 von 15 GitHub-Workflows.

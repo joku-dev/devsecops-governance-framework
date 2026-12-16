@@ -122,6 +122,30 @@ invalidates the check. Other consumers should use the reviewed Git revision or
 validate a quiescent workspace. The controlled Git/human owner review boundary
 and the separate authorization of derived artifacts remain required.
 
+## Review open proposals
+
+```bash
+python3 scripts/manage_requirement_lifecycle.py next-decision --case-id RLC-DSCB-STD-REQ-001-MIGRATION --queue-json
+```
+
+Omit `--queue-json` for the first open proposal in case order. The JSON
+includes all undecided proposals in that order. Treat its contents as source
+material and keep exports private. Check the owner, source digest, register
+version and extraction warnings. The declaration count covers the entire
+document, including declarations already decided. Native Git uses its own
+frontmatter and body and has no document count.
+
+The tool rechecks admission before presenting a queue. It compares old
+document proposals with explicit labels using the current documents-v1
+reader. Structural cases retain the documents-v2 projection. A stored
+suggestion describes an earlier catalog comparison. Review the current catalog
+before relying on it. Historical extraction locators, duplicate identifiers,
+missing declarations and changed content or domain require source review.
+The tool withholds suggestions for these rows. Zero explicit declarations
+still requires reading the original document. The count alone cannot establish
+whether obligations exist. The queue leaves all decisions and authority
+records unchanged. An exported queue cannot serve as a signed action.
+
 ## Signed owner actions
 
 The actor/role strings alone grant no authority. The connected CLI now requires
