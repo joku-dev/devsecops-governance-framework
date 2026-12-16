@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 16. Dezember — Herkunftsnachweise für gestreamte Images
+
+[GCR-2026-295](../../governance/change-requests/GCR-2026-295-v2.1-streamed-image-proofs.md)
+gleicht die Größenprüfung für gestreamte Service-Images an die bestehende
+Containerbewertung an. Im isolierten Test des Vorgängers `0a27b27a`
+scheiterte der Nachweis für das Neo4j-Image bereits vor der Signaturprüfung.
+Die Stücklisten der Anwendung und der CI aus demselben Quellarchiv erhalten
+bislang denselben Replay-Schlüssel. Die dafür nötige Korrektur muss bestehende
+Erstnachweise erhalten. Die Testsignaturen begründen keine reale
+Erzeugerberechtigung. O16 und O17 bleiben offen.
+
 ## 16. Dezember — GitHub-Entwürfe und Rücklesen
 
 [GCR-2026-294](../../governance/change-requests/GCR-2026-294-v2.1-github-draft-readback.md)

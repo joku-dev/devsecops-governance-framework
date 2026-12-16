@@ -23,7 +23,7 @@ CASES = ('positive_roles', 'duplicate_conflict_invalid', 'unsigned_time_and_scop
          'request_custody_and_source_guard', 'api_current_acl_public_projection',
          'atomic_cancel_lease_crash', 'indexed_and_aead_tamper',
          'independent_process_races', 'signed_restore_and_bad_closure',
-         'legacy_v2_restore_migrate_and_old_reader', 'bounded_full_publication_sweep', 'nonfinite_depth_and_legacy_scan_semantics', 'process_death_publication_boundaries', 'incomplete_provider_identity', 'large_subject_outside_sql_fence', 'queued_input_closure')
+         'legacy_v2_restore_migrate_and_old_reader', 'bounded_full_publication_sweep', 'nonfinite_depth_and_legacy_scan_semantics', 'process_death_publication_boundaries', 'incomplete_provider_identity', 'large_subject_outside_sql_fence', 'streamed_image_limits', 'queued_input_closure')
 
 
 def fixture_source(folder):
@@ -51,6 +51,13 @@ def fixture_source(folder):
 def run_isolated(case, *, postgres=False):
     with tempfile.TemporaryDirectory(prefix='axiom-proof-case-') as name:
         folder = Path(name); source, private = fixture_source(folder)
+        if case == 'streamed_image_limits':
+            # Scale only this disposable source fixture before import so the
+            # loaded code and captured verifier source remain identical.
+            module = source / 'scripts/lib/axiom_runtime/assurance_proofs.py'
+            text = module.read_text()
+            assert text.count('MAX_SUBJECT = 256 * 1024**2') == 1
+            module.write_text(text.replace('MAX_SUBJECT = 256 * 1024**2', 'MAX_SUBJECT = 1024 * 1024'))
         env = {**os.environ, 'PYTHONDONTWRITEBYTECODE': '1', 'AXIOM_PROOF_SOURCE': str(source),
                'AXIOM_PROOF_PRIVATE': str(private), 'AXIOM_PROOF_FOLDER': str(folder)}
         if postgres:
@@ -239,6 +246,28 @@ def child_main(case):
         assert result['legacy_signature_status']=='pass' and all(row['result']=='pass' for row in result['checks'])
         assert not result['physical_identity_complete'] and result['replay']['outcome']=='not_evaluated'
         assert count('axiom_runtime_assurance_replay')==0
+
+    def streamed_image_limits():
+        # Use a small ordinary-document limit to exercise both paths without
+        # creating a 256 MiB fixture in each CI worker.
+        from lib import container_typed_evidence as containers
+        size = 1024 * 1024 + 1
+        image = os.urandom(size)
+        request, _ = captured(Wire(container=True, subject_override={'evaluated_artifact': image}), container=True)
+        other, _ = captured(Wire(subject_override={'evaluated_artifact': image}))
+        accepted = run(proof.KIND, request())
+        assert accepted['result']['legacy_signature_status'] == 'pass'
+        proof.validate_snapshot(app, accepted)
+        invalid = run(proof.KIND, other(), expected='failed')
+        assert invalid['error'] == 'assurance_proof_original_byte_limit'
+        # Only the finite image role may use the higher, streaming bound.
+        image_request = request()
+        assert proof._subject_limit(app, image_request) == min(containers.MAX_IMAGE, app.originals.max_original_bytes)
+        assert proof._subject_limit(app, {**image_request, 'profile': proof.PRODUCER}) == proof._subject_limit(app, image_request)
+        for document in (request('sbom_document'), request('vulnerability_scan_report'), other(),
+                         {**other(), 'profile': proof.PRODUCER},
+                         {**image_request, 'subject': {**image_request['subject'], 'profile': proof.custody.LEGACY_PROFILE}}):
+            assert proof._subject_limit(app, document) == size - 1
 
     def large_subject_outside_sql_fence():
         size=17*1024**2+11

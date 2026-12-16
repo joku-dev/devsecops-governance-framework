@@ -263,6 +263,19 @@ def _request(payload, *, prepared=False):
     return {key: deepcopy(value) for key, value in payload.items() if key not in PREPARED_FIELDS | {'claim_profile'}}
 
 
+def _subject_limit(application, request):
+    """Only a validated service image can use the streamed image budget."""
+    if (request['profile'] in (CONTAINER, PRODUCER)
+            and request.get('service') in SERVICES
+            and request['subject_kind'] == 'evaluated_artifact'
+            and request['subject']['profile'] == custody.STREAM_PROFILE):
+        # _load already bound the service, image.tar and its archive. The
+        # verifier hashes chunks without retaining or decoding the image.
+        from lib.container_typed_evidence import MAX_IMAGE
+        return min(MAX_IMAGE, application.originals.max_original_bytes)
+    return MAX_SUBJECT
+
+
 def _read_original(application, repo, reference, receipt, maximum, cancelled, *, retain=True):
     if receipt['size_bytes'] > maximum: _fail('original_byte_limit', 413)
     sha256 = hashlib.sha256(); sha512 = hashlib.sha512(); size = 0; chunks = []
@@ -710,7 +723,8 @@ def execute(application, job, cancelled):
         attestation_limit = 128 * 1024 if request['profile'] == PRODUCER else MAX_ATTESTATION
         attestation_raw, _ = _read_original(application, repo, request['attestation'], receipts['attestation'], attestation_limit, cancelled)
         retain = request['subject_kind'] != 'evaluated_artifact'
-        subject_raw, subject_sha256 = _read_original(application, repo, request['subject'], receipts['subject'], MAX_SUBJECT, cancelled, retain=retain)
+        subject_raw, subject_sha256 = _read_original(application, repo, request['subject'], receipts['subject'],
+            _subject_limit(application, request), cancelled, retain=retain)
         if retain: _body_admission(request, subject_raw, snapshot)
         evaluated_at = datetime.fromtimestamp(application.jobs.clock(), timezone.utc).isoformat()
         verifier = _producer_verification if request['profile'] == PRODUCER else _verification

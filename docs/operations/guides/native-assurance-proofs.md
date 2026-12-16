@@ -41,6 +41,21 @@ The legacy profile supports `vulnerability_scan_report` (`security/vulnerability
 
 Configured current viewers can read the public receipt at `/api/runtime/v1/repositories/<repository_id>/assurance-proofs/<proof_id>` and through ordinary job reads. Generic job results contain only the safe projection; raw signatures, root registries, verifier source and private prepared context remain outside public DTOs. Removing a reader's repository grant removes access. Historical publication does not grant current read authority.
 
+## Streamed image limits
+
+A container or producer proof for a supported service can hash a streamed
+`image.tar` up to the smaller of 2 GiB and the configured original-store
+limit. The archive must be named `l1-image-<service>`. Acquisition limits
+still apply. Verification reads the image in chunks and checks its length
+and digest. It does not unpack the image or renew freshness.
+
+Ordinary subjects, including images from the in-memory evidence path,
+remain capped at 256 MiB. Signature and document limits are unchanged.
+If an earlier proof job failed with `assurance_proof_original_byte_limit`,
+check the captured member, its storage profile and the configured limits.
+Use a fresh job key with the same verified inputs after upgrading. Retain the
+failed job and check the new proof receipt separately.
+
 ## Signature, time and replay scope
 
 The shared legacy primitive signs only `statement`. Its envelope `signed_at`, issuer and key labels are not signed. Actual verification binds the selected registry public key and its configured repository scope. Claimed signing time is retained separately and never authenticates historical signing time. Root eligibility uses the independently retained capture time and actual verification clock; unknown, out-of-scope or not-yet-valid roots cannot consume the first replay slot.
