@@ -1,5 +1,21 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Reales Ziel für O19 auf `feat/axiom-v2.1`
+
+Der Maintainer hat `joku-dev/ha-CPsWMS` für AX21-O19-C3-FULL ausgewählt.
+[Der Architektur-Job](https://github.com/joku-dev/ha-CPsWMS/actions/runs/49048475924/job/150871544765)
+checkt die Anwendung und die Governance-Baseline direkt aus. Der Abgleich
+auf `a1439140` ergab vier bestandene Gates. Die separate OPA-Prüfung
+bestätigte `operation_readiness`. Der bestehende Demo-Operator lehnte die
+abweichende Repository-ID ab.
+
+[GCR-2026-283](../../governance/change-requests/GCR-2026-283-v2.1-ha-architecture-diagnostic.md)
+ergänzt die wiederholbare [Diagnose](axiom-v2.1-real-target-qualification.md#ha-cpswms-architecture-diagnostic).
+O19 bleibt bis zur eigenen Betriebsannahme mit Rollen, persönlicher Zustimmung
+und echtem Aktionsnachweis offen. Die Auswahl erteilt keine Schreibfreigabe.
+[PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt im Entwurf. GitLab und IdP bleiben zurückgestellt.
+
 ## 16. Dezember — Quellenprüfung und Messstand auf `feat/axiom-v2.1`
 
 Für `e0480b09` bestanden alle 15 GitHub-Workflows. Im

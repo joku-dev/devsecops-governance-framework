@@ -1091,6 +1091,11 @@
           "kind": "shared_service",
           "path": "scripts/validate_governance_lifecycle_ledger.py",
           "symbol": "validate_current"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/prepare_lifecycle_architecture_candidates.py",
+          "symbol": "prepare_ha"
         }
       ]
     },
@@ -7563,6 +7568,62 @@
       "path": "tests/test_requirement_structural_import.py",
       "symbol": "RequirementStructuralImportTests.test_review_queue_reuses_the_bound_adapter_and_retains_all_clauses",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-4f6c7395f6f2d3b6",
+      "kind": "test_definition",
+      "path": "tests/test_ha_architecture_diagnostic.py",
+      "symbol": "DirectCheckoutTests.test_synthetic_archive_preserves_findings_and_never_grants_authority",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b13fc7a2c696b246",
+      "kind": "test_definition",
+      "path": "tests/test_ha_architecture_diagnostic.py",
+      "symbol": "DirectCheckoutTests.test_rejects_foreign_or_incomplete_producer_and_artifact",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-5061c02b41462305",
+      "kind": "test_definition",
+      "path": "tests/test_ha_architecture_diagnostic.py",
+      "symbol": "DirectCheckoutTests.test_rejects_changed_provider_pages_at_readback",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-391ae093f68b825b",
+      "kind": "test_definition",
+      "path": "tests/test_ha_architecture_diagnostic.py",
+      "symbol": "DirectCheckoutTests.test_rejects_ambiguous_or_mismatched_log",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-cd04da2cdb75c811",
+      "kind": "test_definition",
+      "path": "tests/test_ha_architecture_diagnostic.py",
+      "symbol": "DirectCheckoutTests.test_rejects_wrong_input_extra_member_and_opa_conflict",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-2aaa0efffc1b2388",
+      "kind": "test_definition",
+      "path": "tests/test_ha_architecture_diagnostic.py",
+      "symbol": "DirectCheckoutTests.test_no_output_on_interruption_or_forbidden_destination",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e6d8e673076e6b6f",
+      "kind": "test_definition",
+      "path": "tests/test_ha_architecture_diagnostic.py",
+      "symbol": "DirectCheckoutTests.test_cli_rejects_mixed_authority_before_network",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-6d343ca7f6051e6e",
+      "kind": "test_definition",
+      "path": "tests/test_ha_architecture_diagnostic.py",
+      "symbol": "DirectCheckoutTests.test_gh_reader_limits_and_reaps_real_subprocesses",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -12418,20 +12479,30 @@
         "SVC-lifecycle"
       ],
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-e064ea55be3f84da",
+        "TEST-4f6c7395f6f2d3b6",
+        "TEST-6d343ca7f6051e6e"
       ],
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-abac99b0d8347f8f",
+        "TEST-4f6c7395f6f2d3b6",
+        "TEST-b13fc7a2c696b246",
+        "TEST-5061c02b41462305",
+        "TEST-391ae093f68b825b",
+        "TEST-cd04da2cdb75c811",
+        "TEST-2aaa0efffc1b2388",
+        "TEST-e6d8e673076e6b6f",
+        "TEST-6d343ca7f6051e6e"
       ],
       "gap_ids": [
         "GAP-lifecycle"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "42af521f9a8c6ade098a10768607561d80b84b1a98003dc3440f96ff45cc4ca1",
+        "binding_revision": 2,
+        "sha256": "c1506e1803a9a484b63e7ee5edc44e00ed0d55488ab1e9866f2683f33e86b0b4",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-283 checks direct GitHub checkout evidence for ha-CPsWMS. Unverified diagnostic candidates grant no operational authority.",
         "semantic_qualification": "pending"
       }
     },

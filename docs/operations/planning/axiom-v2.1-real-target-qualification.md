@@ -1,6 +1,6 @@
 # AXIOM V2.1 — real target qualification and open target decisions
 
-This is a non-secret qualification proposal for `AX21-O30`, `AX21-O31`,
+This is a non-secret qualification proposal for `AX21-O19`, `AX21-O30`, `AX21-O31`,
 `AX21-O32` and `G06-C2`. It preserves the measurement baseline and its stable
 criteria. The complete real target matrix remains **not fully specified**.
 No target is removed merely because its access or selection is still open.
@@ -13,7 +13,7 @@ for the separate local milestone.
 | --- | --- | --- | --- |
 | GitHub integration SCM | `https://github.com`, repository `joku-dev/devsecops-governance-framework`, native ID `1301369468`, branch `feat/axiom-v2.1`, PR #450 | Exact Git transport and the existing integration delivery; native SCM draft/review/readback needs its own actual execution | Runtime credential provisioning and bounded draft/readback scenario with independent approval and drift/rights negatives: O30-C1/C2 |
 | GitHub integration CI | Same repository identity; `github-actions`; REST API version `2022-11-28` pinned by the existing reader | Actual authenticated provider and artifact-storage reads through CI adapter, queued worker and EvidenceStore: EV-CI-012 and successor qualifications | This profile uses a disposable runtime and ephemeral Actions credential. Other needed targets and permanent operator runtime access remain open: O31-C1/C2 |
-| Named demo/consumer | `joku-dev/ha-CPsWMS`, native ID `1236254434`, branch `main`, report-only | Existing named consumer and separate measured/pilot evidence retain their own source/Trust boundaries | Required real runtime SCM/CI operations and credential profile still need explicit selection; this row grants no consumer write or production action |
+| Selected O19 consumer | `joku-dev/ha-CPsWMS`, native ID `1236254434`, branch `main`, report-only | Selected on 16 December 2026. Historical measured and pilot evidence retain their own trust limits | O19 operating acceptance and personal action proofs remain open. Separate runtime SCM/CI operations and credential scope need explicit selection |
 | GitLab SCM / CI candidate | Existing `https://gitlab.com/joku-dev/devsecops-governance-framework`, native project ID `88905086`, default branch `main`; existing adapter uses API v4 | Connected provider read confirms project and account; required runtime SCM/CI operations and Goal selection remain open | Confirm this target and required read/draft/pipeline operations; bind actual runtime access, source/pipeline and observed SaaS/API version |
 | Real IdP / transport | Provider, issuer/client/roles/callback/logout and HTTPS/CA profile later | O32-C1/C2 and G06-C2 remain open until the agreed later selection and actual qualification | Keep this deferred decision separate from local simulated authentication |
 
@@ -146,6 +146,38 @@ alone is not a native assessment envelope. This experiment establishes no
 automatic conversion, trusted checkout, official compliance or live target
 acceptance. The scan finding above concerns measured container data, whereas
 the general control report evaluates a different declared input.
+
+## ha-CPsWMS architecture diagnostic
+
+The maintainer selected this repository for AX21-O19-C3-FULL. The first
+diagnostic checks its direct checkout of the governance tag. Run from the
+project root with the validation environment on PATH, OPA available and
+GitHub CLI read access to both repositories, workflow artifacts and logs.
+Choose the actual successful first-attempt architecture push for current
+`main`. Set `RUN_ID` to its numeric ID and `OUTPUT` to a new private file.
+
+```sh
+python3 scripts/prepare_lifecycle_architecture_candidates.py \
+  --ha-github-run "$RUN_ID" --output "$OUTPUT"
+```
+
+This mode fixes repository ID `1236254434`, workflow ID `305872850`, the
+workflow digest and annotated tag resolution. The pinned checkout is
+`9fd5249b74e329ae36e9fecec7ede49032bffd7c`. If metadata changes, logs
+are missing or the provider format changes, review the new producer before
+updating pins. The reader uses GET only. Each response is limited to 16 MiB and 90 seconds,
+including the job log. The output holds producer IDs,
+digests and four unverified gate candidates. Only `operation_readiness`
+gets a separate OPA check. Do not copy the log or tokens into the repository.
+The existing `--report` and `--context` mode still uses caller-supplied data.
+
+[Run 49048475924](https://github.com/joku-dev/ha-CPsWMS/actions/runs/49048475924)
+is the dated comparison at `4d3f7149`. Its three-member original ZIP
+`16647454357` has SHA-256
+`74547eb8b3fb6fe1aacb6fd404bdf1a647769886db641be383994591762df191`.
+The source, ZIP and recorded job evidence support an offline comparison.
+Injected test or replay transports remain marked synthetic. No diagnostic
+establishes freshness for operational intake, official status or human consent.
 
 ## Concrete information needed for the next target
 
