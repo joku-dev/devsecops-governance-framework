@@ -17,6 +17,18 @@ class CIProfileFactsTests(unittest.TestCase):
     setUp=fixture.RuntimeCIArtifactTests.setUp
     system=fixture.RuntimeCIArtifactTests.system
 
+    def test_optional_github_workflow_identity_is_not_inferred_or_coerced(self):
+        registry, wire, _, _ = self.system('github-actions')
+        def observed():
+            return registry.profile_facts(fixture.REPOSITORY, fixture.SELECTOR)['run']
+        self.assertNotIn('workflow_id', observed())
+        wire.run['workflow_id'] = 359811014
+        self.assertEqual(359811014, observed()['workflow_id'])
+        for invalid in (False, True, 0, -1, '359811014', None, {}):
+            wire.run['workflow_id'] = invalid
+            with self.subTest(value=invalid), self.assertRaises(RuntimeFault):
+                observed()
+
     def test_both_providers_preserve_actual_native_facts_and_distinct_semantics(self):
         for provider in ('github-actions','gitlab-ci'):
             with self.subTest(provider=provider):

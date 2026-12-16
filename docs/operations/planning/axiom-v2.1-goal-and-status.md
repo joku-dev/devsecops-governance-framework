@@ -1,5 +1,18 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Messbefund für O19 auf `feat/axiom-v2.1`
+
+Der Maintainer hat für `joku-dev/ha-CPsWMS` die Vorbereitung des Scanbefunds
+`DSCB-L1-REQ-010` aus dem [Messlauf](https://github.com/joku-dev/ha-CPsWMS/actions/runs/49048475987)
+gewählt. Der [Leseweg](axiom-v2.1-real-target-qualification.md#measured-scan-case)
+prüft den gespeicherten Auftrag, die Herkunftsangaben und die ursprünglichen
+Belege. Er gibt einen privaten Entwurf aus. Die Architekturdiagnose bleibt
+davon getrennt. [GCR-2026-284](../../governance/change-requests/GCR-2026-284-v2.1-measured-case.md)
+beschreibt die Grenzen. O19 braucht weiterhin eine aktuelle authentifizierte
+Beobachtung, gebundene Rollen und persönliche Aktionsnachweise einschließlich
+Abschluss oder Wiederöffnung. [PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt im Entwurf. Die Messung für `169a7378` gilt für den Vorgänger.
+
 ## 16. Dezember — Reales Ziel für O19 auf `feat/axiom-v2.1`
 
 Der Maintainer hat `joku-dev/ha-CPsWMS` für AX21-O19-C3-FULL ausgewählt.

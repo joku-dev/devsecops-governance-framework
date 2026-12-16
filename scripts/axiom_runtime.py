@@ -63,7 +63,7 @@ def main(argv=None):
     update_actions = ('package-update-schema-preview', 'package-update-migrate-schema', 'package-update-plan', 'package-update-capture', 'package-update-verify-restore',
                       'package-update-activate', 'package-update-admit', 'package-update-status',
                       'package-update-reprepare', 'package-update-abort')
-    parser.add_argument('action', choices=('check-config', 'serve', 'worker', 'migrate-assurance-state', 'migrate-assurance-history-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
+    parser.add_argument('action', choices=('check-config', 'serve', 'worker', 'prepare-measured-case', 'migrate-assurance-state', 'migrate-assurance-history-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
@@ -191,6 +191,15 @@ def main(argv=None):
             parser.error('snapshot actions require snapshot-file, backup-key-file, backup-trust-registry, backup-signing-key-id, deployment-id, snapshot-id and runtime-revision; backup also needs backup-signing-key')
         from lib.axiom_runtime.operator_backups import operate
         print(json.dumps(operate(config, args)))
+        return 0
+    if args.action == 'prepare-measured-case':
+        if not all((args.repository_id, args.job_id, args.subject)):
+            parser.error('prepare-measured-case requires repository-id, job-id and subject')
+        from lib.axiom_runtime.measured_case import prepare_case, require_operator
+        require_operator(config, args.repository_id, args.subject)
+        with create_runtime(config) as application:
+            draft = prepare_case(application, args.repository_id, args.job_id, subject=args.subject)
+        print(json.dumps(draft, sort_keys=True))
         return 0
     if args.action in submissions:
         if not all((args.repository_id, args.subject, args.idempotency_key)):

@@ -179,6 +179,44 @@ The source, ZIP and recorded job evidence support an offline comparison.
 Injected test or replay transports remain marked synthetic. No diagnostic
 establishes freshness for operational intake, official status or human consent.
 
+## Measured scan case
+
+The maintainer selected `DSCB-L1-REQ-010` for private preparation on
+16 December. [Run 49048475987](https://github.com/joku-dev/ha-CPsWMS/actions/runs/49048475987)
+is a historical example. Its scan evidence exceeded the provisional
+24-hour window. A successful workflow can still report a control finding.
+
+Use the private local runtime configuration for GitHub repository
+`1236254434`. Obtain a successful `assess_measured` job in that runtime
+from captured CI facts, SCM traceability and archived originals. Both
+`selected_measured` and `container_verified` are supported. The first
+checks selected files only. The second also checks the five image bundles.
+Use the AXIOM repository ID, the assessment job ID and a configured local
+operator subject. Keep stdout private.
+
+```sh
+python3 -B scripts/axiom_runtime.py prepare-measured-case \
+  --config "$AXIOM_RUNTIME_CONFIG" --subject "$OPERATOR_SUBJECT" \
+  --repository-id "$REPOSITORY_ID" --job-id "$MEASURED_JOB_ID"
+```
+
+The operator checks configured grants before opening the runtime and again
+during the read. The subject selects a local grant. It cannot provide personal
+consent. The command checks the retained facts for a successful main push,
+the same head repository, first attempt, measured workflow ID `359811014`
+and path `.github/workflows/l1-measured-evidence.yml`. If the ID is absent,
+repeat acquisition and assessment under the updated adapter. The reader
+does not contact GitHub or start a new scan.
+
+The draft preserves one control finding, five image report references,
+the application dependency audit reference and historical freshness.
+It cannot establish current freshness, independent producer provenance,
+job or attempt binding for an artifact, risk acceptance or closure. A
+missing finding cannot become a closure through this command. A new
+observation, independently confirmed authority and revision-bound action
+records are required for an operational decision. No publication or
+change to official state is part of this procedure.
+
 ## Concrete information needed for the next target
 
 GitLab selection is explicitly deferred. If selected later, record the project

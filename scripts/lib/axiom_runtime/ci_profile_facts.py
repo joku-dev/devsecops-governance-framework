@@ -43,6 +43,10 @@ def github_facts(adapter, profile, selector, *, cancelled):
         raise RuntimeFault('ci_profile_facts_context_mismatch',409)
     projected=_project(run,('id','run_attempt','head_sha','head_branch','event','path','name','status','conclusion',
         'created_at','updated_at','run_started_at','referenced_workflows'))
+    if 'workflow_id' in run:
+        if type(run['workflow_id']) is not int or run['workflow_id'] <= 0:
+            raise RuntimeFault('ci_profile_facts_invalid', 502)
+        projected['workflow_id'] = run['workflow_id']
     for key in ('repository','head_repository'):
         if key in run and run[key] is not None:
             projected[key]=_project(run[key],('id','full_name','default_branch'))
