@@ -37,6 +37,18 @@ RUNTIME_ROOTS = frozenset(("scripts", "services/control-center-api", "schemas", 
 FORBIDDEN_PARTS = frozenset((".git", ".svn", ".hg", "__pycache__", "node_modules", ".DS_Store",
                              ".aws", ".ssh", ".venv", "venv", ".pytest_cache", ".mypy_cache"))
 SECRET_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".sqlite", ".sqlite3", ".db", ".pyc")
+# Fixed, non-executable inputs for the synthetic lifecycle examples. Never select
+# the whole test tree or include a consumer's live ledger by default.
+LIFECYCLE_EXAMPLES = frozenset((
+    "tests/fixtures/governance-lifecycle/clg02-index.json",
+    "tests/fixtures/governance-lifecycle/resources/closure-approval.json",
+    "tests/fixtures/governance-lifecycle/resources/decision-approval.json",
+    "tests/fixtures/governance-lifecycle/resources/remediation-work.json",
+    "tests/fixtures/governance-lifecycle/resources/synthetic-fail-acceptance.json",
+    "tests/fixtures/governance-lifecycle/resources/synthetic-fail-report.json",
+    "tests/fixtures/governance-lifecycle/resources/synthetic-pass-acceptance.json",
+    "tests/fixtures/governance-lifecycle/resources/synthetic-pass-report.json",
+))
 TEST_ONLY_SERVICES = frozenset((
     "services/control-center-api/tests/oidc_test_provider.py",
     "services/control-center-api/tests/shared_runtime_test_server.py",
@@ -127,7 +139,8 @@ def _git(root: Path, arguments: list[str]) -> bytes:
 def _default_selected(name: str) -> bool:
     if name in TEST_ONLY_SERVICES:
         return False
-    return (any(name == prefix or name.startswith(prefix + "/") for prefix in RUNTIME_ROOTS)
+    return (name in LIFECYCLE_EXAMPLES
+            or any(name == prefix or name.startswith(prefix + "/") for prefix in RUNTIME_ROOTS)
             or ("/" not in name and name.startswith("requirements-") and name.endswith((".txt", ".lock"))))
 
 
@@ -332,6 +345,10 @@ def build_package(source_root: str | Path, output: str | Path, *, signer: Crypto
     if any(name.startswith("releases/") and _release_root(name, admitted) is None for name in explicit):
         raise PackageError("package_explicit_unadmitted_release")
     selected.update(explicit)
+    if ("scripts/validate_governance_lifecycle_contracts.py" in selected
+            or "scripts/lib/governance_lifecycle/synthetic.py" in selected):
+        if not LIFECYCLE_EXAMPLES <= selected.intersection(index_modes):
+            raise PackageError("package_lifecycle_examples_incomplete")
     payload = {}
     source_bindings = {}
     for name in sorted(selected):

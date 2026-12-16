@@ -1,5 +1,19 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Synthetische Lifecycle-Abläufe im Paket
+
+Auf `9cb06172` fehlten der Vertragsprüfung und vier Demos ihre Testdaten.
+[GCR-2026-289](../../governance/change-requests/GCR-2026-289-v2.1-synthetic-lifecycle-package.md)
+ergänzt acht benannte JSON-Dateien. Die [Anleitung](../evidence/governance-lifecycle-contract.md#installed-synthetic-lifecycle-checks)
+trennt die Tests im Paket von der Prüfung der Pilot-Historie im Git-Checkout.
+Von 210 Einträgen sind 192 teilweise zugeordnet. Für 16 Einstiegspunkte und
+zwei CI-Definitionen steht die Zuordnung noch aus. Die Tests erteilen keine
+Freigabe für O19.
+
+Der letzte Messstand für `9cb06172` um 18:27 Uhr MEZ umfasst 29 von 29
+technischen Outcomes lokal und 25 von 32 im Gesamtziel. Bei den Pflichtkriterien
+sind es 10 von 13 und 10 von 15. Die private VM bleibt ausgeschlossen.
+
 ## 16. Dezember — Diagnoseausgaben und unveränderte Eingaben
 
 Bei der Prüfung von EP-095 und EP-096 auf `fe7154ac` überschrieben beide

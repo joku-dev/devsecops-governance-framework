@@ -45,6 +45,20 @@ class FunctionalCoverageTests(unittest.TestCase):
     def changed(self,edit):
         data=self.document(coverage.COVERAGE);edit(data);self.save(coverage.COVERAGE,data)
 
+    def test_installed_examples_and_checkout_history_have_distinct_evidence(self):
+        rows = {x['subject_id']: x for x in self.current['mappings']}
+        evidence = {x['evidence_id']: x['symbol'] for x in self.current['evidence']}
+        for sid in ('EP-039', 'EP-042', 'EP-116', 'EP-117', 'EP-118', 'EP-119', 'EP-130', 'EP-131'):
+            row = rows[sid]
+            self.assertEqual('partial', row['status'])
+            positive = [evidence[k] for k in row['positive_evidence_ids']]
+            negative = [evidence[k] for k in row['negative_evidence_ids']]
+            if sid in ('EP-039', 'EP-042', 'EP-131'):
+                self.assertTrue(any('rejects_modified_views' in k for k in negative))
+                self.assertFalse(any('installed_lifecycle' in k for k in positive))
+            else:
+                self.assertTrue(any('installed_lifecycle' in k for k in positive))
+
     def test_candidate_operators_bind_their_own_adapters_and_output_checks(self):
         descriptions = {x['evidence_id']: x for x in self.current['evidence']}
         rows = {x['subject_id']: x for x in self.current['mappings']}

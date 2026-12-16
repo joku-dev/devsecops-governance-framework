@@ -2,11 +2,17 @@
 """Reproduce a bounded synthetic CLG-02 history; no live repository settings change."""
 import argparse
 from pathlib import Path
+import sys
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.governance_lifecycle.adapter import json_bytes, strict_json
 from lib.governance_lifecycle.contracts import require
 from lib.governance_lifecycle.kernel import project
 from lib.governance_lifecycle.store import append_observation, load_transactions
+from lib.governance_lifecycle.demo_paths import check_demo_paths
 from lib.governance_lifecycle.synthetic import synthetic_packet
 from generate_governance_lifecycle_index import DEFAULT_PROFILE
 
@@ -14,7 +20,7 @@ DEMO_AS_OF = "2026-09-13T11:30:00Z"
 
 
 def run_demo(ledger, output):
-    require(not output.resolve().is_relative_to(ledger.resolve()), "Projection must be outside immutable history")
+    check_demo_paths(ledger, output)
     require(not load_transactions(ledger), "Demo requires an empty ledger; existing history is never reset")
     profile = strict_json(DEFAULT_PROFILE.read_bytes())
     cases = [

@@ -248,3 +248,38 @@ schema failures are in `tests/fixtures/governance-lifecycle/invalid/`.
 `tests/fixtures/governance-lifecycle/resources/` holds the synthetic snapshots,
 acceptance statements, approval statements and work evidence. Their fixture URIs
 are resolved from an explicit in-memory mapping, never by network access.
+
+## Installed synthetic lifecycle checks
+
+Run these commands from the verified AXIOM V2.1 installation using its
+locked Python environment. Choose a fresh private directory outside the
+installation for every run. Use separate paths for the ledger, index and report.
+Names differing only in case or Unicode normalization are treated as the same
+name on both platforms. Only synthetic history is written.
+
+```sh
+work=$(mktemp -d)
+python3 -I scripts/validate_governance_lifecycle_contracts.py
+for scenario in synthetic action
+do
+  python3 -I "scripts/run_governance_lifecycle_${scenario}_demo.py" \
+    --ledger "$work/$scenario" --output "$work/$scenario.json"
+done
+for scenario in closure exception
+do
+  python3 -I "scripts/run_governance_lifecycle_${scenario}_demo.py" \
+    --ledger "$work/$scenario" --output "$work/$scenario.json" \
+    --report "$work/$scenario.md"
+done
+```
+
+These five commands suppress local bytecode writes. Eight named JSON files
+provide a frozen projection and seven synthetic resources. The commands
+exercise consent, history, closure, recurrence and exception handling with
+test identities. A successful demonstration grants no operating authority.
+
+The separate `validate_governance_lifecycle_ledger.py` command requires
+the complete source checkout with its recorded transactions. Use
+`python3 -B scripts/validate_governance_lifecycle_ledger.py --base-ref "$BASE_SHA"`
+there with an accepted Git base. The default installation excludes that history.
+Do not regenerate an official index to compensate for missing history.

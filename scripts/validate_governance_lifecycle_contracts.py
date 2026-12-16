@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
 """Validate checked-in CLG-01 synthetic contracts only; never perform live intake."""
-import json
+from pathlib import Path
+import sys
 
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from lib.governance_lifecycle.adapter import strict_json
 from lib.governance_lifecycle.contracts import (
     ROOT, KINDS, require, check_closure_prerequisites, check_event_references, validate_test_profile, validate_test_record,
 )
 
 
 def load_examples():
-    profile = json.loads((ROOT / "model/governance/lifecycle/synthetic-grs002-profile.json").read_text())
+    profile = strict_json((ROOT / "model/governance/lifecycle/synthetic-grs002-profile.json").read_bytes())
     directory = ROOT / "docs/examples/governance-lifecycle"
     records = {}
     for path in sorted(directory.glob("*.json")):
-        record = json.loads(path.read_text())
+        record = strict_json(path.read_bytes())
         require(record["record_id"] not in records, "Duplicate example record ID")
         records[record["record_id"]] = record
     require({r["record_type"] for r in records.values()} == set(KINDS), "Missing example record kind")

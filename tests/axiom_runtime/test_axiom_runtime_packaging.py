@@ -6,7 +6,9 @@ import gzip
 import io
 import json
 from pathlib import Path
+import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -79,6 +81,66 @@ class RuntimePackagingTests(unittest.TestCase):
         self.assertEqual(verify_installed(destination, self.registry)["release_id"], built["release_id"])
         self.assertEqual(extract_package(self.archive, destination, self.registry)["release_id"], built["release_id"])
 
+    def _lifecycle_source(self):
+        root = Path(__file__).resolve().parents[2]
+        resources = "tests/fixtures/governance-lifecycle"
+        for name in (resources, "scripts/lib/governance_lifecycle", "schemas",
+                     "docs/examples/governance-lifecycle", "model/governance/lifecycle"):
+            shutil.copytree(root / name, self.source / name, ignore=shutil.ignore_patterns("__pycache__"))
+        for name in ("lib/__init__.py", "lib/result_ledger.py", "validate_governance_lifecycle_contracts.py",
+                     "generate_governance_lifecycle_index.py", "generate_governance_lifecycle_pilot.py",
+                     "generate_governance_lifecycle_exceptions.py",
+                     *(f"run_governance_lifecycle_{case}_demo.py" for case in
+                       ("synthetic", "action", "closure", "exception"))):
+            shutil.copyfile(root / "scripts" / name, self.source / "scripts" / name)
+        for name in ("resources/extra.json", "resources/helper.py", "extra-index.json"):
+            (self.source / resources / name).write_text("{}")
+        self.git("add", ".")
+        return Path(resources)
+
+    def test_installed_lifecycle_contract_and_demos_use_only_named_synthetic_data(self):
+        resources = self._lifecycle_source()
+        self.build()
+        install = self.root / "installed"
+        extract_package(self.archive, install, self.registry)
+        before = verify_installed(install, self.registry)
+        expected = {resources / "clg02-index.json"} | {
+            resources / "resources" / p.name for p in
+            (Path(__file__).resolve().parents[2] / resources / "resources").glob("*.json")}
+        self.assertEqual(len(expected), 8)
+        self.assertEqual({p.relative_to(install) for p in (install / "tests").rglob("*") if p.is_file()}, expected)
+
+        def invoke(script, *args):
+            return subprocess.run([sys.executable, "-I", install / "scripts" / script, *args],
+                                  cwd=self.root, capture_output=True, timeout=60)
+
+        validation = invoke("validate_governance_lifecycle_contracts.py")
+        self.assertEqual(validation.returncode, 0, validation.stderr)
+        self.assertIn(b"no live acceptance", validation.stdout)
+        for case in ("synthetic", "action", "closure", "exception"):
+            with self.subTest(case=case):
+                ledger = self.root / case
+                output = self.root / (case + ".json")
+                script = f"run_governance_lifecycle_{case}_demo.py"
+                args = ["--output", output]
+                if case in ("closure", "exception"):
+                    args.extend(["--report", self.root / (case + ".md")])
+                refused = invoke(script, "--ledger", install / "ledger", *args)
+                self.assertNotEqual(refused.returncode, 0)
+                self.assertIn(b"outside the signed installation", refused.stderr)
+                self.assertFalse(output.exists())
+                result = invoke(script, "--ledger", ledger, *args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(json.loads(output.read_bytes())["findings"])
+        self.assertEqual(verify_installed(install, self.registry), before)
+
+    def test_incomplete_synthetic_lifecycle_resources_cannot_be_signed(self):
+        resources = self._lifecycle_source()
+        (self.source / resources / "clg02-index.json").unlink()
+        with self.assertRaisesRegex(PackageError, "package_lifecycle_examples_incomplete"):
+            self.build()
+        self.assertFalse(self.archive.exists())
+
     def test_test_identity_servers_are_excluded_even_when_their_parent_is_selected(self):
         names = ["services/control-center-api/tests/oidc_test_provider.py",
                  "services/control-center-api/tests/shared_runtime_test_server.py"]
@@ -99,6 +161,7 @@ class RuntimePackagingTests(unittest.TestCase):
     def test_untracked_candidate_is_explicit_and_head_is_not_content_proof(self):
         candidate = self.source / "scripts/new_runtime.py"
         candidate.write_text("candidate = True\n")
+        candidate.chmod(0o644)
         (self.source / "private-untracked.json").write_text('{"secret":"not selected"}')
         result = self.build(includes=["scripts/new_runtime.py"])
         destination = self.root / "installed"
@@ -112,6 +175,8 @@ class RuntimePackagingTests(unittest.TestCase):
         dist = self.root / "built-web"
         dist.mkdir(); (dist / "index.html").write_text("<html>real build</html>")
         (dist / "assets").mkdir(); (dist / "assets/app.js").write_text("export {};")
+        (dist / "index.html").chmod(0o644)
+        (dist / "assets/app.js").chmod(0o644)
         result = self.build(web_dist=dist)
         self.assertEqual(result["web_root"], "web")
         destination = self.root / result["release_id"]
@@ -130,6 +195,7 @@ class RuntimePackagingTests(unittest.TestCase):
         dist = self.root / "web"
         dist.mkdir(); (dist / "index.html").write_text("<html/>")
         (dist / "linked.js").symlink_to(self.source / "scripts/axiom_runtime.py")
+        (dist / "index.html").chmod(0o644)
         with self.assertRaisesRegex(PackageError, "web_symlink"):
             self.build(web_dist=dist)
 
@@ -141,6 +207,7 @@ class RuntimePackagingTests(unittest.TestCase):
         key.unlink()
         disguised = self.source / "scripts/disguised.txt"
         disguised.write_bytes(self.private.read_bytes())
+        disguised.chmod(0o644)
         with self.assertRaisesRegex(PackageError, "private_key_material"):
             self.build(includes=["scripts/disguised.txt"])
 

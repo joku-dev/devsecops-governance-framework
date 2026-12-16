@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "811794735a4aee9c50676b5239c6599502e5c0836c75ff503c88f80344fa18de",
+  "coverage_canonical_sha256": "eef7516b087b18f5dfd41053ab5509355300578b932e5e9b22775b28fa52fc81",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -6510,6 +6510,83 @@
       "kind": "test_definition",
       "path": "tests/test_lifecycle_devsecops_candidates.py",
       "symbol": "DevSecOpsCandidateTests.test_summary_only_or_text_cannot_invent_control_candidates"
+    },
+    {
+      "evidence_id": "TEST-b9786094f6a2ee3b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_packaging.py",
+      "symbol": "RuntimePackagingTests.test_installed_lifecycle_contract_and_demos_use_only_named_synthetic_data"
+    },
+    {
+      "evidence_id": "TEST-f2b424c876313574",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_packaging.py",
+      "symbol": "RuntimePackagingTests.test_incomplete_synthetic_lifecycle_resources_cannot_be_signed"
+    },
+    {
+      "evidence_id": "TEST-50d4125f35f97cc2",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_lifecycle_demo_boundaries.py",
+      "symbol": "DemoBoundaryTests.test_replay_validates_both_reports_and_rejects_modified_views"
+    },
+    {
+      "evidence_id": "TEST-a438b9b0a5acd7bf",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_lifecycle_demo_boundaries.py",
+      "symbol": "DemoBoundaryTests.test_conflicting_outputs_fail_before_either_history_starts"
+    },
+    {
+      "evidence_id": "TEST-ee340fc1210ea22f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_exceptions.py",
+      "symbol": "LifecycleExceptionTests.test_demo_rebuild_expiry_and_historical_replay_are_deterministic"
+    },
+    {
+      "evidence_id": "TEST-e33844e77ccc87f7",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_closure.py",
+      "symbol": "LifecycleClosureTests.test_demo_and_explicit_time_rebuild_preserve_history"
+    },
+    {
+      "evidence_id": "TEST-2e00c7a7f8833abd",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_contracts.py",
+      "symbol": "LifecycleContractTests.test_p01_complete_packet_has_valid_contracts_and_prerequisites"
+    },
+    {
+      "evidence_id": "TEST-d6308af031703e4a",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_lifecycle_demo_boundaries.py",
+      "symbol": "DemoBoundaryTests.test_contract_reader_refuses_duplicate_members_before_projection"
+    },
+    {
+      "evidence_id": "TEST-70a03c31b4c6ee17",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_contracts.py",
+      "symbol": "LifecycleContractTests.test_p07_snapshot_tampering_and_missing_resources_rejected"
+    },
+    {
+      "evidence_id": "TEST-552f7b3c68057ccb",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_kernel.py",
+      "symbol": "LifecycleKernelTests.test_git_prefix_rejects_modified_deleted_or_reprofiled_history"
+    },
+    {
+      "evidence_id": "TEST-3da6cca349935869",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_governance_lifecycle_kernel.py",
+      "symbol": "LifecycleKernelTests.test_current_index_cannot_hide_later_history_or_invent_counts"
     }
   ],
   "functional_acceptance": false,
@@ -7752,6 +7829,56 @@
           "kind": "shared_service",
           "path": "scripts/lib/governance_lifecycle/devsecops_candidates.py",
           "symbol": "adapt_devsecops"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/generate_governance_lifecycle_exceptions.py",
+          "symbol": "main"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/generate_governance_lifecycle_exceptions.py",
+          "symbol": "generate"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/generate_governance_lifecycle_pilot.py",
+          "symbol": "main"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/generate_governance_lifecycle_pilot.py",
+          "symbol": "generate"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/run_governance_lifecycle_action_demo.py",
+          "symbol": "main"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/run_governance_lifecycle_closure_demo.py",
+          "symbol": "main"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/run_governance_lifecycle_exception_demo.py",
+          "symbol": "main"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/run_governance_lifecycle_synthetic_demo.py",
+          "symbol": "main"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/validate_governance_lifecycle_contracts.py",
+          "symbol": "main"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/validate_governance_lifecycle_ledger.py",
+          "symbol": "main"
         }
       ],
       "service_id": "SVC-lifecycle"
@@ -11025,19 +11152,19 @@
       "historical_byte_and_mode_equal": true,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-50d4125f35f97cc2"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/38",
       "original_path": "scripts/generate_governance_lifecycle_exceptions.py",
       "original_sha256": "2821f676ebb2482cca2feab0c5109b51d5b0298c16d3c7906783a736753204df",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-ee340fc1210ea22f"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "EP-039"
     },
     {
@@ -11125,19 +11252,19 @@
       "historical_byte_and_mode_equal": true,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-50d4125f35f97cc2"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/41",
       "original_path": "scripts/generate_governance_lifecycle_pilot.py",
       "original_sha256": "db8f9541db65aafc3544b8182bebfdc5b295ed8134c03b0d43be02d13cae6079",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-e33844e77ccc87f7"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "EP-042"
     },
     {
@@ -14228,23 +14355,24 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "822b485e3674aad6bcdb5df68a4b4cbb098d96e6fccbc06afd3f5946d77c1482",
+      "current_sha256": "bc828a2ca9c1ee39e07d6ef4bbfdb59908c0706dd9c2f46fa45b468577118c75",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-289 enables synthetic lifecycle commands in a signed installation. Live pilot authority and semantic acceptance remain separate.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "822b485e3674aad6bcdb5df68a4b4cbb098d96e6fccbc06afd3f5946d77c1482"
+        "sha256": "bc828a2ca9c1ee39e07d6ef4bbfdb59908c0706dd9c2f46fa45b468577118c75"
       },
       "gap_ids": [
         "GAP-lifecycle"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-217bf419400e34dd",
-        "TEST-ad4707ebc7fefbbd"
+        "TEST-ad4707ebc7fefbbd",
+        "TEST-f2b424c876313574"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/115",
@@ -14252,7 +14380,8 @@
       "original_sha256": "822b485e3674aad6bcdb5df68a4b4cbb098d96e6fccbc06afd3f5946d77c1482",
       "positive_evidence_ids": [
         "TEST-f6ad55a4c08431da",
-        "TEST-b2d2a924efcef426"
+        "TEST-b2d2a924efcef426",
+        "TEST-b9786094f6a2ee3b"
       ],
       "service_ids": [
         "SVC-lifecycle"
@@ -14263,30 +14392,32 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "65b64153b4377e0720e06445b363dc4b5f96714d09e4616712a5c81ad68faf1a",
+      "current_sha256": "fc10a5867bc4d81e3e86e82fcd7737138554182132b4dfc498cff2864bed3e21",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-289 enables synthetic lifecycle commands in a signed installation. Live pilot authority and semantic acceptance remain separate.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "65b64153b4377e0720e06445b363dc4b5f96714d09e4616712a5c81ad68faf1a"
+        "sha256": "fc10a5867bc4d81e3e86e82fcd7737138554182132b4dfc498cff2864bed3e21"
       },
       "gap_ids": [
         "GAP-lifecycle"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-c5dfe67a22731735",
-        "TEST-5985100d7487b872"
+        "TEST-5985100d7487b872",
+        "TEST-a438b9b0a5acd7bf"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/116",
       "original_path": "scripts/run_governance_lifecycle_closure_demo.py",
       "original_sha256": "65b64153b4377e0720e06445b363dc4b5f96714d09e4616712a5c81ad68faf1a",
       "positive_evidence_ids": [
-        "TEST-c5dfe67a22731735"
+        "TEST-c5dfe67a22731735",
+        "TEST-b9786094f6a2ee3b"
       ],
       "service_ids": [
         "SVC-lifecycle"
@@ -14297,56 +14428,59 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "62794cffef878de6fa982250b7bc85d06e712fce670fa10b6ec93fb1800a9643",
+      "current_sha256": "1e7d4ea38b02902cd23e1dc3363830603d0e994b53a2edcf3d0062689d9189de",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-289 enables synthetic lifecycle commands in a signed installation. Live pilot authority and semantic acceptance remain separate.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "62794cffef878de6fa982250b7bc85d06e712fce670fa10b6ec93fb1800a9643"
+        "sha256": "1e7d4ea38b02902cd23e1dc3363830603d0e994b53a2edcf3d0062689d9189de"
       },
       "gap_ids": [
         "GAP-lifecycle"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-a438b9b0a5acd7bf",
+        "TEST-ee340fc1210ea22f"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/117",
       "original_path": "scripts/run_governance_lifecycle_exception_demo.py",
       "original_sha256": "62794cffef878de6fa982250b7bc85d06e712fce670fa10b6ec93fb1800a9643",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-b9786094f6a2ee3b",
+        "TEST-ee340fc1210ea22f"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "EP-118"
     },
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "18ff6213c8c4c05074105d2f8a93ac378e19f45cd9ce8665fea16ec3a3c2e037",
+      "current_sha256": "1a7c1ee235f9ca4b24c6316cb78c7d4d50f6f7f4496090fbe82bc6cf6bd8a1b7",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-289 enables synthetic lifecycle commands in a signed installation. Live pilot authority and semantic acceptance remain separate.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "18ff6213c8c4c05074105d2f8a93ac378e19f45cd9ce8665fea16ec3a3c2e037"
+        "sha256": "1a7c1ee235f9ca4b24c6316cb78c7d4d50f6f7f4496090fbe82bc6cf6bd8a1b7"
       },
       "gap_ids": [
         "GAP-lifecycle"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-2f089611869f6633",
-        "TEST-5985100d7487b872"
+        "TEST-5985100d7487b872",
+        "TEST-f2b424c876313574"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/118",
@@ -14354,7 +14488,8 @@
       "original_sha256": "18ff6213c8c4c05074105d2f8a93ac378e19f45cd9ce8665fea16ec3a3c2e037",
       "positive_evidence_ids": [
         "TEST-8b7a4c3146c6de0d",
-        "TEST-fb1ad6d87de54fe8"
+        "TEST-fb1ad6d87de54fe8",
+        "TEST-b9786094f6a2ee3b"
       ],
       "service_ids": [
         "SVC-lifecycle"
@@ -14737,34 +14872,36 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "4758daa3df3a4c4ffb21ffe6725a9eab960a38c8bdb532d4aa30f91aedbbacdb",
+      "current_sha256": "7a6954a901ad8558fbda478abbfeae8974e034c3fcefd2be409038b60d4da9b4",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-289 enables synthetic lifecycle commands in a signed installation. Live pilot authority and semantic acceptance remain separate.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "4758daa3df3a4c4ffb21ffe6725a9eab960a38c8bdb532d4aa30f91aedbbacdb"
+        "sha256": "7a6954a901ad8558fbda478abbfeae8974e034c3fcefd2be409038b60d4da9b4"
       },
       "gap_ids": [
         "GAP-lifecycle"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-d6308af031703e4a",
+        "TEST-70a03c31b4c6ee17"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/129",
       "original_path": "scripts/validate_governance_lifecycle_contracts.py",
       "original_sha256": "4758daa3df3a4c4ffb21ffe6725a9eab960a38c8bdb532d4aa30f91aedbbacdb",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-b9786094f6a2ee3b",
+        "TEST-2e00c7a7f8833abd"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "EP-130"
     },
     {
@@ -14785,19 +14922,22 @@
       "historical_byte_and_mode_equal": true,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-3da6cca349935869",
+        "TEST-552f7b3c68057ccb",
+        "TEST-50d4125f35f97cc2"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/130",
       "original_path": "scripts/validate_governance_lifecycle_ledger.py",
       "original_sha256": "478534ca31eff21f76c42e2f53458073dc5e2f5a69803745e8266c45c1487e6e",
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-50d4125f35f97cc2",
+        "TEST-552f7b3c68057ccb"
       ],
       "service_ids": [
         "SVC-lifecycle"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "EP-131"
     },
     {
@@ -17451,8 +17591,8 @@
       },
       "entrypoints": {
         "accepted": 0,
-        "partial": 114,
-        "pending": 21,
+        "partial": 119,
+        "pending": 16,
         "subjects": 135
       },
       "operating_workflows": {
@@ -17463,12 +17603,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 151,
-    "intentional_source_changes_qualification_pending": 21,
-    "partial": 187,
-    "pending": 23,
+    "historical_byte_and_mode_equal": 146,
+    "intentional_source_changes_qualification_pending": 26,
+    "partial": 192,
+    "pending": 18,
     "subjects": 210,
-    "test_definitions_referenced": 929,
+    "test_definitions_referenced": 940,
     "test_execution_claims": 0
   }
 }
