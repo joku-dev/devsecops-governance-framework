@@ -1,5 +1,29 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Linux-Prüfung und GitHub-Artefakte auf feat/axiom-v2.1
+
+Der Maintainer hat die private VM aus dem weiteren Testbetrieb genommen.
+Die früheren Abbrüche bleiben dokumentiert. Die vier Ubuntu-Installationen
+auf GitHub und der separate Linux-Container haben unterschiedliche Aufgaben.
+Für [cf06b35f](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49827497341)
+bestanden die Dienstprüfungen auf Ubuntu 24.04 und 26.04 jeweils auf x86_64
+und ARM64. Im isolierten Debian-12-Container auf ARM64 bestand dasselbe
+testsignierte Paket wie auf dem Mac 17 Tests und fünf zusätzliche ACL-Fälle.
+Diese Prüfung umfasst weder systemd noch eine reale IdP-Abnahme.
+
+Beim Vergleich mit dem [Messlauf vom 13. Dezember](https://github.com/joku-dev/ha-CPsWMS/actions/runs/49048475987)
+stimmten 105 Originale auf beiden Plattformen überein. Die beiden
+Replay-Gruppen umfassen zusammen 45 verschiedene Beiträge. Die historischen
+Staging-Belege vom September gehören zu anderen Läufen. O16-C1 und O17-C1
+bleiben offen. Die Jobprotokolle ersetzen keine unabhängige Attestierung.
+
+[GCR-2026-286](../../governance/change-requests/GCR-2026-286-v2.1-github-ci-custody.md)
+ergänzt die GitHub-Prüfung um einen Vergleich nach dem erneuten Öffnen
+beider Speicher. Der vorherige Messstand für `cf06b35f` umfasst lokal
+29 von 29 technische Outcomes und 10 von 13 Pflichtkriterien, im Gesamtziel
+25 von 32 und 10 von 15. [PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt ein Entwurf. Die neue Prüfung benötigt einen eigenen GitHub-Lauf.
+
 ## 16. Dezember — PostgreSQL-Historie bei der Wiederherstellung
 
 Der Messstand für `0b407b5d` um 15:07 Uhr MEZ umfasst lokal 29 von 29

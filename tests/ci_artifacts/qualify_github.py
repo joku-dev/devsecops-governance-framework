@@ -27,6 +27,7 @@ from lib.portable.adapters import NoRedirect
 from lib.axiom_runtime.bootstrap import create_runtime
 from lib.axiom_runtime.ci import CIRegistry
 from lib.axiom_runtime.ci_providers import ReadClient
+from lib.axiom_runtime.ci_profile_facts import MAX_FACT_BYTES
 from lib.axiom_runtime.contracts import RuntimeFault, principal_key, repository_identity
 from lib.axiom_runtime.providers import HTTPSJSONTransport, ProviderRegistry
 
@@ -46,6 +47,7 @@ NEGATIVE_REASONS = {
     'invalid_credential': 'ci_provider_http_401',
 }
 PUBLIC_FAILURE_REASONS = frozenset({
+    'github_qualification_custody_mismatch',
     'github_qualification_requires_repository_runner', 'github_qualification_token_required',
     'github_qualification_completed_public_metadata_fixture_unavailable',
     'github_qualification_expected_signed_redirect', 'github_qualification_storage_origin_unrecognized',
@@ -311,6 +313,112 @@ def completed_fixture(reader, route, catalog_for):
     raise RuntimeFault('github_qualification_completed_public_metadata_fixture_unavailable')
 
 
+def capture_ci_custody(app, identity, actor, selector, job_id, artifact_id):
+    """Use one selector for three separate worker jobs. IDs stay private."""
+    ids = []
+    for kind in ('collect_ci', 'capture_ci_facts', 'collect_ci_originals'):
+        payload = dict(selector)
+        if kind != 'capture_ci_facts':
+            payload.update(job_id=job_id, artifact_id=artifact_id)
+        job = read_job(app, identity, actor, kind, payload, 'qualify-' + kind.replace('_', '-'))
+        if job.get('state') != 'succeeded':
+            raise RuntimeFault('github_qualification_capture_failed')
+        ids.append(job['id'])
+    return ids
+
+
+def verify_ci_custody(app, identity, actor, selector, job_id, selected, ids):
+    """Reopen recorded results without remote reads. Never infer an upload job."""
+    from lib.axiom_runtime import ci_original_jobs, provider_fact_jobs
+    from lib.axiom_runtime.application import strict_json
+    from lib.axiom_runtime.ci_artifacts import verified_members
+
+    def require(condition):
+        if not condition:
+            raise RuntimeFault('github_qualification_custody_mismatch')
+
+    def original(reference, limit):
+        raw, receipt = app.originals.read_verified(identity, reference['id'], maximum_bytes=limit)
+        require(receipt['stage_facts']['actor'] == actor and receipt['verification'] == {
+            'content': 'sha512_verified', 'signature': 'unsigned', 'provenance': 'not_established'})
+        return raw
+
+    evidence_job, facts_job, stream_job = [app.jobs.get(key) for key in ids]
+    for job, kind in zip((evidence_job, facts_job, stream_job),
+                         ('collect_ci', 'capture_ci_facts', 'collect_ci_originals')):
+        require(job['kind'] == kind and job['repository_id'] == identity and job['actor'] == actor
+                and job['state'] == 'succeeded' and job['result']['repository_id'] == identity
+                and job['result']['governance_assessment'] is False
+                and job['result']['blocking_authorized'] is False)
+    provider_fact_jobs.validate_snapshot(app, facts_job)
+    ci_original_jobs.validate_snapshot(app, stream_job)
+    evidence, observed, stream = (job['result'] for job in (evidence_job, facts_job, stream_job))
+    facts = strict_json(original(observed['original_reference'], MAX_FACT_BYTES))
+    ci, run = facts['ci'], facts['run']
+    require(observed['authority'] == 'provider_observed'
+            and observed['producer_attestation'] == 'not_verified'
+            and observed['observed_profile'] == facts['profile']
+            and ci['revision_role'] == 'source' and ci['attempt_semantics'] == 'specific_run_attempt'
+            and str(run['id']) == selector['run_id'] and run['head_sha'] == selector['revision']
+            and type(run['run_attempt']) is int and run['run_attempt'] == selector['attempt']
+            and run['status'] == 'completed' and str(run['repository']['id']) == ci['native_id']
+            and run['repository']['full_name'] == ci['path'])
+    require(facts['repository_id'] == identity and facts['profile'] == 'github-actions-run-facts-v1'
+            and observed['ci'] == ci and ci['provider'] == 'github-actions' and ci['state'] == 'completed'
+            and all(ci[k] == selector[k] for k in ('run_id', 'attempt', 'revision'))
+            and facts['artifact_job'] == facts['artifact_attempt'] == 'unavailable'
+            and facts['tested_checkout'] == facts['producer_attestation'] == 'not_verified'
+            and facts['governance_assessment'] is False and facts['blocking_authorized'] is False)
+    acquisition = evidence['acquisition']
+    artifact = acquisition['artifact']
+    require(acquisition['requested_job']['id'] == job_id
+            and acquisition['requested_job']['status'] == 'completed'
+            and [j for j in facts['jobs'] if j['id'] == job_id] == [acquisition['requested_job']]
+            and artifact['id'] == str(selected['id']) and artifact['job_id'] is None
+            and artifact['digest'] == selected['digest'] and artifact['name'] == selected['name']
+            and artifact['expired'] is False)
+    matches = [a for a in facts['artifacts'] if str(a['id']) == artifact['id']]
+    require(len(matches) == 1 and matches[0]['digest'] == artifact['digest']
+            and matches[0]['name'] == artifact['name'] and matches[0]['expired'] is False
+            and matches[0]['size_in_bytes'] == selected['size_in_bytes'])
+    source = matches[0]['workflow_run']
+    require(str(source['id']) == selector['run_id'] and source['head_sha'] == selector['revision']
+            and str(source['repository_id']) == ci['native_id'])
+    for job in (evidence_job, stream_job):
+        info = job['result']['acquisition']
+        require(info['capture_job_id'] == job['id'] and info['ci'] == ci
+                and info['requested_job'] == acquisition['requested_job'] and info['artifact'] == artifact
+                and info['archive_sha256'] == selected['digest'] and info['producer_provenance'] == 'unverified'
+                and info['governance_assessment'] is False and info['blocking_authorized'] is False
+                and info['binding'] == {'run_revision': 'provider_observed',
+                    'artifact_job': 'unavailable', 'artifact_attempt': 'unavailable'})
+
+    raw, receipt = app.evidence.get(identity, evidence['archive_evidence_id'])
+    require(0 < len(raw) == selected['size_in_bytes'] <= 65536
+            and receipt['verification']['provenance'] == 'unverified'
+            and receipt['metadata'] == ci_original_jobs.archive_metadata(acquisition)
+            and 'sha256:' + hashlib.sha256(raw).hexdigest() == selected['digest']
+            and raw == original(stream['archive_reference'], 65536))
+    expected = dict(verified_members(raw))
+    members = {row['name']: row['reference'] for row in stream['members']}
+    require(len(expected) == len(stream['members']) == len(evidence['members'])
+            and expected.keys() == members.keys() == {row['name'] for row in evidence['members']})
+    for row in evidence['members']:
+        name = row['name']
+        content, receipt = app.evidence.get(identity, row['evidence_id'])
+        require(receipt['metadata'] == {**acquisition, 'role': 'archive_member', 'member': name,
+                                        'archive_evidence_id': evidence['archive_evidence_id']}
+                and receipt['verification']['provenance'] == 'unverified'
+                and row['content_digest'] == receipt['content_digest']
+                and row['verification'] == receipt['verification']
+                and content == expected[name] == original(members[name], MAX_FACT_BYTES))
+    return {'member_count': len(expected), 'provider_digest_checked': True,
+            'ci_facts_reopened': True, 'streamed_originals_reopened': True,
+            'requested_job_id': job_id, 'tested_checkout': 'not_verified',
+            'artifact_job_binding': 'unavailable', 'artifact_attempt_binding': 'unavailable',
+            'producer_provenance': 'unverified', 'governance_assessment': False}
+
+
 def qualify():
     if os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('GITHUB_REPOSITORY') != 'joku-dev/devsecops-governance-framework':
         raise RuntimeFault('github_qualification_requires_repository_runner')
@@ -350,38 +458,31 @@ def qualify():
         config = {'state_root': str(root / 'state'), 'database': {'driver': 'sqlite'},
             'evidence_key_base64': base64.b64encode(os.urandom(32)).decode(), 'repositories': [repository],
             'ci_integrations': {identity: profile}, 'integrations': {identity: {'token_file': str(secret)}},
-            'originals': {'quota_bytes': 8 * 1024**2, 'max_original_bytes': SCM_BYTES,
+            'ci_streaming': {'max_archive_bytes': 65536, 'max_expanded_bytes': MAX_FACT_BYTES,
+                             'max_member_bytes': MAX_FACT_BYTES, 'max_members': 256},
+            'originals': {'quota_bytes': 16 * 1024**2, 'max_original_bytes': MAX_FACT_BYTES,
                 'deployment_id': 'github-scm-qualification', 'key_id': 'ephemeral-runtime-key'},
             'oidc': {'issuer': issuer, 'audience': 'test',
             'jwks_url': issuer + '/jwks', 'grants': {'ephemeral-test-operator': {identity: ['operator']}}}}
+        actor = principal_key(issuer, 'ephemeral-test-operator')
         app = create_runtime(config)
         try:
-            payload = app.prepare_submission('collect_ci', identity,
-                {**selector, 'job_id': job['id'], 'artifact_id': str(selected['id'])})
-            app.jobs.submit('collect_ci', identity, payload, idempotency_key='read-public-review-metadata',
-                actor=principal_key(issuer, 'ephemeral-test-operator'))
-            result = app.jobs.run_one(app.handlers)
-            if result['state'] != 'succeeded':
-                raise RuntimeFault('github_qualification_capture_failed')
-            capture = result['result']
-            raw, receipt = app.evidence.get(identity, capture['archive_evidence_id'])
-            if (not raw or len(raw) > 65536 or receipt['verification']['provenance'] != 'unverified'
-                    or capture['acquisition']['artifact']['digest'] != selected['digest']
-                    or capture['acquisition']['binding']['artifact_job'] != 'unavailable'
-                    or capture['acquisition']['binding']['artifact_attempt'] != 'unavailable'):
-                raise RuntimeFault('github_qualification_authority_boundary_failed')
-            for member in capture['members']:
-                app.evidence.get(identity, member['evidence_id'])
+            ids = capture_ci_custody(app, identity, actor, selector, job['id'], str(selected['id']))
+            before = evidence_snapshot(app.originals.root)
             negatives = qualify_negative_reads(app, repository, profile, selector, job['id'], str(selected['id']),
-                principal_key(issuer, 'ephemeral-test-operator'), root)
-            scm = qualify_scm_source(app, repository, principal_key(issuer, 'ephemeral-test-operator'))
+                actor, root)
+            if before != evidence_snapshot(app.originals.root):
+                raise RuntimeFault('github_qualification_negative_evidence_changed')
+            scm = qualify_scm_source(app, repository, actor)
+        finally:
+            app.close()
+        app = create_runtime(config)
+        try:
+            custody = verify_ci_custody(app, identity, actor, selector, job['id'], selected, ids)
             print(json.dumps({'qualification_status': 'passed', 'provider': 'github-actions',
                 'source_run_id': selector['run_id'], 'source_attempt': selector['attempt'],
                 'source_revision': selector['revision'], 'artifact_id': str(selected['id']),
-                'member_count': len(capture['members']), 'provider_digest_checked': True,
-                'artifact_job_binding': 'unavailable', 'artifact_attempt_binding': 'unavailable',
-                'producer_provenance': 'unverified', 'governance_assessment': False,
-                'scm_source': scm, **negatives}))
+                'scm_source': scm, **custody, **negatives}))
         finally:
             app.close()
 

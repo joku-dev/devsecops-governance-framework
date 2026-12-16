@@ -72,6 +72,25 @@ fully bound and qualified. Missing provider facts are retained as unknown.
 No official result index, Trust level, source approval or measurement score is
 promoted by this planning document.
 
+## GitHub CI readback across both stores
+
+The existing GitHub artifact job reads a completed public review artifact
+through three queued operations. They use the same run, attempt and revision.
+Both archive requests also use the same requested job and artifact ID.
+The job closes the local runtime and opens it again before comparing the
+authenticated run facts, the EvidenceStore archive and members, and the
+streamed originals. The ZIP must match the provider digest and size. Both
+sets of stored members must match the complete verified ZIP by name and bytes.
+
+The summary reports `requested_job_id`, `ci_facts_reopened` and
+`streamed_originals_reopened`. The requested job only identifies a completed
+entry in the selected attempt. GitHub does not supply an independent upload
+job or attempt in this artifact response. Both bindings stay `unavailable`.
+The producer checks out the trusted base for PR review, so the PR source
+revision does not establish a tested checkout. The summary keeps
+`tested_checkout=not_verified` and `producer_provenance=unverified`.
+This qualification cannot grant review, release or enforcement authority.
+
 ## GitHub SCM source capture
 
 [The SCM qualification](../../governance/change-requests/GCR-2026-259-v2.1-github-scm-source-qualification.md)
