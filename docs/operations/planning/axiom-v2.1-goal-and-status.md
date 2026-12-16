@@ -1,5 +1,24 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Erneute Zeitüberschreitung im Producer-Test
+
+Auf dem signierten Stand `c161e294` bestanden 14 von 15 GitHub-Workflows.
+Die [Ubuntu-Referenz](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49722944442/job/153170658736)
+meldete 1.117 Runtime-Tests mit 87 Auslassungen und 169 bestandene API-Tests.
+Die vier verwalteten Linux-Installationen und die separate GitHub-VM-Installation
+bestanden. Die private VM war über SSH nicht mehr erreichbar.
+
+Der [PostgreSQL-Producer](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49722944442/job/153170658323)
+überschritt erneut die 600-Sekunden-Grenze. Die letzte Meldung war
+`race_setup`. [GCR-2026-281](../../governance/change-requests/GCR-2026-281-v2.1-producer-timing.md)
+ergänzt Zeitmessungen, um den Fehler einzugrenzen. Die Ursache bleibt offen.
+
+Die Messung für `c161e294` vom 16. Dezember um 08:04 Uhr MEZ weist lokal
+29 von 29 technische Ergebnisse und 10 von 13 Pflichtkriterien aus. Für
+das Gesamtziel sind 25 von 32 Ergebnissen und 10 von 15 Pflichtkriterien
+belegt. G03-C1 und G03-C2 sind fehlgeschlagen. [PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt im Entwurf. Die Ergebnisse des nächsten CI-Laufs stehen aus.
+
 ## 16. Dezember — PostgreSQL und private VM
 
 Auf dem signierten Stand `5df39ca7` bestanden mit demselben testsignierten

@@ -10,6 +10,7 @@ ROOT=Path(__file__).resolve().parents[2]
 TEST=Path(__file__).resolve()
 sys.path.insert(0,str(ROOT/'tests/axiom_runtime'))
 from test_axiom_runtime_assurance_proofs import fixture_source
+from schema4_producer_timing import Timing, summary
 BASE='b2c6f9f4d85f8b542f1eff64db6d55d5219cac9c'
 FROZEN_OVERLAY_SHA256='bdca1972198e5b28d118b14b1b194a7c8f4f3b4773d6977749451de36c6a3f19'
 FROZEN_OVERLAY_B64=(
@@ -5054,13 +5055,17 @@ def isolated(postgres=False, capability=False):
 # Child diagnostics are synthetic hints only. Never copy arbitrary stderr,
 # PostgreSQL settings or exception text from the cleanup into a timeout note.
 _STAGES = ('opening', 'claims', 'history_capture', 'joined_conflict',
-           'store_validation', 'race_setup', 'race_workers', 'race_validation', 'closing')
+           'store_validation', 'race_setup', 'race_second_capture', 'race_prepare',
+           'race_open_peer', 'race_workers', 'race_validation', 'closing')
 _PREFIX = 'SYN producer stage '
+_timing = None
 
 
 def _stage(name):
     if os.environ.get('AXIOM_PRODUCER_COMPAT_POSTGRES'):
         print(_PREFIX + name, file=sys.stderr, flush=True)
+        if _timing is not None:
+            _timing.mark(name)
 
 
 def _last_stage(stderr):
@@ -5090,7 +5095,14 @@ def _run_producers(phases, private, folder, env, postgres):
                     env=env, capture_output=True, text=True, timeout=600)
             except subprocess.TimeoutExpired as error:
                 error.add_note(f'SYN producer {phase} timed out, last stage {_last_stage(error.stderr)}')
+                if postgres and phase == 'new' and (timing := summary(error.stderr, _STAGES)):
+                    error.add_note(timing)
                 raise
+            if postgres and phase == 'new' and (timing := summary(result.stderr, _STAGES)):
+                try:
+                    print(timing, file=sys.stderr, flush=True)
+                except (OSError, ValueError):
+                    pass
             if result.returncode:
                 if postgres:
                     raise AssertionError(f'SYN producer {phase} exited {result.returncode}, '
@@ -5341,6 +5353,10 @@ def child(source, private, folder, phase):
         assert result['id'] == queued['id'] and result['state'] == 'succeeded', result
         return result
     try:
+        if _timing is not None:
+            import psycopg
+            from lib.axiom_runtime import recovery
+            _timing.attach(psycopg.Connection.execute, recovery.assert_anchor_closure, app.jobs._heartbeat)
         _stage('claims')
         selector={'run_id':'42','attempt':1,'revision':source_revision}
         def captured(context_id='8', *, tested=tested_revision, who=None):
@@ -5427,11 +5443,15 @@ def child(source, private, folder, phase):
             # Both concurrent candidates are v2; neither may reserve by actor/job id.
             import threading
             _stage('race_setup')
-            a,_,_,_=captured('12');b,_,_,_=captured('12',who=other)
+            a,_,_,_=captured('12')
+            _stage('race_second_capture')
+            b,_,_,_=captured('12',who=other)
+            _stage('race_prepare')
             prepared_a=app.prepare_submission(proof.KIND,repo,a,actor=actor)
             prepared_b=app.prepare_submission(proof.KIND,repo,b,actor=other)
             app.jobs.submit(proof.KIND,repo,prepared_a,actor=actor,idempotency_key='physical-v2-race-a')
             app.jobs.submit(proof.KIND,repo,prepared_b,actor=other,idempotency_key='physical-v2-race-b')
+            _stage('race_open_peer')
             peer=create_runtime(config);barrier=threading.Barrier(2);results=[];errors=[]
             def worker(runtime):
                 try:
@@ -5469,5 +5489,12 @@ def child(source, private, folder, phase):
         app.close()
 
 if __name__=='__main__':
-    if len(sys.argv)>1 and sys.argv[1]=='--semantic-child':child(*(Path(v) for v in sys.argv[2:5]),sys.argv[5])
+    if len(sys.argv)>1 and sys.argv[1]=='--semantic-child':
+        if sys.argv[5] == 'new' and os.environ.get('AXIOM_PRODUCER_COMPAT_POSTGRES') == '1':
+            _timing = Timing()
+        try:
+            child(*(Path(v) for v in sys.argv[2:5]),sys.argv[5])
+        finally:
+            if _timing is not None:
+                _timing.close()
     else:unittest.main(verbosity=2)
