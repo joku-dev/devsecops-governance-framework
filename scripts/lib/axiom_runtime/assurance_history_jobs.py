@@ -793,12 +793,23 @@ def validate_entry_children(application, entry, memo, check):
     finally: visiting.remove(token)
 
 
+def _snapshot_history(application, check):
+    from .streaming_snapshots import _staged_history
+    verified = _staged_history(application)
+    if verified is not None:
+        history.checkpoint(check)
+        return verified
+    memo = {}
+    view = history.validate_store_snapshot(application, check=check, closure_memo=memo,
+        validate_children=lambda e, m, c: validate_entry_children(application, e, m, c))
+    return view, memo
+
+
 def validate_snapshot(application, job, *, check=lambda: None):
     if job['kind'] != KIND: return
     _request(job['payload'], prepared=True)
     # No current configured source or signer is required for retained work.
-    view = history.validate_store_snapshot(application, check=check,
-        validate_children=lambda e, m, c: validate_entry_children(application, e, m, c))
+    view, _ = _snapshot_history(application, check)
     entry = history.find_publication(view, job['id'])
     if job['state'] == 'succeeded' and (entry is None or job['result'] != projection(entry)):
         _fail('historical_result_mismatch', 503)

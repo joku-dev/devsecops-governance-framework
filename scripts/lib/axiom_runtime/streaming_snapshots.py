@@ -8,7 +8,7 @@ retained without re-running current policy. Sessions are excluded.
 """
 from __future__ import annotations
 
-from contextlib import contextmanager, nullcontext
+from contextlib import ExitStack, closing, contextmanager, nullcontext
 import base64
 import hashlib
 import json
@@ -19,6 +19,7 @@ import shutil
 import sqlite3
 import struct
 import tempfile
+import threading
 from types import SimpleNamespace
 import uuid
 
@@ -257,6 +258,56 @@ class _ReadOnlyValidationStore(BaseStore):
     def close(self):pass
 
 
+_stage = threading.local()
+
+
+def _stage_fingerprint(folder, limits, check):
+    """Detect local replacement or edits. The closure checks authenticate content."""
+    stamp = hashlib.sha512()
+    root = os.open(folder, OriginalStore._dirflags())
+    try:
+        def add(name, info):
+            check()
+            legacy._private(info)
+            stamp.update(_encoded([name, info.st_dev, info.st_ino, info.st_size,
+                                   info.st_mtime_ns, info.st_ctime_ns]))
+
+        legacy._private(os.fstat(root), directory=True)
+        add('runtime.sqlite3', os.stat('runtime.sqlite3', dir_fd=root, follow_symlinks=False))
+        for name, _, info in _files(root, limits):
+            add(name, info)
+        return stamp.digest()
+    finally:
+        os.close(root)
+
+
+@contextmanager
+def _checked_history(application, folder, limits, check):
+    """Share one completed history walk only inside this private schema-4 stage."""
+    from .assurance_history import validate_store_snapshot
+    from .assurance_history_jobs import validate_entry_children
+    before = _stage_fingerprint(folder, limits, check)
+    memo = {}
+    view = validate_store_snapshot(application, check=check, closure_memo=memo,
+        validate_children=lambda entry, memo, callback: validate_entry_children(application, entry, memo, callback))
+    previous = getattr(_stage, 'history', None)
+    _stage.history = (application, application.jobs.store, view, memo)
+    try:
+        yield
+    finally:
+        _stage.history = previous
+    if before != _stage_fingerprint(folder, limits, check):
+        _error('validation_stage_changed')
+
+
+def _staged_history(application):
+    binding = getattr(_stage, 'history', None)
+    if (binding is not None and binding[0] is application and binding[1] is application.jobs.store
+            and type(binding[1]) is _ReadOnlyValidationStore):
+        return binding[2:]
+    return None
+
+
 def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=False,context=None,*,_migration=False):
     version=context.get('schema_version',SCHEMA_VERSION) if context else SCHEMA_VERSION
     _,tables,_=legacy.schema_for(version)
@@ -281,7 +332,7 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
         expected=sorted(repository_identity(repo)[0] for repo in config['repositories'])
         if sorted(repo['id'] for repo in application.jobs.repositories())!=expected:_error('repository_mismatch')
         raw=sqlite3.connect((folder/'runtime.sqlite3').as_uri()+'?mode=ro&immutable=1',uri=True)
-        try:
+        with closing(raw), ExitStack() as history_scope:
             legacy._check_database_layout(raw,'sqlite',version)
             if raw.execute('SELECT singleton,version FROM axiom_runtime_schema').fetchall()!=[(1,version)]:_error('schema_mismatch')
             if raw.execute('SELECT 1 FROM axiom_runtime_sessions LIMIT 1').fetchone():_error('sessions_present')
@@ -325,6 +376,12 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
             for storage in ('evidence','originals'):
                 allowed={hashlib.sha512(repo.encode()).hexdigest() for repo in expected}
                 if set(os.listdir(folder/storage/'receipts'))-allowed:_error('repository_mismatch')
+            from .snapshot_closure import validate_closure as default_closure
+            # This existence query only selects the optimization. With no
+            # matching row, every reader and the final sweep still run.
+            if (version == 4 and not queue and not _migration and validate_closure is default_closure
+                    and raw.execute('SELECT 1 FROM axiom_runtime_assurance_history_entries LIMIT 1').fetchone()):
+                history_scope.enter_context(_checked_history(application, folder, _limits(config), check))
             for row in raw.execute('SELECT id FROM axiom_runtime_jobs ORDER BY id'):
                 check();job=application.jobs.get(row[0]);application.jobs.events(row[0])
                 legacy.require_closure_features(context, job=job)
@@ -369,21 +426,22 @@ def _validate_graph(config,folder,validate_closure=None,check=lambda:None,queue=
                         if receipt['metadata'].get('archive_evidence_id')!=result['archive_evidence_id'] or receipt['metadata'].get('member')!=member['name']:_error('member_reference_mismatch')
                 elif kind not in ('intake_evidence','collect_ci','inspect_ci','catalog_ci') and validate_closure is None:_error('job_closure_adapter_required')
                 if validate_closure is not None:
-                    from .snapshot_closure import validate_closure as default_closure
                     # The built-in native path is mandatory even without a
                     # callback. Do not reread large parents twice for the same
                     # default adapter; custom operator callbacks still run.
                     if not native_checked or validate_closure is not default_closure:
                         validate_closure(application,job)
+            history_scope.close()
             if version in (3, 4):
                 from .assurance_proofs import validate_store_snapshot
                 validate_store_snapshot(application,check=check)
+            # Always sweep the complete graph again independently, including
+            # interrupted publications, before admitting the staged state.
             if version == 4:
                 from .assurance_history import validate_store_snapshot as validate_history
                 from .assurance_history_jobs import validate_entry_children
                 validate_history(application, check=check,
                     validate_children=lambda entry, memo, callback: validate_entry_children(application, entry, memo, callback))
-        finally:raw.close()
     finally:originals.close();records.close();store.close()
 
 

@@ -1,5 +1,26 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Historie in der privaten Wiederherstellung
+
+Der signierte Zwischenstand `6ed3a37b` bestand die vollständige
+Repository-Prüfung mit 1.644 Tests, 168 gezielte lokale Tests und den
+Legacy-Quelltest auf dem Mac bis zur signierten Wiederherstellung. Auf der
+privaten Ubuntu-VM benötigte ein Diagnoselauf mit demselben Laufzeitcode
+130,8 Sekunden für die erste und 291,8 Sekunden für die gemischte Bewertung.
+Der Lauf belegt diese Abschnitte. Die komplette VM-Abnahme bleibt offen.
+
+[GCR-2026-279](../../governance/change-requests/GCR-2026-279-v2.1-staged-assurance-history.md)
+verwendet die vollständig geprüfte Historie innerhalb eines privaten
+Schema-4-Prüflaufs erneut. Der abschließende unabhängige Durchlauf bleibt
+erhalten. Bei der Wiederherstellung desselben synthetischen Testarchivs mit
+39 Aufträgen und 408 Dateien auf dem Mac sank die Zahl der Aufrufe der
+Historienprüfung einschließlich verschachtelter Prüfungen von 20 auf vier.
+
+Für den integrierten Stand stehen die Paketqualifikation, die vier
+verwalteten Linux-Installationen, die CI und die Neubewertung beider
+Messprofile aus. [PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt im Entwurf. GitLab und die echte IdP-Entscheidung bleiben offen.
+
 ## 16. Dezember — Prüfung der Auftragsdaten
 
 Auf dem signierten Stand `92ddb7ae` bestanden mit demselben testsignierten

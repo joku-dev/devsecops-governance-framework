@@ -1011,16 +1011,14 @@ def validate_entry(application, entry, *, memo, check=None):
 
 def validate_snapshot(application, job):
     if not is_joined(job['kind'], job['payload']): _fail('historical_job_kind_invalid', 503)
-    from .assurance_history_jobs import validate_entry_children
+    from .assurance_history_jobs import _snapshot_history
     # A successful job must be covered by validate_entry, including its
     # historical inputs and measured parent. Unpublished jobs need their
     # own input check even when the history contains no entry for them.
     succeeded = job['state'] == 'succeeded'
     if not succeeded:
         _historical_inputs(application, job, None)
-    memo = {}
-    view = history.validate_store_snapshot(application, closure_memo=memo,
-        validate_children=lambda e, m, c: validate_entry_children(application, e, m, c))
+    view, memo = _snapshot_history(application, None)
     entry = history.find_publication(view, job['id'])
     if succeeded:
         if entry is None: _fail('historical_publication_missing', 503)

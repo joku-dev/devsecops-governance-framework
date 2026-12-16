@@ -68,6 +68,98 @@ class NativeHistoryCaptureTests(unittest.TestCase):
         self.assertEqual(result['id'], submitted['id']); self.assertEqual(result['state'], expected, result.get('error'))
         return result
 
+    def _history_stage(self):
+        from lib.axiom_runtime import streaming_snapshots as streams
+        for _ in range(3):
+            self.run_capture()
+        self.app.close()
+        self.config['streaming_snapshot'] = {'max_bytes': 256 * 1024**2}
+        self.context = streams.snapshot_context(self.config, deployment_id='synthetic-history',
+            runtime_revision='a'*40, snapshot_id='history-stage', signing_key_id='synthetic-signer')
+        return shutil.copytree(self.config['state_root'], self.folder / 'private-stage')
+
+    def test_staged_history_checks_every_capture_and_finishes_with_an_independent_sweep(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from lib.axiom_runtime import streaming_snapshots as streams
+        from lib.axiom_runtime.snapshot_closure import validate_closure
+
+        stage = self._history_stage()
+        reads, walks = [], []
+        actual_read = jobs.validate_snapshot
+        actual_walk = history.validate_store_snapshot
+
+        def read(app, job, **kwargs):
+            verified = streams._staged_history(app)
+            self.assertIsNotNone(verified)
+            self.assertIsNone(streams._staged_history(SimpleNamespace(jobs=app.jobs)))
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                self.assertIsNone(pool.submit(streams._staged_history, app).result())
+            reads.append((app, job['id'], verified[0]))
+            return actual_read(app, job, **kwargs)
+
+        def walk(app, **kwargs):
+            walks.append((app, streams._staged_history(app)))
+            return actual_walk(app, **kwargs)
+
+        with patch.object(jobs, 'validate_snapshot', side_effect=read), \
+                patch.object(history, 'validate_store_snapshot', side_effect=walk):
+            streams._validate_graph(self.config, stage, validate_closure, context=self.context)
+        self.assertEqual(len({entry[1] for entry in reads}), 3)
+        app = reads[0][0]
+        self.assertTrue(all(entry[2] is reads[0][2] for entry in reads))
+        self.assertEqual([scope for owner, scope in walks if owner is app], [None, None])
+        self.assertIsNone(streams._staged_history(app))
+
+    def test_custom_closure_keeps_independent_history_reads(self):
+        from lib.axiom_runtime import streaming_snapshots as streams
+        from lib.axiom_runtime.snapshot_closure import validate_closure
+
+        stage = self._history_stage()
+        seen = []
+
+        def custom(app, job):
+            self.assertIsNone(streams._staged_history(app))
+            seen.append(job['id'])
+            validate_closure(app, job)
+
+        streams._validate_graph(self.config, stage, custom, context=self.context)
+        self.assertEqual(len(set(seen)), 3)
+
+    def test_stage_replacement_and_interrupted_check_never_retain_history(self):
+        from unittest.mock import patch
+        from lib.axiom_runtime import streaming_snapshots as streams
+        from lib.axiom_runtime.backups import BackupError
+        from lib.axiom_runtime.snapshot_closure import validate_closure
+
+        stage = self._history_stage()
+        actual = jobs.validate_snapshot
+        seen = []
+
+        def interrupt(app, job):
+            seen.append(app)
+            self.assertIsNotNone(streams._staged_history(app))
+            raise InterruptedError()
+
+        with patch.object(jobs, 'validate_snapshot', side_effect=interrupt), self.assertRaises(InterruptedError):
+            streams._validate_graph(self.config, stage, validate_closure, context=self.context)
+        self.assertIsNone(streams._staged_history(seen[-1]))
+
+        def replace(app, job):
+            actual(app, job)
+            if app is not seen[-1]:
+                seen.append(app)
+                blob = next((stage / 'originals' / 'objects').glob('*.blob'))
+                # Equal bytes and times do not make a different inode the same file.
+                shutil.copy2(blob, stage / 'copy').replace(blob)
+
+        with patch.object(jobs, 'validate_snapshot', side_effect=replace), \
+                self.assertRaisesRegex(BackupError, 'validation_stage_changed'):
+            streams._validate_graph(self.config, stage, validate_closure, context=self.context)
+        self.assertIsNone(streams._staged_history(seen[-1]))
+
+
     def test_real_empty_signed_cutoff_complete_registered_native_corpus_and_historical_no_current_source(self):
         before = {p.relative_to(self.source).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in self.source.rglob('*') if p.is_file()}
         result = self.run_capture()
