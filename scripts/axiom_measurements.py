@@ -40,7 +40,8 @@ def output(value, path=None):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--store', default=os.environ.get('AXIOM_MEASUREMENT_STORE', str(ROOT / '.axiom-measurements/ledger.sqlite3')))
+    p.add_argument('--core', action='store_true', help='Use core baseline 1.1 and a separate ledger')
+    p.add_argument('--store', type=Path, help='Explicit private store for the selected scope')
     sub = p.add_subparsers(dest='action', required=True)
     diagnostic = sub.add_parser('diagnose', help='Summarize an existing test log privately; no provider, test or ledger write')
     diagnostic.add_argument('--log', required=True, type=Path)
@@ -48,9 +49,9 @@ def main(argv=None):
     diagnostic.add_argument('--command-file', type=Path, help='Existing JSON argv array; never executed')
     diagnostic.add_argument('--include-private-excerpt', action='store_true')
     diagnostic.add_argument('--output', required=True, type=Path, help='New private JSON file outside the checkout')
-    init = sub.add_parser('init'); init.add_argument('--baseline', type=Path, default=BASELINE)
+    init = sub.add_parser('init'); init.add_argument('--baseline', type=Path)
     init.add_argument('--boundary', type=Path, required=True)
-    audit = sub.add_parser('audit'); audit.add_argument('--baseline', type=Path, default=BASELINE); audit.add_argument('--output')
+    audit = sub.add_parser('audit'); audit.add_argument('--baseline', type=Path); audit.add_argument('--output')
     for action in ('event', 'evidence', 'regime', 'usage', 'allocate', 'forecast', 'observe'):
         a = sub.add_parser(action); a.add_argument('file', type=Path)
     imp = sub.add_parser('import-codex'); imp.add_argument('file', type=Path); imp.add_argument('--capture-id', required=True)
@@ -81,18 +82,43 @@ def main(argv=None):
         write_private_artifact(target, value)
         output({'diagnostic': str(target), 'private': True, 'execution_performed': False, 'ledger_modified': False})
         return 0
+    if a.action in ('init', 'audit'):
+        if a.core and a.baseline:
+            p.error('--core is pinned and cannot be combined with --baseline')
+        if a.core:
+            from lib.axiom_measurements.core_scope import core_baseline
+            definition = core_baseline(ROOT)
+        else:
+            definition = load(a.baseline or BASELINE)
+            if definition.get('baseline_version') != '1.0':
+                p.error('use --core for the core scope')
+        validate_baseline(definition)
     if a.action == 'audit':
-        output(audit_references(ROOT, validate_baseline(load(a.baseline))), a.output); return 0
+        output(audit_references(ROOT, definition), a.output); return 0
     if a.action == 'compare':
         before, after = load(a.before), load(a.after)
         if before['end_point'] != after['end_point']:
             raise ValueError('local/full endpoints must not be added or compared as effort units')
         output({'end_point': after['end_point'], 'scope_changed': before['baseline_digest'] != after['baseline_digest'],
                 'source_changed': before['source'] != after['source'],
-                'current_verified_delta': after['current_verified_outcomes'] - before['current_verified_outcomes'],
+                'current_verified_delta': (after['current_verified_outcomes'] - before['current_verified_outcomes']
+                    if before['baseline_digest'] == after['baseline_digest'] else None),
                 'change_causes': after['comparison_causes'], 'implementation_delta_inferred_from_evidence': False})
         return 0
+    legacy = ROOT / '.axiom-measurements/ledger.sqlite3'
+    core_path = legacy.parent / 'core-1.1/ledger.sqlite3'
+    if a.store is None:
+        a.store = core_path if a.core else Path(os.environ.get('AXIOM_MEASUREMENT_STORE', legacy))
+    other = legacy if a.core else core_path
+    if a.store.resolve() == other.resolve() or (a.store.exists() and other.exists() and a.store.samefile(other)):
+        p.error('store reserved for the other measurement scope')
     store = Store(a.store)
+    if a.action != 'init':
+        baseline = store.baseline()
+        if (baseline['baseline_version'] == '1.1') != a.core:
+            p.error('measurement scope does not match store')
+        if a.core:
+            validate_baseline(baseline)
     if a.action == 'init':
         boundary = load(a.boundary)
         from lib.axiom_measurements.core import instant
@@ -102,7 +128,7 @@ def main(argv=None):
         instant(boundary['window_start'])
         if not boundary.get('entry_points') or not boundary.get('exclusions'):
             raise ValueError('explicit capture boundary and exclusions required')
-        store.initialize(load(a.baseline), boundary)
+        store.initialize(definition, boundary)
         output({'initialized': True, 'store': str(store.path), 'historical_tokens_invented': False})
     elif a.action in ('event', 'evidence', 'regime', 'usage', 'allocate', 'forecast', 'observe'):
         method = {'event': store.work, 'evidence': store.evidence, 'regime': store.regime,
@@ -165,7 +191,7 @@ def main(argv=None):
         context = {'capture_id': execution, 'execution_id': execution, 'parent_execution_id': a.parent_execution,
                    'outcome_id': a.outcome, 'criterion_id': a.criterion, 'profile': a.profile,
                    'started_at': started, 'source_revision': source_context(ROOT)['revision'],
-                   'baseline_path': str(BASELINE), 'synthetic': a.synthetic, 'central_store':str(store.path), 'client_version':a.client_version}
+                   'baseline_digest': digest(baseline), 'synthetic': a.synthetic, 'central_store':str(store.path), 'client_version':a.client_version}
         directory = store.path.parent / 'captures' / execution; directory.mkdir(parents=True, mode=0o700)
         output(context, directory / 'capture.json')
         store.put('launch', execution, context)

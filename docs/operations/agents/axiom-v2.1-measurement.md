@@ -1,12 +1,31 @@
 # AXIOM V2.1 — Messung im VS-Code-/Codex-Alltag
 
-Die Messung verwendet die versionierte
-`measurements/axiom-v2.1/baseline/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json`
-und den darin enthaltenen Erfassungsplan. 32 Outcomes, 65 technische Kriterien
-und die Gate-IDs bleiben stabil. Lokal sind 29 Outcomes erforderlich, vollständig
-32; diese Profile werden nicht addiert. Die historischen Werte 17/29 und 16/32
-sind Referenzwerte des vorgeschlagenen Vertragsmodells, keine aktuelle
-Fertigstellungs-, Aufwands- oder Zeitquote.
+Der [Beschluss zum Kernprodukt vom 16. Dezember 2026](../planning/axiom-v2.1-goal-and-status.md#16-dezember-2026-lieferumfang-des-kernprodukts)
+legt den Lieferumfang für die Messbaseline **1.1** fest. Auf dem
+Integrationsbranch aktiviert `--core` diese Fassung. Der Recorder erzeugt sie
+reproduzierbar aus der unveränderten Baseline 1.0, dem eingefrorenen Inventar
+und `measurements/axiom-v2.1/scope-changes/2026-12-16-core.json`. Er prüft die
+SHA-256-Werte der Eingaben und der aufgelösten Definition vor dem Import.
+
+| Profil 1.1 | Technische Outcomes | Technische Kriterien | Pflichtkriterien |
+| --- | ---: | ---: | ---: |
+| `local` | 29 | 58 | 13 |
+| `full` (Kernprodukt) | 31 | 63 | 15 |
+
+Beide Profile teilen sich die fachlichen IDs. O32 bleibt im historischen
+Verzeichnis und ist für die spätere Unternehmensqualifikation reserviert.
+O21, HTTPS und die reale O19-Abnahme im Kern bleiben erforderlich. Für positive
+O30- und O31-Nachweise sind im Feld `environment.provider` die Werte `github`
+bzw. `github-actions` und echte Runtimeprüfungen erforderlich. G06-C2 prüft
+das benannte Kernprofil. Die acht zurückgestellten Einstiegspunkte bleiben
+sichtbar. 202 der 210 Inventareinträge gehören zum Kern.
+
+Ohne `--core` bleibt die ursprüngliche Baseline 1.0 mit 32 Outcomes und
+65 technischen Kriterien im Vollprofil verfügbar. Ein neuer Store startet
+ohne aktuelle Nachweise. Jede Übernahme erfordert eine neue Prüfung der
+Anwendbarkeit. `compare` liefert bei einem Wechsel der Baseline
+`scope_changed=true` und `current_verified_delta=null`. Frühere Ergebnisse
+bleiben dem damaligen Lieferumfang zugeordnet.
 
 Die Implementierung heißt `axiom-measurement-infrastructure/1.0`. Bei ihrer
 Einrichtung fehlten der ursprüngliche Skill `measure-development-progress`
@@ -35,12 +54,12 @@ Erfassung oder automatische Validierung.
 Im geöffneten Arbeitsbaum auf `feat/axiom-v2.1`, mit Python 3.10 oder neuer:
 
 ```bash
-python3 scripts/axiom_measurements.py init \
+python3 scripts/axiom_measurements.py --core init \
   --boundary measurements/axiom-v2.1/capture-boundary.json
-python3 scripts/axiom_measurements.py regime \
+python3 scripts/axiom_measurements.py --core regime \
   measurements/axiom-v2.1/regime-template.json
-python3 scripts/axiom_measurements.py profile-inputs \
-  --output-dir .axiom-measurements/inputs
+python3 scripts/axiom_measurements.py --core profile-inputs \
+  --output-dir .axiom-measurements/core-1.1/inputs
 ```
 
 Das erste Initialisieren setzt den tatsächlichen Beginn eines neuen Messfensters.
@@ -50,9 +69,12 @@ eine neue Regime-ID mit tatsächlichen Werten und Änderungsgrund registrieren;
 das alte Regime wird nicht überschrieben. Unbekannte Vergleichbarkeit/Kapazität
 sperrt Prognosen.
 
-SQLite liegt lokal unter `.axiom-measurements/ledger.sqlite3`, ist ignoriert und
-privat. Mit `--store /privater/pfad/ledger.sqlite3` oder
-`AXIOM_MEASUREMENT_STORE` lässt sich ein anderer privater Metadatenstore wählen.
+SQLite liegt lokal unter `.axiom-measurements/core-1.1/ledger.sqlite3`, ist ignoriert und
+privat. Für einen abweichenden Ort verwende bei jedem Aufruf
+`--core --store /privater/pfad/ledger.sqlite3`. Der Kernmodus ignoriert
+die Umgebungsvariable des bisherigen Recorders. Setze sie für den
+Review-Runner separat auf denselben Pfad. Der ursprüngliche Store unter
+`.axiom-measurements/ledger.sqlite3` bleibt getrennt.
 Parallel schreibende Agenten verwenden Transaktionen statt gemeinsamer JSONL-Appends.
 
 ## Codex-Aufrufe und Reviews
@@ -60,7 +82,7 @@ Parallel schreibende Agenten verwenden Transaktionen statt gemeinsamer JSONL-App
 Einen **ohnehin beabsichtigten** JSON-Codex-Aufruf durch den Recorder starten:
 
 ```bash
-python3 scripts/axiom_measurements.py run \
+python3 scripts/axiom_measurements.py --core run \
   --outcome AX21-O27 --criterion AX21-O27-C1 \
   --regime AX21-local-initial --timeout 3600 \
   --client-version '<tatsächliche Ausgabe von codex --version>' \
@@ -81,7 +103,7 @@ auch vor ungültigen Antworten und bei Prozessfehlern. Sein Prepare-only-Standar
 Live-Provideraufrufe bleiben bestehen. Für dieselbe zentrale Inventur:
 
 ```bash
-export AXIOM_MEASUREMENT_STORE="$PWD/.axiom-measurements/ledger.sqlite3"
+export AXIOM_MEASUREMENT_STORE="$PWD/.axiom-measurements/core-1.1/ledger.sqlite3"
 export AXIOM_MEASUREMENT_CLIENT_VERSION='<tatsächlich geprüfte Clientversion>'
 # Anschließend nur den ohnehin autorisierten Review-Runner verwenden.
 ```
@@ -100,7 +122,7 @@ bleibt an seinem privaten Ort; er gehört nicht in den Messindex. Einen einzelne
 vorhandenen geordneten Codex-CLI-Stream kann man mit `import-codex` übernehmen:
 
 ```bash
-python3 scripts/axiom_measurements.py import-codex /privater/pfad/events.jsonl \
+python3 scripts/axiom_measurements.py --core import-codex /privater/pfad/events.jsonl \
   --capture-id stabile-capture-id --execution-id stabile-execution-id
 ```
 
@@ -168,16 +190,18 @@ synthetischen Probelauf unten.
 ## Messstände und Prognosen
 
 ```bash
-python3 scripts/axiom_measurements.py checkpoint
-python3 scripts/axiom_measurements.py usage-report
-python3 scripts/axiom_measurements.py compare voriger-local.json neuer-local.json
+python3 scripts/axiom_measurements.py --core checkpoint
+python3 scripts/axiom_measurements.py --core usage-report
+python3 scripts/axiom_measurements.py --core compare voriger-local.json neuer-local.json
 ```
 
-In VS Code stehen dieselben expliziten Aufgaben unter **Tasks: Run Task** bereit:
-Messung initialisieren, Messstand lokal und voll, synthetische Einrichtung prüfen.
-Es gibt keinen versteckten Folder-open-Start und keinen Zeitplan. Bei Wrapper-
-Aufrufen laufen die Endstandsaufnahmen automatisch mit; ansonsten ist
-`checkpoint` der manuelle Abschluss einer Arbeitssitzung.
+In VS Code unter **Tasks: Run Task** nach **AXIOM V2.1 · Messbaseline 1.1**
+suchen. Die drei Aufgaben initialisieren den separaten Store, erstellen
+beide Messstände oder prüfen die Einrichtung mit synthetischen Daten.
+Den Regime-Eintrag für den Wrapper einmalig wie oben anlegen. Das Öffnen
+des Ordners löst keine Erfassung aus. Der Wrapper erstellt beim Abschluss
+automatisch beide Messstände. Ohne Wrapper dient `checkpoint` als manueller
+Abschluss einer Arbeitssitzung.
 
 Perioden sind exakt `period_days × 24h` in UTC, einschließlich null
 Erstverifikationen. Europe/Berlin dient der Anzeige. Bürgerliche Wochen über eine
@@ -208,7 +232,7 @@ vorliegt. Prognosen werden nicht nach dem Ergebnis rekonstruiert/überschrieben.
 
 ```bash
 python3 -B -m unittest tests.test_axiom_measurements tests.agent_harness.test_agent_execution
-python3 scripts/qualify_axiom_measurements.py
+python3 scripts/qualify_axiom_measurements.py --core
 ```
 
 Der zweite Befehl erzeugt einen neuen getrennten `SYNTHETIC-probe-*`-Store unter

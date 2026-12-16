@@ -81,6 +81,12 @@ def source_context(root):
 def validate_baseline(baseline):
     if baseline.get('schema_version') != 'axiom-development-baseline/1.0':
         raise ValueError('unsupported baseline')
+    from .core_scope import CORE_ID, verify_core
+    is_core = baseline.get('baseline_id') == CORE_ID
+    if is_core:
+        verify_core(baseline)
+    elif baseline.get('baseline_version') != '1.0' or 'scope_decision' in baseline:
+        raise ValueError('unsupported measurement version')
     outcomes = baseline['outcomes']
     ids = [r['id'] for r in outcomes]
     if len(ids) != 32 or len(set(ids)) != len(ids):
@@ -98,7 +104,7 @@ def validate_baseline(baseline):
     for row in baseline['criterion_assessments'].values():
         if not set(row['evidence_ids']) <= evidence_ids:
             raise ValueError('orphan baseline evidence ID')
-    for profile, count in [('local', 29), ('full', 32)]:
+    for profile, count in [('local', 29), ('full', 31 if is_core else 32)]:
         required = baseline['profiles'][profile]['required_outcome_ids']
         if len(required) != count or len(set(required)) != count or not set(required) <= set(ids):
             raise ValueError('profile roster mismatch')
@@ -262,6 +268,8 @@ class Store:
         if not rows:
             raise ValueError('orphan outcome ID')
         row = rows[0]
+        if outcome not in baseline['profiles'][profile]['required_outcome_ids']:
+            raise ValueError('outcome outside selected profile')
         if criterion is not None and not any(c['id'] == criterion and profile in c['in_profiles'] for c in row['criteria']):
             raise ValueError('orphan or wrong-profile criterion ID')
         return row
@@ -320,6 +328,11 @@ class Store:
                 platform = 'macos' if value['outcome_id'] == 'AX21-O23' else 'linux'
                 if environment['platform'] != platform or environment.get('installation_type') != 'native':
                     raise ValueError('container or wrong platform cannot qualify native package')
+            if (value['outcome_id'] in ('AX21-O30', 'AX21-O31')
+                    and self.baseline()['baseline_version'] == '1.1'):
+                expected = 'github' if value['outcome_id'] == 'AX21-O30' else 'github-actions'
+                if environment.get('provider') != expected:
+                    raise ValueError('core evidence requires provider ' + expected)
         identifier(value['execution_id'])
         return self.put('evidence', value['evidence_id'], value)
 

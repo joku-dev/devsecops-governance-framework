@@ -1,11 +1,11 @@
 # AXIOM V2.1 — real target qualification and open target decisions
 
-This is a non-secret qualification proposal for `AX21-O19`, `AX21-O30`, `AX21-O31`,
-`AX21-O32` and `G06-C2`. It preserves the measurement baseline and its stable
-criteria. The complete real target matrix remains **not fully specified**.
-No target is removed merely because its access or selection is still open.
-The real IdP decision remains deferred; simulated identity remains permitted
-for the separate local milestone.
+The [16 December 2026 scope decision](axiom-v2.1-goal-and-status.md#16-dezember-2026-lieferumfang-des-kernprodukts)
+selects GitHub and GitHub Actions for V2.1. The real O19 consumer case remains
+required. The isolated product profile permits a test IdP and requires OIDC,
+role and session checks and HTTPS. Enterprise identity, transport and additional
+provider qualifications move to V2.2. The original baseline 1.0 retains its
+full target criteria and historical results.
 
 ## Named profiles and evidence boundaries
 
@@ -14,8 +14,8 @@ for the separate local milestone.
 | GitHub integration SCM | `https://github.com`, repository `joku-dev/devsecops-governance-framework`, native ID `1301369468`, branch `feat/axiom-v2.1`, PR #450 | Exact Git transport and the existing integration delivery; native SCM draft/review/readback needs its own actual execution | Runtime credential provisioning and bounded draft/readback scenario with independent approval and drift/rights negatives: O30-C1/C2 |
 | GitHub integration CI | Same repository identity; `github-actions`; REST API version `2022-11-28` pinned by the existing reader | Actual authenticated provider and artifact-storage reads through CI adapter, queued worker and EvidenceStore: EV-CI-012 and successor qualifications | This profile uses a disposable runtime and ephemeral Actions credential. Other needed targets and permanent operator runtime access remain open: O31-C1/C2 |
 | Selected O19 consumer | `joku-dev/ha-CPsWMS`, native ID `1236254434`, branch `main`, report-only | Selected on 16 December 2026. Historical measured and pilot evidence retain their own trust limits | O19 operating acceptance and personal action proofs remain open. Separate runtime SCM/CI operations and credential scope need explicit selection |
-| GitLab SCM / CI candidate | Existing `https://gitlab.com/joku-dev/devsecops-governance-framework`, native project ID `88905086`, default branch `main`; existing adapter uses API v4 | Connected provider read confirms project and account; required runtime SCM/CI operations and Goal selection remain open | Confirm this target and required read/draft/pipeline operations; bind actual runtime access, source/pipeline and observed SaaS/API version |
-| Real IdP / transport | Provider, issuer/client/roles/callback/logout and HTTPS/CA profile later | O32-C1/C2 and G06-C2 remain open until the agreed later selection and actual qualification | Keep this deferred decision separate from local simulated authentication |
+| GitLab SCM / CI candidate for V2.2 | Existing `https://gitlab.com/joku-dev/devsecops-governance-framework`, native project ID `88905086`, default branch `main`, API v4 | Provider read confirms project and account only | Confirm the target and required operations before testing actual runtime access, source, pipeline and versions |
+| Enterprise IdP / transport for V2.2 | Provider, issuer/client/roles/callback/logout and HTTPS/CA profile later | O32-C1/C2 and the enterprise part of G06-C2 remain unqualified | Test the chosen environment separately from isolated V2.1 authentication |
 
 The repository IDs and authenticated GitHub account `joku-dev` (ID `81616324`)
 were read through the connected provider on 14 December 2026. Runtime access is
@@ -247,9 +247,8 @@ scope, command, original result and failure cases. Keep credential values and
 private configuration outside this checkout; use the existing private runtime
 configuration and `ProviderRegistry` / `CIRegistry` contracts.
 
-Until that binding is supplied, continue independent local and already named
-GitHub work. The later IdP decision and unavailable personal VM do not authorize
-guessing another target or narrowing the full Goal.
+The private VM is excluded. Qualify the selected GitHub paths and the isolated
+Mac and Linux profiles independently of the later enterprise targets.
 
 References: [canonical Goal](axiom-v2.1-goal-and-status.md),
 [adapter contracts](axiom-v2-functional-architecture-acceptance.md),

@@ -1,5 +1,79 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember 2026 — Lieferumfang des Kernprodukts
+
+Für `AXIOM-V2.1-FUNCTIONAL-PARITY-001` gilt die am 16. Dezember beschlossene
+Abgrenzung auf `feat/axiom-v2.1` mit [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450).
+Sie präzisiert den Auftrag vom 4. Dezember und hat bei abweichenden älteren
+Liefer- und Zielbeschreibungen Vorrang. V2.1 soll als eigenständig nutzbares
+Governance-Produkt auf macOS und Linux laufen. Die Freigabe für eine konkrete
+Unternehmensumgebung erfolgt gesondert.
+
+### Abnahme von V2.1
+
+- **Reale Referenzintegration.** O30 und O31 erfordern GitHub und GitHub Actions
+  über die austauschbaren SCM- und CI-Adapter. In der Runtime sind Berechtigungen,
+  Änderungsvorschlag, Review und Rücklesen sowie Lauf, Job, Versuch, Artefakt und
+  Evidenz einschließlich Fehlerfällen zu prüfen. Der anbieterneutrale Kern und
+  die Trennung von SCM, CI und formatunabhängigem Quellenimport bleiben verbindlich.
+- **Durchgängige Governance.** Quellenimport, Delta, berechtigte Entscheidung
+  und wirksame Bewertung (O08), DevSecOps und Architektur, Herkunft und Trust
+  (O16), Replay und Attestierung (O17) sowie Maßnahmen, Ausnahmen, Abschluss
+  und Wiederöffnung (O19) bleiben erforderlich. Für O19 bleibt der reale
+  Fall `DSCB-L1-REQ-010` bei `joku-dev/ha-CPsWMS` im Report-only-Modus
+  vorgesehen. Zustimmung, Aktion und Abschluss erfordern jeweils eigene Belege.
+- **Bedienung und Betrieb.** Control Center, API, benötigte Bedienwege,
+  Governance-Berichte, gemeinsame OIDC-Anmeldung, Rollen, Sitzungsgrenzen und
+  HTTPS bleiben im Umfang. Für die isolierte Abnahme ist ein Test-IdP zulässig.
+  Signierte, isolierte Installation auf Mac und Linux, Migration, Backup,
+  Wiederherstellung, Update und Wiederanlauf bleiben Pflicht. Die private VM
+  bleibt ausgeschlossen.
+- **Lieferung.** Pflichtprüfungen, Befundbewertung, revisionsgebundene Reviews,
+  zuständige menschliche Abnahmen für das Kernprodukt, signierte Commits und
+  ein reviewbarer Integrations-PR nach `main` bleiben erforderlich. Der Beschluss
+  erteilt keine Betriebs-, Maßnahmen-, Veröffentlichungs- oder Mergefreigabe.
+
+### Abgrenzung der Einstiegspunkte
+
+Das V1-Inventar bleibt mit 210 Einträgen vollständig erhalten. Für V2.1 sind
+22 Funktionsbereiche, 127 Einstiegspunkte, 37 CI-Definitionen und 16 Betriebsabläufe
+vorgesehen, zusammen **202 Einträge**. Acht eigenständige Ausgaben oder Pilotwege
+sind zurückgestellt. Erforderliche Wirkungen bleiben im Kern nachzuweisen.
+
+| Einstiegspunkte | Entscheidung für V2.1 |
+| --- | --- |
+| EP-005, EP-053, EP-054 | Den persönlichen GitHub-Bestätigungskanal des Piloten samt Vorlagen und Belegen zurückstellen. Berechtigung, Zustimmung und Widerruf weiter prüfen. |
+| EP-048, EP-049 | Historische Pilotberichte zurückstellen. Governance-Ergebnisse, Maßnahmenstatus und Auditbezüge erhalten. |
+| EP-103, EP-104, EP-105 | Executive-Präsentation, Executive-Whitepaper und Repository-Präsentation zurückstellen. Benötigte Fachberichte und Dokumentation bleiben in O29. |
+| EP-082, EP-083, EP-120 | Aufnahme von Maßnahmen und Läufen sowie Aktualisierung in gemeinsamen Diensten konsolidieren. Alle drei Wirkungen mit Positiv- und Negativfällen nachweisen. |
+| EP-092, EP-097, EP-114 | Evidenzvorprüfung, Maßnahmenvorbereitung und Consumer-Lifecycle ausdrücklich beibehalten. |
+
+Die letzten beiden Zeilen enthalten die sechs noch zuzuordnenden Einstiegspunkte
+am Ausgangsstand `ebbc660b`. Historische Pilotdaten bleiben im Checkout und
+außerhalb des Standardpakets. Die Verarbeitung tatsächlich bereitgestellter
+Evidenz und das sichere Verhalten bei fehlender Historie bleiben zu prüfen.
+Bestehende Pilotdateien und historische Nachweise bleiben unverändert.
+
+### Folgeversionen und Messung
+
+**V2.2** ist für die reale Qualifikation von GitLab, weiteren CI-Anbietern und
+Anbieterkombinationen, Unternehmens-IdP, Unternehmenszertifikaten und
+Transportprofilen vorgesehen. Erweiterte Freigabewege und eine gegebenenfalls
+erforderliche Post-Quanten-Transportqualifikation sind eigene Folgearbeiten.
+**V2.3** ist das Planungsziel für die drei Dokumentengeneratoren, weitere
+Unternehmenserweiterungen und den separat zu beauftragenden produktiven
+OSCAL-Import. Ob die historischen Pilotwege später gebraucht werden, bleibt offen.
+
+Die Messbaseline 1.0 und alle datierten Messstände behalten ihren ursprünglichen
+Umfang. Für die nächste Messung des Kernprodukts gilt der Beschluss
+`AXIOM-V2.1-CORE-20261216` unter
+`measurements/axiom-v2.1/scope-changes/2026-12-16-core.json`.
+Die [Messbaseline 1.1](../agents/axiom-v2.1-measurement.md) übernimmt alle
+Referenz-IDs. Im Kernprofil sind 31 Outcomes und 63 technische Kriterien
+erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
+der Anwendbarkeit voraus. Eine Verschiebung
+zählt weder als bestandene Prüfung noch als Fortschritt.
+
 ## 16. Dezember — Synthetische Übersicht und Viewer im Paket
 
 [GCR-2026-291](../../governance/change-requests/GCR-2026-291-v2.1-synthetic-overview.md)
@@ -2042,7 +2116,9 @@ und Recoveryabschlüsse bleiben Bestandteile des aktiven Gesamtgoals.
 
 AXIOM V2.1 bis zur nachgewiesenen Fertigstellung auf dem gemeinsamen Branch
 `feat/axiom-v2.1` entwickeln. Die ausdrückliche Präzisierung vom 4. Dezember
-2026 bestimmt Architektur, Priorisierung und Abnahme. Die Bezeichnung V2.1
+2026 bestimmt Architektur und funktionale Gleichwertigkeit. Für Lieferumfang
+und Abnahme gilt ergänzend der [Beschluss vom 16. Dezember](#16-dezember-2026-lieferumfang-des-kernprodukts).
+Die Bezeichnung V2.1
 wurde am 8. Dezember ausdrücklich beauftragt. Sie ersetzt die aktuelle
 Produkt-/Featurebezeichnung V2 für diese Fortsetzung; sie ist keine neue
 Baseline-Version oder veröffentlichte Produktfreigabe.
@@ -2074,7 +2150,8 @@ bleiben zu beheben; historische Nachweise werden nicht nachträglich umetikettie
 Die Inventare mit **22 Funktionsbereichen, 135 Einstiegspunkten, 37 CI-Definitionen
 und 16 Betriebsabläufen** bleiben vollständige Such- und Zuordnungsgrundlage.
 Jeder Gegenstand benötigt eine nachvollziehbare Zuordnung zu gemeinsamem Dienst,
-Adapter und fachlichem Positiv-/Negativnachweis. Die Anzahl begründet keine Pflicht
+Adapter und fachlichem Positiv-/Negativnachweis oder eine ausdrücklich beschlossene
+Abgrenzung mit erhaltener Referenz-ID. Die Anzahl begründet keine Pflicht
 zu entsprechend vielen getrennten Ersatzkommandos. Die vorhandenen 1.159
 Originaltestfälle, eingefrorenen V1-/Consumer-Referenzen und historischen Ergebnisse
 bleiben nutzbar. Auswahl und Ergänzung der Prüfungen folgen Vertrag und Risiko.
@@ -2117,8 +2194,8 @@ und `architecture-baseline-l1-v0.1.0` erhalten durch die Produktkennung keine ne
 | V2.1-04 Quellen und Review | Dokumentenimport, Quellenänderung, Delta und menschlicher Review durchgängig verbunden | Originale, Text-/Dokumentenimport, gebundener Versionsvergleich und getrennte Review-Empfehlung implementiert; normative Owner-/Quellenentscheidung und Gesamtabnahme weiterhin separat offen |
 | V2.1-05 Governance-Abläufe | Vollständige benötigte Lineage-, Ergebnis-, Trust-, Replay- und Finding-/Maßnahmenabläufe | Bestehende Werkzeuge erhalten; gemeinsame Integration und Abnahme offen |
 | V2.1-06 Betrieb und Sicherheit | Signierte isolierte Mac-/Linux-Installation, Update, Migration, Backup/Restore, Wiederanlauf und erforderliche Transport-/Identitätssicherheit | Testsignierte Mac-Prüfung und native Ubuntu-24.04-Installation auf amd64/arm64 bestanden; quiescent Backup/Restore in frische SQLite-/PostgreSQL-Ziele implementiert und isoliert geprüft; Update/In-place-Recovery und endgültige Betriebsabnahme offen |
-| V2.1-07 Reale Adapterziele | Benötigte SCM-/CI-/IdP-Kombinationen mit konkreten Versionen und tatsächlichem Zugriff qualifiziert | Vertrags-/synthetische Nachweise vorhanden; reale Zielabnahme offen |
-| V2.1-08 Gesamtlieferung | Inventar vollständig zugeordnet, fachliche Nachweise, aktuelle Pflichtvalidierung und revisiongebundene Reviews; Integrations-PR nach main | 210 Gegenstände versioniert gemeinsamen Diensten und Nachweisdefinitionen zugeordnet; alle Abnahmen offen, aktuelle Ausführung getrennt dokumentiert |
+| V2.1-07 Reale Adapterziele | GitHub und GitHub Actions mit konkreten Versionen, tatsächlichem Runtimezugriff und Negativfällen qualifizieren | Reale Referenzabnahme offen. Unternehmens-IdP und weitere Anbieter folgen in V2.2. |
+| V2.1-08 Gesamtlieferung | Alle 210 Referenzen einordnen, 202 Einträge im Kern fachlich nachweisen, Pflichtvalidierung und revisionsgebundene Reviews durchführen, Integrations-PR nach main liefern | Acht Einträge zurückgestellt. Zuordnung, Ausführung und Abnahme getrennt belegen. |
 
 Ein vollständiger Pilotablauf vom Quellenimport bis zum sichtbaren Ergebnis ist
 ein Zwischenziel. Er ersetzt die Abnahme aller vereinbarten Fähigkeiten nicht.

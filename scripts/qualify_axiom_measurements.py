@@ -21,6 +21,7 @@ CLI = ROOT/'scripts/axiom_measurements.py'
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path)
+    parser.add_argument('--core',action='store_true')
     args=parser.parse_args()
     folder=args.output or ROOT/'.axiom-measurements'/('SYNTHETIC-probe-'+uuid.uuid4().hex)
     folder=folder.absolute();folder.mkdir(mode=0o700,parents=True,exist_ok=False)
@@ -28,7 +29,7 @@ def main():
     def file(name,value):
         path=folder/name;path.write_text(json.dumps(value,indent=2)+'\n');path.chmod(0o600);return path
     def cli(*argv,expected=0):
-        command=[sys.executable,'-B',str(CLI),'--store',str(store),*map(str,argv)]
+        command=[sys.executable,'-B',str(CLI),*(['--core'] if args.core else []),'--store',str(store),*map(str,argv)]
         p=subprocess.run(command,cwd=ROOT,env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1'},capture_output=True,timeout=60)
         log=folder/('step-'+str(len(steps))+'.log');log.write_bytes(p.stdout+p.stderr);log.chmod(0o600)
         steps.append({'action':str(argv[0]),'actual_exit':p.returncode,'expected_exit':expected,
@@ -80,7 +81,8 @@ def main():
     cli('checkpoint','--id','SYNTHETIC-final','--cutoff',cutoff)  # Same inputs, same immutable bytes.
     local=json.loads((folder/'snapshots/SYNTHETIC-final-local.json').read_text())
     full=json.loads((folder/'snapshots/SYNTHETIC-final-full.json').read_text())
-    assert len(local['outcomes'])==29 and len(full['outcomes'])==32
+    assert len(local['outcomes'])==29 and len(full['outcomes'])==(31 if args.core else 32)
+    assert full['baseline_version']==('1.1' if args.core else '1.0')
     assert all(p['completed_count']==0 and p['duration_seconds']==604800 for p in local['periods'])
     forecast={'forecast_id':'SYNTHETIC-blocked','snapshot_id':local['snapshot_id'],'target_episode_id':'SYNTHETIC-future',
         'end_point':'local','issued_at':now(),'data_cutoff_at':cutoff,'method_version':'0.2.0','seed':1,
@@ -97,11 +99,11 @@ def main():
     assert summary['aggregation_levels']['turn']['unknown_counts']['output_tokens']==1
     assert summary['open_execution_ids']==[]
     result={'schema_version':'axiom-measurement-qualification/1','synthetic_fixture':True,'real_model_calls':0,
-        'original_skill_validation':ORIGINAL_SKILL_VALIDATION,'cli_steps':steps,'usage':summary,
-        'profiles':{'local':{'outcomes':29,'milestone_ready':local['milestone_ready']},'full':{'outcomes':32,'milestone_ready':full['milestone_ready']}},
+        'baseline_version':full['baseline_version'],'original_skill_validation':ORIGINAL_SKILL_VALIDATION,'cli_steps':steps,'usage':summary,
+        'profiles':{'local':{'outcomes':29,'milestone_ready':local['milestone_ready']},'full':{'outcomes':len(full['outcomes']),'milestone_ready':full['milestone_ready']}},
         'first_start_unknown_preserved':local['outcomes'][26]['age_seconds'] is None,
         'zero_complete_periods':len(local['periods']), 'blocked_token_reasons':local['readiness']['tokens']['reasons'],
-        'MC':{'MC-01':'32/65/210 identities preserved; original skill check unavailable',
+        'MC':{'MC-01':'32/65/210 identities preserved; external skill check separate',
               'MC-02':'live 14/27 export preserved; no criterion credit from counts',
               'MC-03':'explicit start/block/unblock/candidate/verify/reopen, then continuation',
               'MC-04':'actual synthetic process pass and timeout; unit suite covers cancellation, hard recorder death and response errors',

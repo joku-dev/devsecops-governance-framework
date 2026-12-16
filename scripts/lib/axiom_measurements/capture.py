@@ -20,14 +20,23 @@ class Capture:
     def __init__(self, directory, context):
         allowed = {'capture_id', 'execution_id', 'parent_execution_id', 'coverage_group', 'outcome_id',
                    'criterion_id', 'profile', 'started_at', 'source_revision', 'source_context', 'role_id',
-                   'requested_model', 'overhead_reason', 'cancellation_file', 'baseline_path', 'synthetic',
+                   'requested_model', 'overhead_reason', 'cancellation_file', 'baseline_path', 'baseline_digest', 'synthetic',
                    'source_digest', 'normalization', 'central_store', 'client_version'}
         if set(context) - allowed:
             raise ValueError('capture context accepts metadata only')
         self.directory = Path(directory)
         self.context = context
         self.store = Store(self.directory / 'usage.sqlite3')
-        if context.get('baseline_path'):
+        self.central = Store(context['central_store']) if context.get('central_store') else None
+        if context.get('baseline_digest'):
+            from .core import digest, validate_baseline
+            if self.central is None or context.get('baseline_path'):
+                raise ValueError('one central baseline required')
+            baseline = validate_baseline(self.central.baseline())
+            if digest(baseline) != context['baseline_digest']:
+                raise ValueError('capture baseline mismatch')
+            self.store.put('baseline', baseline['baseline_id'], baseline)
+        elif context.get('baseline_path'):
             baseline = json.loads(Path(context['baseline_path']).read_text())
             from .core import validate_baseline
             validate_baseline(baseline)
@@ -35,7 +44,6 @@ class Capture:
         self.normalizer = Normalizer(context)
         self.errors = []
         self.store.put('launch', context['execution_id'], context)
-        self.central = Store(context['central_store']) if context.get('central_store') else None
         if self.central:
             self.central.put('launch', context['execution_id'], context)
 
