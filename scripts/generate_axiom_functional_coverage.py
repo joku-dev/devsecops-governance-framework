@@ -33,7 +33,7 @@ OPERATIONS = ('install', 'repeat-install', 'start-stop-restart', 'paused-shadow-
               'rollback', 'source-authoring-review', 'release-candidate-publish',
               'accepted-result-intake', 'lifecycle-consent-action-close-reopen')
 MAX_FILE_BYTES = 16 * 1024 * 1024
-PATH_PATTERN = re.compile(r'^(?:\.agents|\.github|apps|architecture|config|docs|generated|infra|model|pipeline-baseline|policies|releases|schemas|scripts|services|tests)/[A-Za-z0-9_./-]+$')
+PATH_PATTERN = re.compile(r'^(?:\.agents|\.github|apps|architecture|config|doc-as-code/scripts|docs|generated|infra|model|pipeline-baseline|policies|releases|schemas|scripts|services|tests)/[A-Za-z0-9_./-]+$')
 PRIVATE_PATH = re.compile(r'(?:file|vscode)://|(?<![A-Za-z0-9])[A-Za-z]:[\\/]|\\\\|(?:^|\s)[/~][A-Za-z_.]|/(?:Users|private|home|root|tmp|var|etc|opt|mnt|Volumes)(?:/|\b)')
 POINTER = re.compile(r'^/(areas|entrypoints|ci_workflows|operating_workflows)/[0-9]+$')
 

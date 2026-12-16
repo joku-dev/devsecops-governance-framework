@@ -1252,7 +1252,7 @@
       "path": "schemas/axiom-v2.1-functional-coverage.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "d72358198eddf231d3298c20a9047fbbf914e2762d86fa8a050bedc85c65caf9",
+      "sha256": "92f5e66d70cdd3a7f4a50b4fc41af2031b89965497cb9fc2e7b5018fd219a68c",
       "source_basis": null
     },
     {
@@ -2351,7 +2351,7 @@
       "path": ".github/workflows/doc-as-code-preview.yml",
       "type": "workflows",
       "artifact_id": null,
-      "sha256": "4d18339ea6d0d1a0c251cda1a7f5a7b7b5bb17c17d269ae0ed2a191b7a191d50",
+      "sha256": "ba0f4ea97eed4bee06317214df343fd2fb31fe75ee0e5df68478d39ac6ef6fe0",
       "source_basis": null
     },
     {
@@ -2435,7 +2435,7 @@
       "path": ".github/workflows/publish-docs.yml",
       "type": "workflows",
       "artifact_id": null,
-      "sha256": "75e479884b9eb71d9ea4226d9890a99c0c8ebf1530facb5a9f5d1e873ad93a05",
+      "sha256": "30667ccc120367ad4738af77391654291cc8755a448ecb25e14ea3b4cc2e7b79",
       "source_basis": null
     },
     {

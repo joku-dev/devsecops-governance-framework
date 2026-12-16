@@ -45,6 +45,33 @@ class FunctionalCoverageTests(unittest.TestCase):
     def changed(self,edit):
         data=self.document(coverage.COVERAGE);edit(data);self.save(coverage.COVERAGE,data)
 
+    def test_document_workflows_have_distinct_handoff_tests_and_routes(self):
+        rows = {x["subject_id"]: x for x in self.current["mappings"]}
+        evidence = {x["evidence_id"]: x for x in self.current["evidence"]}
+        routes = next(x["routes"] for x in self.current["services"] if x["service_id"] == "SVC-documentation")
+        for sid, name, positive, negative in (
+            ("CI-016", "doc-as-code-preview", "test_preview_keeps", "test_dirty_source"),
+            ("CI-028", "publish-docs", "test_site_contains", "test_invalid_page"),
+        ):
+            row = rows[sid]
+            self.assertEqual(row["status"], "partial")
+            self.assertIn({"kind": "retained_ci_adapter", "path": f".github/workflows/{name}.yml"}, routes)
+            for kind, prefix in (("positive", positive), ("negative", negative)):
+                tests = [evidence[k] for k in row[kind + "_evidence_ids"]]
+                self.assertEqual({t["path"] for t in tests}, {"tests/test_publication_handoff.py"})
+                self.assertTrue(any(t["symbol"].split(".")[-1].startswith(prefix) for t in tests))
+        self.assertEqual({r.get("symbol") for r in routes if r["path"].startswith("doc-as-code/")},
+                         {"verify_exports", "stage_site"})
+
+    def test_doc_as_code_route_remains_limited_to_scripts(self):
+        def replace(data):
+            svc = next(x for x in data["services"] if x["service_id"] == "SVC-documentation")
+            svc["routes"][0] = {"kind": "retained_operator_route", "path": "doc-as-code/toolchain.env"}
+        self.changed(replace)
+        shutil.copy2(ROOT / "doc-as-code/toolchain.env", self.root / "doc-as-code/toolchain.env")
+        with self.assertRaises(coverage.CoverageError):
+            coverage.build_report(self.root)
+
     def test_installed_examples_and_checkout_history_have_distinct_evidence(self):
         rows = {x['subject_id']: x for x in self.current['mappings']}
         evidence = {x['evidence_id']: x['symbol'] for x in self.current['evidence']}

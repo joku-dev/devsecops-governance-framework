@@ -353,7 +353,7 @@
         "path": {
           "type": "string",
           "maxLength": 512,
-          "pattern": "^(?:\\.agents|\\.github|apps|architecture|config|docs|generated|infra|model|pipeline-baseline|policies|releases|schemas|scripts|services|tests)/[A-Za-z0-9_./-]+$"
+          "pattern": "^(?:\\.agents|\\.github|apps|architecture|config|doc-as-code/scripts|docs|generated|infra|model|pipeline-baseline|policies|releases|schemas|scripts|services|tests)/[A-Za-z0-9_./-]+$"
         },
         "symbol": {
           "type": "string",

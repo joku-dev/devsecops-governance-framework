@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "eef7516b087b18f5dfd41053ab5509355300578b932e5e9b22775b28fa52fc81",
+  "coverage_canonical_sha256": "8bd3088898eab533203133fd74e36fa85b8d3643c6a9c8bba2433c4a5309da36",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -6587,6 +6587,69 @@
       "kind": "test_definition",
       "path": "tests/test_governance_lifecycle_kernel.py",
       "symbol": "LifecycleKernelTests.test_current_index_cannot_hide_later_history_or_invent_counts"
+    },
+    {
+      "evidence_id": "TEST-a7ebca64d4a857af",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_publication_handoff.py",
+      "symbol": "PublicationHandoffTests.test_preview_keeps_all_six_products_and_site_unchanged"
+    },
+    {
+      "evidence_id": "TEST-446f2d12f91e832d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_publication_handoff.py",
+      "symbol": "PublicationHandoffTests.test_site_contains_the_checked_bytes_and_five_resolving_downloads"
+    },
+    {
+      "evidence_id": "TEST-844a87923e7b5412",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_publication_handoff.py",
+      "symbol": "PublicationHandoffTests.test_wrong_revision_inputs_and_duplicate_metadata_stop_preview"
+    },
+    {
+      "evidence_id": "TEST-6937f9510ff959df",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_publication_handoff.py",
+      "symbol": "PublicationHandoffTests.test_dirty_source_is_rejected_even_with_matching_metadata"
+    },
+    {
+      "evidence_id": "TEST-b16cdf99357267d0",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_publication_handoff.py",
+      "symbol": "PublicationHandoffTests.test_rehashed_wrong_requirement_index_cannot_reach_site"
+    },
+    {
+      "evidence_id": "TEST-5f2e651296630729",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_publication_handoff.py",
+      "symbol": "PublicationHandoffTests.test_mutated_export_missing_product_and_extra_file_stop_both_routes"
+    },
+    {
+      "evidence_id": "TEST-73414b0086977d80",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_publication_handoff.py",
+      "symbol": "PublicationHandoffTests.test_linked_inputs_and_destination_are_refused"
+    },
+    {
+      "evidence_id": "TEST-1f0f05ab22fd1592",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_publication_handoff.py",
+      "symbol": "PublicationHandoffTests.test_invalid_page_and_stale_bundle_are_preserved"
+    },
+    {
+      "evidence_id": "TEST-5adf97628623b508",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_publication_handoff.py",
+      "symbol": "PublicationHandoffTests.test_workflows_verify_before_upload_and_keep_publication_guards"
     }
   ],
   "functional_acceptance": false,
@@ -6697,7 +6760,7 @@
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
-      "description": "Local Git range and workflow command checks cover proposed documentation changes and refusals. Semantic review, live PR creation, preview and publication remain separate.",
+      "description": "Local tests cover review proposals, export verification and site staging. A digest match does not attest the renderer or visually approve exports. Live review, PR creation and Pages deployment need separate evidence.",
       "gap_id": "GAP-documentation",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
@@ -7985,7 +8048,7 @@
       "service_id": "SVC-readiness-capacity"
     },
     {
-      "name": "Shared documentation proposals and retained operator review",
+      "name": "Documentation proposals, retained review and verified publication handoff",
       "routes": [
         {
           "kind": "shared_service",
@@ -7999,6 +8062,24 @@
         {
           "kind": "retained_operator_route",
           "path": "docs/operations/planning/axiom-v2.1-goal-and-status.md"
+        },
+        {
+          "kind": "shared_service",
+          "path": "doc-as-code/scripts/stage_publication.py",
+          "symbol": "verify_exports"
+        },
+        {
+          "kind": "shared_service",
+          "path": "doc-as-code/scripts/stage_publication.py",
+          "symbol": "stage_site"
+        },
+        {
+          "kind": "retained_ci_adapter",
+          "path": ".github/workflows/doc-as-code-preview.yml"
+        },
+        {
+          "kind": "retained_ci_adapter",
+          "path": ".github/workflows/publish-docs.yml"
         }
       ],
       "service_id": "SVC-documentation"
@@ -15653,32 +15734,38 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "4d18339ea6d0d1a0c251cda1a7f5a7b7b5bb17c17d269ae0ed2a191b7a191d50",
+      "current_sha256": "ba0f4ea97eed4bee06317214df343fd2fb31fe75ee0e5df68478d39ac6ef6fe0",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "Verify the six checkout-bound exports before generating the optional review summary and uploading the preview.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "4d18339ea6d0d1a0c251cda1a7f5a7b7b5bb17c17d269ae0ed2a191b7a191d50"
+        "sha256": "ba0f4ea97eed4bee06317214df343fd2fb31fe75ee0e5df68478d39ac6ef6fe0"
       },
       "gap_ids": [
         "GAP-documentation"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "ci_workflows",
-      "negative_evidence_ids": [],
+      "negative_evidence_ids": [
+        "TEST-844a87923e7b5412",
+        "TEST-6937f9510ff959df",
+        "TEST-5f2e651296630729",
+        "TEST-73414b0086977d80"
+      ],
       "original_git_mode": "100644",
       "original_json_pointer": "/ci_workflows/15",
       "original_path": ".github/workflows/doc-as-code-preview.yml",
       "original_sha256": "4d18339ea6d0d1a0c251cda1a7f5a7b7b5bb17c17d269ae0ed2a191b7a191d50",
       "positive_evidence_ids": [
-        "TEST-6834c2f3f516e0c8"
+        "TEST-a7ebca64d4a857af",
+        "TEST-5adf97628623b508"
       ],
       "service_ids": [
         "SVC-documentation"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "CI-016"
     },
     {
@@ -16134,32 +16221,38 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "75e479884b9eb71d9ea4226d9890a99c0c8ebf1530facb5a9f5d1e873ad93a05",
+      "current_sha256": "30667ccc120367ad4738af77391654291cc8755a448ecb25e14ea3b4cc2e7b79",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "Stage the verified six-file set and five site links before Pages upload. Keep visibility and confidentiality guards.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "75e479884b9eb71d9ea4226d9890a99c0c8ebf1530facb5a9f5d1e873ad93a05"
+        "sha256": "30667ccc120367ad4738af77391654291cc8755a448ecb25e14ea3b4cc2e7b79"
       },
       "gap_ids": [
         "GAP-documentation"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "ci_workflows",
-      "negative_evidence_ids": [],
+      "negative_evidence_ids": [
+        "TEST-b16cdf99357267d0",
+        "TEST-5f2e651296630729",
+        "TEST-73414b0086977d80",
+        "TEST-1f0f05ab22fd1592"
+      ],
       "original_git_mode": "100644",
       "original_json_pointer": "/ci_workflows/27",
       "original_path": ".github/workflows/publish-docs.yml",
       "original_sha256": "75e479884b9eb71d9ea4226d9890a99c0c8ebf1530facb5a9f5d1e873ad93a05",
       "positive_evidence_ids": [
-        "TEST-6834c2f3f516e0c8"
+        "TEST-446f2d12f91e832d",
+        "TEST-5adf97628623b508"
       ],
       "service_ids": [
         "SVC-documentation"
       ],
-      "status": "pending",
+      "status": "partial",
       "subject_id": "CI-028"
     },
     {
@@ -17585,8 +17678,8 @@
       },
       "ci_workflows": {
         "accepted": 0,
-        "partial": 35,
-        "pending": 2,
+        "partial": 37,
+        "pending": 0,
         "subjects": 37
       },
       "entrypoints": {
@@ -17603,12 +17696,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 146,
-    "intentional_source_changes_qualification_pending": 26,
-    "partial": 192,
-    "pending": 18,
+    "historical_byte_and_mode_equal": 144,
+    "intentional_source_changes_qualification_pending": 28,
+    "partial": 194,
+    "pending": 16,
     "subjects": 210,
-    "test_definitions_referenced": 940,
+    "test_definitions_referenced": 949,
     "test_execution_claims": 0
   }
 }

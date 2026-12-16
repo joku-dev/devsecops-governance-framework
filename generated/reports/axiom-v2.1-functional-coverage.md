@@ -10,11 +10,11 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | --- | ---: | ---: | ---: | ---: |
 | areas | 22 | 22 | 0 | 0 |
 | entrypoints | 135 | 119 | 16 | 0 |
-| ci_workflows | 37 | 35 | 2 | 0 |
+| ci_workflows | 37 | 37 | 0 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **146**. Intentional changes with qualification pending: **26**.
-Referenced test definitions: **940**; this ledger makes **no test-execution claim**.
+Current source bindings checked: **172**. Historical byte/mode equality: **144**. Intentional changes with qualification pending: **28**.
+Referenced test definitions: **949**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -47,7 +47,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - **SVC-lifecycle** — Retained governed finding/decision/action/closure lifecycle: `scripts/lib/governance_lifecycle`, `scripts/run_consumer_lifecycle.py`, `scripts/intake_governance_lifecycle_action.py`, `scripts/run_lifecycle_pilot_update.py`, `scripts/intake_governance_lifecycle_observation.py:main`, `scripts/generate_governance_lifecycle_index.py:main`, `scripts/lib/governance_lifecycle/store.py:append_observation`, `scripts/lib/governance_lifecycle/store.py:append_action`, `scripts/lib/governance_lifecycle/store.py:append_closure`, `scripts/lib/governance_lifecycle/kernel.py:project`, `scripts/lib/governance_lifecycle/kernel.py:replay`, `scripts/validate_governance_lifecycle_ledger.py:validate_current`, `scripts/prepare_lifecycle_architecture_candidates.py:prepare_ha`, `scripts/prepare_lifecycle_architecture_candidates.py:main`, `scripts/prepare_lifecycle_devsecops_candidates.py:main`, `scripts/lib/governance_lifecycle/candidate_output.py:publish`, `scripts/lib/governance_lifecycle/architecture_candidates.py:adapt_architecture`, `scripts/lib/governance_lifecycle/devsecops_candidates.py:adapt_devsecops`, `scripts/generate_governance_lifecycle_exceptions.py:main`, `scripts/generate_governance_lifecycle_exceptions.py:generate`, `scripts/generate_governance_lifecycle_pilot.py:main`, `scripts/generate_governance_lifecycle_pilot.py:generate`, `scripts/run_governance_lifecycle_action_demo.py:main`, `scripts/run_governance_lifecycle_closure_demo.py:main`, `scripts/run_governance_lifecycle_exception_demo.py:main`, `scripts/run_governance_lifecycle_synthetic_demo.py:main`, `scripts/validate_governance_lifecycle_contracts.py:main`, `scripts/validate_governance_lifecycle_ledger.py:main`
 - **SVC-viewer** — Retained viewer projection and installed protected Control Center consumer: `apps/control-center/src/RuntimeView.tsx`, `services/control-center-api/axiom_control_center/runtime_api.py`, `scripts/generate_status_viewer.py`, `services/control-center-api/axiom_control_center/runtime_api.py:create_runtime_api.report_artifact`, `scripts/lib/native_result_view.py:project_candidates`, `scripts/lib/viewer_app.py:project`, `apps/control-center/src/NativeResultView.tsx`, `apps/control-center/src/ProposalReferencesView.tsx`, `apps/control-center/src/NativeManualResultView.tsx`, `scripts/lib/portable_intake/candidate_index.py:project_native_manual_domain`, `services/control-center-api/axiom_control_center/runtime_api.py:create_runtime_api.native_manual_results`, `apps/control-center/src/native-manual-domain-result-types.ts`, `scripts/lib/document_consistency_view.py:build_redacted_snapshot`, `scripts/lib/axiom_runtime/document_review.py:project_installed`
 - **SVC-readiness-capacity** — Retained readiness/onboarding/capacity decision aids: `scripts/generate_blocking_readiness.py`, `scripts/generate_portfolio_onboarding_status.py`, `scripts/simulate_consumer_scale.py`, `scripts/generate_multi_consumer_readiness.py`, `scripts/lib/readiness_projection.py:recorded_mode`, `scripts/lib/release_integrity.py:verify_release_integrity`
-- **SVC-documentation** — Shared documentation proposals and retained operator review: `scripts/lib/documentation_reconciliation.py:prepare_proposal`, `scripts/reconcile_documentation_after_merge.py`, `docs/operations/planning/axiom-v2.1-goal-and-status.md`
+- **SVC-documentation** — Documentation proposals, retained review and verified publication handoff: `scripts/lib/documentation_reconciliation.py:prepare_proposal`, `scripts/reconcile_documentation_after_merge.py`, `docs/operations/planning/axiom-v2.1-goal-and-status.md`, `doc-as-code/scripts/stage_publication.py:verify_exports`, `doc-as-code/scripts/stage_publication.py:stage_site`, `.github/workflows/doc-as-code-preview.yml`, `.github/workflows/publish-docs.yml`
 - **SVC-authoring-communication** — Local demo scenarios and retained development authoring tools: `scripts/render_governance_documents.py`, `scripts/publishing/build_executive_whitepaper.py`, `scripts/publishing/build_executive_presentation.mjs`, `scripts/lib/demo_scenarios.py:scenario_summary`, `scripts/run_demo.py`
 
 ## Areas
@@ -236,7 +236,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `CI-013` | `.github/workflows/devsecops-baseline-l1-v1.2.1.yml` | SVC-controls | partial | 2/2 | GAP-controls |
 | `CI-014` | `.github/workflows/devsecops-baseline-reusable.yml` | SVC-controls | partial | 2/2 | GAP-controls |
 | `CI-015` | `.github/workflows/devsecops-portable-v1.yml` | SVC-controls | partial | 2/2 | GAP-controls |
-| `CI-016` | `.github/workflows/doc-as-code-preview.yml` | SVC-documentation | pending | 1/0 | GAP-documentation |
+| `CI-016` | `.github/workflows/doc-as-code-preview.yml` | SVC-documentation | partial | 2/4 | GAP-documentation |
 | `CI-017` | `.github/workflows/documentation-refresh.yml` | SVC-documentation | partial | 4/3 | GAP-documentation |
 | `CI-018` | `.github/workflows/governance-ci-v2.yml` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `CI-019` | `.github/workflows/governance-ci.yml` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
@@ -248,7 +248,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `CI-025` | `.github/workflows/lifecycle-pilot-update.yml` | SVC-lifecycle | partial | 1/1 | GAP-lifecycle |
 | `CI-026` | `.github/workflows/portable-capacity.yml` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
 | `CI-027` | `.github/workflows/portfolio-status.yml` | SVC-readiness-capacity | partial | 1/1 | GAP-readiness-capacity |
-| `CI-028` | `.github/workflows/publish-docs.yml` | SVC-documentation | pending | 1/0 | GAP-documentation |
+| `CI-028` | `.github/workflows/publish-docs.yml` | SVC-documentation | partial | 2/4 | GAP-documentation |
 | `CI-029` | `.github/workflows/refresh-governance-repository-security.yml` | SVC-security | partial | 1/1 | GAP-security |
 | `CI-030` | `.github/workflows/repository-sbom.yml` | SVC-security | partial | 1/1 | GAP-security |
 | `CI-031` | `.github/workflows/requirement-lifecycle.yml` | SVC-requirements-dcr, SVC-source | partial | 4/5 | GAP-requirements-dcr, GAP-source |
@@ -1222,6 +1222,15 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-70a03c31b4c6ee17`: `tests/test_governance_lifecycle_contracts.py:LifecycleContractTests.test_p07_snapshot_tampering_and_missing_resources_rejected` — execution not claimed.
 - `TEST-552f7b3c68057ccb`: `tests/test_governance_lifecycle_kernel.py:LifecycleKernelTests.test_git_prefix_rejects_modified_deleted_or_reprofiled_history` — execution not claimed.
 - `TEST-3da6cca349935869`: `tests/test_governance_lifecycle_kernel.py:LifecycleKernelTests.test_current_index_cannot_hide_later_history_or_invent_counts` — execution not claimed.
+- `TEST-a7ebca64d4a857af`: `tests/test_publication_handoff.py:PublicationHandoffTests.test_preview_keeps_all_six_products_and_site_unchanged` — execution not claimed.
+- `TEST-446f2d12f91e832d`: `tests/test_publication_handoff.py:PublicationHandoffTests.test_site_contains_the_checked_bytes_and_five_resolving_downloads` — execution not claimed.
+- `TEST-844a87923e7b5412`: `tests/test_publication_handoff.py:PublicationHandoffTests.test_wrong_revision_inputs_and_duplicate_metadata_stop_preview` — execution not claimed.
+- `TEST-6937f9510ff959df`: `tests/test_publication_handoff.py:PublicationHandoffTests.test_dirty_source_is_rejected_even_with_matching_metadata` — execution not claimed.
+- `TEST-b16cdf99357267d0`: `tests/test_publication_handoff.py:PublicationHandoffTests.test_rehashed_wrong_requirement_index_cannot_reach_site` — execution not claimed.
+- `TEST-5f2e651296630729`: `tests/test_publication_handoff.py:PublicationHandoffTests.test_mutated_export_missing_product_and_extra_file_stop_both_routes` — execution not claimed.
+- `TEST-73414b0086977d80`: `tests/test_publication_handoff.py:PublicationHandoffTests.test_linked_inputs_and_destination_are_refused` — execution not claimed.
+- `TEST-1f0f05ab22fd1592`: `tests/test_publication_handoff.py:PublicationHandoffTests.test_invalid_page_and_stale_bundle_are_preserved` — execution not claimed.
+- `TEST-5adf97628623b508`: `tests/test_publication_handoff.py:PublicationHandoffTests.test_workflows_verify_before_upload_and_keep_publication_guards` — execution not claimed.
 
 ## Open mapping questions
 
@@ -1246,7 +1255,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - **GAP-lifecycle**: Existing explicit-input observation/action/closure and replay/projection operators already provide bounded TEST-ONLY finding, scoped synthetic consent, action-evidence, close/reopen and recovery effects from immutable installed code with a private writable ledger. A separate native API/CLI clone or new lifecycle kernel is not required for that effect. Scoped live/consumer producer authentication, existing authority/consent/action resources, official eligibility and operating acceptance remain separate conditions; native declared-input records and synthetic fixture trust do not supply them. Accepted pilot files remain untouched; no blanket status promotion or mandatory new native bridge is inferred.
 - **GAP-viewer**: Existing default viewer selection is retained; the installed authenticated Control Center consumes complete recorded candidate rows and repository-scoped retained proposal references beyond generic last100. Discovery stays unclassified until selection through the existing strong reader; complete history, governed official/latest transitions and actual deployment acceptance remain separate. No static public result file is written by these read ports.
 - **GAP-readiness-capacity**: Retain source decision aids and measured historical profiles; qualify current target versions/editions, capacities and negative/stale/missing required-status behavior where scoped blocking is authorized.
-- **GAP-documentation**: Local Git range and workflow command checks cover proposed documentation changes and refusals. Semantic review, live PR creation, preview and publication remain separate.
+- **GAP-documentation**: Local tests cover review proposals, export verification and site staging. A digest match does not attest the renderer or visually approve exports. Live review, PR creation and Pages deployment need separate evidence.
 - **GAP-authoring-communication**: Retained development authoring capability; verify required exported artifacts and optional build dependencies when used. No need to invent a distinct production runtime copy of each historical CLI.
 
 These are candidate reconciliation questions, not accepted nonconformance findings or permission to replace existing governed routes.

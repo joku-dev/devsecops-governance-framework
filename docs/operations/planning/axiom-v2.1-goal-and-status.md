@@ -1,5 +1,19 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Dokumentenvorschau und Pages
+
+[GCR-2026-290](../../governance/change-requests/GCR-2026-290-v2.1-publication-handoff.md)
+verbindet CI-016 und CI-028 mit der [gemeinsamen Prüfung](../../publishing/doc-as-code-pilot/index.md#prufung-in-der-ci).
+Für alle 37 CI-Definitionen gibt es damit Zuordnungen zu Diensten und zu
+positiven und negativen Tests. Von 210 Einträgen sind 194 teilweise zugeordnet.
+Für 16 Einstiegspunkte fehlt die Zuordnung noch. Die Veröffentlichung auf
+GitHub Pages und die fachliche Abnahme bleiben getrennte Schritte.
+
+Der Messstand für `a7358521` vom 16. Dezember um 18:56 Uhr MEZ umfasst
+lokal 29 von 29 technische Outcomes und 10 von 13 Pflichtkriterien.
+Im Gesamtziel waren es 25 von 32 und 10 von 15. Die private VM bleibt
+ausgeschlossen.
+
 ## 16. Dezember — Synthetische Lifecycle-Abläufe im Paket
 
 Auf `9cb06172` fehlten der Vertragsprüfung und vier Demos ihre Testdaten.
