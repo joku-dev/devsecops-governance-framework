@@ -9,6 +9,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,13 +29,92 @@ class ProducerProofJobTests(unittest.TestCase):
     def test_historical_context_reconstructed_from_actual_original_facts(self):
         self.isolated(historical=True)
 
-    def isolated(self, *, historical=False):
+    def test_dependency_sbom_replay_in_both_orders(self):
+        for first in ('application', 'ci'):
+            with self.subTest(first=first):
+                self.isolated(first=first)
+
+    def test_dependency_sbom_upgrade_from_real_v2_in_both_orders(self):
+        for first in ('application', 'ci'):
+            with self.subTest(first=first):
+                self.isolated(first=first, upgrade=True)
+
+    def isolated(self, *, historical=False, first='', upgrade=False):
         with tempfile.TemporaryDirectory(prefix='axiom-producer-proof-') as name:
             folder = Path(name); source, private = fixture_source(folder)
-            result = subprocess.run([sys.executable, '-B', str(TEST), '--producer-child', str(source), str(private), str(folder)],
-                env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1', 'AXIOM_PRODUCER_HISTORICAL_CONTEXT_NEGATIVE':'1' if historical else '0'}, text=True, capture_output=True, timeout=180)
-            self.assertEqual(result.returncode, 0, result.stdout + '\n' + result.stderr)
-            print(result.stdout.strip(), flush=True)
+            env = {**os.environ, 'PYTHONDONTWRITEBYTECODE': '1',
+                'AXIOM_PRODUCER_HISTORICAL_CONTEXT_NEGATIVE': '1' if historical else '0',
+                'SYNTHETIC_FIRST_DEPENDENCY': first}
+
+            def execute(root, phase):
+                result = subprocess.run([sys.executable, '-B', str(TEST), '--producer-child',
+                    str(root), str(private), str(folder)], env={**env, 'SYNTHETIC_PHASE': phase},
+                    text=True, capture_output=True, timeout=180)
+                self.assertEqual(result.returncode, 0, result.stdout + '\n' + result.stderr)
+                if result.stdout: print(result.stdout.strip(), flush=True)
+
+            if upgrade:
+                # The actual preceding implementation must publish and seal its own rows.
+                shutil.copytree(ROOT / 'releases/l1/v1.1.3', source / 'releases/l1/v1.1.3')
+                old = folder / 'previous'
+                archive = subprocess.check_output(['git', 'archive', '--format=zip',
+                    '134b2663f8cac59daf9d7e61a50fdb6733dd2ddb', 'scripts', 'schemas', 'model',
+                    'config', 'services/control-center-api', 'releases/l1/v1.1.3', 'requirements-validation.lock'], cwd=ROOT)
+                with zipfile.ZipFile(io.BytesIO(archive)) as files:
+                    files.extractall(old)
+                registry = 'model/evidence/evidence-trust-roots.yaml'
+                shutil.copyfile(source / registry, old / registry)
+                subprocess.run(['git', 'init', '-q', str(old)], check=True, capture_output=True)
+                execute(old, 'previous')
+            execute(source, 'upgraded' if upgrade else 'current')
+
+
+def signed_dependency_restore(app, config, folder, previous, current):
+    """Round-trip old conflict, new sibling, duplicate and cancelled v2 request."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+    from lib.axiom_runtime import assurance_proofs as proof, streaming_snapshots as streams
+    from lib.axiom_runtime.bootstrap import create_runtime
+    from lib.axiom_runtime.crypto import TrustKey, KeyRegistry, CryptographySigner
+    from lib.axiom_runtime.snapshot_closure import validate_closure
+    pair = MLDSA65PrivateKey.generate()
+    private, public = folder / 'snapshot.pem', folder / 'snapshot.pub'
+    private.write_bytes(pair.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption()))
+    private.chmod(0o600)
+    public.write_bytes(pair.public_key().public_bytes(serialization.Encoding.PEM,
+        serialization.PublicFormat.SubjectPublicKeyInfo))
+    signer = CryptographySigner(KeyRegistry({'snapshot': TrustKey('snapshot', public,
+        '2020-01-01T00:00:00Z', '2100-01-01T00:00:00Z')}))
+    key = os.urandom(32)
+    packet = folder / 'synthetic-mixed.axs'
+    args = dict(deployment_id='dependency-fixture', runtime_revision='a'*40, snapshot_id='mixed')
+    app.close()
+    context = streams.checkpoint_context(config, **args, signing_key_id='snapshot')
+    assert proof.DEPENDENCY_CLAIM in context['required_closure_profiles']
+    streams.backup_checkpoint(config, packet, **args, encryption_key=key, signer=signer,
+        key_id='snapshot', private_key_path=private, validate_closure=validate_closure)
+    target = {**config, 'state_root': str(folder / 'recovered')}
+    result = streams.restore_checkpoint(target, packet, expected_context=context, encryption_key=key,
+        verifier=signer, validate_closure=validate_closure)
+    assert result['restored'] and not result['sessions_restored']
+    with create_runtime(target) as recovered:
+        for original in previous['jobs'] + current:
+            restored = recovered.jobs.get(original['id'])
+            assert restored == {**original, 'recovery': {'state': 'blocked',
+                'reason': 'recovery_resume_required', 'checkpoint_id': 'mixed'}}
+        assert recovered.jobs.get(previous['queued'])['state'] == 'cancelled'
+        proof.validate_store_snapshot(recovered)
+    # Check the prior reader's real capability negotiation in another interpreter.
+    code = """import json,sys
+sys.path.insert(0,sys.argv[1])
+from lib.axiom_runtime.snapshots import declared_closure_profiles, BackupError
+try: declared_closure_profiles(json.loads(sys.argv[2]))
+except BackupError as error: assert str(error)=='snapshot_closure_profiles_unsupported'
+else: raise AssertionError('v2 accepted v3 closure')
+"""
+    subprocess.run([sys.executable, '-B', '-c', code, str(folder / 'previous/scripts'), json.dumps(context)],
+        check=True, timeout=30)
 
 
 def child(source, private, folder):
@@ -63,6 +143,7 @@ def child(source, private, folder):
         'evidence_key_base64': base64.b64encode(os.urandom(32)).decode(), 'producer_context_authority': {'resource': str(resource)},
         'oidc': {'issuer': 'https://identity.example', 'audience': 'axiom', 'jwks_url': 'https://identity.example/jwks', 'grants': {'operator': {repo: ['operator', 'viewer']}}},
         'originals': {'deployment_id': 'producer-proof-fixture', 'key_id': 'producer-proof-fixture', 'quota_bytes': 256 * 1024**2, 'max_original_bytes': 16 * 1024**2},
+        'streaming_snapshot': {'max_bytes': 256 * 1024**2},
         'ci_streaming': {'max_archive_bytes': 8 * 1024**2, 'max_expanded_bytes': 16 * 1024**2, 'max_member_bytes': 4 * 1024**2}}
     def archive(files):
         sink = io.BytesIO()
@@ -107,11 +188,16 @@ def child(source, private, folder):
             identity = urlsplit(url).path.split('/')[-2]; body = self.archives[identity]
             assert len(body) <= maximum_bytes and not cancelled(); sink.write(body); return len(body)
     wire = Wire(); token = folder / 'provider.token'; token.write_text('SYNTHETIC-TOKEN'); token.chmod(0o600)
+    phase = os.environ.get('SYNTHETIC_PHASE')
+    state = folder / 'synthetic-previous.json'
+    if phase == 'upgraded':
+        previous = json.loads(state.read_bytes())
+        config['evidence_key_base64'] = previous['key']
     app = create_runtime(config)
     profile = {'provider': 'github-actions', 'instance': 'https://github.com', 'native_id': '9', 'path': 'team/app', 'token_file': str(token)}
     app.ci = CIRegistry({repo: profile}, adapters={'github-actions': GitHubActionsAdapter(wire, wire)})
     app.providers = ProviderRegistry({repo: {'token_file': str(token)}}, wire)
-    counter = 0
+    counter = 100 if phase == 'upgraded' else 0
     def run(kind, payload):
         nonlocal counter
         counter += 1; idem = 'producer-case-' + str(counter)
@@ -127,6 +213,123 @@ def child(source, private, folder):
         return result
     try:
         selector = {'run_id': '42', 'attempt': 1, 'revision': source_revision}
+        first = os.environ.get('SYNTHETIC_FIRST_DEPENDENCY')
+        if first:
+            # One source job really emits both CycloneDX members in the same archive.
+            scopes = authority['roots'][0]['scopes'][0]
+            scopes.update(assertion_roles=['sbom_execution'], subject_roles=['sbom_document'])
+            resource.write_text(json.dumps(authority))
+            members = {}
+            order = (first, 'ci' if first == 'application' else 'application')
+            for name in order:
+                member = 'dependency-sbom-' + name + '.cyclonedx.json'
+                members[member] = json.dumps({'bomFormat': 'CycloneDX', 'specVersion': '1.6',
+                    'version': 1, 'components': [{'name': name}]}).encode()
+            wire.archives['7'] = archive(members)
+            envelopes = {}
+            for member, body in members.items():
+                env = json.loads(json.dumps(statement))
+                claim = env['statement']
+                claim['artifact']['sha256'] = hashlib.sha256(wire.archives['7']).hexdigest()
+                claim['assertion_role'] = 'sbom_execution'
+                claim['subjects'] = [{'role': 'sbom_document', 'subject_id': 'sbom_document',
+                    'sha256': hashlib.sha256(body).hexdigest(), 'service': None}]
+                env['signature'] = base64.b64encode(key.sign(producer.signing_bytes(env))).decode()
+                envelopes[member + '.proof'] = json.dumps(env).encode()
+            wire.archives['8'] = archive(envelopes)
+            from lib.axiom_runtime import snapshots
+            from lib.axiom_runtime.backups import BackupError
+            firsts = {}
+            anchor = next(iter(members))
+            if phase == 'upgraded':
+                wire.archives = {k: base64.b64decode(v) for k, v in previous['archives'].items()}
+                firsts[anchor] = previous['jobs'][0]['result']['replay']
+                for old in previous['jobs']:
+                    assert app.jobs.get(old['id']) == old
+                    proof.validate_snapshot(app, old)
+                    repeated = proof.execute(app, old, lambda: False)
+                    assert repeated['proof_id'] == old['result']['proof_id'] and repeated['processing'] == 'duplicate'
+                queued = app.jobs.get(previous['queued'])
+                assert queued['state'] == 'queued'
+                try: proof.execute(app, queued, lambda: False)
+                except RuntimeFault as error: assert error.code == 'assurance_proof_producer_claim_reprepare_required', error
+                else: raise AssertionError('queued v2 request silently changed semantics')
+                app.jobs.cancel(queued['id'], actor=actor)
+            jobs = []
+            for iteration in range(1 if phase == 'previous' else 3):
+                if iteration == 2:
+                    # Same physical job and member, different signed archive and body.
+                    members[anchor] = members[anchor].replace(b'"version": 1', b'"version": 2')
+                    wire.archives['7'] = archive(members)
+                    env = json.loads(envelopes[anchor + '.proof'])
+                    env['statement']['artifact']['sha256'] = hashlib.sha256(wire.archives['7']).hexdigest()
+                    env['statement']['subjects'][0]['sha256'] = hashlib.sha256(members[anchor]).hexdigest()
+                    env['signature'] = base64.b64encode(key.sign(producer.signing_bytes(env))).decode()
+                    wire.archives['8'] = archive({anchor + '.proof': json.dumps(env).encode()})
+                facts = run('capture_ci_facts', selector)
+                scm = run('capture_scm_source', {'commit': tested_revision, 'path': 'consumed.json'})
+                originals, signed = [{item['name']: item['reference'] for item in
+                    run('collect_ci_originals', {**selector, 'job_id': i, 'artifact_id': i})['result']['members']}
+                    for i in ('7', '8')]
+                for member in ((anchor,) if iteration == 2 else members):
+                    selected = {'profile': proof.PRODUCER, 'subject_kind': 'sbom_document',
+                        'run_facts_job_id': facts['id'], 'source_job_id': scm['id'],
+                        'subject': originals[member], 'attestation': signed[member + '.proof']}
+                    if phase == 'upgraded' and not iteration:
+                        # Both the same member and its sibling must authenticate the v2 anchor.
+                        from unittest.mock import patch
+                        prepared = app.prepare_submission(proof.KIND, repo, selected, actor=actor)
+                        candidate = {'payload': prepared, 'repository_id': repo, 'actor': actor}
+                        with patch.object(app.originals, 'read_verified',
+                                side_effect=RuntimeFault('synthetic_legacy_source_unavailable')) as read:
+                            try: proof.execute(app, candidate, lambda: False)
+                            except RuntimeFault as error: assert error.code == 'synthetic_legacy_source_unavailable', error
+                            else: raise AssertionError('missing legacy source admitted')
+                            read.assert_called_once()
+                            assert read.call_args.args[1] == previous['source_id']
+                    result = run(proof.KIND, selected)
+                    proof.validate_snapshot(app, result)
+                    out = result['result']
+                    assert all(check['result'] == 'pass' for check in out['checks'])
+                    if phase == 'previous':
+                        assert out['claim_profile'] == proof.PRODUCER_CLAIM_V2
+                        assert out['replay']['outcome'] == ('new' if not jobs else 'conflict')
+                        jobs.append(result)
+                        continue
+                    jobs.append(result)
+                    assert out['claim_profile'] == proof.DEPENDENCY_CLAIM
+                    weak = {'required_closure_profiles': list(snapshots.PRIOR_CLOSURE_PROFILES)}
+                    for part in ('payload', 'result'):
+                        try: snapshots.require_closure_features(weak, job={'kind': proof.KIND, part: result[part]})
+                        except BackupError as error: assert str(error) == 'snapshot_dependency_claim_closure_feature_required'
+                        else: raise AssertionError('dependency claim silently downgraded')
+                    if member not in firsts:
+                        assert out['replay']['outcome'] == 'new', (member, out['replay'])
+                        firsts[member] = out['replay']
+                    else:
+                        expected = 'conflict' if iteration == 2 else 'duplicate'
+                        assert out['replay'] == {**firsts[member], 'outcome': expected}, out['replay']
+                        assert out['proof_id'] != firsts[member]['first_proof_id']
+            if phase == 'previous':
+                # Bind a fresh fact receipt so this pending request has no completed proof.
+                selected['run_facts_job_id'] = run('capture_ci_facts', selector)['id']
+                prepared = app.prepare_submission(proof.KIND, repo, selected, actor=actor)
+                queued = app.jobs.submit(proof.KIND, repo, prepared, actor=actor, idempotency_key='previous-pending')
+                with app.jobs.store.transaction(write=False) as session:
+                    anchor_proof = proof._lookup(app, session, repo, jobs[0]['result']['proof_id'])
+                source_id = anchor_proof['source_snapshot']['original_reference']['id']
+                state.write_text(json.dumps({'source_id': source_id, 'jobs': jobs, 'key': config['evidence_key_base64'],
+                    'archives': {k: base64.b64encode(v).decode() for k, v in wire.archives.items()},
+                    'queued': queued['id']}))
+                state.chmod(0o600)
+            else:
+                assert len({r['first_proof_id'] for r in firsts.values()}) == 2
+                if phase == 'upgraded':
+                    for old in previous['jobs']: assert app.jobs.get(old['id']) == old
+            proof.validate_store_snapshot(app)
+            if phase == 'upgraded' and first == 'application':
+                signed_dependency_restore(app, config, folder, previous, jobs)
+            return
         facts = run('capture_ci_facts', selector)
         scm = run('capture_scm_source', {'commit': tested_revision, 'path': 'consumed.json'})
         collected = [run('collect_ci_originals', {**selector, 'job_id': i, 'artifact_id': i}) for i in ('7', '8')]

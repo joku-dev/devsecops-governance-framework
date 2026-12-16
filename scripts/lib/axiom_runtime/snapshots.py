@@ -32,8 +32,10 @@ LINEAGE_CLOSURE_PROFILE = 'axiom-native-source-lineage-v1'
 HISTORY_CLOSURE_PROFILE = 'axiom-native-assurance-history-v1'
 SOURCE_BLOCK_CLOSURE_PROFILE = 'axiom-native-source-block-import-v2'
 PRODUCER_CLAIM_CLOSURE_PROFILE = 'axiom-native-producer-semantic-claim-v2'
-DEFAULT_CLOSURE_PROFILES = (LINEAGE_CLOSURE_PROFILE, HISTORY_CLOSURE_PROFILE, SOURCE_BLOCK_CLOSURE_PROFILE, PRODUCER_CLAIM_CLOSURE_PROFILE)
-KNOWN_CLOSURE_PROFILE_SETS = ((), (LINEAGE_CLOSURE_PROFILE,),
+DEPENDENCY_CLAIM_CLOSURE_PROFILE = 'axiom-native-producer-dependency-claim-v3'
+PRIOR_CLOSURE_PROFILES = (LINEAGE_CLOSURE_PROFILE, HISTORY_CLOSURE_PROFILE, SOURCE_BLOCK_CLOSURE_PROFILE, PRODUCER_CLAIM_CLOSURE_PROFILE)
+DEFAULT_CLOSURE_PROFILES = (*PRIOR_CLOSURE_PROFILES, DEPENDENCY_CLAIM_CLOSURE_PROFILE)
+KNOWN_CLOSURE_PROFILE_SETS = (PRIOR_CLOSURE_PROFILES, (), (LINEAGE_CLOSURE_PROFILE,),
     (LINEAGE_CLOSURE_PROFILE, SOURCE_BLOCK_CLOSURE_PROFILE),
     (LINEAGE_CLOSURE_PROFILE, HISTORY_CLOSURE_PROFILE),
     (LINEAGE_CLOSURE_PROFILE, HISTORY_CLOSURE_PROFILE, PRODUCER_CLAIM_CLOSURE_PROFILE),
@@ -172,6 +174,10 @@ def require_closure_features(context, *, job=None, metadata=None):
         type(request) is dict and 'claim_profile' in request or type(result) is dict and 'claim_profile' in result)
     if producer_needed and PRODUCER_CLAIM_CLOSURE_PROFILE not in supported:
         raise BackupError('snapshot_producer_claim_closure_feature_required')
+    if (producer_needed and DEPENDENCY_CLAIM_CLOSURE_PROFILE not in supported
+            and any(type(part) is dict and part.get('claim_profile') == DEPENDENCY_CLAIM_CLOSURE_PROFILE
+                    for part in (request, result))):
+        raise BackupError('snapshot_dependency_claim_closure_feature_required')
     history_needed = type(job) is dict and (job.get('kind') == 'capture_assurance_history'
         or type(request) is dict and (request.get('profile') in joined_profiles
             or request.get('export_profile') == 'axiom-native-joined-assurance-report-v1'))

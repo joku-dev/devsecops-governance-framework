@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 16. Dezember — Getrennte Nachweise für zwei Stücklisten
+
+[GCR-2026-296](../../governance/change-requests/GCR-2026-296-v2.1-dependency-sbom-replay.md)
+unterscheidet die Stücklisten für Anwendung und CI im selben Archiv.
+Auf `134b2663` kollidierten beide bei der Herkunftsprüfung. Ein isolierter
+Entwurf konnte 17 synthetisch signierte Nachweise mit 105 Originalen
+gemeinsam auswerten. Alle 16 Kontrollwerte blieben unverändert. Die
+früheren Konflikte bleiben nachvollziehbar. Der Versuch erteilt keine
+Freigabe. Für O16 und O17 fehlen weiterhin die reale Bestätigung durch
+den Produzenten und die vollständigen Nachweise für die Replay-Prüfung.
+
 ## 16. Dezember — Herkunftsnachweise für gestreamte Images
 
 [GCR-2026-295](../../governance/change-requests/GCR-2026-295-v2.1-streamed-image-proofs.md)

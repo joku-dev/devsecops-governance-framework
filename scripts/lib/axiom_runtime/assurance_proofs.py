@@ -31,6 +31,9 @@ LEGACY = 'native-legacy-subject-proof-v1'
 CONTAINER = 'native-container-subject-proof-v1'
 PRODUCER = 'native-producer-context-proof-v1'
 PRODUCER_CLAIM_V2 = 'axiom-native-producer-semantic-claim-v2'
+DEPENDENCY_CLAIM = 'axiom-native-producer-dependency-claim-v3'
+CLAIM_PROFILES = (PRODUCER_CLAIM_V2, DEPENDENCY_CLAIM)
+DEPENDENCY_MEMBERS = ('dependency-sbom-application.cyclonedx.json', 'dependency-sbom-ci.cyclonedx.json')
 PRODUCER_CONTEXT_FIELDS = ('repository_id', 'scm_provider', 'scm_instance', 'native_repository_id',
     'repository_path', 'ci_provider', 'ci_instance', 'workflow_id', 'run_id', 'run_attempt',
     'attempt_semantics', 'source_revision', 'tested_revision', 'checkout_kind', 'artifact_id',
@@ -255,7 +258,7 @@ def _request(payload, *, prepared=False):
     if (set(payload) != fields or payload.get('profile') not in (LEGACY, CONTAINER, PRODUCER)
             or payload.get('subject_kind') not in KINDS
             or 'service' in payload and payload.get('service') not in SERVICES
-            or 'claim_profile' in payload and payload['claim_profile'] != PRODUCER_CLAIM_V2):
+            or 'claim_profile' in payload and payload['claim_profile'] not in CLAIM_PROFILES):
         _fail('request_invalid', 400)
     for key in ('run_facts_job_id', 'source_job_id'):
         if type(payload[key]) is not str or not re.fullmatch('job_[a-f0-9]{32}', payload[key]): _fail('parent_invalid', 400)
@@ -316,7 +319,7 @@ def _role(payload, member):
         expected = {'vulnerability_scan_report': 'security/vulnerability-scan.json', 'sbom_document': 'sbom.cyclonedx.json'}.get(kind)
         allowed = {expected} if expected is not None else None
         if payload['profile'] == PRODUCER and kind == 'sbom_document':
-            allowed |= {'dependency-sbom-application.cyclonedx.json', 'dependency-sbom-ci.cyclonedx.json'}
+            allowed.update(DEPENDENCY_MEMBERS)
         if allowed is not None and member not in allowed: _fail('semantic_member_mismatch')
         subject_id = kind
     return {'subject_kind': kind, 'signed_subject_id': subject_id, 'evidence_type': evidence_type,
@@ -390,7 +393,7 @@ def prepare(application, repo, payload, *, actor=None):
     with _source_guard():
         _, binding = _source_snapshot(lambda: False, producer_authority=_producer_authority(application) if request['profile'] == PRODUCER else None)
     return {**request, 'input_binding': digest(stable), 'domain_binding': binding,
-        **({'claim_profile': PRODUCER_CLAIM_V2} if request['profile'] == PRODUCER else {})}
+        **({'claim_profile': _claim_profile(stable)} if request['profile'] == PRODUCER else {})}
 
 
 def _time(value):
@@ -441,48 +444,69 @@ def _producer_authority(application):
     return {'reference': 'authority:' + checksum, 'resource_sha512': checksum, 'raw_utf8': raw.decode('utf-8')}
 
 
-def _producer_physical(stable, signed_job_id):
+def _claim_profile(stable):
+    role = stable['role']
+    if (role['profile'] == PRODUCER and role['subject_kind'] == 'sbom_document'
+            and role['service'] is None and role['member'] in DEPENDENCY_MEMBERS):
+        return DEPENDENCY_CLAIM
+    return PRODUCER_CLAIM_V2
+
+
+def _member_scope(stable, profile):
+    if profile != DEPENDENCY_CLAIM:
+        return {}
+    if (_claim_profile(stable) != profile
+            or stable['inputs']['subject']['custody']['member'] != stable['role']['member']):
+        _fail('producer_dependency_member_invalid', 503)
+    return {'dependency_member': stable['role']['member']}
+
+
+def _producer_physical(stable, signed_job_id, profile=None):
     if type(signed_job_id) is not str or not 1 <= len(signed_job_id) <= 128:
         _fail('producer_signed_job_invalid', 503)
     acquired = stable['inputs']['subject']['custody']; ci = acquired['ci']; role = stable['role']
-    return {'repository_id': stable['repository_id'],
+    return {**_member_scope(stable, profile), 'repository_id': stable['repository_id'],
         'ci': {key: ci[key] for key in ('provider', 'instance', 'native_id', 'run_id', 'attempt')},
         'job_id': signed_job_id, 'artifact_id': acquired['artifact']['id'],
         'semantic_role': {key: role[key] for key in ('profile', 'subject_kind', 'signed_subject_id', 'service')}}
 
 
-def _producer_claim(stable, record, subject_sha256):
+def _producer_claim(stable, record, subject_sha256, profile=PRODUCER_CLAIM_V2):
     """Versioned execution meaning; custody references and clocks are separate."""
     from . import producer_context as producer
     context = producer.to_dict(record)['context']
     selected = {key: deepcopy(context[key]) for key in PRODUCER_CONTEXT_FIELDS}
     selected['subjects'] = sorted(selected['subjects'], key=canonical_json)
-    return {'profile': PRODUCER_CLAIM_V2, 'evidence_type': stable['role']['evidence_type'],
+    return {**_member_scope(stable, profile), 'profile': profile, 'evidence_type': stable['role']['evidence_type'],
         'archive_sha256': stable['inputs']['subject']['custody']['archive_sha256'],
         'subject_sha256': subject_sha256, 'context': selected}
 
 
-def _producer_claim_digest(value):
+def _producer_claim_digest(value, *, compare_as=None):
     from . import producer_context as producer
     if value['input']['role']['profile'] != PRODUCER: _fail('producer_first_profile_invalid', 503)
     verification = value['verification']
     record = producer.verification_from_dict(verification['producer_record'])
-    checksum = digest(_producer_claim(value['input'], record, verification['expected_subject']['digest']))
     marker = verification.get('claim_profile')
+    subject = verification['expected_subject']['digest']
+    checksum = digest(_producer_claim(value['input'], record, subject, marker or PRODUCER_CLAIM_V2))
     if marker is not None:
-        if (marker != PRODUCER_CLAIM_V2 or checksum != verification['claim_digest']
-                or verification['execution_key'] != (digest(_producer_physical(value['input'], verification.get('signed_ci_job_id')))
+        if (marker not in CLAIM_PROFILES or checksum != verification['claim_digest']
+                or verification['execution_key'] != (digest(_producer_physical(value['input'], verification.get('signed_ci_job_id'), marker))
                     if verification['admissible'] else None)):
             _fail('producer_semantic_claim_invalid', 503)
     elif 'signed_ci_job_id' in verification:
         _fail('producer_semantic_claim_invalid', 503)
+    if compare_as == DEPENDENCY_CLAIM and marker != DEPENDENCY_CLAIM:
+        return digest(_producer_claim(value['input'], record, subject, DEPENDENCY_CLAIM))
     return checksum
 
 
 def _claim_outcome(verification, initial):
     """The candidate's recorded version selects its comparison, never the first's."""
-    if verification.get('claim_profile') == PRODUCER_CLAIM_V2:
-        return 'duplicate' if verification['claim_digest'] == _producer_claim_digest(initial) else 'conflict'
+    if verification.get('claim_profile') in CLAIM_PROFILES:
+        expected = _producer_claim_digest(initial, compare_as=verification['claim_profile'])
+        return 'duplicate' if verification['claim_digest'] == expected else 'conflict'
     if 'claim_profile' in verification: _fail('producer_claim_profile_invalid', 503)
     return 'duplicate' if verification['claim_digest'] == initial['verification']['claim_digest'] else 'conflict'
 
@@ -536,10 +560,10 @@ def _producer_verification(payload, stable, observed, raw, subject_sha256, snaps
     record = producer.verify(raw, context=context, authority=authority, evaluated_at=evaluated_at)
     envelope = producer._json(raw)
     complete = record.admissible
-    physical = _producer_physical(stable, envelope['statement']['ci']['job_id'])
+    physical = _producer_physical(stable, envelope['statement']['ci']['job_id'], claim_profile)
     claim = {'evidence_type': role['evidence_type'], 'archive_sha256': acquired['archive_sha256'],
              'subject_sha256': subject_sha256, 'context': producer.to_dict(record)['context']}
-    if claim_profile == PRODUCER_CLAIM_V2: claim = _producer_claim(stable, record, subject_sha256)
+    if claim_profile in CLAIM_PROFILES: claim = _producer_claim(stable, record, subject_sha256, claim_profile)
     elif claim_profile is not None: _fail('producer_claim_profile_invalid', 503)
     return {'checks': [{'id': row.id, 'result': row.result} for row in record.checks],
         'legacy_signature_status': 'pass' if record.admissible else 'fail', 'claimed_signed_at': record.signed_issued_at,
@@ -645,16 +669,52 @@ def _lookup(application, session, repo, proof_id):
     return value
 
 
+def _replay_row(session, repo, key):
+    return session.execute('SELECT * FROM axiom_runtime_assurance_replay WHERE repository_id=? AND execution_key=?',
+        (repo, key)).fetchone()
+
+
+def _legacy_dependency_first(application, session, repo, stable, verification):
+    """Fetch the shared v1/v2 slot even when its first use was the sibling."""
+    if verification.get('claim_profile') != DEPENDENCY_CLAIM:
+        return None
+    key = digest(_producer_physical(stable, verification['signed_ci_job_id']))
+    row = _replay_row(session, repo, key)
+    if row is None:
+        return None
+    first = _slot(application.jobs.store, row)
+    proof = session.execute('SELECT * FROM axiom_runtime_assurance_proofs WHERE repository_id=? AND id=?',
+        (repo, first['first_proof_id'])).fetchone()
+    if proof is None: _fail('replay_closure_invalid', 503)
+    initial = _witness(application, session, _decode(application.jobs.store, proof))
+    if (initial['verification'].get('claim_profile') == DEPENDENCY_CLAIM
+            or initial['verification']['execution_key'] != key
+            or initial['replay']['outcome'] != 'new'
+            or initial['replay']['first_proof_id'] != initial['id']
+            or initial['replay']['first_recorded_at'] != first['recorded_at']
+            or initial['verification']['claim_digest'] != first['claim_digest']
+            or initial['recorded_at'] != first['recorded_at']):
+        _fail('replay_closure_invalid', 503)
+    return first, initial
+
+
+def _selected_first(application, session, repo, stable, verification, legacy):
+    row = _replay_row(session, repo, verification['execution_key'])
+    if legacy is not None and legacy[1]['input']['role']['member'] == stable['role']['member']:
+        if row is not None: _fail('producer_duplicate_first', 503)
+        return legacy[0]
+    return None if row is None else _slot(application.jobs.store, row)
+
+
 def _replay_decision(application, session, value):
     verification, replay = value['verification'], value['replay']
     if replay['outcome'] not in ('new', 'duplicate', 'conflict'):
         if verification['admissible'] or replay['first_proof_id'] is not None or replay['first_recorded_at'] is not None:
             _fail('replay_closure_invalid', 503)
         return
-    row = session.execute('SELECT * FROM axiom_runtime_assurance_replay WHERE repository_id=? AND execution_key=?',
-        (value['repository_id'], verification['execution_key'])).fetchone()
-    if row is None: _fail('replay_closure_invalid', 503)
-    first = _slot(application.jobs.store, row)
+    legacy = _legacy_dependency_first(application, session, value['repository_id'], value['input'], verification)
+    first = _selected_first(application, session, value['repository_id'], value['input'], verification, legacy)
+    if first is None: _fail('replay_closure_invalid', 503)
     proof_row = session.execute('SELECT * FROM axiom_runtime_assurance_proofs WHERE repository_id=? AND id=?',
         (value['repository_id'], first['first_proof_id'])).fetchone()
     if proof_row is None: _fail('replay_closure_invalid', 503)
@@ -662,7 +722,7 @@ def _replay_decision(application, session, value):
     outcome = 'new' if value['id'] == first['first_proof_id'] else _claim_outcome(verification, initial)
     if (not verification['admissible'] or replay['outcome'] != outcome or replay['first_proof_id'] != first['first_proof_id']
             or replay['first_recorded_at'] != first['recorded_at'] or initial['replay']['outcome'] != 'new'
-            or initial['recorded_at'] != first['recorded_at'] or initial['verification']['execution_key'] != verification['execution_key']
+            or initial['recorded_at'] != first['recorded_at'] or initial['verification']['execution_key'] != first['execution_key']
             or initial['verification']['claim_digest'] != first['claim_digest']): _fail('replay_closure_invalid', 503)
 
 
@@ -712,9 +772,9 @@ def execute(application, job, cancelled):
             if value['request_digest'] != request_digest: _fail('request_collision', 503)
             return projection(value, processing='duplicate')
     _cancel(application, cancelled)
-    if request['profile'] == PRODUCER and job['payload'].get('claim_profile') != PRODUCER_CLAIM_V2:
-        _fail('producer_claim_reprepare_required')
     stable, observed, receipts = _load(application, repo, request, cancelled)
+    if request['profile'] == PRODUCER and job['payload'].get('claim_profile') != _claim_profile(stable):
+        _fail('producer_claim_reprepare_required')
     if digest(stable) != job['payload']['input_binding']: _fail('input_binding_changed')
     with _source_guard():
         selected_authority = _producer_authority(application) if request['profile'] == PRODUCER else None
@@ -732,19 +792,24 @@ def execute(application, job, cancelled):
             **({'claim_profile': job['payload']['claim_profile']} if request['profile'] == PRODUCER else {}))
         _, after = _source_snapshot(cancelled, producer_authority=_producer_authority(application) if request['profile'] == PRODUCER else None)
         if after != source_digest: _fail('source_binding_changed')
-    # Authenticate the old first's immutable children before entering the SQL
-    # fence. Its original predicate, sealed bytes, first reference and timestamp
-    # remain unchanged; only this candidate's comparison uses semantic v2.
-    first_binding = None
-    if verification.get('claim_profile') == PRODUCER_CLAIM_V2 and verification['admissible']:
+    # Even a sibling in the old shared slot must have a complete historical
+    # closure before it can be distinguished from the selected member. Bind
+    # the checked slot and proof again in the publication transaction.
+    legacy_binding = first_binding = None
+    if verification.get('claim_profile') in CLAIM_PROFILES and verification['admissible']:
         with store.transaction(write=False) as session:
-            first_row = session.execute('SELECT * FROM axiom_runtime_assurance_replay WHERE repository_id=? AND execution_key=?',
-                (repo, verification['execution_key'])).fetchone()
-            first_value = None if first_row is None else _lookup(application, session, repo, _slot(store, first_row)['first_proof_id'])
-        if first_value is not None:
-            first_source = _historical(application, first_value, lambda: _cancel(application, cancelled))
-            _authenticated_producer_claim(application, first_value, first_source, lambda: _cancel(application, cancelled))
-            first_binding = (first_value['id'], digest(first_value))
+            legacy = _legacy_dependency_first(application, session, repo, stable, verification)
+            row = _replay_row(session, repo, verification['execution_key'])
+            current = None if row is None else _lookup(application, session, repo, _slot(store, row)['first_proof_id'])
+        for prior in (legacy[1] if legacy else None, current):
+            if prior is None: continue
+            first_source = _historical(application, prior, lambda: _cancel(application, cancelled))
+            if prior['verification'].get('claim_profile') is None:
+                _authenticated_producer_claim(application, prior, first_source, lambda: _cancel(application, cancelled))
+        if legacy:
+            legacy_binding = digest(legacy[0]), digest(legacy[1])
+        if current:
+            first_binding = current['id'], digest(current)
     # Large retained implementation/registry bytes are authenticated and retained
     # before the short SQL fence. An orphan original is never an accepted proof.
     from .original_custody import retain_stream
@@ -777,11 +842,14 @@ def execute(application, job, cancelled):
                   'first_proof_id': None, 'first_recorded_at': None}
         first = None
         if verification['admissible']:
-            found = session.execute('SELECT * FROM axiom_runtime_assurance_replay WHERE repository_id=? AND execution_key=?', (repo, verification['execution_key'])).fetchone()
-            if found is None:
+            legacy = _legacy_dependency_first(application, session, repo, stable, verification)
+            if legacy_binding != ((digest(legacy[0]), digest(legacy[1])) if legacy else None):
+                _fail('producer_first_context_changed')
+            first = _selected_first(application, session, repo, stable, verification, legacy)
+            if first is None:
                 replay = {'outcome': 'new', 'first_proof_id': proof_id, 'first_recorded_at': evaluated_at}
             else:
-                first = _slot(store, found); initial = _lookup(application, session, repo, first['first_proof_id'])
+                initial = _lookup(application, session, repo, first['first_proof_id'])
                 if (verification.get('claim_profile') == PRODUCER_CLAIM_V2
                         and initial['verification'].get('claim_profile') is None
                         and first_binding != (initial['id'], digest(initial))):
@@ -908,7 +976,7 @@ def _authenticated_producer_claim(application, value, snapshot, check):
                 or statement['artifact'] != {'id': context.artifact_id, 'name': context.artifact_name, 'sha256': context.artifact_sha256}
                 or sorted(statement['subjects'], key=canonical_json) != sorted(verification['expected_context']['subjects'], key=canonical_json)
                 or statement['assertion_role'] != context.assertion_role
-                or digest(_producer_physical(value['input'], signed_job)) != verification['execution_key']):
+                or digest(_producer_physical(value['input'], signed_job, verification.get('claim_profile'))) != verification['execution_key']):
             _fail('producer_first_signed_context_mismatch', 503)
     marker = verification.get('claim_profile')
     if marker is None:
@@ -916,7 +984,7 @@ def _authenticated_producer_claim(application, value, snapshot, check):
             'archive_sha256': value['input']['inputs']['subject']['custody']['archive_sha256'],
             'subject_sha256': verification['expected_subject']['digest'], 'context': producer.to_dict(record)['context']}
         if digest(old_claim) != verification['claim_digest']: _fail('producer_first_claim_mismatch', 503)
-    elif marker != PRODUCER_CLAIM_V2 or verification.get('signed_ci_job_id') != signed_job:
+    elif marker not in CLAIM_PROFILES or verification.get('signed_ci_job_id') != signed_job:
         _fail('producer_semantic_claim_invalid', 503)
     result = _producer_claim_digest(value); check()
     return result
@@ -974,7 +1042,7 @@ def _historical(application, value, check):
                 or selected['reference'] != record.authority_reference or selected['resource_sha512'] != record.authority_resource_sha512
                 or selected['raw_utf8'] is not None and hashlib.sha512(selected['raw_utf8'].encode()).hexdigest() != selected['resource_sha512']):
             _fail('historical_producer_authority_mismatch', 503)
-        if verification.get('claim_profile') == PRODUCER_CLAIM_V2:
+        if verification.get('claim_profile') in CLAIM_PROFILES:
             _authenticated_producer_claim(application, value, snapshot, check)
     # Original checks/root policy/model are historical facts, never recomputed
     # under current roots, wall clock, helper installation or old actor grants.
@@ -1007,9 +1075,16 @@ def validate_store_snapshot(application, *, check=lambda: None):
         if len(proofs) != len(rows): _fail('duplicate_proof_row', 503)
         ledgers = {(row['repository_id'], row['execution_key']): _slot(store, row) for row in slots}
         if len(ledgers) != len(slots): _fail('duplicate_replay_row', 503)
+        dependency_anchors = set()
         for value in proofs.values():
             check(); verification = value['verification']; replay = value['replay']
             if replay['outcome'] in ('new', 'duplicate', 'conflict'):
+                if verification.get('claim_profile') == DEPENDENCY_CLAIM:
+                    _replay_decision(application, session, value)
+                    old_key = digest(_producer_physical(value['input'], verification['signed_ci_job_id']))
+                    old = ledgers.get((value['repository_id'], old_key))
+                    if old is not None: dependency_anchors.add(old['first_proof_id'])
+                    continue
                 first = ledgers.get((value['repository_id'], verification['execution_key']))
                 if first is None or replay['first_proof_id'] != first['first_proof_id'] or replay['first_recorded_at'] != first['recorded_at']:
                     _fail('replay_closure_invalid', 503)
@@ -1034,10 +1109,10 @@ def validate_store_snapshot(application, *, check=lambda: None):
                     if value is None or value['publication']['job_id'] != row['id'] or digest(value) != event['data'].get('proof_digest'):
                         _fail('publication_closure_invalid', 503)
     old_firsts = {value['replay']['first_proof_id'] for value in proofs.values()
-        if value['verification'].get('claim_profile') == PRODUCER_CLAIM_V2 and value['verification']['admissible']}
+        if value['verification'].get('claim_profile') in CLAIM_PROFILES and value['verification']['admissible']}
     for value in proofs.values():
         snapshot = _historical(application, value, check)
-        if value['id'] in old_firsts and value['verification'].get('claim_profile') is None:
+        if (value['id'] in old_firsts or value['id'] in dependency_anchors) and value['verification'].get('claim_profile') is None:
             _authenticated_producer_claim(application, value, snapshot, check)
 
 

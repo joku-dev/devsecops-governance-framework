@@ -431,7 +431,10 @@
               "type": "object"
             },
             "claim_profile": {
-              "const": "axiom-native-producer-semantic-claim-v2"
+              "enum": [
+                "axiom-native-producer-semantic-claim-v2",
+                "axiom-native-producer-dependency-claim-v3"
+              ]
             },
             "signed_ci_job_id": {
               "type": "string",
@@ -666,6 +669,55 @@
               "required": [
                 "producer_record"
               ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verification": {
+            "required": [
+              "claim_profile"
+            ],
+            "properties": {
+              "claim_profile": {
+                "const": "axiom-native-producer-dependency-claim-v3"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "properties": {
+              "role": {
+                "properties": {
+                  "profile": {
+                    "const": "native-producer-context-proof-v1"
+                  },
+                  "subject_kind": {
+                    "const": "sbom_document"
+                  },
+                  "signed_subject_id": {
+                    "const": "sbom_document"
+                  },
+                  "service": {
+                    "const": null
+                  },
+                  "evidence_type": {
+                    "const": "sbom"
+                  },
+                  "member": {
+                    "enum": [
+                      "dependency-sbom-application.cyclonedx.json",
+                      "dependency-sbom-ci.cyclonedx.json"
+                    ]
+                  }
+                }
+              }
             }
           }
         }

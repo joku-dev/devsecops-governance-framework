@@ -70,9 +70,35 @@ Every retained proof job keeps its exact immutable input-parent and member closu
 
 `native-producer-context-proof-v1` uses the full domain-separated producer statement. Issuer/key/issued time, exact native SCM/provider/workflow/run/job/attempt/source/tested-checkout/artifact identity and finite subject/assertion roles are signed. The expected consumed target comes from immutable SCM capture; a signed statement cannot choose its own expected context. The independently configured private authority resource supplies key and scope policy. Missing provider association or tested-checkout observation is labelled `signed_scoped_assertion` when justified by that policy, never renamed provider-observed. Signed issued time still does not establish independent signing-time authority. Current GitLab facts lack the required independently observed workflow identity; that path remains typed unavailable until an authenticated definition resource or provider observation genuinely supplies it.
 
-New producer submissions receive the server-only `axiom-native-producer-semantic-claim-v2` marker. Callers cannot select this marker, a root path or expected checks. The physical key independently includes the actual signed CI job ID. Its versioned claim compares execution meaning, including source/tested context, archive and subject digests, while preserving local capture references/times separately. Valid capture aliases and valid signer/date changes do not manufacture a different execution. First receipt/time and old slot ciphertext/digest remain unchanged. New v2 candidates can compare with an authenticated retained v1 first; missing/unsupported original closure refuses intact. Old v1 candidates retain their original full-context comparison and recorded outcomes.
+Except for the two dependency SBOMs below, new producer submissions receive the server-only `axiom-native-producer-semantic-claim-v2` marker. Callers cannot select this marker, a root path or expected checks. The physical key independently includes the actual signed CI job ID. Its versioned claim compares execution meaning, including source/tested context, archive and subject digests, while preserving local capture references/times separately. Valid capture aliases and valid signer/date changes do not manufacture a different execution. First receipt/time and old slot ciphertext/digest remain unchanged. New v2 candidates can compare with an authenticated retained v1 first; missing/unsupported original closure refuses intact. Old v1 candidates retain their original full-context comparison and recorded outcomes.
 
 A known producer physical conflict is refused as a fresh joined selector before history publication, even if the narrower unchanged raw V1 kernel reports idempotence. Historical joined entries retain their original interpretation. Physical slots are not model replay decisions.
+
+### Dependency SBOM replay
+
+The server selects `axiom-native-producer-dependency-claim-v3` for exactly
+`dependency-sbom-application.cyclonedx.json` and
+`dependency-sbom-ci.cyclonedx.json` in a producer proof without a service.
+It derives the member from verified archive custody. The signed subject
+remains `sbom_document`. The archive and subject digests bind the bytes.
+The filename is a local distinction between two roles in that archive.
+It adds no producer assertion. The physical key and the compared claim
+include the member. A changed claim for the same member still conflicts.
+
+For a previous shared slot the runtime authenticates its first proof,
+including retained originals, and checks that the slot and proof remain
+unchanged at publication. The same member retains that first proof and
+time. The other member can receive its own slot. A past conflict remains
+part of history. Submit a fresh proof and use its job ID for the new join.
+A repeat of an already published request returns the recorded outcome.
+An unpublished v2 dependency request must be prepared again from the
+original selectors with a fresh idempotency key.
+
+New checkpoints declare the dependency capability. The current reader
+accepts the previous capability set for previous records. Requests or
+results using the new profile require that capability, including jobs
+that have yet to publish a proof. Keep a compatible recovery point before
+upgrading. See [GCR-2026-296](../../governance/change-requests/GCR-2026-296-v2.1-dependency-sbom-replay.md).
 
 ## Joined assessments and retained history
 
