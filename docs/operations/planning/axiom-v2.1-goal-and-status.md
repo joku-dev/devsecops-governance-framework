@@ -1,5 +1,18 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Synthetische Übersicht und Viewer im Paket
+
+[GCR-2026-291](../../governance/change-requests/GCR-2026-291-v2.1-synthetic-overview.md)
+verbindet EP-041 und EP-043 mit dem [Export im Paket](../evidence/governance-lifecycle-contract.md#export-the-synthetic-overview-and-viewer).
+Für 121 von 135 Einstiegspunkten gibt es jetzt eine teilweise Zuordnung.
+Insgesamt sind 196 von 210 Einträgen teilweise zugeordnet. 14 Einstiegspunkte
+bleiben offen. Die Zuordnung allein belegt keine fachliche Abnahme.
+
+Der Messstand für `0a4bd8a1` vom 16. Dezember um 19:21 Uhr MEZ umfasst
+lokal 29 von 29 technische Outcomes und 10 von 13 Pflichtkriterien.
+Im Gesamtziel waren es 25 von 32 und 10 von 15. Die private VM bleibt
+ausgeschlossen.
+
 ## 16. Dezember — Dokumentenvorschau und Pages
 
 [GCR-2026-290](../../governance/change-requests/GCR-2026-290-v2.1-publication-handoff.md)

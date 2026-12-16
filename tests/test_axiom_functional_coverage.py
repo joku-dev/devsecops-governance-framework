@@ -45,6 +45,26 @@ class FunctionalCoverageTests(unittest.TestCase):
     def changed(self,edit):
         data=self.document(coverage.COVERAGE);edit(data);self.save(coverage.COVERAGE,data)
 
+    def test_overview_and_viewer_keep_installed_and_checkout_proofs_separate(self):
+        rows = {x["subject_id"]: x for x in self.current["mappings"]}
+        evidence = {x["evidence_id"]: x for x in self.current["evidence"]}
+        routes = next(x["routes"] for x in self.current["services"] if x["service_id"] == "SVC-lifecycle")
+        for sid, name, positive, negative in (
+            ("EP-041", "overview", "test_isolated_overview", "test_changed_projection"),
+            ("EP-043", "viewer", "test_viewer_is_rendered", "test_stale_report"),
+        ):
+            row = rows[sid]
+            self.assertEqual(row["status"], "partial")
+            self.assertFalse(row["accepted"])
+            self.assertIn({"kind": "retained_operator_route", "symbol": "main",
+                           "path": f"scripts/generate_governance_lifecycle_{name}.py"}, routes)
+            for kind, prefix in (("positive", positive), ("negative", negative)):
+                tests = [evidence[k] for k in row[kind + "_evidence_ids"]]
+                self.assertEqual({t["path"] for t in tests}, {"tests/test_installed_lifecycle_overview.py",
+                                                             f"tests/test_governance_lifecycle_{name}.py"})
+                self.assertTrue(any(t["symbol"].startswith("InstalledOverviewTests." + prefix) for t in tests))
+                self.assertTrue(all(t["execution"] == "not_claimed" for t in tests))
+
     def test_document_workflows_have_distinct_handoff_tests_and_routes(self):
         rows = {x["subject_id"]: x for x in self.current["mappings"]}
         evidence = {x["evidence_id"]: x for x in self.current["evidence"]}

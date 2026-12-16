@@ -283,3 +283,23 @@ the complete source checkout with its recorded transactions. Use
 `python3 -B scripts/validate_governance_lifecycle_ledger.py --base-ref "$BASE_SHA"`
 there with an accepted Git base. The default installation excludes that history.
 Do not regenerate an official index to compensate for missing history.
+
+### Export the synthetic overview and viewer
+
+From the same verified installation, use the external work directory above.
+The following commands build their own temporary histories independently of
+the earlier demo output.
+
+```sh
+python3 -I scripts/generate_governance_lifecycle_overview.py \
+  --as-of 2026-09-14T00:10:00Z --output "$work/overview.json" --report "$work/report.md"
+python3 -I scripts/generate_governance_lifecycle_viewer.py --output "$work/readonly.html"
+```
+
+Each command replays the action, closure and exception examples separately
+and checks the complete result against the packaged JSON and Markdown.
+An earlier timestamp limits the overview export only. The read-only viewer
+uses the packaged cutoff. A missing resource, mixed history or inconsistent
+reference stops the export. Keep the temporary directory outside the package.
+The manifest identifies the layout. Verify the signed package separately
+before use. Neither command validates a live pilot or publishes a result.
