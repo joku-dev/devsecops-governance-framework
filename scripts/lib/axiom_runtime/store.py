@@ -311,6 +311,23 @@ class SQLiteStore(BaseStore):
         connection.execute("PRAGMA busy_timeout=30000")
         return connection
 
+    @contextmanager
+    def heartbeat_transactions(self):
+        """Keep the WAL open for the job without sharing any transaction."""
+        if self._uri:
+            yield self.transaction
+            return
+        if self.runtime_lease is not None:
+            self.runtime_lease.assert_current()
+        keeper = self._connect()
+        try:
+            # Finish the read before dispatch. No read snapshot pins the WAL.
+            # Even the first checkpoint uses its own connection and lease.
+            keeper.execute("SELECT 1 FROM sqlite_master LIMIT 1").close()
+            yield self.transaction
+        finally:
+            keeper.close()
+
     def close(self):
         if self._keeper is not None:
             self._keeper.close()

@@ -51,6 +51,76 @@ class RuntimeJobsTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, code)
         return raised.exception
 
+    def test_file_worker_keeps_wal_open_without_pinning_or_sharing_a_transaction(self):
+        connections = []
+        connect = self.store._connect
+
+        def observe():
+            connection = connect()
+            connections.append(connection)
+            return connection
+
+        job = self.submit()
+        with patch.object(self.store, "_connect", side_effect=observe):
+            with self.store.heartbeat_transactions() as checkpoint:
+                keeper, = connections
+                self.assertFalse(keeper.in_transaction)
+                with checkpoint() as first:
+                    self.assertIsNot(first.connection, keeper)
+                    self.assertEqual(self.jobs._row(first, job["id"])["state"], "queued")
+                with self.assertRaises(sqlite3.ProgrammingError):
+                    first.connection.execute("SELECT 1")
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    pool.submit(self.jobs.cancel, job["id"], actor="operator").result(timeout=10)
+                with checkpoint() as second:
+                    self.assertIsNot(second.connection, first.connection)
+                    self.assertIsNot(second.connection, keeper)
+                    self.assertEqual(self.jobs._row(second, job["id"])["state"], "cancelled")
+                self.assertGreater(Path(str(self.path) + "-wal").stat().st_size, 0)
+                with closing(connect()) as external:
+                    external.execute("PRAGMA busy_timeout=0")
+                    self.assertEqual(tuple(external.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()), (0, 0, 0))
+                self.assertFalse(keeper.in_transaction)
+            with self.assertRaises(sqlite3.ProgrammingError):
+                keeper.execute("SELECT 1")
+
+    def test_file_worker_rollback_abort_and_lost_operating_lease(self):
+        job = self.submit()
+        with patch.object(self.store, "runtime_lease", spec=["assert_current"]) as lease:
+            lease.assert_current.side_effect = RuntimeFault("synthetic_lost", 409)
+            with patch.object(self.store, "_connect") as connect:
+                with self.assertRaises(RuntimeFault):
+                    with self.store.heartbeat_transactions():
+                        self.fail("admitted a stale worker")
+                connect.assert_not_called()
+            lease.assert_current.side_effect = None
+            with self.assertRaisesRegex(RuntimeError, "worker abort"):
+                with self.store.heartbeat_transactions() as checkpoint:
+                    with self.assertRaisesRegex(RuntimeError, "roll back"):
+                        with checkpoint() as session:
+                            session.execute("UPDATE axiom_runtime_jobs SET state='cancelled' WHERE id=?", (job["id"],))
+                            raise RuntimeError("roll back")
+                    with checkpoint() as session:
+                        self.assertEqual(self.jobs._row(session, job["id"])["state"], "queued")
+                    lease.assert_current.side_effect = RuntimeFault("synthetic_lost", 409)
+                    with self.assertRaises(RuntimeFault):
+                        with checkpoint():
+                            self.fail("reused a stale operating lease")
+                    raise RuntimeError("worker abort")
+        self.assertFalse(Path(str(self.path) + "-wal").exists())
+        self.assertEqual(self.jobs.get(job["id"])["state"], "queued")
+
+    def test_memory_worker_retains_only_the_existing_database_keeper(self):
+        store = SQLiteStore(":memory:")
+        self.addCleanup(store.close)
+        with patch.object(store, "_connect", wraps=store._connect) as connect:
+            with store.heartbeat_transactions() as checkpoint:
+                connect.assert_not_called()
+                with checkpoint() as session:
+                    self.assertIsNot(session.connection, store._keeper)
+            self.assertEqual(connect.call_count, 1)
+        self.assertEqual(store._keeper.execute("SELECT 1").fetchone()[0], 1)
+
     def test_native_identity_survives_rename_and_distinguishes_instances(self):
         renamed = dict(self.repository, path="other/nested/service")
         saved = self.jobs.register_repository(renamed)
@@ -405,6 +475,36 @@ class EncryptedRuntimeJobsTests(unittest.TestCase):
     def tearDown(self):
         self.store.close()
         self.folder.cleanup()
+
+    def test_encrypted_wal_recovers_commits_after_worker_process_exit(self):
+        import subprocess
+        job = self.jobs.submit("evaluate", self.repository["id"], {"input": "SECRET_REQUEST"},
+                               idempotency_key="interrupted", actor="operator")
+        script = """
+import os, sys
+sys.path.insert(0, sys.argv[1])
+from lib.axiom_runtime.store import SQLiteStore
+from lib.axiom_runtime.jobs import RuntimeJobs
+jobs = RuntimeJobs(SQLiteStore(sys.argv[2], encryption_key=sys.stdin.buffer.read()))
+def handler(job, cancelled):
+    if cancelled():
+        raise AssertionError('unexpected cancellation')
+    jobs.store.session_put('committed', {'value':'SECRET_COMMIT'}, expires_at=4102444800)
+    os._exit(73)
+jobs.run_one({'evaluate': handler})
+"""
+        run = subprocess.run([sys.executable, "-I", "-B", "-c", script,
+                              str(Path(sys.modules[SQLiteStore.__module__].__file__).resolve().parents[2]), str(self.path)],
+                             input=self.key, timeout=30, capture_output=True)
+        self.assertEqual(run.returncode, 73, run.stderr)
+        wal = Path(str(self.path) + "-wal")
+        self.assertGreater(wal.stat().st_size, 0)
+        self.assertEqual(wal.stat().st_mode & 0o077, 0)
+        self.assertNotIn(b"SECRET_", wal.read_bytes())
+        with closing(SQLiteStore(self.path, encryption_key=self.key)) as reopened:
+            self.assertEqual(reopened.session_pop("committed")["value"], "SECRET_COMMIT")
+            self.assertIsNone(reopened.session_pop("committed"))
+            self.assertEqual(RuntimeJobs(reopened).get(job["id"])["state"], "running")
 
     def test_database_and_wal_never_contain_document_plaintext(self):
         job = self.jobs.submit("intake_evidence", self.repository["id"], {"content": "SECRET_EVIDENCE_PAYLOAD"}, idempotency_key="key", actor="operator")

@@ -1,5 +1,22 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Laufzeit der SQLite-Aufträge
+
+Auf dem signierten Stand `8eef0eae` bestanden mit demselben testsignierten
+Paket 29 Tests auf dem Mac und 36 auf der privaten Ubuntu-VM. Die Prüfung
+der Linux-Zugriffsrechte erfolgte unter der Eigentümeridentität. Die vier
+verwalteten Installationen mit eigenem Dienstkonto gehören zu `bf3dcd99`.
+Auf dem Mac bestanden die unterbrochenen Paketwechsel mit SQLite und
+PostgreSQL sowie der vollständige Legacy-Quelltest. Auf der privaten VM
+erreichte der Quelltest nach erfolgreicher Duplikat- und Historienprüfung
+für 119 Einträge die Grenze von 40 Minuten.
+
+[GCR-2026-277](../../governance/change-requests/GCR-2026-277-v2.1-sqlite-worker-wal.md)
+hält das SQLite-Schreibprotokoll während eines Auftrags geöffnet.
+Die Zeitgrenzen bleiben erhalten. Für die geänderten Paketbestandteile
+stehen eigene Installationsnachweise und die Neubewertung beider
+Meilensteine aus.
+
 ## 16. Dezember — Linux-Dienstkonto und Prüfung von Originalbelegen
 
 Für den signierten Stand [`bf3dcd99`](https://github.com/joku-dev/devsecops-governance-framework/commit/bf3dcd995c3867a3aa5c5ae0a31c31098805037f)
