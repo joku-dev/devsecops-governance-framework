@@ -476,6 +476,66 @@ class EncryptedRuntimeJobsTests(unittest.TestCase):
         self.store.close()
         self.folder.cleanup()
 
+    def test_sqlite_heartbeat_authenticates_payload_once_per_transaction(self):
+        from lib.axiom_runtime.jobs import _heartbeat_scope
+
+        job = self.jobs.submit("evaluate", self.repository["id"], {"items": ["synthetic"]},
+                               idempotency_key="pulse", actor="operator")
+        _, token = self.jobs._claim("synthetic-worker", 300)
+        with patch.object(self.store, "decode_document", wraps=self.store.decode_document) as decode:
+            for expected in (1, 2):
+                self.assertFalse(self.jobs._heartbeat(job["id"], token, 300))
+                self.assertEqual(sum(call.kwargs.get("column") == "payload"
+                                     for call in decode.call_args_list), expected)
+                self.assertIsNone(getattr(_heartbeat_scope, "binding", None))
+        with self.assertRaises(RuntimeFault) as lost:
+            self.jobs._heartbeat(job["id"], "wrong-token", 300)
+        self.assertEqual(lost.exception.code, "worker_lease_lost")
+        self.assertIsNone(getattr(_heartbeat_scope, "binding", None))
+        self.jobs.cancel(job["id"], actor="operator")
+        self.assertTrue(self.jobs._heartbeat(job["id"], token, 300))
+
+    def test_sqlite_heartbeat_rechecks_identity_and_changed_bytes_before_sealing(self):
+        job = self.jobs.submit("evaluate", self.repository["id"], {"items": ["original"]},
+                               idempotency_key="pulse", actor="operator")
+        _, token = self.jobs._claim("synthetic-worker", 300)
+        seal = self.jobs._seal_state
+        replacement = self.store.encode_document({"items": ["changed"]}, table="jobs",
+                                                 column="payload", record_id=job["id"])
+        for column, value, code in (("actor", "other", "job_metadata_integrity_failed"),
+                                    ("payload", replacement, "job_payload_binding_failed"),
+                                    ("header", replacement, "database_document_integrity_failed")):
+            def tamper(session, job_id):
+                session.execute("UPDATE axiom_runtime_jobs SET " + column + "=? WHERE id=?", (value, job_id))
+                seal(session, job_id)
+
+            with self.subTest(column=column), patch.object(self.jobs, "_seal_state", side_effect=tamper):
+                with self.assertRaises(RuntimeFault) as caught:
+                    self.jobs._heartbeat(job["id"], token, 300)
+                self.assertEqual(caught.exception.code, code)
+            self.assertEqual(self.jobs.get(job["id"])["payload"], {"items": ["original"]})
+            self.assertFalse(self.jobs._heartbeat(job["id"], token, 300))
+
+    def test_sqlite_heartbeat_binding_cannot_cross_owner_session_thread_or_scope(self):
+        job = self.jobs.submit("evaluate", self.repository["id"], {}, idempotency_key="pulse", actor="operator")
+        other = RuntimeJobs(self.store)
+        with self.store.transaction() as session:
+            with self.jobs._locked_heartbeat(session, job["id"]) as row:
+                with patch.object(self.jobs, "_validate_header", wraps=self.jobs._validate_header) as validate:
+                    self.jobs._recheck_header(session, row)
+                    validate.assert_not_called()
+                    self.jobs._recheck_header(object(), row)
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        pool.submit(self.jobs._recheck_header, session, row).result()
+                    self.assertEqual(validate.call_count, 2)
+                with patch.object(other, "_validate_header", wraps=other._validate_header) as validate:
+                    other._recheck_header(session, row)
+                    validate.assert_called_once_with(row)
+            with patch.object(self.jobs, "_validate_header", wraps=self.jobs._validate_header) as validate:
+                self.jobs._recheck_header(session, row)
+                validate.assert_called_once_with(row)
+
+
     def test_encrypted_wal_recovers_commits_after_worker_process_exit(self):
         import subprocess
         job = self.jobs.submit("evaluate", self.repository["id"], {"input": "SECRET_REQUEST"},

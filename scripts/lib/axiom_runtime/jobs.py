@@ -28,6 +28,11 @@ def _iso(at):
     return datetime.fromtimestamp(at, timezone.utc).isoformat()
 
 
+# Only the synchronous worker thread may reuse the exact bytes that its
+# current locked read authenticated. A Session attribute is not authority.
+_heartbeat_scope = threading.local()
+
+
 class RuntimeJobs:
     def __init__(self, store, *, clock=time.time):
         self.store, self.clock = store, clock
@@ -175,18 +180,45 @@ class RuntimeJobs:
         if document != expected or expected["event_count"] != expected["last_event_sequence"]:
             raise RuntimeFault("job_execution_integrity_failed", 503)
 
+    @contextmanager
+    def _locked_heartbeat(self, session, job_id):
+        # _row authenticates the complete payload and state on every entry.
+        # Limit the retained bytes to this one locked SQLite transaction.
+        row = self._row(session, job_id, locked=True)
+        if session.dialect != "sqlite":
+            yield row
+            return
+        previous = getattr(_heartbeat_scope, "binding", None)
+        _heartbeat_scope.binding = (self, session, row["id"], row["header"], row["payload"])
+        try:
+            yield row
+        finally:
+            _heartbeat_scope.binding = previous
+
+    def _recheck_header(self, session, row):
+        # Recovery events and the state seal need the binding, never a
+        # decoded payload. Reauthenticate every live identity column, even
+        # if the stored header and payload are byte-for-byte unchanged.
+        prior = getattr(_heartbeat_scope, "binding", None)
+        if (prior is not None and prior[0] is self and prior[1] is session
+                and type(row["payload"]) is str and type(row["header"]) is str
+                and prior[2:] == (row["id"], row["header"], row["payload"])):
+            self._validate_identity_header(row)
+        else:
+            self._validate_header(row)
+
     def _seal_state(self, session, job_id):
         # Called only by trusted transition writers inside the existing job-row
         # transaction, after their SQL update/event append. A database-only
         # writer has no key to produce the matching authenticated document.
         row = session.execute("SELECT * FROM axiom_runtime_jobs WHERE id=?", (job_id,)).fetchone()
-        self._validate_header(row)
+        self._recheck_header(session, row)
         document = self.store.encode_document(self._state_values(session, row),
             table="jobs", column="state_document", record_id=job_id)
         session.execute("UPDATE axiom_runtime_jobs SET state_document=? WHERE id=?", (document, job_id))
 
     def _events(self, session, row):
-        self._validate_header(row)
+        self._recheck_header(session, row)
         self._validate_state(session, row)
         return self._event_headers(session, row)
 
@@ -576,8 +608,7 @@ class RuntimeJobs:
             return self._job(session, self._row(session, row["id"])), token
 
     def _heartbeat(self, job_id, token, lease_seconds, *, transaction=None, receipt_scan=False):
-        with (transaction or self.store.transaction)() as session:
-            row = self._row(session, job_id, locked=True)
+        with (transaction or self.store.transaction)() as session, self._locked_heartbeat(session, job_id) as row:
             recovery.assert_execution(self, session, row)
             if row["claim_token"] != token or row["state"] not in ("running", "cancellation_requested") or row["lease_until"] <= self.clock():
                 raise RuntimeFault("worker_lease_lost", 409)

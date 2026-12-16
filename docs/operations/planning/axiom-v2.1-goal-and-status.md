@@ -1,5 +1,24 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Prüfung der Auftragsdaten
+
+Auf dem signierten Stand `92ddb7ae` bestanden mit demselben testsignierten
+Paket 33 Tests auf dem Mac und 40 auf der privaten Ubuntu-VM. Die
+Linux-Rechte wurden unter der Eigentümeridentität geprüft. Die drei
+Unterbrechungen beim Paketwechsel bestanden auf dem Mac jeweils mit SQLite
+und PostgreSQL. Der vollständige Legacy-Quelltest bestand auf dem Mac.
+Auf der VM bestätigte ein Diagnoselauf mit identischem Laufzeitcode die
+Annahme, Duplikaterkennung und Historie von 119 Einträgen. Nach 40 Minuten
+endete er während der Prüfung des Rechteentzugs vor Veröffentlichung.
+Der Nachweis für Sicherung und Wiederherstellung blieb dort offen.
+
+[GCR-2026-278](../../governance/change-requests/GCR-2026-278-v2.1-sqlite-heartbeat-payload.md)
+begrenzt wiederholte Prüfungen identischer Auftragsdaten auf die laufende
+SQLite-Transaktion. Jede neue Transaktion prüft den vollständigen Auftrag.
+Neue Paketnachweise und die Neubewertung beider Meilensteine stehen aus.
+[PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt im Entwurf. GitLab und die echte IdP-Entscheidung bleiben offen.
+
 ## 16. Dezember — Laufzeit der SQLite-Aufträge
 
 Auf dem signierten Stand `8eef0eae` bestanden mit demselben testsignierten
