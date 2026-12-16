@@ -352,6 +352,9 @@ def _load(application, repo, payload, cancelled, *, historical=False):
             _fail('observed_artifact_mismatch')
         resolved[key] = {**custody._projection(receipt, reference), 'custody': acquired}
         resolved[key].pop('verification', None); receipts[key] = receipt
+    if not historical:
+        custody.require_observed_archives(application, repo, observed,
+                                          (row['custody'] for row in resolved.values()), cancelled)
     subject, attestation = resolved['subject'], resolved['attestation']
     # Signature is acquired alongside the exact subject archive, never an
     # unrelated same-byte upload or another artifact/run selected by a caller.

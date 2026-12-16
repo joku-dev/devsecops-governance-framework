@@ -80,6 +80,52 @@ class JoinedMeasuredFamilyTests(unittest.TestCase):
                     fixture.app.originals.assert_quiescent()
                 finally: fixture.doCleanups()
 
+    def test_staging_proof_uses_its_own_run_facts(self):
+        from lib.axiom_runtime import assurance_proofs as proof
+        fixture = consolidated_fixture.ConsolidatedJobsTests(methodName='runTest')
+        fixture.setUp()
+        try:
+            cutoff = history_source(fixture.base)
+            # A syntactically valid but untrusted synthetic statement must
+            # remain reviewable without elevating the staging result.
+            def signed_member(raw):
+                import base64, hashlib, json
+                from lib.evidence_attestation import canonical_statement
+                role = sorted(set(raw) - {'compose'})[0]
+                statement = {'repository_id': fixture.base.repository['path'], 'commit_id': 'b' * 40,
+                    'run_id': '77', 'run_attempt': 2, 'artifact_name': 'synthetic-staging-evidence',
+                    'subject': {'id': 'evaluated_artifact', 'algorithm': 'sha256',
+                                'digest': hashlib.sha256(raw[role]).hexdigest()}}
+                signature = Ed25519PrivateKey.generate().sign(canonical_statement(statement))
+                document = {'schema_version': '0.1.0', 'format': 'governance-evidence-attestation-json-v0.1',
+                    'issuer': 'SYNTHETIC-untrusted', 'key_id': 'synthetic-staging', 'signed_at': '2026-01-01T00:00:00Z',
+                    'statement': statement, 'signature': base64.b64encode(signature).decode()}
+                return {'SYNTHETIC-attestation.json': json.dumps(document).encode()}
+            base, parent, acquisition = fixture.captured_archive(extra_members=signed_member)
+            self.assertEqual('42', parent['result']['assessment']['measured_result']['measured_assessment']['run']['id'])
+            facts = actual_job(fixture.base, 'capture_ci_facts',
+                               {'run_id': '77', 'attempt': 2, 'revision': 'b' * 40})
+            source = actual_job(fixture.base, 'capture_scm_source',
+                                {'commit': 'b' * 40, 'path': 'deployment/staging/compose.yml'})
+            signature = next(m['reference'] for m in acquisition['result']['members']
+                             if m['name'] == 'stage/SYNTHETIC-attestation.json')
+            role = sorted(base['staging_originals'])[0]
+            selected = actual_job(fixture.base, proof.KIND, {
+                'profile': proof.LEGACY, 'subject_kind': 'evaluated_artifact',
+                'run_facts_job_id': facts['id'], 'source_job_id': source['id'],
+                'subject': base['staging_originals'][role], 'attestation': signature})
+            request = {**base, 'profile': links.CONSOLIDATED, 'history_capture_job_id': cutoff['id'],
+                       'proof_jobs': {role: selected['id']}, 'producer_context_jobs': {}}
+            job = actual_job(fixture.base, 'assess_consolidated', request)
+            linked = job['result']['assessment']['consolidated_result']['linked_assurance']
+            item = next(row for row in linked['roles'] if row['role'] == role)
+            self.assertTrue(item['proof_diagnostics'])
+            self.assertNotEqual('attested', item['effective_level'])
+            self.assertTrue(all(value is False for value in linked['authority'].values()))
+            joins.validate_snapshot(fixture.app, job)
+        finally:
+            fixture.doCleanups()
+
     def test_actual_consolidated14_distinct_staging_context_and_recorded_parent_remain(self):
         fixture = consolidated_fixture.ConsolidatedJobsTests(methodName='runTest'); fixture.setUp()
         try:

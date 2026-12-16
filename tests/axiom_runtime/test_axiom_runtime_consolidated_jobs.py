@@ -125,17 +125,19 @@ class ConsolidatedJobsTests(unittest.TestCase):
         self.assertEqual('measured',rows['DSCB-L1-REQ-013']['assessment']);self.assertEqual('partial',rows['DSCB-L1-REQ-016']['assessment'])
         self.app.originals.assert_quiescent()
 
-    def captured_archive(self):
+    def captured_archive(self, *, extra_members=None):
         measured_payload=self.base.captured();parent=self.run_job('assess_measured',measured_payload)
         raw=fixture.original_bytes(parent['result']['assessment']['measured_result'],verified_at=datetime.now(timezone.utc).isoformat())
-        self.wire=StagingArchiveWire(SourceWire(self.base.wire,raw),raw);token=self.folder/'provider.token'
+        extra = extra_members(raw) if extra_members else {}
+        self.wire=StagingArchiveWire(SourceWire(self.base.wire,raw),{**raw, **extra});token=self.folder/'provider.token'
         self.app.providers=ProviderRegistry({self.repo:{'token_file':str(token)}},self.wire)
         profile={'provider':'github-actions','instance':'https://github.com','native_id':'9','path':self.base.repository['path'],'token_file':str(token)}
         self.app.ci=CIRegistry({self.repo:profile},adapters={'github-actions':GitHubActionsAdapter(self.wire,self.wire)})
         acquisition=self.run_job('collect_ci_originals',{'run_id':'77','attempt':2,'revision':'b'*40,'job_id':'8','artifact_id':'900'})
         compose=self.run_job('capture_scm_source',{'commit':'a'*40,'path':'deployment/staging/compose.yml'})
         payload={'profile':consolidated_assurance.PROFILE,'measured_job_id':parent['id'],
-            'staging_originals':{member['name'].removeprefix('stage/'):member['reference'] for member in acquisition['result']['members']},
+            'staging_originals':{member['name'].removeprefix('stage/'):member['reference'] for member in acquisition['result']['members']
+                if member['name'].removeprefix('stage/') not in extra},
             'compose_original':compose['result']['original_reference']}
         return payload,parent,acquisition
 

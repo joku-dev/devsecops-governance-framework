@@ -2,6 +2,22 @@
 
 The `verify_assurance_proof` job verifies an existing legacy Ed25519 attestation against server-resolved, immutable captured originals. It records a report-only proof receipt and a narrow physical-execution replay decision. The proof job alone stays at `integrity_verified`; it does not approve a source or baseline, authorize blocking, or establish complete model replay. The explicitly versioned joined assessment profiles additionally consume server-validated per-role proof and history references. They preserve the original technical result and old profile guards; only fully supported role prerequisites can derive higher Trust.
 
+## Independent archive observations
+
+For a new GitHub assessment or proof, the runtime compares the separately
+captured run facts with the acquired ZIP. The selected ID and name must
+identify an unexpired artifact. When present, the provider digest must
+match the verified ZIP digest and the byte count must match the authenticated
+archive receipt. The size of an extracted member cannot establish archive
+size. Two different ZIP digests for one observed ID are contradictory.
+
+A fresh use also checks applicable measured parents and proof archives,
+including separately acquired producer signatures. A mismatch stops the
+operation. Inspect both captures and repeat the acquisition for the correct
+run if necessary. Missing optional facts stay unknown. A matching archive
+does not establish producer identity. Historical restore continues to check
+the recorded decision under its original contract.
+
 ## Inputs and reads
 
 First complete `capture_ci_facts`, `capture_scm_source`, and `collect_ci` or `collect_ci_originals` jobs for the same repository/commit/run. Legacy attestation and subject originals must be members of the same captured archive. The producer-context profile instead selects a separately captured signed context archive, avoiding a signature/archive digest cycle. An arbitrary upload with identical bytes does not inherit capture authority.

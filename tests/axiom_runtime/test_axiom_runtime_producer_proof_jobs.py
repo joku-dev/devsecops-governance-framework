@@ -133,6 +133,21 @@ def child(source, private, folder):
         request = {'profile': proof.PRODUCER, 'subject_kind': 'evaluated_artifact', 'run_facts_job_id': facts['id'],
             'source_job_id': scm['id'], 'subject': collected[0]['result']['members'][0]['reference'],
             'attestation': collected[1]['result']['members'][0]['reference']}
+        # The fact job observes a different archive under the same ID/name.
+        # Both separate acquisitions are valid in their own capture windows.
+        for artifact_id in ('7', '8'):
+            original = wire.archives[artifact_id]
+            wire.archives[artifact_id] = original[:-1] + bytes([original[-1] ^ 1])
+            other = run('capture_ci_facts', selector)
+            wire.archives[artifact_id] = original
+            changed = {**request, 'run_facts_job_id': other['id']}
+            try:
+                app.prepare_submission(proof.KIND, repo, changed, actor=actor,
+                                       idempotency_key='conflicting-archive-' + artifact_id)
+            except RuntimeFault as error:
+                assert error.code == 'measured_job_observed_archive_mismatch', error.code
+            else:
+                raise AssertionError('conflicting proof archive accepted: ' + artifact_id)
         result = run(proof.KIND, request)
         assert all(row['result'] == 'pass' for row in result['result']['checks']), result['result']
         assert result['result']['replay']['outcome'] == 'new'

@@ -121,6 +121,7 @@ def _resolve_proofs(application, repo, payload, role_facts, cancelled, *, evalua
     selected, authority = (_current_authority(application, evaluated_at) if payload['producer_context_jobs'] else
         ({'reference': None, 'resource_sha512': None, 'raw_utf8': None}, None))
     result = {}; frozen = {}; bindings = {}; parents = {}
+    archives_by_run = {}
     for map_name in ('proof_jobs', 'producer_context_jobs'):
         for role, job_id in sorted(payload[map_name].items()):
             _check(application, cancelled)
@@ -146,6 +147,11 @@ def _resolve_proofs(application, repo, payload, role_facts, cancelled, *, evalua
                     or value['input']['role']['signed_subject_id'] != expected['subject_id']
                     or value['input']['role']['service'] != expected['service']):
                 _fail('proof_role_original_mismatch')
+            # A staging proof can belong to a different producer run than
+            # the measured parent. Use the proof's authenticated capture.
+            run_job = value['input']['run']['job_id']
+            archives_by_run.setdefault(run_job, []).extend(
+                row['custody'] for row in value['input']['inputs'].values())
             private_record = value['verification'].get('producer_record')
             record = producer.verification_from_dict(private_record) if private_record is not None else None
             current = producer.evaluate_current_policy(record, authority=authority, evaluated_at=evaluated_at,
@@ -159,6 +165,12 @@ def _resolve_proofs(application, repo, payload, role_facts, cancelled, *, evalua
             bindings[value['id']] = canonical_json({'proof_id': value['id'], 'proof_job_id': job_id, 'proof_digest': digest(value),
                 'document_sha512': document_hash, 'parent_result_digest': digest(parent['result']), 'parent_plan_digest': parent['plan_digest']}).encode()
             parents[job_id] = digest(parent['result'])
+    for run_job, archives in archives_by_run.items():
+        from . import measured_jobs as custody, provider_fact_jobs
+        _check(application, cancelled)
+        _, _, observed, _ = custody._fact_parent(
+            application, repo, run_job, provider_fact_jobs.CI_KIND, cancelled, read=True)
+        custody.require_observed_archives(application, repo, observed, archives, cancelled)
     return result, _Proofs(tuple(frozen[k] for k in sorted(frozen)), tuple(bindings[k] for k in sorted(bindings)),
         canonical_json(selected).encode()), parents
 
@@ -201,6 +213,7 @@ def _standalone_facts(application, repo, payload, context, cancelled):
         if acquired is None: continue
         if any(acquired['ci'].get(k) != ci.get(k) for k in ('provider', 'instance', 'native_id', 'path', 'run_id', 'attempt', 'revision')):
             _fail('standalone_provider_context_mismatch')
+    custody.require_observed_archives(application, repo, observed, context['acquisitions'].values(), cancelled)
     return observed, {'run': binding, 'source': source_binding}
 
 
@@ -256,6 +269,8 @@ def _material(application, kind, repo, payload, *, actor=None, cancelled=lambda:
     view, capture = _view(application, repo, payload, cancelled)
     inherited = _inherited_material(application, repo, payload, view, cancelled) if kind == 'assess_consolidated' else None
     if inherited is not None:
+        custody.require_observed_archives(application, repo, observed,
+                                          (row['custody'] for row in inherited['facts'].values()), cancelled)
         for role, value in inherited['facts'].items():
             facts['measured:' + role] = {**deepcopy(value), 'inherited_role': role,
                 'expected_run_facts_job_id': inherited['run_facts_job_id'], 'expected_source_job_id': inherited['source_job_id']}

@@ -70,7 +70,8 @@ def _measured_parent(application,repo,identifier,*,cancelled=None,verify_origina
             assurance_history_jobs.validate_entry_children(application,entry,historical_memo,check)
             assurance_join_jobs.require_validated_job(application,parent,entry,historical_memo)
     else:
-        measured_jobs.validate_snapshot(application,parent,verify_originals=verify_originals,check=check)
+        measured_jobs.validate_snapshot(application,parent,verify_originals=verify_originals,check=check,
+                                        fresh_parent=cancelled is not None)
     if check is not None:check()
     value=parent['result'];raw,receipt=application.evidence.get(repo,value['assessment_evidence_id'])
     if check is not None:check()

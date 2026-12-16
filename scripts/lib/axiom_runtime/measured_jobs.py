@@ -162,6 +162,55 @@ def _role_custody(application, repo, receipt, reference, role, parents, cancelle
     return custody
 
 
+def require_observed_archives(application, repo, observed, acquisitions, cancelled):
+    """Compare separate GitHub fact and acquisition snapshots for a fresh use.
+
+    Receipts authenticate archive length, not the length of a selected member.
+    Cache only within this decision. Never fill gaps in the provider record.
+    """
+    if observed.get('profile') != 'github-actions-run-facts-v1':
+        return
+    by_id = {}
+    if type(observed.get('artifacts')) is not list:
+        _fail('observed_archive_mismatch')
+    for row in observed['artifacts']:
+        if type(row) is not dict or 'id' not in row:
+            _fail('observed_archive_mismatch')
+        key = str(row['id'])
+        if key in by_id:
+            _fail('observed_archive_mismatch')
+        by_id[key] = row
+    sizes, digests = {}, {}
+    for acquired in acquisitions:
+        if acquired is None or acquired.get('origin') == 'scm_source_acquisition':
+            continue
+        if cancelled():
+            raise JobCancelled(cleanup_confirmed=True)
+        artifact = acquired['artifact']
+        key = str(artifact['id'])
+        row = by_id.get(key)
+        checksum = acquired['archive_sha256']
+        if (row is None or row.get('name') != artifact['name']
+                or row.get('expired') is not False
+                or row.get('digest') is not None and row['digest'] != checksum
+                or digests.setdefault(key, checksum) != checksum):
+            _fail('observed_archive_mismatch')
+        size = row.get('size_in_bytes')
+        if size is None:
+            continue
+        reference = acquired.get('archive_reference')
+        if reference is None:
+            reference = {'profile': LEGACY_PROFILE, 'id': acquired['archive_evidence_id']}
+        identity = (reference['profile'], reference['id'], acquired['archive_receipt_digest'])
+        if identity not in sizes:
+            archive = _receipt(application, repo, reference)
+            if _receipt_digest(archive) != acquired['archive_receipt_digest']:
+                _fail('observed_archive_mismatch')
+            sizes[identity] = archive['size_bytes']
+        if type(size) is not int or size != sizes[identity]:
+            _fail('observed_archive_mismatch')
+
+
 def _input(application, repo, reference, facts, cancelled):
     from .measured_assurance import OriginalInput
     @contextmanager
@@ -181,14 +230,14 @@ def _budget(application):
     return getattr(application, 'measured_small_byte_budget', DEFAULT_SMALL_BUDGET)
 
 
-def _load(application, repo, payload, cancelled, *, read=True, verify_originals=True):
+def _load(application, repo, payload, cancelled, *, read=True, verify_originals=True, fresh_parent=False):
     from .measured_assurance import SELECTED_ROLES, CONTAINER_ROLES, LARGE_ROLES
     required = CONTAINER_ROLES if payload['scope'] == 'container_verified' else SELECTED_ROLES
     if set(payload['originals']) != required: _fail('role_set_invalid', 400)
     repository = application.jobs.repository(repo)
     if repository_identity(repository)[0] != repo: _fail('repository_mismatch')
     run_parent, run_receipt, observed, run_binding = _fact_parent(application, repo, payload['run_facts_job_id'],
-        provider_fact_jobs.CI_KIND, cancelled, read=read)
+        provider_fact_jobs.CI_KIND, cancelled, read=read or fresh_parent)
     source_parent, source_receipt, _, source_binding = _fact_parent(application, repo, payload['source_job_id'],
         provider_fact_jobs.SCM_KIND, cancelled, read=False)
     source = source_parent['result']['source_facts']
@@ -227,6 +276,9 @@ def _load(application, repo, payload, cancelled, *, read=True, verify_originals=
     stable_receipts = {role: {key: value for key, value in facts.items() if key != 'verification'} for role, facts in receipts.items()}
     stable = {'repository_id': repo, 'profile': payload['profile'], 'scope': payload['scope'],
         'parents': parents, 'run': run_binding, 'source': source_binding, 'baseline': baseline_binding, 'roles': stable_receipts}
+    if not read and fresh_parent:
+        require_observed_archives(application, repo, observed,
+                                  (row['custody'] for row in receipts.values()), cancelled)
     if not read:
         if verify_originals:
             closure = [run_binding['reference'], source_binding['reference']]
@@ -262,6 +314,8 @@ def _load(application, repo, payload, cancelled, *, read=True, verify_originals=
             _fail('ci_role_artifact_mismatch')
         if custody.get('archive_sha256'):
             expected['verified_zip_sha256'] = custody['archive_sha256'].removeprefix('sha256:')
+    require_observed_archives(application, repo, observed,
+                              (row['custody'] for row in receipts.values()), cancelled)
     checks = {'producer_run_resolved': {'result': 'pass', 'evidence_refs': [run_binding['reference']['id']],
         'reason': 'Actual provider run facts were independently captured and their parent/receipt closure verified.'}}
     context = {'profile': PROFILE, 'scope': payload['scope'], 'repository': repository, 'run': run,
@@ -312,7 +366,7 @@ def execute(application, job, cancelled):
             'derivation_authorized': False, 'blocking_authorized': False}
 
 
-def validate_snapshot(application, job, *, verify_originals=True, check=None):
+def validate_snapshot(application, job, *, verify_originals=True, check=None, fresh_parent=False):
     """Historical full closure by default, without newer models/grants/time rules.
 
     Trusted child preparation may check authenticated metadata only. A worker
@@ -327,7 +381,7 @@ def validate_snapshot(application, job, *, verify_originals=True, check=None):
     checkpoint()
     _request(job['payload'], prepared=True)
     _, _, binding = _load(application, job['repository_id'], job['payload'], checkpoint,
-                         read=False, verify_originals=verify_originals)
+                         read=False, verify_originals=verify_originals, fresh_parent=fresh_parent)
     if binding != job['payload']['input_binding']: _fail('historical_input_binding_mismatch')
     if job['state'] == 'succeeded':
         checkpoint()

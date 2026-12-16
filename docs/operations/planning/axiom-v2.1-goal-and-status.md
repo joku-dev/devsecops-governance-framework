@@ -74,6 +74,22 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 16. Dezember — GitHub Actions und Prüfung der Archivdaten
+
+Für `93da57ed` weist die Messbaseline 1.1 im Kernprofil **26 von 31 Outcomes**
+und **56 von 63 technischen Kriterien** nach. Lokal sind es 29 von 29 Outcomes
+und 58 von 58 Kriterien. Beide Meilensteine haben offene Freigabebedingungen.
+Der [Nachweis für O31](axiom-v2.1-real-target-qualification.md#github-actions-in-the-core-profile)
+gilt für die benannte GitHub-Kombination. Die technische Prüfung von O08,
+O16, O17, O19 und O30 bleibt offen. Der Messstand gilt nur für die angegebene
+Revision. Die Abnahme nachfolgender Änderungen erfolgt getrennt.
+
+[GCR-2026-293](../../governance/change-requests/GCR-2026-293-v2.1-archive-facts.md)
+ergänzt den Abgleich von Prüfsumme und Größe eines GitHub-Archivs mit separat
+erfassten Laufdaten. Für O16 und O17 fehlen weiterhin die reale Zuordnung
+zum berechtigten Erzeuger und der vollständige Wiederholungsnachweis.
+Der Fall `DSCB-L1-REQ-010` bleibt im Report-only-Modus.
+
 ## 16. Dezember — Prüfung bereitgestellter Lifecycle-Belege
 
 Auf `feat/axiom-v2.1` ergänzt [GCR-2026-292](../../governance/change-requests/GCR-2026-292-v2.1-lifecycle-review.md)

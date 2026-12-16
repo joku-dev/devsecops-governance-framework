@@ -126,6 +126,30 @@ class MeasuredJobsTests(unittest.TestCase):
         return {'profile': measured_assurance.PROFILE, 'scope': 'container_verified' if full else 'selected_measured',
                 'run_facts_job_id': run['id'], 'source_job_id': source['id'], 'originals': originals}
 
+    def test_separate_run_facts_must_match_captured_archives(self):
+        payload = self.captured()
+        selector = {'run_id': '42', 'attempt': 1, 'revision': 'a' * 40}
+        original = deepcopy(self.wire.artifacts)
+        for field, value in (('digest', 'sha256:' + '0' * 64), ('size_in_bytes', 1),
+                             ('size_in_bytes', True), ('size_in_bytes', '1')):
+            with self.subTest(field=field, value=value):
+                self.wire.artifacts = deepcopy(original)
+                self.wire.artifacts[0][field] = value
+                facts = self.run_job('capture_ci_facts', selector)
+                changed = {**payload, 'run_facts_job_id': facts['id']}
+                with self.assertRaisesRegex(RuntimeFault, 'observed_archive_mismatch'):
+                    measured_jobs.prepare(self.app, self.repo, changed, actor=self.actor)
+        # A missing optional value cannot supply independent confirmation.
+        self.wire.artifacts = deepcopy(original)
+        self.wire.artifacts[0].pop('digest')
+        self.wire.artifacts[0].pop('size_in_bytes')
+        facts = self.run_job('capture_ci_facts', selector)
+        changed = {**payload, 'run_facts_job_id': facts['id']}
+        _, context, _ = measured_jobs._load(self.app, self.repo, changed, lambda: False)
+        observed = context['confidence']['run']['observed_facts']['artifacts'][0]
+        self.assertIsNone(observed.get('digest'))
+        self.assertIsNone(observed.get('size_in_bytes'))
+
     def test_actual_capture_jobs_originals_and_durable_worker_reach94_and105(self):
         for full in (False, True):
             with self.subTest(full=full):

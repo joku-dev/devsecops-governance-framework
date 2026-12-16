@@ -240,8 +240,16 @@ def _admit(inputs, context, small_byte_budget):
             raise RuntimeFault('measured_artifact_facts_invalid', 409)
         for artifact in [frozen['report_artifact'], *frozen['artifacts'].values()]:
             matches = [row for row in observed_artifacts if str(row.get('id')) == str(artifact['id'])]
-            if len(matches) != 1 or any(matches[0].get(key) != artifact.get(key)
-                                      for key in ('name', 'expired', 'workflow_run')):
+            if len(matches) != 1 or any(canonical_json(matches[0].get(key)) != canonical_json(artifact.get(key))
+                                       for key in ('name', 'expired', 'workflow_run', 'digest', 'size_in_bytes')):
+                raise RuntimeFault('measured_artifact_facts_invalid', 409)
+            size = artifact.get('size_in_bytes')
+            if size is not None and (type(size) is not int or size < 0):
+                raise RuntimeFault('measured_artifact_facts_invalid', 409)
+            checksum = artifact.get('digest')
+            verified = artifact.get('verified_zip_sha256')
+            if checksum is not None and (type(checksum) is not str or not re.fullmatch(r'sha256:[a-f0-9]{64}', checksum)
+                                         or verified is not None and checksum[7:] != verified):
                 raise RuntimeFault('measured_artifact_facts_invalid', 409)
         facts, references, total = {}, set(), 0
         for role in sorted(expected):

@@ -12,7 +12,7 @@ full target criteria and historical results.
 | Profile | Identity / interface | Required effect and current evidence | Open binding |
 | --- | --- | --- | --- |
 | GitHub integration SCM | `https://github.com`, repository `joku-dev/devsecops-governance-framework`, native ID `1301369468`, branch `feat/axiom-v2.1`, PR #450 | Exact Git transport and the existing integration delivery; native SCM draft/review/readback needs its own actual execution | Runtime credential provisioning and bounded draft/readback scenario with independent approval and drift/rights negatives: O30-C1/C2 |
-| GitHub integration CI | Same repository identity; `github-actions`; REST API version `2022-11-28` pinned by the existing reader | Actual authenticated provider and artifact-storage reads through CI adapter, queued worker and EvidenceStore: EV-CI-012 and successor qualifications | This profile uses a disposable runtime and ephemeral Actions credential. Other needed targets and permanent operator runtime access remain open: O31-C1/C2 |
+| GitHub integration CI | Same repository identity; `github-actions`; REST API version `2022-11-28` pinned by the existing reader | Actual authenticated provider and artifact-storage reads through CI adapter, queued worker and EvidenceStore: EV-CI-012 and successor qualifications | O31-C1/C2 verified for the named core profile at `93da57ed` with an ephemeral Actions credential. Permanent operator access requires separate deployment qualification. |
 | Selected O19 consumer | `joku-dev/ha-CPsWMS`, native ID `1236254434`, branch `main`, report-only | Selected on 16 December 2026. Historical measured and pilot evidence retain their own trust limits | O19 operating acceptance and personal action proofs remain open. Separate runtime SCM/CI operations and credential scope need explicit selection |
 | GitLab SCM / CI candidate for V2.2 | Existing `https://gitlab.com/joku-dev/devsecops-governance-framework`, native project ID `88905086`, default branch `main`, API v4 | Provider read confirms project and account only | Confirm the target and required operations before testing actual runtime access, source, pipeline and versions |
 | Enterprise IdP / transport for V2.2 | Provider, issuer/client/roles/callback/logout and HTTPS/CA profile later | O32-C1/C2 and the enterprise part of G06-C2 remain unqualified | Test the chosen environment separately from isolated V2.1 authentication |
@@ -39,7 +39,7 @@ Bitbucket remains follow-up according to actual need. Bamboo remains an open
 capability. Neither is silently included in, or removed from, the required real
 matrix. The existing CI port declares `artifacts=true`, `dispatch=false`.
 
-## Current GitHub CI proof and next actual negative checks
+## Historical GitHub CI checks
 
 The historical baseline `EV-CI-012` identifies run `48891363110`, job
 `150358468384`: the worker acquired artifact `16579000412` from actual source
@@ -66,11 +66,25 @@ expected reasons. Retained evidence stayed unchanged. Artifact-to-job and
 artifact-to-attempt binding remain unavailable. Producer provenance remains
 unverified.
 
-These are partial proofs for the named GitHub profile. O31-C1/C2 remain unknown
-for the full Goal while required targets, credentials and combinations are not
-fully bound and qualified. Missing provider facts are retained as unknown.
-No official result index, Trust level, source approval or measurement score is
-promoted by this planning document.
+Those earlier results remain partial under baseline 1.0.
+
+## GitHub Actions in the core profile
+
+On 16 December [job 153748575319](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49890097796/job/153748575319)
+ran on PR merge `51eb9e76` with the same tree as `93da57ed` on Ubuntu 26.04,
+CPython 3.13.18 and GitHub REST API `2022-11-28`. The real credential and
+runtime adapters read source and run facts, requested job `153748470355`
+of run `49890097955`, attempt 1, and acquired artifact `17042890531` through
+both stores. The worker reopened the records. The checks included a wrong
+revision, absent artifact, invalid credential and missing source path.
+
+An independent download confirmed the 1,195-byte ZIP and both members.
+Seven further checks on the installed Mac package used replayed responses,
+synthetic credentials and simulated changes. These supplement the live run.
+The measurement for O31-C1/C2 covers technical retrieval and refusal on that
+revision. Artifact-to-job and artifact-to-attempt attribution stay unavailable.
+Producer provenance, SCM writes, human approval and deployment access require
+separate evidence. Reassess applicability after changes to the runtime.
 
 ## GitHub CI readback across both stores
 

@@ -196,6 +196,19 @@ def child(source, private, folder):
             'subject_evidence_id': members[0]['artifact.bin']['id'], 'revision': tested_revision,
             'run_facts_job_id': facts['id'], 'source_job_id': scm['id'], 'history_capture_job_id': cutoff['id'],
             'proof_jobs': {}, 'producer_context_jobs': proof_jobs}
+        # Even without a proof selector, a new joined assessment must compare
+        # its fact capture with the actual retained archive in the EvidenceStore.
+        wire.archives['7'] = subject_archive + b'SYNTHETIC-other-observation'
+        other = run('capture_ci_facts', selector)
+        wire.archives['7'] = subject_archive
+        changed = {**payload, 'run_facts_job_id': other['id'], 'producer_context_jobs': {}}
+        try:
+            app.prepare_submission('verify_evidence', repo, changed, actor=actor,
+                                   idempotency_key='conflicting-standalone-archive')
+        except RuntimeFault as error:
+            assert error.code == 'measured_job_observed_archive_mismatch', error.code
+        else:
+            raise AssertionError('conflicting standalone archive accepted')
         result = run('verify_evidence', payload)
         linked = result['result']['verification']['typed_result']['linked_assurance']
         assert linked['evidence_trust'] == 'attested', linked

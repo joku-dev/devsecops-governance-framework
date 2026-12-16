@@ -245,6 +245,17 @@ class MeasuredAssuranceTests(unittest.TestCase):
         inputs, context, _ = fixture(); context['confidence']['run']['observed_facts']['artifacts'][0]['name'] = 'unrelated'
         with self.assertRaises(RuntimeFault): service.prepare_measured(inputs, context)
 
+    def test_artifact_metadata_cannot_diverge_from_run_facts_or_verified_zip(self):
+        for changed in ({'digest': 'sha256:' + 'a' * 64}, {'size_in_bytes': 123},
+                        {'size_in_bytes': True}, {'verified_zip_sha256': 'b' * 64}):
+            inputs, context, _ = fixture()
+            report = context['report_artifact']
+            report.update(digest='sha256:' + 'c' * 64, size_in_bytes=1)
+            context['confidence']['run']['observed_facts']['artifacts'][0] = deepcopy(report)
+            report.update(changed)
+            with self.subTest(changed=changed), self.assertRaisesRegex(RuntimeFault, 'measured_artifact_facts_invalid'):
+                service.prepare_measured(inputs, context)
+
     def test_worker_recomputes_bytes_before_join_and_rejects_bad_traceability_gitblob(self):
         inputs, context, _ = fixture(); role = 'source/installed-tools.log'
         original = inputs[role]; inputs[role] = service.OriginalInput(original.receipt_facts, content=b'X' * len(original.content))
