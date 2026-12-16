@@ -33,6 +33,14 @@ def _iso(at):
 _heartbeat_scope = threading.local()
 
 
+_PG_HEADERS = ('j.id,j.kind,j.repository_id,j.actor,j.idempotency_key,j.request_digest,j.plan_digest,'
+               'j.header,j.state_document,j.state,j.created_at,j.updated_at,j.attempt,j.error,j.worker_id,'
+               'j.lease_until,j.claim_token,j.cancellation_requested')
+_PG_EVENTS = """json_agg(json_build_object(
+            'sequence',e.sequence,'timestamp',e.timestamp,'kind',e.kind,'actor',e.actor,'data',e.data)
+            ORDER BY e.sequence)"""
+
+
 class RuntimeJobs:
     def __init__(self, store, *, clock=time.time):
         self.store, self.clock = store, clock
@@ -85,14 +93,21 @@ class RuntimeJobs:
         A waiting row lock can return a newer target row under READ COMMITTED.
         Locked writers instead read their own events after acquiring the job lock.
         """
-        columns = ('id,kind,repository_id,actor,idempotency_key,request_digest,plan_digest,header,state_document,'
-            'state,created_at,updated_at,attempt,error,worker_id,lease_until,claim_token,cancellation_requested')
-        selected = ','.join('j.' + name for name in columns.split(',')) if headers_only else 'j.*'
-        events = """(SELECT COALESCE(json_agg(json_build_object(
-            'sequence',e.sequence,'timestamp',e.timestamp,'kind',e.kind,'actor',e.actor,'data',e.data)
-            ORDER BY e.sequence),'[]'::json) FROM axiom_runtime_events e WHERE e.job_id=j.id) AS _snapshot_events"""
+        selected = _PG_HEADERS if headers_only else 'j.*'
+        events = (f"(SELECT COALESCE({_PG_EVENTS},'[]'::json) FROM axiom_runtime_events e "
+                  "WHERE e.job_id=j.id) AS _snapshot_events")
         approval = '' if headers_only else ',(SELECT row_to_json(a) FROM axiom_runtime_approvals a WHERE a.job_id=j.id) AS _snapshot_approval'
         return selected + ',' + events + approval
+
+    @staticmethod
+    def _anchor_query():
+        # This scan needs every job. Aggregate each event chain once instead
+        # of costing a correlated subplan for every estimated job. Keep jobs
+        # without events visible so authentication can reject a missing chain.
+        return (f"SELECT {_PG_HEADERS},COALESCE(h.events,'[]'::json) AS _snapshot_events "
+                "FROM axiom_runtime_jobs j LEFT JOIN "
+                f"(SELECT e.job_id,{_PG_EVENTS} AS events FROM axiom_runtime_events e GROUP BY e.job_id) h "
+                "ON h.job_id=j.id ORDER BY j.id")
 
     def _row(self, session, job_id, *, locked=False):
         if locked:

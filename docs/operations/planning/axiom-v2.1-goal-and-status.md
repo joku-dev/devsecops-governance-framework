@@ -1,5 +1,22 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — PostgreSQL-Historie bei der Wiederherstellung
+
+Der Messstand für `0b407b5d` um 15:07 Uhr MEZ umfasst lokal 29 von 29
+technischen Outcomes und 10 von 13 Pflichtkriterien. Für das Gesamtziel
+sind es 25 von 32 und 10 von 15. O19 bleibt nach dem privaten Entwurf
+offen. Die persönliche Betriebsannahme und der aktuelle Scan stehen aus.
+
+Auf `feat/axiom-v2.1` gruppiert die globale Wiederherstellungsprüfung die
+Ereignisse pro Auftrag in einer gemeinsamen Abfrage.
+[GCR-2026-285](../../governance/change-requests/GCR-2026-285-v2.1-group-recovery-events.md)
+beschreibt den lokalen Vergleich und die Grenzen der Messung. Die 19
+PostgreSQL-Wiederherstellungstests und 15 Prüfungen zu Datenbankzuordnung,
+Historie und Producer-Kompatibilität bestanden auf dem Mac mit Testdaten.
+Der [Integrations-PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt ein Entwurf. Die vollständige CI und die private VM sind separat
+nachzuweisen.
+
 ## 16. Dezember — Messbefund für O19 auf `feat/axiom-v2.1`
 
 Der Maintainer hat für `joku-dev/ha-CPsWMS` die Vorbereitung des Scanbefunds

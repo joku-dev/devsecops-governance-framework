@@ -230,7 +230,7 @@ def _anchor_rows(jobs, session):
         if session.dialect == 'postgresql':
             # One statement snapshot, one job at a time. A live stream owns the
             # connection, so all event checks must use the projected chain.
-            query = 'SELECT ' + jobs._snapshot_columns(headers_only=True) + ' FROM axiom_runtime_jobs j ORDER BY j.id'
+            query = jobs._anchor_query()
             with closing(cursor.stream(query, size=1)) as rows:
                 yield rows
         else:

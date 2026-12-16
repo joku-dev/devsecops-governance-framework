@@ -650,6 +650,33 @@ class PostgreSQLQueueRecoveryTests(RecoveryFixture, unittest.TestCase):
             recovery.assert_anchor_closure(self.app.jobs, session)
             self.assertTrue(session._recovery_closure_checked)
 
+    def test_global_event_groups_match_point_reads_and_keep_empty_chains_visible(self):
+        jobs = self.app.jobs
+        first, second = (self.queue_evidence(key)['id'] for key in ('one', 'two'))
+        jobs.cancel(first, actor=self.actor)
+        with jobs.store.transaction(write=False) as session:
+            with recovery._anchor_rows(jobs, session) as rows:
+                projected = list(rows)
+            self.assertEqual([row['id'] for row in projected], sorted([first, second]))
+            for row in projected:
+                point = jobs._row(session, row['id'])
+                self.assertEqual(row['_snapshot_events'], point['_snapshot_events'])
+                self.assertEqual([e['sequence'] for e in row['_snapshot_events']],
+                                 [1, 2] if row['id'] == first else [1])
+        with self.assertRaisesRegex(RuntimeFault, 'job_execution_integrity_failed'):
+            with jobs.store.transaction() as session:
+                session.execute('DELETE FROM axiom_runtime_events WHERE job_id=?', (second,))
+                with recovery._anchor_rows(jobs, session) as rows:
+                    events = {row['id']: row['_snapshot_events'] for row in rows}
+                self.assertEqual(events[second], [])
+                recovery.assert_anchor_closure(jobs, session)
+        # Replacing an earlier event leaves both the count and tail unchanged.
+        with self.assertRaisesRegex(RuntimeFault, 'job_event_integrity_failed'):
+            with jobs.store.transaction() as session:
+                session.execute('UPDATE axiom_runtime_events SET actor=? WHERE job_id=? AND sequence=1',
+                                ('synthetic-mismatch', first))
+                recovery.assert_anchor_closure(jobs, session)
+
     def test_anchor_stream_missing_events_never_queries_the_busy_connection(self):
         import psycopg
         from unittest.mock import patch
