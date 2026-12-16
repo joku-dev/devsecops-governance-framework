@@ -1196,6 +1196,31 @@
           "kind": "retained_operator_route",
           "path": "scripts/generate_governance_lifecycle_viewer.py",
           "symbol": "main"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/axiom_lifecycle_review.py",
+          "symbol": "main"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/governance_lifecycle/review.py",
+          "symbol": "preflight"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/governance_lifecycle/review.py",
+          "symbol": "advance"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/governance_lifecycle/review.py",
+          "symbol": "prepare"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/governance_lifecycle/review.py",
+          "symbol": "review"
         }
       ]
     },
@@ -8176,6 +8201,111 @@
       "path": "tests/test_installed_lifecycle_overview.py",
       "symbol": "InstalledOverviewTests.test_stale_report_stops_viewer_before_writing",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-733695dda31b78d9",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_preflight_replays_original_capture_directory_without_writes",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b55835fedca56a2b",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_preflight_rejects_changed_provider_inventory_and_unpinned_profile",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-4794c3e710e25dd7",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_observation_replay_is_idempotent_and_conflict_is_quarantined",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-638edc80eafa828c",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_observation_rejects_stale_initial_capture_and_missing_history",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-1f2b0feebff4416b",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_preparation_binds_current_scope_subject_and_revision_without_consent",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-9483f7f6a0103fd6",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_preparation_refuses_missing_failure_history_and_stale_evidence",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-9a5855bc7d362f5b",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_action_and_withdrawal_are_replayed_without_modifying_input",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-815e58511b0edd5a",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_action_refuses_stale_head_or_wrong_subject",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-fd1b1a61f1a6edca",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_consumer_replays_supplied_closure_with_independent_policy_evaluation",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-3b1fdbdc4f03b451",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_consumer_rejects_missing_prefix_wrong_scope_and_substituted_policy",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-020ea17ffffffd64",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_refresh_and_duplicate_emit_only_exclusive_external_review_history",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c74a35f840edf3e9",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_refresh_refuses_truncation_edited_content_and_substituted_digest",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-1ae2fc8d8ef05b7b",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_prepare_cli_only_returns_a_draft_for_the_selected_consumer",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-4f7dfe05bab7dd2d",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_action_cli_rejects_an_invalid_snapshot_without_creating_a_candidate",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-1d0264ef0c0f7463",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_review.py",
+      "symbol": "ReviewTests.test_capture_alias_and_internal_output_refused_before_replay",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -8271,7 +8401,7 @@
     },
     {
       "gap_id": "GAP-lifecycle",
-      "description": "Existing explicit-input observation/action/closure and replay/projection operators already provide bounded TEST-ONLY finding, scoped synthetic consent, action-evidence, close/reopen and recovery effects from immutable installed code with a private writable ledger. A separate native API/CLI clone or new lifecycle kernel is not required for that effect. Scoped live/consumer producer authentication, existing authority/consent/action resources, official eligibility and operating acceptance remain separate conditions; native declared-input records and synthetic fixture trust do not supply them. Accepted pilot files remain untouched; no blanket status promotion or mandatory new native bridge is inferred.",
+      "description": "Existing explicit-input observation/action/closure and replay/projection operators already provide bounded TEST-ONLY finding, scoped synthetic consent, action-evidence, close/reopen and recovery effects from immutable installed code with a private writable ledger. A separate native API/CLI clone or new lifecycle kernel is not required for that effect. Scoped live/consumer producer authentication, existing authority/consent/action resources, official eligibility and operating acceptance remain separate conditions; native declared-input records and synthetic fixture trust do not supply them. Accepted pilot files remain untouched; no blanket status promotion or mandatory new native bridge is inferred. Offline review replays supplied GRS-002 and demo consumer histories against installed contracts. A candidate digest cannot authenticate its origin or prove absence of a later revision. Fresh provider and operator acceptance, publication and the separate scan case remain open.",
       "interpretation": "candidate_mapping_question_not_accepted_nonconformance"
     },
     {
@@ -12483,16 +12613,17 @@
     },
     {
       "subject_id": "EP-082",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
       "service_ids": [
         "SVC-lifecycle"
       ],
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-9a5855bc7d362f5b"
       ],
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-815e58511b0edd5a",
+        "TEST-4f7dfe05bab7dd2d"
       ],
       "gap_ids": [
         "GAP-lifecycle"
@@ -12508,16 +12639,17 @@
     },
     {
       "subject_id": "EP-083",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
       "service_ids": [
         "SVC-lifecycle"
       ],
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-4794c3e710e25dd7"
       ],
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-4794c3e710e25dd7",
+        "TEST-638edc80eafa828c"
       ],
       "gap_ids": [
         "GAP-lifecycle"
@@ -12971,16 +13103,17 @@
     },
     {
       "subject_id": "EP-092",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
       "service_ids": [
         "SVC-lifecycle"
       ],
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-733695dda31b78d9"
       ],
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-b55835fedca56a2b",
+        "TEST-1d0264ef0c0f7463"
       ],
       "gap_ids": [
         "GAP-lifecycle"
@@ -13126,16 +13259,17 @@
     },
     {
       "subject_id": "EP-097",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
       "service_ids": [
         "SVC-lifecycle"
       ],
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-1f2b0feebff4416b",
+        "TEST-1ae2fc8d8ef05b7b"
       ],
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-9483f7f6a0103fd6"
       ],
       "gap_ids": [
         "GAP-lifecycle"
@@ -13599,16 +13733,17 @@
     },
     {
       "subject_id": "EP-114",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
       "service_ids": [
         "SVC-lifecycle"
       ],
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-fd1b1a61f1a6edca",
+        "TEST-1ae2fc8d8ef05b7b"
       ],
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-3b1fdbdc4f03b451"
       ],
       "gap_ids": [
         "GAP-lifecycle"
@@ -13766,16 +13901,17 @@
     },
     {
       "subject_id": "EP-120",
-      "status": "pending",
+      "status": "partial",
       "accepted": false,
       "service_ids": [
         "SVC-lifecycle"
       ],
       "positive_evidence_ids": [
-        "TEST-e064ea55be3f84da"
+        "TEST-020ea17ffffffd64"
       ],
       "negative_evidence_ids": [
-        "TEST-abac99b0d8347f8f"
+        "TEST-c74a35f840edf3e9",
+        "TEST-1d0264ef0c0f7463"
       ],
       "gap_ids": [
         "GAP-lifecycle"

@@ -74,6 +74,21 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 16. Dezember — Prüfung bereitgestellter Lifecycle-Belege
+
+Auf `feat/axiom-v2.1` ergänzt [GCR-2026-292](../../governance/change-requests/GCR-2026-292-v2.1-lifecycle-review.md)
+den [gemeinsamen Prüfweg](../evidence/governance-lifecycle-contract.md#review-supplied-lifecycle-evidence)
+für EP-082, EP-083, EP-092, EP-097, EP-114 und EP-120. Lauf- und
+Maßnahmenbelege lassen sich außerhalb der Installation prüfen, ergänzen
+und erneut auswerten. Ein Entwurf erteilt keine Zustimmung.
+
+Damit haben alle 202 Einträge des Kernumfangs eine Teilzuordnung. Die acht
+zurückgestellten Einträge bleiben im historischen Inventar als offen sichtbar.
+Die Zuordnung enthält Testdefinitionen. Für die fachliche Abnahme bleiben
+Ausführungsnachweise, unabhängige Herkunftsprüfung und die jeweiligen
+Betriebsentscheidungen erforderlich. Die Demo für `operation_readiness`
+ersetzt den realen O19-Fall `DSCB-L1-REQ-010` nicht.
+
 ## 16. Dezember — Synthetische Übersicht und Viewer im Paket
 
 [GCR-2026-291](../../governance/change-requests/GCR-2026-291-v2.1-synthetic-overview.md)
