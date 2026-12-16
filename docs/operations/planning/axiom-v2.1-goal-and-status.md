@@ -1,5 +1,29 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — PostgreSQL und private VM
+
+Auf dem signierten Stand `5df39ca7` bestanden mit demselben testsignierten
+Paket 39 Prüfungen auf dem Mac und 46 auf der privaten Ubuntu-VM. Auch die
+vier verwalteten Linux-Installationen bestanden. Die VM konnte das Mac-Archiv
+lesen und anschließend eine eigene signierte Sicherung erstellen. Nach der
+Wiederherstellung stimmten die 39 Aufträge, ihre Ereignisse und die manuelle
+Historie überein. Der getrennte Legacy-Gesamttest erreichte vier von fünf
+Prüfpunkten und endete nach 40 Minuten während der Sicherung.
+
+Im [PostgreSQL-Job](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49704806691/job/153110792687)
+überschritt der Producer-Test die 600-Sekunden-Grenze. Auch die Bereinigung
+schlug fehl. G03 bleibt offen. Der lokale Gegenversuch auf PostgreSQL 17.12
+bestand alle 15 Tests. [GCR-2026-280](../../governance/change-requests/GCR-2026-280-v2.1-postgresql-event-summary.md)
+verringert die Zahl der Abfragen bei der Ereignisprüfung. Die Wirkung auf
+GitHub und die Paketqualifikation des Folgestands stehen noch aus.
+
+Die Messung für `5df39ca7` vom 16. Dezember um 05:05 Uhr MEZ weist lokal
+29 von 29 technischen Ergebnissen und 10 von 13 Pflichtkriterien aus.
+Für das Gesamtziel sind 25 von 32 Ergebnissen und 10 von 15 Pflichtkriterien
+belegt. [PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt im Entwurf. GitLab, die echte IdP-Entscheidung und die fachlichen
+Freigaben bleiben offen. Der Betrieb bleibt report-only.
+
 ## 16. Dezember — Historie in der privaten Wiederherstellung
 
 Der signierte Zwischenstand `6ed3a37b` bestand die vollständige

@@ -803,10 +803,48 @@ class PostgreSQLRuntimeJobsTests(unittest.TestCase):
             row = session.execute("SELECT payload,result FROM axiom_runtime_jobs WHERE id=?", (job_id,)).fetchone()
             self.assertEqual(json.loads(row["payload"])["encryption"], "A256GCM")
             self.assertEqual(json.loads(row["result"])["encryption"], "A256GCM")
+        self._check_locked_event_summary(store, jobs, job_id)
         session_id = "pg-session-" + native
         store.session_put(session_id, {"ciphertext": "sealed-login"}, expires_at=time.time() + 300)
         self.assertEqual(store.session_pop(session_id), {"ciphertext": "sealed-login"})
         self.assertIsNone(store.session_pop(session_id))
+
+    def _check_locked_event_summary(self, store, jobs, job_id):
+        # Exercise the locked writer path on the real database. Never commit
+        # corrupted events or leave them visible to the other test cases.
+        with store.transaction() as session:
+            locked = jobs._row(session, job_id, locked=True)
+            events = session.execute(
+                "SELECT sequence,data FROM axiom_runtime_events WHERE job_id=? ORDER BY sequence",
+                (job_id,)).fetchall()
+            self.assertGreaterEqual(len(events), 3)
+            with patch.object(session, 'execute', wraps=session.execute) as query:
+                tail, count = jobs._event_summary(session, locked)
+                self.assertEqual(query.call_count, 1)
+                self.assertEqual((tail['sequence'], tail['data'], count),
+                                 (events[-1]['sequence'], events[-1]['data'], len(events)))
+            for change, parameters, expected_count in (
+                ("DELETE FROM axiom_runtime_events WHERE job_id=? AND sequence=2", (job_id,), count - 1),
+                ("UPDATE axiom_runtime_events SET data='changed' WHERE job_id=? AND sequence=?", (job_id, count), count),
+                ("DELETE FROM axiom_runtime_events WHERE job_id=?", (job_id,), 0),
+            ):
+                with self.subTest(change=change):
+                    session.execute('SAVEPOINT original_events')
+                    try:
+                        session.execute(change, parameters)
+                        changed_tail, actual_count = jobs._event_summary(session, locked)
+                        self.assertEqual(actual_count, expected_count)
+                        if expected_count:
+                            self.assertEqual(changed_tail['sequence'], count)
+                        else:
+                            self.assertIsNone(changed_tail)
+                        with self.assertRaises(RuntimeFault) as failure:
+                            jobs._validate_state(session, locked)
+                        self.assertEqual(failure.exception.code, 'job_execution_integrity_failed')
+                    finally:
+                        session.execute('ROLLBACK TO SAVEPOINT original_events')
+                        session.execute('RELEASE SAVEPOINT original_events')
+                    jobs._validate_state(session, locked)
 
 
 if __name__ == "__main__":

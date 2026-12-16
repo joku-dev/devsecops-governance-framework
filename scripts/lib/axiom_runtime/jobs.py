@@ -116,6 +116,15 @@ class RuntimeJobs:
             if type(events) is not list:
                 raise RuntimeFault('job_event_integrity_failed', 503)
             return (events[-1] if events else None), len(events)
+        if session.dialect == 'postgresql':
+            # Locked writers read events after acquiring the job lock. Use
+            # one READ COMMITTED statement for the tail and the independent
+            # count. A sequence gap must not disappear behind MAX(sequence).
+            tail = session.execute(
+                'SELECT sequence,data,(SELECT COUNT(*) FROM axiom_runtime_events WHERE job_id=?) AS event_count '
+                'FROM axiom_runtime_events WHERE job_id=? ORDER BY sequence DESC LIMIT 1',
+                (row['id'], row['id'])).fetchone()
+            return (tail, tail['event_count']) if tail is not None else (None, 0)
         tail = session.execute('SELECT sequence,data FROM axiom_runtime_events WHERE job_id=? ORDER BY sequence DESC LIMIT 1', (row['id'],)).fetchone()
         count = session.execute('SELECT COUNT(*) AS count FROM axiom_runtime_events WHERE job_id=?', (row['id'],)).fetchone()['count']
         return tail, count
