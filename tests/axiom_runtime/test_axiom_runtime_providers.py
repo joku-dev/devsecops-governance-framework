@@ -240,6 +240,65 @@ class ProviderRegistryTests(unittest.TestCase):
                 self.assertNotIn(str(self.token_file), json.dumps(plan))
                 self.assertNotIn(self.token, json.dumps(wire.requests))
 
+    def test_github_reconciliation_rejects_consistently_wrong_pr_binding_without_writes(self):
+        for fault in ("wrong-base", "missing-base", "foreign-url", "wrong-number", "string-number"):
+            with self.subTest(fault=fault):
+                repo, wire, registry, plan = self.system("github")
+                registry.apply(repo, plan)
+                count = len(wire.writes)
+                change = wire.changes[0]
+                if fault == "wrong-base":
+                    change["base"]["sha"] = "b" * 40
+                elif fault == "missing-base":
+                    del change["base"]["sha"]
+                elif fault == "foreign-url":
+                    change["html_url"] = "https://github.com/other/service/pull/1"
+                elif fault == "wrong-number":
+                    change["number"] = 23
+                else:
+                    change["number"] = "1"
+                with self.assertRaises(MutationNotStarted) as raised:
+                    registry.apply(repo, plan)
+                self.assertEqual(raised.exception.code, "proposal_change_identity_changed")
+                self.assertEqual(len(wire.writes), count)
+
+    def test_github_checks_each_observation_and_reconciles_only_after_verified_readback(self):
+        for observation in ("creation", "detail", "listing", "listing-head"):
+            with self.subTest(observation=observation):
+                repo, wire, registry, plan = self.system("github")
+                original = wire.request
+                retry = observation.startswith("listing")
+                if retry:
+                    registry.apply(repo, plan)
+                count = len(wire.writes)
+
+                def contradictory(method, url, **kwargs):
+                    response = original(method, url, **kwargs)
+                    route = urlsplit(url).path
+                    if observation == "creation" and method == "POST" and route.endswith("/pulls"):
+                        response["base"]["sha"] = "c" * 40
+                    if observation == "detail" and route.endswith("/pulls/1"):
+                        del response["base"]["sha"]
+                    if observation == "listing" and method == "GET" and route.endswith("/pulls"):
+                        response[0]["base"]["sha"] = "b" * 40
+                    if observation == "listing-head" and method == "GET" and route.endswith("/pulls"):
+                        response[0]["head"]["sha"] = "c" * 40
+                    return response
+
+                wire.request = contradictory
+                with self.assertRaises(RuntimeFault) as raised:
+                    registry.apply(repo, plan)
+                self.assertEqual(raised.exception.code, "proposal_change_identity_changed")
+                self.assertEqual(isinstance(raised.exception, MutationNotStarted), retry)
+                self.assertEqual(len(wire.writes) == count, retry)
+                wire.request = original
+                count = len(wire.writes)
+                receipt = registry.apply(repo, plan)
+                self.assertTrue(receipt["verified"] and receipt["reconciled"])
+                self.assertEqual(receipt["base_revision"], wire.base)
+                self.assertEqual(receipt["url"], "https://github.com/team/service/pull/1")
+                self.assertEqual(len(wire.writes), count)
+
     def test_nested_gitlab_uses_native_project_id_and_encoded_file_branch_paths(self):
         repository, wire, registry, plan = self.system("gitlab")
         registry.apply(repository, plan)

@@ -74,6 +74,14 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 16. Dezember — GitHub-Entwürfe und Rücklesen
+
+[GCR-2026-294](../../governance/change-requests/GCR-2026-294-v2.1-github-draft-readback.md)
+bindet den GitHub-Entwurf bei Erstellung und erneutem Abruf an die geprüfte
+Basisrevision, das Repository und die PR-Nummer. Widersprüchliche Antworten
+dürfen keinen erfolgreichen Lieferbeleg erzeugen. Die reale Abnahme von O30
+bleibt bis zum berechtigten Ablauf mit unabhängiger Prüfung offen.
+
 ## 16. Dezember — GitHub Actions und Prüfung der Archivdaten
 
 Für `93da57ed` weist die Messbaseline 1.1 im Kernprofil **26 von 31 Outcomes**

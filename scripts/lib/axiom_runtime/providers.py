@@ -480,10 +480,23 @@ class ProviderRegistry:
             route = scm.route + "/merge_requests?" + urlencode({"scope": "all", "state": "all", "source_branch": plan["source_branch"], "target_branch": plan["target_branch"]})
         return client.pages(route)
 
+    @staticmethod
+    def _verify_github_binding(scm, plan, value):
+        # A matching branch tip cannot establish which base the PR actually reports.
+        number = value.get("number")
+        base = value.get("base")
+        if (type(number) is not int or number < 1
+                or type(base) is not dict or base.get("sha") != plan["base_revision"]
+                or value.get("html_url") != f"{scm.profile['instance']}/{scm.profile['path']}/pull/{number}"):
+            raise RuntimeFault("proposal_change_identity_changed", 409)
+
     def _verify_change(self, client, scm, plan, value, commit):
+        if scm.provider == "github":
+            self._verify_github_binding(scm, plan, value)
         normalized = scm.normalize(value)
         if scm.provider == "github":
             detailed = client.get(scm.route + "/pulls/" + quote(normalized["id"], safe=""))
+            self._verify_github_binding(scm, plan, detailed)
             draft = detailed.get("draft") is True
             title, body = detailed.get("title"), detailed.get("body")
             expected_title = plan["title"]
@@ -493,7 +506,8 @@ class ProviderRegistry:
             title, body = detailed.get("title"), detailed.get("description")
             expected_title = "Draft: " + plan["title"]
         detailed_normalized = scm.normalize(detailed)
-        if detailed_normalized["id"] != normalized["id"] or detailed_normalized["url"] != normalized["url"]:
+        if (detailed_normalized["id"] != normalized["id"] or detailed_normalized["url"] != normalized["url"]
+                or (scm.provider == "github" and detailed_normalized != normalized)):
             raise RuntimeFault("proposal_change_identity_changed", 409)
         normalized = detailed_normalized
         if (normalized["state"] != "open" or normalized["source"] != plan["source_branch"]

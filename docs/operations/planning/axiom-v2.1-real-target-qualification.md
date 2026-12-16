@@ -105,6 +105,21 @@ revision does not establish a tested checkout. The summary keeps
 `tested_checkout=not_verified` and `producer_provenance=unverified`.
 This qualification cannot grant review, release or enforcement authority.
 
+## GitHub draft readback
+
+For O30 the approved plan fixes the target branch and base revision. GitHub
+must return that base SHA and a canonical link to the numbered pull request
+in the configured repository. The creation response or reconciliation list
+entry must agree with the detail read on repository identity, number, URL,
+state, branches and head revision. The adapter also checks the draft content
+and rechecks both branch tips. See [GCR-2026-294](../../governance/change-requests/GCR-2026-294-v2.1-github-draft-readback.md).
+
+On contradictory readback after a write, treat the outcome as unknown.
+Inspect the existing draft and use the same approved plan for reconciliation.
+An unresolved mismatch on a read-only retry cannot confirm delivery.
+Real access, an independently reviewed plan and execution on the selected
+target remain necessary for qualification.
+
 ## GitHub SCM source capture
 
 [The SCM qualification](../../governance/change-requests/GCR-2026-259-v2.1-github-scm-source-qualification.md)
