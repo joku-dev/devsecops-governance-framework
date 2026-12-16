@@ -116,6 +116,14 @@ class DisposableCasesTests(unittest.TestCase):
         self.assertIn("Ran 0 tests", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
+    def test_capacity_runner_imports_fixtures_without_repository_on_path(self):
+        script = ROOT / "tests/capacity/run_portable_intake.py"
+        with tempfile.TemporaryDirectory(prefix="SYNTHETIC-import-") as work:
+            result = subprocess.run([sys.executable, "-I", "-B", str(script), "--help"],
+                                    cwd=work, text=True, capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--repositories", result.stdout)
+
     def test_only_discovery_with_explicit_opt_in_uses_workers(self):
         suite = unittest.TestSuite([self])
         with patch.dict(os.environ, {VARIABLE: "1"}):

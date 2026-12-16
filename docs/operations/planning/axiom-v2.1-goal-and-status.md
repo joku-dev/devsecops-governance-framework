@@ -74,6 +74,14 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 17. Dezember — Kapazitätsprüfung mit eigenständigem Start
+
+Bei `be2d107e` konnte GitHub die Testdaten für sechs Repositories vor dem
+ersten Lauf nicht laden. [GCR-2026-298](../../governance/change-requests/GCR-2026-298-v2.1-capacity-fixtures.md)
+trennt das Laden der Testdaten von der Auswahl paralleler Tests.
+Zur Prüfung gehören der isolierte Start, der Prozessneustart und die
+Auswertung beider Durchläufe. Die Abnahme des Kernprodukts bleibt offen.
+
 ## 17. Dezember — Vollständige Prüfung auf dem Ubuntu-Runner
 
 [GCR-2026-297](../../governance/change-requests/GCR-2026-297-v2.1-disposable-test-workers.md)

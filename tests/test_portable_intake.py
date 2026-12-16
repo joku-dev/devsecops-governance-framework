@@ -578,6 +578,9 @@ class StateTests(unittest.TestCase):
             require_storage(self.root,{})
 
 
-# Only disposable deployment qualification opts into independent processes.
-if __name__ != "__main__":
-    from tests.disposable_cases import load_tests
+def load_tests(loader, suite, pattern):
+    """The standalone capacity runner imports fixtures without the tests package."""
+    if not pattern or __name__ == "__main__":
+        return suite
+    from tests.disposable_cases import load_tests as qualify
+    return qualify(loader, suite, pattern)
