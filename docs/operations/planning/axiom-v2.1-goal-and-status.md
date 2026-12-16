@@ -1,5 +1,20 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Entscheidungsvorbereitung aus dem installierten Paket
+
+Auf `f2c93802` erzeugte bereits ein lesender Abruf der DSCB-Warteschlange
+eine zusätzliche Sperrdatei. Dadurch schlug die erneute Paketprüfung fehl.
+[GCR-2026-287](../../governance/change-requests/GCR-2026-287-v2.1-publication-read.md)
+trennt die Lesezugriffe von der Veröffentlichung. O08 bleibt bis zum
+Nachweis einer echten autorisierten Entscheidung und ihrer Wirkung offen.
+
+Für denselben Ausgangsstand bestand der [native Paketwechsel auf GitHub](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49838177186/job/153588187232)
+unter Linux mit 151 Prozessprüfungen und zwei Git-Vergleichen. Die Signaturen
+stammen aus dem Testaufbau. Die private VM bleibt ausgeschlossen.
+Der Messstand für `f2c93802` umfasst lokal 29 von 29 technische Outcomes
+und 10 von 13 Pflichtkriterien, im Gesamtziel 25 von 32 und 10 von 15.
+Der Paketwechsel allein ändert diese Zählung nicht.
+
 ## 16. Dezember — Linux-Prüfung und GitHub-Artefakte auf feat/axiom-v2.1
 
 Der Maintainer hat die private VM aus dem weiteren Testbetrieb genommen.

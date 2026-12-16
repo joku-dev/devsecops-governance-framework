@@ -16,6 +16,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+if __name__ == '__main__':
+    # Installed scripts must leave the signed file set intact.
+    sys.dont_write_bytecode = True
+
 import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 
@@ -508,6 +512,7 @@ def report(_) -> None:
     open_decisions = 0
     legacy_locators = 0
     for path in cases:
+        _publication.observe(path)
         case = json.loads(path.read_text(encoding="utf-8"))
         for proposal in case["proposals"]:
             key = proposal["analysis"]["suggested_classification"]
@@ -713,17 +718,24 @@ def main() -> int:
     global _publication
     try:
         args = parser().parse_args()
-        with Publication(ROOT) as publication:
+        read_only = args.command in {
+            'report', 'next-decision', 'prepare-decision', 'prepare-activation',
+            'prepare-completion', 'prepare-policy-derivation',
+        }
+        publication = Publication(ROOT, read_only=read_only)
+        buffered = StringIO()
+        with publication.read_snapshot() if read_only else publication:
             _publication = publication
             if args.command == 'recover-publication':
                 print(f'Requirement publication: {publication.recover()}')
-            else:
+                return 0
+            if not read_only:
                 publication.require_clean()
-                buffered = StringIO()
-                with redirect_stdout(buffered):
-                    args.handler(args)
+            with redirect_stdout(buffered):
+                args.handler(args)
+            if not read_only:
                 publication.commit()
-                print(buffered.getvalue(), end='')
+        print(buffered.getvalue(), end='')
     except (OSError, ValueError, KeyError, json.JSONDecodeError, subprocess.TimeoutExpired) as exc:
         print(f"Requirement lifecycle failed: {exc}", file=sys.stderr)
         return 1

@@ -4,6 +4,7 @@ No live source is adopted. Actor/role strings are declared operator metadata,
 not an authenticated owner identity or a release decision.
 """
 from copy import deepcopy
+import fcntl
 import hashlib
 import json
 import os
@@ -129,6 +130,60 @@ class RequirementLifecycleOperatorTests(unittest.TestCase):
     def activate(self, **kwargs):
         return self.call('activate','--case-id','RLC-SYNTHETIC','--effective-from','2026-12-12',
             '--commit','a'*40,**kwargs)
+
+    def test_fresh_export_reads_preserve_signed_file_set_without_bytecode_flag(self):
+        (self.root / '.local').rename(self.proofs / 'saved-state')
+        before = self.state()
+        env = dict(os.environ)
+        for key in ('PYTHONDONTWRITEBYTECODE', 'PYTHONPATH', 'PYTHONPYCACHEPREFIX'):
+            env.pop(key, None)
+        queue = ['next-decision', '--case-id', 'RLC-SYNTHETIC']
+        preview = ['prepare-decision', '--case-id', 'RLC-SYNTHETIC',
+                   '--proposal-id', 'RLC-SYNTHETIC-P0001', '--disposition', 'approve',
+                   '--classification', 'change', '--target', 'GRQ-000001',
+                   '--decided-by', 'SYNTHETIC-owner', '--decision-role', 'governance-owner',
+                   '--rationale', 'SYNTHETIC preview', '--decision-ref', self.decision]
+        for args in (['report'], queue, [*queue, '--queue-json'], preview):
+            with self.subTest(args=args):
+                result = subprocess.run([sys.executable, '-I', 'scripts/manage_requirement_lifecycle.py', *args],
+                                        cwd=self.root, env=env, capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(result.stdout.strip())
+                self.assertEqual(before, self.state())
+                self.assertFalse((self.root / '.local').exists())
+
+    def test_reader_shares_lock_and_withholds_output_on_writer_or_journal(self):
+        state = self.root / '.local/requirement-lifecycle'
+        args = ('next-decision', '--case-id', 'RLC-SYNTHETIC', '--queue-json')
+        with (state / 'lock').open('rb') as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH)
+            self.assertTrue(json.loads(self.call(*args).stdout)['decision_support_only'])
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.assertEqual(self.call(*args, expected=1).stdout, '')
+        (state / 'publication.json').write_text('{}')
+        result = self.call('report', expected=1)
+        self.assertIn('recover-publication', result.stderr)
+        self.assertEqual(result.stdout, '')
+
+    def test_report_discards_buffer_if_first_writer_appears(self):
+        (self.root / '.local').rename(self.proofs / 'saved-state')
+        code = """
+import sys
+sys.path.insert(0, 'scripts')
+import manage_requirement_lifecycle as cli
+original = cli.report
+def report(args):
+    original(args)
+    with cli.Publication(cli.ROOT):
+        pass
+cli.report = report
+sys.exit(cli.main())
+"""
+        result = subprocess.run([sys.executable, '-I', '-B', '-c', code, 'report'],
+                                cwd=self.root, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('state appeared', result.stderr)
+        self.assertEqual(result.stdout, '')
 
     def test_review_queue_distinguishes_legacy_locators_without_reclassifying_them(self):
         case = self.load(self.case)

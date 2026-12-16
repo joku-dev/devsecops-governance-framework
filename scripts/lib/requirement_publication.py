@@ -7,6 +7,7 @@ not the simultaneous visibility of the entire working tree to other readers.
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
 import fcntl
 import json
 import os
@@ -156,12 +157,41 @@ class Publication:
             raise ValueError('invalid publication image')
         return base64.b64decode(image['bytes'], validate=True), image['mode']
 
-    def commit(self):
-        if self.lock is None or self.read_only:
-            raise ValueError('publication commit requires a writer lock')
+    def _verify_inputs(self):
         self.require_clean()
         if any(self._image(path) != image for path, image in self.observed.items()):
             raise ValueError('publication input changed during preparation')
+
+    def _has_state(self):
+        self.path(self.state / 'lock')
+        try:
+            self.state.stat()
+        except FileNotFoundError:
+            return False
+        return True
+
+    @contextmanager
+    def read_snapshot(self):
+        """Keep results private until this guard exits successfully."""
+        if not self.read_only:
+            raise ValueError('read snapshot requires a read-only publication guard')
+        if self._has_state():
+            with self:
+                self.require_clean()
+                yield self
+                self._verify_inputs()
+            return
+        # The first cooperating writer creates persistent state before editing.
+        # A fresh export can therefore be read without creating a lock in it.
+        yield self
+        self._verify_inputs()
+        if self._has_state():
+            raise ValueError('publication state appeared during read; retry')
+
+    def commit(self):
+        if self.lock is None or self.read_only:
+            raise ValueError('publication commit requires a writer lock')
+        self._verify_inputs()
         entries = []
         for path, data in sorted(self.pending.items()):
             before = self.observed[path]

@@ -28,6 +28,31 @@ class RequirementPublicationTests(unittest.TestCase):
             path.write_bytes(b'old:' + n.encode())
         (self.root / self.names[0]).chmod(0o640)
 
+    def test_snapshot_rechecks_inputs_with_and_without_existing_lock(self):
+        for existing in (False, True):
+            with self.subTest(existing=existing):
+                if existing:
+                    with Publication(self.root):
+                        pass
+                reader = Publication(self.root, read_only=True)
+                path = self.root / self.names[0]
+                with self.assertRaisesRegex(ValueError, 'input changed'):
+                    with reader.read_snapshot():
+                        reader.observe(path)
+                        path.write_bytes(path.read_bytes() + b'changed')
+                self.assertIsNone(reader.lock)
+                self.assertEqual(reader.state.exists(), existing)
+
+    def test_snapshot_refuses_unsafe_state_and_staged_writes(self):
+        reader = Publication(self.root, read_only=True)
+        with self.assertRaisesRegex(ValueError, 'cannot stage'):
+            with reader.read_snapshot():
+                reader.put(self.names[0], b'unexpected')
+        (self.root / '.local').symlink_to(self.root / 'missing')
+        with self.assertRaisesRegex(ValueError, 'symlinks'):
+            with reader.read_snapshot():
+                self.fail('unexpected read')
+
     def images(self):
         return {n: (p.read_bytes(), stat.S_IMODE(p.stat().st_mode)) if p.exists() else None
                 for n in self.names for p in [self.root / n]}

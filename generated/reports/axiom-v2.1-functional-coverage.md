@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **152**. Intentional changes with qualification pending: **20**.
-Referenced test definitions: **911**; this ledger makes **no test-execution claim**.
+Referenced test definitions: **916**; this ledger makes **no test-execution claim**.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -168,7 +168,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-085` | `scripts/intake_measured_security.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
 | `EP-086` | `scripts/intake_portable_evidence.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
 | `EP-087` | `scripts/intake_staging_deployment_evidence.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
-| `EP-088` | `scripts/manage_requirement_lifecycle.py` | SVC-requirements-dcr | partial | 32/58 | GAP-requirements-dcr |
+| `EP-088` | `scripts/manage_requirement_lifecycle.py` | SVC-requirements-dcr | partial | 34/62 | GAP-requirements-dcr |
 | `EP-089` | `scripts/observe_provider_assurance.py` | SVC-trust-replay | partial | 1/2 | GAP-trust-replay |
 | `EP-090` | `scripts/package_governance_runtime.py` | SVC-packaging | partial | 2/3 | GAP-packaging |
 | `EP-091` | `scripts/portable_consumer_intake.py` | SVC-collector | partial | 2/3 | GAP-collector |
@@ -1193,6 +1193,11 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-2aaa0efffc1b2388`: `tests/test_ha_architecture_diagnostic.py:DirectCheckoutTests.test_no_output_on_interruption_or_forbidden_destination` — execution not claimed.
 - `TEST-e6d8e673076e6b6f`: `tests/test_ha_architecture_diagnostic.py:DirectCheckoutTests.test_cli_rejects_mixed_authority_before_network` — execution not claimed.
 - `TEST-6d343ca7f6051e6e`: `tests/test_ha_architecture_diagnostic.py:DirectCheckoutTests.test_gh_reader_limits_and_reaps_real_subprocesses` — execution not claimed.
+- `TEST-bf63d3a08a0c6b4c`: `tests/test_requirement_lifecycle_operator.py:RequirementLifecycleOperatorTests.test_fresh_export_reads_preserve_signed_file_set_without_bytecode_flag` — execution not claimed.
+- `TEST-1b3aad0e9f4d3ab5`: `tests/test_requirement_lifecycle_operator.py:RequirementLifecycleOperatorTests.test_reader_shares_lock_and_withholds_output_on_writer_or_journal` — execution not claimed.
+- `TEST-cfd74910fc47ee5d`: `tests/test_requirement_lifecycle_operator.py:RequirementLifecycleOperatorTests.test_report_discards_buffer_if_first_writer_appears` — execution not claimed.
+- `TEST-7203f0a88ab55e85`: `tests/test_requirement_publication.py:RequirementPublicationTests.test_snapshot_rechecks_inputs_with_and_without_existing_lock` — execution not claimed.
+- `TEST-1d4ae046179e66c4`: `tests/test_requirement_publication.py:RequirementPublicationTests.test_snapshot_refuses_unsafe_state_and_staged_writes` — execution not claimed.
 
 ## Open mapping questions
 

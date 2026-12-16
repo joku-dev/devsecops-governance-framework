@@ -124,6 +124,16 @@ and the separate authorization of derived artifacts remain required.
 
 ## Review open proposals
 
+Use `report`, `next-decision` and the four `prepare-*` commands for inspection.
+They leave a fresh installation unchanged. Save any redirected output outside
+the signed installation. Run authoring and recovery in a writable checkout.
+
+In a checkout with publication state, readers share the existing lock. If a
+writer is active or starts during the first read, retry after it finishes.
+If the operator reports an incomplete publication, inspect the journal and
+follow the recovery procedure before retrying. Do not remove the lock or
+journal to force output. A preview grants no authority to publish.
+
 ```bash
 python3 scripts/manage_requirement_lifecycle.py next-decision --case-id RLC-DSCB-STD-REQ-001-MIGRATION --queue-json
 ```
