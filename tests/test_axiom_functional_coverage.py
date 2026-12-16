@@ -45,6 +45,23 @@ class FunctionalCoverageTests(unittest.TestCase):
     def changed(self,edit):
         data=self.document(coverage.COVERAGE);edit(data);self.save(coverage.COVERAGE,data)
 
+    def test_candidate_operators_bind_their_own_adapters_and_output_checks(self):
+        descriptions = {x['evidence_id']: x for x in self.current['evidence']}
+        rows = {x['subject_id']: x for x in self.current['mappings']}
+        routes = next(x['routes'] for x in self.current['services'] if x['service_id'] == 'SVC-lifecycle')
+        for subject, domain in [('EP-095', 'architecture'), ('EP-096', 'devsecops')]:
+            with self.subTest(subject=subject):
+                row = rows[subject]
+                self.assertIn('adapt_' + domain, {r.get('symbol') for r in routes})
+                self.assertIn('scripts/prepare_lifecycle_' + domain + '_candidates.py',
+                              {r['path'] for r in routes if r.get('symbol') == 'main'})
+                self.assertFalse(row['accepted'])
+                self.assertIn('GAP-lifecycle', row['gap_ids'])
+                for field in ('positive_evidence_ids', 'negative_evidence_ids'):
+                    paths = {descriptions[k]['path'] for k in row[field]}
+                    self.assertIn('tests/test_lifecycle_' + domain + '_candidates.py', paths)
+                    self.assertIn('tests/test_lifecycle_candidate_output.py', paths)
+
     def test_projection_and_requirement_workflow_use_their_own_evidence(self):
         mappings = {row['subject_id']: row for row in self.current['mappings']}
         evidence = {row['evidence_id']: row for row in self.current['evidence']}

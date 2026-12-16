@@ -1,5 +1,19 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## 16. Dezember — Diagnoseausgaben und unveränderte Eingaben
+
+Bei der Prüfung von EP-095 und EP-096 auf `fe7154ac` überschrieben beide
+Befehle in vier synthetischen Fällen eine Eingabedatei über einen Hardlink.
+[GCR-2026-288](../../governance/change-requests/GCR-2026-288-v2.1-diagnostic-output.md)
+schützt Bericht, Kontext und signierte Installation. Die Zuordnung beider
+Einstiege umfasst jetzt die Tests für die jeweiligen Adapter und die Ausgabe.
+Die Kandidaten bleiben ungeprüft und lösen keine Aktion aus.
+
+Der Messstand für `fe7154ac` umfasst 29 von 29 technische Outcomes lokal
+und 25 von 32 im Gesamtziel. Bei den Pflichtkriterien sind es 10 von 13
+und 10 von 15. Diese Zahlen gelten für den Ausgangsstand. O19 und die
+Abnahme des Gesamtziels bleiben offen. Die private VM bleibt ausgeschlossen.
+
 ## 16. Dezember — Entscheidungsvorbereitung aus dem installierten Paket
 
 Auf `f2c93802` erzeugte bereits ein lesender Abruf der DSCB-Warteschlange

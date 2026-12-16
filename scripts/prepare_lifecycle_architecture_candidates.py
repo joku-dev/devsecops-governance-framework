@@ -2,10 +2,15 @@
 """Prepare diagnostic architecture gate candidates without inferring marker findings."""
 import argparse
 from pathlib import Path
+import sys
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.governance_lifecycle.adapter import json_bytes
 from lib.governance_lifecycle.architecture_candidates import adapt_architecture
-from lib.governance_lifecycle.contracts import ROOT, require
+from lib.governance_lifecycle.candidate_output import destination, publish
 from prepare_lifecycle_devsecops_candidates import write_candidates
 
 
@@ -14,21 +19,14 @@ def prepare_ha(run_id, output, **transport):
     from lib.governance_lifecycle.architecture_archive import prepare_archive
     from lib.governance_lifecycle.ha_github import collect
 
-    destination = output.resolve()
-    require(not output.is_symlink() and (not destination.is_relative_to(ROOT)
-            or destination.is_relative_to(ROOT / "generated/reports/lifecycle-candidates")),
-            "Use a dedicated diagnostic output path")
-    if destination.exists():
-        raise FileExistsError(destination)
+    target = destination(output, exclusive=True)
     archive, context, producer = collect(run_id, **transport)
     candidates, checks = prepare_archive(archive, context, evaluated_at=producer["evaluated_at"])
     payload = json_bytes({"profile": "axiom-v2.1-architecture-diagnostic/1",
                           "official_state": False, "enforcement": "report_only",
                           "trust_status": "unverified", "acceptance_status": "not_evaluated",
                           "producer": producer, "checks": checks, "diagnostic": candidates})
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with destination.open("xb") as stream:
-        stream.write(payload)
+    publish(target, payload, exclusive=True)
     return candidates
 
 
