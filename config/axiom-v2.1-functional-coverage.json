@@ -8360,6 +8360,20 @@
       "path": "tests/test_documentation_refresh_publication.py",
       "symbol": "DocumentationWriterAssessmentTests.test_only_reviewed_workflow_and_writer_bytes_are_recognized",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-0e930d8b630ed33f",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_automatic_range_keeps_earlier_rebased_implementation_and_squash",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-678c542217ae7fdb",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_automatic_range_rejects_missing_stale_and_unrelated_event_data",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -10106,8 +10120,8 @@
         "GAP-security"
       ],
       "current_source_binding": {
-        "binding_revision": 2,
-        "sha256": "1dde9be86e9bad7137bc8ffcf16a787947e3b6498ddf62746b7085058c4d6c3e",
+        "binding_revision": 3,
+        "sha256": "c8890caa7bd93649a2318996c93e112d925a3fb08fc50c678e2ca3f9a87dd67c",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
         "change_note": "Recognize only the inspected workflow and isolated publication code together. Flag missing or changed writer code for review.",
@@ -14943,7 +14957,8 @@
         "TEST-8948314a6ef9065f",
         "TEST-b9644244ba47268d",
         "TEST-7a52ff5d4872b990",
-        "TEST-f3a34fe4c93973cc"
+        "TEST-f3a34fe4c93973cc",
+        "TEST-0e930d8b630ed33f"
       ],
       "negative_evidence_ids": [
         "TEST-e0eddf5bb51f0c67",
@@ -14953,17 +14968,18 @@
         "TEST-929a0d0fc98b6f0f",
         "TEST-f348734ce8442cda",
         "TEST-c9c7d089204bcab1",
-        "TEST-2121aee216564296"
+        "TEST-2121aee216564296",
+        "TEST-678c542217ae7fdb"
       ],
       "gap_ids": [
         "GAP-documentation"
       ],
       "current_source_binding": {
-        "binding_revision": 2,
-        "sha256": "168dd2d5378f10f4cc1acba5c21af6f5b86da04b453db1586c0e1cae70334aa7",
+        "binding_revision": 3,
+        "sha256": "42379d6944bffdcd1c099c2407628ae50b505e4d013cd4f9d9da8b13643e74e6",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
-        "change_note": "Use the isolated documentation publisher, a create-only branch and verified draft before dispatch. No approval or merge.",
+        "change_note": "Compare the complete validated merge range, including linear rebases. Keep create-only publication and draft checks.",
         "semantic_qualification": "pending"
       }
     },

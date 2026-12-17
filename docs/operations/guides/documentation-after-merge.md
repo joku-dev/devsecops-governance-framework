@@ -32,6 +32,22 @@ und einen Auditbericht. Die Änderungen werden nie direkt nach `main` geschriebe
    Dokumente. Erst ein menschlich freigegebener Merge veröffentlicht die
    Dokumentationsänderungen auf `main`.
 
+## Vergleichsbereich kontrollieren
+
+Bei einem Merge-Commit verwendet der Workflow dessen ersten Elterncommit.
+Bei linearer Historie verwendet er die im GitHub-Ereignis gemeldete Basis.
+Ein Squash kann aus einem Commit bestehen. Bei mehreren Commits muss die
+Anzahl zum PR passen. Der Workflow vergleicht auch die Anzahl der geänderten
+Dateien. So bleibt eine frühere Codeänderung sichtbar, wenn der letzte
+Commit eines Rebase nur die Dokumentation aktualisiert.
+
+Fehlen Angaben oder widersprechen sie der Git-Historie, stoppt die Automatik.
+Auch abweichend erkannte Umbenennungen können dazu führen. Prüfe dann den
+tatsächlichen Stand von `main` unmittelbar vor dem Merge und die letzte
+integrierte Revision. Starte `Documentation Refresh` manuell mit diesen
+Werten als `base_sha` und `merge_sha` und den Daten des zusammengeführten PR.
+Kontrolliere die betroffenen Pfade im Auditbericht vor der Freigabe.
+
 ## Entwurf prüfen und einen Lauf wiederholen
 
 Der letzte Schritt verwendet `scripts/publish_documentation_refresh.py`.

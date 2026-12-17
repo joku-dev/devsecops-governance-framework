@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **140**. Intentional changes with qualification pending: **32**.
-The mappings reference **995 distinct test definitions**. Execution and results require separate evidence.
+The mappings reference **997 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -237,7 +237,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `CI-014` | `.github/workflows/devsecops-baseline-reusable.yml` | SVC-controls | partial | 2/2 | GAP-controls |
 | `CI-015` | `.github/workflows/devsecops-portable-v1.yml` | SVC-controls | partial | 2/2 | GAP-controls |
 | `CI-016` | `.github/workflows/doc-as-code-preview.yml` | SVC-documentation | partial | 2/4 | GAP-documentation |
-| `CI-017` | `.github/workflows/documentation-refresh.yml` | SVC-documentation | partial | 5/8 | GAP-documentation |
+| `CI-017` | `.github/workflows/documentation-refresh.yml` | SVC-documentation | partial | 6/9 | GAP-documentation |
 | `CI-018` | `.github/workflows/governance-ci-v2.yml` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `CI-019` | `.github/workflows/governance-ci.yml` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `CI-020` | `.github/workflows/governance-operations.yml` | SVC-security | partial | 1/1 | GAP-security |
@@ -1277,6 +1277,8 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-c9c7d089204bcab1`: `tests/test_documentation_refresh_publication.py:DocumentationPublicationTests.test_reject_invalid_context_symlinks_and_changed_remote` — execution not claimed.
 - `TEST-2121aee216564296`: `tests/test_documentation_refresh_publication.py:DocumentationPublicationTests.test_refuse_wrong_provider_tree_or_moved_branch_before_dispatch` — execution not claimed.
 - `TEST-c6436fea91738416`: `tests/test_documentation_refresh_publication.py:DocumentationWriterAssessmentTests.test_only_reviewed_workflow_and_writer_bytes_are_recognized` — execution not claimed.
+- `TEST-0e930d8b630ed33f`: `tests/test_reconcile_documentation_after_merge.py:DocumentationRefreshTests.test_automatic_range_keeps_earlier_rebased_implementation_and_squash` — execution not claimed.
+- `TEST-678c542217ae7fdb`: `tests/test_reconcile_documentation_after_merge.py:DocumentationRefreshTests.test_automatic_range_rejects_missing_stale_and_unrelated_event_data` — execution not claimed.
 
 ## Open mapping questions
 

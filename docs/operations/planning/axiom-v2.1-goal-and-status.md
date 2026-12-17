@@ -74,6 +74,16 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 17. Dezember — Vergleichsbereich bei Rebase-Merges
+
+[GCR-2026-301](../../governance/change-requests/GCR-2026-301-v2.1-documentation-range.md)
+korrigiert CI-017 für mehrteilige Rebases. Auf `59effe7a` konnte ein letzter
+Dokumentationscommit frühere Implementierungspfade verdecken. Bei linearer
+Historie prüft der Workflow die Ereignisbasis und die Anzahl der Commits
+und Dateien. Der [Leitfaden](../guides/documentation-after-merge.md#vergleichsbereich-kontrollieren)
+beschreibt den manuellen Wiederanlauf. Die Tests verwenden synthetische
+Ereignisse. Eine reale Veröffentlichung bleibt gesondert nachzuweisen.
+
 ## 17. Dezember — Dokumentationsentwurf und GRS-013
 
 [GCR-2026-300](../../governance/change-requests/GCR-2026-300-v2.1-documentation-draft.md)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sys
 import tempfile
@@ -8,6 +9,8 @@ import unittest
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
+
+import yaml
 
 from scripts import reconcile_documentation_after_merge as refresh
 
@@ -115,6 +118,69 @@ class DocumentationRefreshTests(unittest.TestCase):
         git("add", ".")
         git("commit", "--quiet", "-m", "Synthetic documentation baseline")
         return git
+
+    def _context(self, root, base, tip, commits, *, files=1, expect_success=True):
+        workflow = Path(refresh.__file__).resolve().parents[1] / ".github/workflows/documentation-refresh.yml"
+        steps = yaml.load(workflow.read_text(), Loader=yaml.BaseLoader)["jobs"]["prepare-documentation-pr"]["steps"]
+        step = next(s for s in steps if s.get("id") == "context")
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "outputs"
+            env = dict(os.environ, GITHUB_OUTPUT=str(output), EVENT_NAME="pull_request_target",
+                       EVENT_BASE_SHA=base, EVENT_MERGE_SHA=tip, EVENT_PR_NUMBER="42",
+                       EVENT_PR_COMMITS=str(commits), EVENT_CHANGED_FILES=str(files),
+                       EVENT_PR_TITLE="Synthetic", EVENT_PR_BODY="Synthetic")
+            command = step["run"].replace("/tmp/merged-pr-body.md", '"$GITHUB_OUTPUT.body"')
+            result = subprocess.run(["bash", "-eo", "pipefail", "-c", command], cwd=root,
+                                    env=env, text=True, capture_output=True, timeout=15)
+            if not expect_success:
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(output.exists())
+                return
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(step["env"]["EVENT_PR_COMMITS"], "${{ github.event.pull_request.commits }}")
+            self.assertEqual(step["env"]["EVENT_CHANGED_FILES"], "${{ github.event.pull_request.changed_files }}")
+            return dict(line.split("=", 1) for line in output.read_text().splitlines())
+
+    def test_automatic_range_keeps_earlier_rebased_implementation_and_squash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            git = self._repo(root)
+            base = git("rev-parse", "HEAD")
+            (root / "scripts").mkdir()
+            (root / "scripts/feature.py").write_text("# Synthetic\n")
+            git("add", "scripts")
+            git("commit", "-qm", "Synthetic feature")
+            first = git("rev-parse", "HEAD")
+            (root / "README.md").write_text("Synthetic follow-up\n")
+            git("commit", "-qam", "Synthetic guide")
+            tip = git("rev-parse", "HEAD")
+            for end in (first, tip):
+                with self.subTest(end=end):
+                    ctx = self._context(root, base, end, 2, files=1 if end == first else 2)
+                    self.assertEqual((ctx["base"], ctx["merge"]), (base, end))
+                    with patch.object(refresh, "ROOT", root):
+                        paths = refresh.changed_paths(ctx["base"], ctx["merge"])
+                    self.assertEqual(refresh.functional(paths), ["scripts/feature.py"])
+            self.assertEqual(self._context(root, first, tip, 1)["base"], first)
+            self._context(root, first, tip, 2, files=2, expect_success=False)
+            merge = git("commit-tree", "HEAD^{tree}", "-p", first, "-p", tip, "-m", "Synthetic merge")
+            git("update-ref", "HEAD", merge)
+            self.assertEqual(self._context(root, base, merge, 2)["base"], first)
+
+    def test_automatic_range_rejects_missing_stale_and_unrelated_event_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            git = self._repo(root)
+            base = git("rev-parse", "HEAD")
+            for n in range(2):
+                git("commit", "-q", "--allow-empty", "-m", f"Synthetic {n}")
+            tip = git("rev-parse", "HEAD")
+            other = git("commit-tree", "HEAD^{tree}", "-m", "Unrelated")
+            for start, end, count in (("", tip, 2), (tip, tip, 2), (base, tip, 3),
+                                      (base, tip, "2\nx=1"), (base, "HEAD", 2),
+                                      (other, tip, 2), (base, other, 1)):
+                with self.subTest(start=start, end=end, count=count):
+                    self._context(root, start, end, count, files=0, expect_success=False)
 
     def test_git_range_refreshes_api_and_deployment_changes_individually(self):
         for path in ("services/control-center-api/axiom_control_center/runtime_api.py",

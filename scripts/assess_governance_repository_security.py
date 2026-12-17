@@ -73,7 +73,7 @@ def workflow_files() -> list[Path]:
 # changes to either file as unreviewed until their full effect is assessed.
 DOCUMENTATION_WORKFLOW = ".github/workflows/documentation-refresh.yml"
 DOCUMENTATION_WRITER = {
-    DOCUMENTATION_WORKFLOW: "168dd2d5378f10f4cc1acba5c21af6f5b86da04b453db1586c0e1cae70334aa7",
+    DOCUMENTATION_WORKFLOW: "42379d6944bffdcd1c099c2407628ae50b505e4d013cd4f9d9da8b13643e74e6",
     "scripts/publish_documentation_refresh.py": "75f34a829cee102dd5dde75a2b3b483f8fbf9cc5dec1cc254c3ed47fd417c980",
 }
 

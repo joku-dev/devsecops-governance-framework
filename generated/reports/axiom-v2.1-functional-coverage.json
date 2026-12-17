@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "f0b0b262cff6a021edf255b0718b9e0ba0f20d75bfc896e48ff1cf3907e2d5bc",
+  "coverage_canonical_sha256": "44267b4648ad5b371c23e1a30bfee13f4bf321b29f1fdd508962f7a9fffae41d",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -6972,6 +6972,20 @@
       "kind": "test_definition",
       "path": "tests/test_documentation_refresh_publication.py",
       "symbol": "DocumentationWriterAssessmentTests.test_only_reviewed_workflow_and_writer_bytes_are_recognized"
+    },
+    {
+      "evidence_id": "TEST-0e930d8b630ed33f",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_automatic_range_keeps_earlier_rebased_implementation_and_squash"
+    },
+    {
+      "evidence_id": "TEST-678c542217ae7fdb",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_reconcile_documentation_after_merge.py",
+      "symbol": "DocumentationRefreshTests.test_automatic_range_rejects_missing_stale_and_unrelated_event_data"
     }
   ],
   "functional_acceptance": false,
@@ -10175,14 +10189,14 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "1dde9be86e9bad7137bc8ffcf16a787947e3b6498ddf62746b7085058c4d6c3e",
+      "current_sha256": "c8890caa7bd93649a2318996c93e112d925a3fb08fc50c678e2ca3f9a87dd67c",
       "current_source_binding": {
-        "binding_revision": 2,
+        "binding_revision": 3,
         "change_note": "Recognize only the inspected workflow and isolated publication code together. Flag missing or changed writer code for review.",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "1dde9be86e9bad7137bc8ffcf16a787947e3b6498ddf62746b7085058c4d6c3e"
+        "sha256": "c8890caa7bd93649a2318996c93e112d925a3fb08fc50c678e2ca3f9a87dd67c"
       },
       "gap_ids": [
         "GAP-security"
@@ -16219,14 +16233,14 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "168dd2d5378f10f4cc1acba5c21af6f5b86da04b453db1586c0e1cae70334aa7",
+      "current_sha256": "42379d6944bffdcd1c099c2407628ae50b505e4d013cd4f9d9da8b13643e74e6",
       "current_source_binding": {
-        "binding_revision": 2,
-        "change_note": "Use the isolated documentation publisher, a create-only branch and verified draft before dispatch. No approval or merge.",
+        "binding_revision": 3,
+        "change_note": "Compare the complete validated merge range, including linear rebases. Keep create-only publication and draft checks.",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "168dd2d5378f10f4cc1acba5c21af6f5b86da04b453db1586c0e1cae70334aa7"
+        "sha256": "42379d6944bffdcd1c099c2407628ae50b505e4d013cd4f9d9da8b13643e74e6"
       },
       "gap_ids": [
         "GAP-documentation"
@@ -16241,7 +16255,8 @@
         "TEST-929a0d0fc98b6f0f",
         "TEST-f348734ce8442cda",
         "TEST-c9c7d089204bcab1",
-        "TEST-2121aee216564296"
+        "TEST-2121aee216564296",
+        "TEST-678c542217ae7fdb"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/ci_workflows/16",
@@ -16252,7 +16267,8 @@
         "TEST-8948314a6ef9065f",
         "TEST-b9644244ba47268d",
         "TEST-7a52ff5d4872b990",
-        "TEST-f3a34fe4c93973cc"
+        "TEST-f3a34fe4c93973cc",
+        "TEST-0e930d8b630ed33f"
       ],
       "service_ids": [
         "SVC-documentation"
@@ -18172,7 +18188,7 @@
     "partial": 202,
     "pending": 8,
     "subjects": 210,
-    "test_definitions_referenced": 995,
+    "test_definitions_referenced": 997,
     "test_execution_claims": 0
   }
 }

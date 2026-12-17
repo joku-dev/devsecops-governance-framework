@@ -60,6 +60,8 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           EVENT_MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          EVENT_CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          EVENT_PR_COMMITS: ${{ github.event.pull_request.commits }}
           EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
           EVENT_PR_TITLE: ${{ github.event.pull_request.title }}
           EVENT_PR_BODY: ${{ github.event.pull_request.body }}
@@ -80,9 +82,30 @@ jobs:
             echo "title=$safe_title" >> "$GITHUB_OUTPUT"
             printf '%s' "$INPUT_PR_BODY" > /tmp/merged-pr-body.md
           else
-            # The first parent is the exact target-main state immediately before merge
-            # for merge, squash and rebase merges.
-            echo "base=$(git rev-parse "${EVENT_MERGE_SHA}^1")" >> "$GITHUB_OUTPUT"
+            [[ "$EVENT_MERGE_SHA" =~ ^[0-9a-f]{40}$ && "$EVENT_PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
+            git merge-base --is-ancestor "$EVENT_MERGE_SHA" HEAD
+            if git rev-parse --verify --quiet "${EVENT_MERGE_SHA}^2" >/dev/null; then
+              # A merge commit records the previous main tip as its first parent.
+              base="$(git rev-parse "${EVENT_MERGE_SHA}^1")"
+            else
+              # A squash adds one commit. A rebase may add the entire PR.
+              # Never guess the start by walking back from a linear tip.
+              [[ "$EVENT_BASE_SHA" =~ ^[0-9a-f]{40}$ && "$EVENT_PR_COMMITS" =~ ^[1-9][0-9]*$ ]] || exit 1
+              base="$EVENT_BASE_SHA"
+              git merge-base --is-ancestor "$base" "$EVENT_MERGE_SHA"
+              count="$(git rev-list --count "$base..$EVENT_MERGE_SHA")"
+              merges="$(git rev-list --count --merges "$base..$EVENT_MERGE_SHA")"
+              # A truncated rebase can look like a squash. Count paths with NUL
+              # delimiters so embedded newlines cannot change the comparison.
+              files="$(git diff --find-renames --name-only -z "$base" "$EVENT_MERGE_SHA" -- |
+                python3 -I -c 'import sys; print(sys.stdin.buffer.read().count(b"\0"))')"
+              if [[ "$merges" != 0 || "$files" != "$EVENT_CHANGED_FILES" ||
+                    ( "$count" != 1 && "$count" != "$EVENT_PR_COMMITS" ) ]]; then
+                echo "::error::Ambiguous merge range. Rerun manually with the verified pre-merge base."
+                exit 1
+              fi
+            fi
+            echo "base=$base" >> "$GITHUB_OUTPUT"
             echo "merge=$EVENT_MERGE_SHA" >> "$GITHUB_OUTPUT"
             echo "number=$EVENT_PR_NUMBER" >> "$GITHUB_OUTPUT"
             safe_title="$(printf '%s' "$EVENT_PR_TITLE" | tr '\r\n' '  ' | cut -c1-240)"
