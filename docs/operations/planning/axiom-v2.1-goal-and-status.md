@@ -74,6 +74,16 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 17. Dezember — Dokumentationsentwurf und GRS-013
+
+[GCR-2026-300](../../governance/change-requests/GCR-2026-300-v2.1-documentation-draft.md)
+bindet CI-017 an einen neuen Automationsbranch und überprüft vor jedem
+Prüfauftrag den Entwurf. EP-002 bewertet die Kombination aus Workflow und
+Publisher. Änderungen an einem der beiden Bestandteile erfordern eine
+erneute Prüfung. Der [Betriebsleitfaden](../guides/documentation-after-merge.md)
+beschreibt Wiederholungen und Abbrüche. Reale Veröffentlichung, administrative
+Einstellungen und menschliche Abnahme bleiben gesondert nachzuweisen.
+
 ## 17. Dezember — Testzuordnung für die manuelle Ergebnisaufnahme
 
 Bei `3d714e4a` waren 988 Testdefinitionen erfasst. Davon waren 945 mit

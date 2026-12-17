@@ -1359,6 +1359,11 @@
         {
           "kind": "retained_ci_adapter",
           "path": ".github/workflows/publish-docs.yml"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/publish_documentation_refresh.py",
+          "symbol": "publish"
         }
       ]
     },
@@ -8306,6 +8311,55 @@
       "path": "tests/test_axiom_lifecycle_review.py",
       "symbol": "ReviewTests.test_capture_alias_and_internal_output_refused_before_replay",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-f3a34fe4c93973cc",
+      "kind": "test_definition",
+      "path": "tests/test_documentation_refresh_publication.py",
+      "symbol": "DocumentationPublicationTests.test_create_and_reuse_only_identical_draft_then_dispatch_five_checks",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e069efcbe40cfd82",
+      "kind": "test_definition",
+      "path": "tests/test_documentation_refresh_publication.py",
+      "symbol": "DocumentationPublicationTests.test_refuse_different_parent_tree_draft_branch_repo_or_target",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-929a0d0fc98b6f0f",
+      "kind": "test_definition",
+      "path": "tests/test_documentation_refresh_publication.py",
+      "symbol": "DocumentationPublicationTests.test_branch_races_or_orphan_never_overwrite_remote",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-f348734ce8442cda",
+      "kind": "test_definition",
+      "path": "tests/test_documentation_refresh_publication.py",
+      "symbol": "DocumentationPublicationTests.test_stop_dispatch_after_head_changes",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c9c7d089204bcab1",
+      "kind": "test_definition",
+      "path": "tests/test_documentation_refresh_publication.py",
+      "symbol": "DocumentationPublicationTests.test_reject_invalid_context_symlinks_and_changed_remote",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-2121aee216564296",
+      "kind": "test_definition",
+      "path": "tests/test_documentation_refresh_publication.py",
+      "symbol": "DocumentationPublicationTests.test_refuse_wrong_provider_tree_or_moved_branch_before_dispatch",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c6436fea91738416",
+      "kind": "test_definition",
+      "path": "tests/test_documentation_refresh_publication.py",
+      "symbol": "DocumentationWriterAssessmentTests.test_only_reviewed_workflow_and_writer_bytes_are_recognized",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -10041,20 +10095,22 @@
         "SVC-security"
       ],
       "positive_evidence_ids": [
-        "TEST-abbcc5ab0d3072de"
+        "TEST-abbcc5ab0d3072de",
+        "TEST-c6436fea91738416"
       ],
       "negative_evidence_ids": [
-        "TEST-a9c619bd3e487479"
+        "TEST-a9c619bd3e487479",
+        "TEST-c6436fea91738416"
       ],
       "gap_ids": [
         "GAP-security"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "c825703be300f4f4f9e5407645b210d56348987dd5dc437375ecc047f48a7c60",
+        "binding_revision": 2,
+        "sha256": "1dde9be86e9bad7137bc8ffcf16a787947e3b6498ddf62746b7085058c4d6c3e",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "Recognize only the inspected workflow and isolated publication code together. Flag missing or changed writer code for review.",
         "semantic_qualification": "pending"
       }
     },
@@ -14886,22 +14942,28 @@
         "TEST-6834c2f3f516e0c8",
         "TEST-8948314a6ef9065f",
         "TEST-b9644244ba47268d",
-        "TEST-7a52ff5d4872b990"
+        "TEST-7a52ff5d4872b990",
+        "TEST-f3a34fe4c93973cc"
       ],
       "negative_evidence_ids": [
         "TEST-e0eddf5bb51f0c67",
         "TEST-c90aafd95a6a6dfa",
-        "TEST-222714a8b04b23f3"
+        "TEST-222714a8b04b23f3",
+        "TEST-e069efcbe40cfd82",
+        "TEST-929a0d0fc98b6f0f",
+        "TEST-f348734ce8442cda",
+        "TEST-c9c7d089204bcab1",
+        "TEST-2121aee216564296"
       ],
       "gap_ids": [
         "GAP-documentation"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "3e4ed2ffa574dd6748b30b435ebeebb99c687ff71f5dfb2a832e05d0c1df684b",
+        "binding_revision": 2,
+        "sha256": "168dd2d5378f10f4cc1acba5c21af6f5b86da04b453db1586c0e1cae70334aa7",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "Use the isolated documentation publisher, a create-only branch and verified draft before dispatch. No approval or merge.",
         "semantic_qualification": "pending"
       }
     },

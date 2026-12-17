@@ -42,6 +42,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
@@ -69,6 +70,9 @@ jobs:
           INPUT_PR_BODY: ${{ inputs.pull_body }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            [[ "$INPUT_BASE_SHA" =~ ^[0-9a-f]{40}$ && "$INPUT_MERGE_SHA" =~ ^[0-9a-f]{40}$ && "$INPUT_PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
+            git merge-base --is-ancestor "$INPUT_BASE_SHA" "$INPUT_MERGE_SHA"
+            git merge-base --is-ancestor "$INPUT_MERGE_SHA" HEAD
             echo "base=$INPUT_BASE_SHA" >> "$GITHUB_OUTPUT"
             echo "merge=$INPUT_MERGE_SHA" >> "$GITHUB_OUTPUT"
             echo "number=$INPUT_PR_NUMBER" >> "$GITHUB_OUTPUT"
@@ -94,7 +98,6 @@ jobs:
           PR_NUMBER: ${{ steps.context.outputs.number }}
           PR_TITLE: ${{ steps.context.outputs.title }}
         run: |
-          set +e
           python3 scripts/reconcile_documentation_after_merge.py \
             --base "$BASE_SHA" --merge "$MERGE_SHA" --pr "$PR_NUMBER" \
             --title "$PR_TITLE" --body-file /tmp/merged-pr-body.md \
@@ -128,7 +131,7 @@ jobs:
             --title "$PR_TITLE" --body-file /tmp/merged-pr-body.md \
             --docs-build-status "$DOCS_BUILD_STATUS"
 
-      - name: Open a draft documentation PR
+      - name: Create or verify the documentation draft and request checks
         if: steps.generate.outputs.required == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -138,36 +141,4 @@ jobs:
           PR_TITLE: ${{ steps.context.outputs.title }}
           DOCS_BUILD_STATUS: ${{ steps.docs-build.outputs.status }}
         run: |
-          branch="automation/docs-refresh-pr-${PR_NUMBER}-${MERGE_SHA:0:12}"
-          existing_pr="$(gh pr list --state open --head "$branch" --json number --jq '.[0].number // empty')"
-          if [ -z "$existing_pr" ]; then
-            if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-              echo "Remote branch $branch exists without an open PR; refusing to overwrite it." >&2
-              exit 1
-            fi
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git switch -c "$branch"
-            git add README.md docs/operations/guides/repository-function-catalog.md \
-              docs/operations/guides/repository-technical-function-inventory.md \
-              generated/reports/documentation-refresh-audit.md
-            git commit -m "docs: reconcile documentation after PR #${PR_NUMBER}"
-            git push origin "$branch"
-            cat > /tmp/documentation-refresh-pr.md <<EOF
-          Automated documentation proposal for PR #${PR_NUMBER} (${MERGE_SHA}).
-
-          Review the README, function catalog, technical inventory, and generated audit. The catalog entry is a starting point from the merged PR summary; complete its functional mapping and all impacted documentation before marking this PR ready.
-
-          Strict MkDocs build: ${DOCS_BUILD_STATUS}. Local Markdown links are listed in the audit. No changes are written directly to main.
-          EOF
-            gh pr create --draft --base main --head "$branch" \
-              --title "docs: document merged implementation from PR #${PR_NUMBER}" \
-              --body-file /tmp/documentation-refresh-pr.md
-          else
-            echo "Reusing existing documentation draft PR #$existing_pr on $branch."
-          fi
-          for workflow in governance-ci.yml codeql.yml governance-repository-security.yml consumer-lifecycle-guard.yml; do
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/dispatches" -f ref="$branch"
-          done
-          gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/dependency-review.yml/dispatches" \
-            -f ref=main -f inputs[base_ref]=main -f inputs[head_ref]="$branch"
+          python3 -I scripts/publish_documentation_refresh.py

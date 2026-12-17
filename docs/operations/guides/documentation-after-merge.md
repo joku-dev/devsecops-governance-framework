@@ -32,6 +32,27 @@ und einen Auditbericht. Die Änderungen werden nie direkt nach `main` geschriebe
    Dokumente. Erst ein menschlich freigegebener Merge veröffentlicht die
    Dokumentationsänderungen auf `main`.
 
+## Entwurf prüfen und einen Lauf wiederholen
+
+Der letzte Schritt verwendet `scripts/publish_documentation_refresh.py`.
+Der Publisher berechnet den erwarteten Git-Baum aus dem ausgecheckten
+`main` und den vier vorgesehenen Dokumenten. Er vergleicht den Baum mit
+der Antwort von GitHub und legt ausschließlich einen neuen Branch unter
+`automation/docs-refresh-pr-` an. Ein vorhandener Branch wird nie aktualisiert.
+
+Ein erneuter Lauf kann die fünf Prüfungen für denselben offenen Entwurf
+anfordern. Repository, Ziel, Ausgangscommit, Quellbranch, Commit und Inhalt
+müssen passen. Vor jedem Prüfauftrag liest der Publisher Entwurf und Branch
+erneut. Die Anforderung und das Lesen sind separate GitHub-Operationen.
+Jeder Prüflauf muss deshalb seinen tatsächlichen Quellstand ausweisen.
+
+Bei einem Branch ohne offenen Entwurf, einem zwischenzeitlichen Wechsel
+von `main` oder einem bereits redaktionell geänderten Entwurf stoppt der
+Publisher. Prüfe den vorhandenen Branch und den PR in GitHub. Bewahre
+redaktionelle Änderungen. Fordere die Prüfungen im bearbeiteten PR für
+dessen neuen Stand an. Die Automatik löscht keinen Branch und erteilt
+keine Freigabe.
+
 ## Wenn ein Abschnitt nicht aktualisiert werden kann
 
 Der Generator prüft vor dem Schreiben die Markierungen in README,
