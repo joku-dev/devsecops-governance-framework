@@ -351,6 +351,14 @@ def child(source, private, folder):
         assert answers[0]['error'] == 'assurance_join_current_authority_changed_before_publication', answers
         assert history.read_view(app).sequence == retained.sequence
         joins.validate_snapshot(app, result)
+        # Refresh after a joined publication. The captured SQL projection
+        # must reconstruct every child even when the live entry is cached.
+        refreshed = run('capture_assurance_history', {
+            'source_id': 'SYNTHETIC-cutoff',
+            'revision': config['assurance_history']['sources'][0]['revision']})
+        history_jobs.validate_snapshot(app, refreshed)
+        joins.validate_snapshot(app, result)
+        assert history.read_view(app).sequence == retained.sequence + 1
         print(json.dumps({'actual_standalone_joined_worker': 'pass', 'trust': linked['evidence_trust'],
             'per_role_proofs': len(proof_jobs), 'backend': app.jobs.store.dialect,
             'scope': 'SYNTHETIC independently configured roots/providers; actual released baseline bytes; no operational authority'}))

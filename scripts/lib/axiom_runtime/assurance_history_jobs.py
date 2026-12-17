@@ -689,11 +689,16 @@ def _native_retained(application, entry, memo, check):
 
 def validate_entry_children(application, entry, memo, check):
     """Mandatory immutable source/corpus closure with recorded semantics only."""
-    token = ('history-entry', entry['id'], digest(entry))
-    if token in memo: return memo[token]
+    visit_key = ('history-entry', entry['id'], digest(entry))
+    # A capture returns its complete reference set. An assessment records
+    # references through reads on this store, including on nested SQL copies.
+    # Cache only successful checks there. Recursion spans all projections.
+    token = visit_key if entry['entry_kind'] == 'capture' else (*visit_key, application.jobs.store)
     visiting = memo.setdefault('history-visiting', set())
-    if token in visiting or len(visiting) >= 16: _fail('historical_closure_cycle_or_depth', 503)
-    visiting.add(token)
+    if visit_key in visiting: _fail('historical_closure_cycle_or_depth', 503)
+    if token in memo: return memo[token]
+    if len(visiting) >= 16: _fail('historical_closure_cycle_or_depth', 503)
+    visiting.add(visit_key)
     try:
         if entry['entry_kind'] != 'capture':
             from .assurance_join_jobs import validate_entry
@@ -790,7 +795,7 @@ def validate_entry_children(application, entry, memo, check):
         answer = history.CaptureClosure(entry['id'], descriptor_raw, native_claims, native_gaps, tuple(sorted(references)))
         memo[token] = answer
         return answer
-    finally: visiting.remove(token)
+    finally: visiting.remove(visit_key)
 
 
 def _snapshot_history(application, check):

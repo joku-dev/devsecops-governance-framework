@@ -74,6 +74,16 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 17. Dezember — Erneute Prüfung der Evidenzhistorie für O16 und O17
+
+[GCR-2026-307](../../governance/change-requests/GCR-2026-307-v2.1-assessment-history-refresh.md)
+behebt einen Lesefehler nach einer gemeinsamen Bewertung. Beim Wiederlesen
+einer gespeicherten SQL-Kopie erkannte die Runtime auf `92ececfb` nur 392
+von 395 Verweisen. Sie prüft die Bewertung jetzt für jede Datenbankkopie
+gesondert. Alle Verweise müssen weiterhin exakt übereinstimmen. Der
+Versuch mit synthetischer Ausstellerberechtigung liefert keine betriebliche
+Bestätigung der Herkunft. O16-C1 und O17-C1 bleiben offen.
+
 ## 17. Dezember — Vergleich von Scanbefunden für O19
 
 [GCR-2026-306](../../governance/change-requests/GCR-2026-306-v2.1-scan-delivery.md)

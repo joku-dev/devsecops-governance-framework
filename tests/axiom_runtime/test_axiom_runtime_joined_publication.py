@@ -21,6 +21,35 @@ class JoinedPublicationTests(unittest.TestCase):
                       'publication': {'job_id': self.job['id']}}
         self.app = SimpleNamespace(jobs=SimpleNamespace(store=object(), get=Mock(return_value=deepcopy(self.job))))
 
+    def test_assessment_memo_is_local_to_the_validated_store(self):
+        from lib.axiom_runtime.assurance_history_jobs import validate_entry_children
+        other = SimpleNamespace(jobs=SimpleNamespace(store=object()))
+        memo = {}
+        with patch.object(joins, 'validate_entry', side_effect=[
+                None, RuntimeFault('synthetic_projection_mismatch'), None]) as validate:
+            validate_entry_children(self.app, self.entry, memo, None)
+            validate_entry_children(self.app, self.entry, memo, None)
+            self.assertEqual(validate.call_count, 1)
+            with self.assertRaisesRegex(RuntimeFault, 'synthetic_projection_mismatch'):
+                validate_entry_children(other, self.entry, memo, None)
+            # A failed check cannot be reused. A successful one can only be
+            # reused in the projection where it collected child references.
+            validate_entry_children(other, self.entry, memo, None)
+            validate_entry_children(other, self.entry, memo, None)
+            self.assertEqual(validate.call_count, 3)
+
+    def test_recursive_assessment_cannot_escape_through_another_store(self):
+        from lib.axiom_runtime.assurance_history_jobs import validate_entry_children
+        other = SimpleNamespace(jobs=SimpleNamespace(store=object()))
+        memo = {}
+        def revisit(application, entry, *, memo, check):
+            if application is self.app:
+                validate_entry_children(other, entry, memo, check)
+        with patch.object(joins, 'validate_entry', side_effect=revisit):
+            with self.assertRaisesRegex(RuntimeFault, 'historical_closure_cycle_or_depth'):
+                validate_entry_children(self.app, self.entry, memo, None)
+            self.assertFalse(memo['history-visiting'])
+
     def test_generic_memo_hit_is_not_a_validated_job(self):
         memo = {('history-entry', 'entry', digest(self.entry)): None}
         with self.assertRaisesRegex(RuntimeFault, 'historical_job_changed'):
