@@ -40,6 +40,10 @@ class WireProvider:
     def _identity(self, value):
         return hashlib.sha1(canonical_json(value).encode()).hexdigest()
 
+    @staticmethod
+    def _blob(raw):
+        return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\x00" + raw).hexdigest()
+
     def _tree(self, files):
         nested = {}
         for path, content in files.items():
@@ -47,7 +51,7 @@ class WireProvider:
             parts = path.split("/")
             for name in parts[:-1]:
                 tree = tree.setdefault(name, {})
-            blob = hashlib.sha1(b"blob " + str(len(content)).encode() + b"\x00" + content).hexdigest()
+            blob = self._blob(content)
             self.blobs[blob] = content
             tree[parts[-1]] = blob
         def build(values):
@@ -107,7 +111,8 @@ class WireProvider:
             content = commit["files"][path]
             if self.corrupt_content:
                 content += b"wrong"
-            return {"type": "file", "encoding": "base64", "content": base64.b64encode(content).decode(), "execute_filemode": False}
+            return {"type": "file", "path": path, "sha": self._blob(content), "size": len(content),
+                    "encoding": "base64", "content": base64.b64encode(content).decode(), "execute_filemode": False}
         if method == "GET" and suffix.startswith("/git/trees/"):
             value = deepcopy(self.trees[suffix.rsplit("/", 1)[1]])
             value.pop("files", None)
@@ -129,7 +134,8 @@ class WireProvider:
             return self._native_commit(commit)
         if method == "GET" and suffix.startswith("/compare/"):
             commit = suffix.rsplit("...", 1)[1]
-            rows = [{"filename": name, "status": "added"} for name in self.commits[commit]["files"]]
+            rows = [{"filename": name, "status": "added", "sha": self._blob(raw)}
+                    for name, raw in self.commits[commit]["files"].items()]
             if self.extra_diff:
                 rows.append({"filename": "policies/opa/unexpected.rego", "status": "added"})
             return {"total_commits": 1, "files": rows}
@@ -143,7 +149,7 @@ class WireProvider:
             raise ProviderHTTPError(404)
         if method == "POST" and suffix == "/git/blobs":
             raw = base64.b64decode(payload["content"], validate=True)
-            identity = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\x00" + raw).hexdigest()
+            identity = self._blob(raw)
             self.blobs[identity] = raw
             return {"sha": identity}
         if method == "POST" and suffix == "/git/trees":
@@ -239,6 +245,72 @@ class ProviderRegistryTests(unittest.TestCase):
                 self.assertNotIn(self.token, json.dumps(receipt))
                 self.assertNotIn(str(self.token_file), json.dumps(plan))
                 self.assertNotIn(self.token, json.dumps(wire.requests))
+
+    def test_github_checks_uploaded_blob_before_creating_tree(self):
+        repo, wire, registry, plan = self.system("github")
+        original = wire.request
+
+        def contradictory(method, url, **kwargs):
+            result = original(method, url, **kwargs)
+            if method == "POST" and url.endswith("/git/blobs"):
+                result["sha"] = "b" * 40
+            return result
+
+        wire.request = contradictory
+        with self.assertRaises(RuntimeFault) as raised:
+            registry.apply(repo, plan)
+        self.assertNotIsInstance(raised.exception, MutationNotStarted)
+        self.assertEqual(raised.exception.code, "proposal_blob_identity_changed")
+        self.assertEqual([w["path"] for w in wire.writes], [wire.route + "/git/blobs"])
+        self.assertFalse(any("/git/trees" in r["url"] for r in wire.requests))
+
+    def test_github_verifies_each_blob_observation_before_draft_and_on_retry(self):
+        for fault in ("comparison", "tree", "missing-tree-id", "contents", "path", "size", "all-ids"):
+            for retry in (False, True):
+                with self.subTest(fault=fault, retry=retry):
+                    repo, wire, registry, _ = self.system("github")
+                    changes = {"axiom-candidates/a.txt": b"", "axiom-candidates/b.txt": "Prüfung\n"}
+                    plan = registry.prepare(repo, {}, "Review both files", changes)
+                    if retry:
+                        registry.apply(repo, plan)
+                    count = len(wire.writes)
+                    original = wire.request
+
+                    def contradictory(method, url, **kwargs):
+                        result = original(method, url, **kwargs)
+                        path = urlsplit(url).path
+                        if "/compare/" in path and fault in ("comparison", "all-ids"):
+                            result["files"][1]["sha"] = "b" * 40
+                        elif "/git/trees/" in path and method == "GET":
+                            for entry in result["tree"]:
+                                if entry["path"] == "b.txt":
+                                    if fault == "missing-tree-id":
+                                        del entry["sha"]
+                                    elif fault in ("tree", "all-ids"):
+                                        entry["sha"] = "b" * 40
+                        elif "/contents/" in path and path.endswith("/b.txt"):
+                            if fault in ("contents", "all-ids"):
+                                result["sha"] = "b" * 40
+                            elif fault == "path":
+                                result["path"] = "axiom-candidates/a.txt"
+                            elif fault == "size":
+                                result["size"] += 1
+                        return result
+
+                    wire.request = contradictory
+                    with self.assertRaises(RuntimeFault) as raised:
+                        registry.apply(repo, plan)
+                    self.assertEqual(isinstance(raised.exception, MutationNotStarted), retry)
+                    self.assertEqual(raised.exception.code, "proposal_blob_identity_changed")
+                    self.assertEqual(len(wire.changes), int(retry))
+                    if retry:
+                        self.assertEqual(len(wire.writes), count)
+                    wire.request = original
+                    previous = len(wire.writes)
+                    receipt = registry.apply(repo, plan)
+                    self.assertTrue(receipt["verified"] and receipt["reconciled"])
+                    self.assertEqual(len(wire.changes), 1)
+                    self.assertEqual(len(wire.writes), previous + (0 if retry else 1))
 
     def test_github_reconciliation_rejects_consistently_wrong_pr_binding_without_writes(self):
         for fault in ("wrong-base", "missing-base", "foreign-url", "wrong-number", "string-number"):

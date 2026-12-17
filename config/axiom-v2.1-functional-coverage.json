@@ -8374,6 +8374,20 @@
       "path": "tests/test_reconcile_documentation_after_merge.py",
       "symbol": "DocumentationRefreshTests.test_automatic_range_rejects_missing_stale_and_unrelated_event_data",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-9601aed1104d4d82",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
+      "symbol": "ProviderRegistryTests.test_github_checks_uploaded_blob_before_creating_tree",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e55d4f1cbb2089c5",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
+      "symbol": "ProviderRegistryTests.test_github_verifies_each_blob_observation_before_draft_and_on_retry",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -9770,7 +9784,9 @@
         "TEST-e4b50c2b91de172b",
         "TEST-8444d56ffdd35391",
         "TEST-15dd04d13f93452e",
-        "TEST-f557e9a0105aae91"
+        "TEST-f557e9a0105aae91",
+        "TEST-9601aed1104d4d82",
+        "TEST-e55d4f1cbb2089c5"
       ],
       "gap_ids": [
         "GAP-scm-publication"
@@ -15827,7 +15843,8 @@
         "TEST-e4b50c2b91de172b",
         "TEST-8444d56ffdd35391",
         "TEST-15dd04d13f93452e",
-        "TEST-f557e9a0105aae91"
+        "TEST-f557e9a0105aae91",
+        "TEST-e55d4f1cbb2089c5"
       ],
       "gap_ids": [
         "GAP-scm-publication"

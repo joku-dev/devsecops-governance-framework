@@ -47,6 +47,11 @@ def _blob_id(value):
     return value
 
 
+def git_blob_sha1(raw: bytes) -> str:
+    """Git object identity for SHA-1 repositories, separate from evidence digests."""
+    return hashlib.sha1(b'blob ' + str(len(raw)).encode('ascii') + b'\0' + raw).hexdigest()
+
+
 def _content(value, blob_id):
     _mapping(value)
     size = value.get('size')
@@ -60,7 +65,7 @@ def _content(value, blob_id):
     except (ValueError, binascii.Error):
         raise RuntimeFault('scm_source_content_invalid', 502) from None
     if (len(raw) != size or len(raw) > MAX_SOURCE_BYTES
-            or hashlib.sha1(b'blob ' + str(size).encode('ascii') + b'\0' + raw).hexdigest() != blob_id):
+            or git_blob_sha1(raw) != blob_id):
         raise RuntimeFault('scm_source_blob_mismatch', 409)
     return raw
 

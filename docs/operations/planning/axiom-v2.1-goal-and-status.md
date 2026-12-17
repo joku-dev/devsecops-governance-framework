@@ -74,6 +74,14 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 17. Dezember — GitHub-Dateien vor dem Entwurf prüfen
+
+[GCR-2026-302](../../governance/change-requests/GCR-2026-302-v2.1-github-blob-readback.md)
+bindet jede vorgeschlagene Datei an die Git-Objekt-ID der geprüften Bytes.
+Der Adapter prüft die Antwort beim Hochladen und gleicht beim Rücklesen
+Vergleich, Commit-Baum und Dateiinhalt ab. Ein Widerspruch verhindert
+den Liefernachweis. Die reale Abnahme von O30 bleibt offen.
+
 ## 17. Dezember — Vergleichsbereich bei Rebase-Merges
 
 [GCR-2026-301](../../governance/change-requests/GCR-2026-301-v2.1-documentation-range.md)

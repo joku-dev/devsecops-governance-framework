@@ -114,6 +114,15 @@ entry must agree with the detail read on repository identity, number, URL,
 state, branches and head revision. The adapter also checks the draft content
 and rechecks both branch tips. See [GCR-2026-294](../../governance/change-requests/GCR-2026-294-v2.1-github-draft-readback.md).
 
+For every approved file, derive the Git blob ID from its bytes. Verify the
+upload response before using that ID to create a tree. On delivery and
+reconciliation, check the added file in the comparison and the regular
+file in the commit tree against that ID. Verify the Contents response path,
+byte count and blob ID against the returned bytes, then compare the bytes
+with the approved size and SHA-512 digest. The Git object ID is a repository
+identifier. SHA-512 remains the plan's content check.
+See [GCR-2026-302](../../governance/change-requests/GCR-2026-302-v2.1-github-blob-readback.md).
+
 On contradictory readback after a write, treat the outcome as unknown.
 Inspect the existing draft and use the same approved plan for reconciliation.
 An unresolved mismatch on a read-only retry cannot confirm delivery.

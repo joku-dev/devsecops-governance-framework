@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **140**. Intentional changes with qualification pending: **32**.
-The mappings reference **997 distinct test definitions**. Execution and results require separate evidence.
+The mappings reference **999 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -69,7 +69,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-13` | `Vertrauen in Nachweise bewerten` | SVC-trust-replay, SVC-ci-evidence | partial | 50/58 | GAP-trust-replay, GAP-ci-evidence |
 | `FP-14` | `Replay und Attestierungen untersuchen` | SVC-trust-replay | partial | 73/84 | GAP-trust-replay |
 | `FP-15` | `Sammlungsfehler behandeln` | SVC-collector | partial | 2/3 | GAP-collector |
-| `FP-16` | `Operative Änderungen über PRs veröffentlichen` | SVC-scm-publication | partial | 6/8 | GAP-scm-publication |
+| `FP-16` | `Operative Änderungen über PRs veröffentlichen` | SVC-scm-publication | partial | 6/10 | GAP-scm-publication |
 | `FP-17` | `Status anzeigen und untersuchen` | SVC-viewer, SVC-results | partial | 34/68 | GAP-viewer, GAP-results |
 | `FP-18` | `Einführung und Betriebsreife bewerten` | SVC-readiness-capacity | partial | 4/4 | GAP-readiness-capacity |
 | `FP-19` | `Betrieb und eigene Sicherheit überwachen` | SVC-operations, SVC-security | partial | 24/34 | GAP-operations, GAP-security |
@@ -267,7 +267,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `OP-repeat-install` | `repeat-install` | SVC-packaging | partial | 2/3 | GAP-packaging |
 | `OP-start-stop-restart` | `start-stop-restart` | SVC-operations | partial | 15/29 | GAP-operations |
 | `OP-paused-shadow-collect` | `paused-shadow-collect` | SVC-collector | partial | 2/3 | GAP-collector |
-| `OP-publication-reconcile` | `publication-reconcile` | SVC-scm-publication | partial | 6/8 | GAP-scm-publication |
+| `OP-publication-reconcile` | `publication-reconcile` | SVC-scm-publication | partial | 6/9 | GAP-scm-publication |
 | `OP-update` | `update` | SVC-operations | partial | 46/96 | GAP-operations |
 | `OP-failed-activation-recover` | `failed-activation-recover` | SVC-operations | partial | 4/21 | GAP-operations |
 | `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 41/61 | GAP-operations |
@@ -1279,6 +1279,8 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-c6436fea91738416`: `tests/test_documentation_refresh_publication.py:DocumentationWriterAssessmentTests.test_only_reviewed_workflow_and_writer_bytes_are_recognized` — execution not claimed.
 - `TEST-0e930d8b630ed33f`: `tests/test_reconcile_documentation_after_merge.py:DocumentationRefreshTests.test_automatic_range_keeps_earlier_rebased_implementation_and_squash` — execution not claimed.
 - `TEST-678c542217ae7fdb`: `tests/test_reconcile_documentation_after_merge.py:DocumentationRefreshTests.test_automatic_range_rejects_missing_stale_and_unrelated_event_data` — execution not claimed.
+- `TEST-9601aed1104d4d82`: `tests/axiom_runtime/test_axiom_runtime_providers.py:ProviderRegistryTests.test_github_checks_uploaded_blob_before_creating_tree` — execution not claimed.
+- `TEST-e55d4f1cbb2089c5`: `tests/axiom_runtime/test_axiom_runtime_providers.py:ProviderRegistryTests.test_github_verifies_each_blob_observation_before_draft_and_on_retry` — execution not claimed.
 
 ## Open mapping questions
 

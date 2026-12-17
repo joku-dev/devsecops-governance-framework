@@ -25,6 +25,7 @@ from lib.portable_intake.operations import SCM, branch
 from lib.private_credentials import check_private_file
 
 from .http_deadlines import _DeadlineHTTPSHandler
+from .scm_sources import git_blob_sha1
 
 from .contracts import JobCancelled, MutationNotStarted, RuntimeFault, canonical_json, digest, label, repository_identity
 
@@ -411,6 +412,9 @@ class ProviderRegistry:
         raw = base64.b64decode("".join(value["content"].split()), validate=True)
         if len(raw) > maximum_bytes:
             raise RuntimeFault("provider_content_too_large", 502)
+        if github and (value.get("path") != path or type(value.get("size")) is not int
+                       or value["size"] != len(raw) or value.get("sha") != git_blob_sha1(raw)):
+            raise RuntimeFault("proposal_blob_identity_changed", 409)
         return raw
 
     def _branch_optional(self, client, scm, source):
@@ -433,6 +437,7 @@ class ProviderRegistry:
             comparison = client.get(scm.route + "/compare/" + plan["base_revision"] + "..." + commit)
             rows = comparison["files"]
             paths = [row["filename"] for row in rows]
+            compared_blobs = {row["filename"]: row.get("sha") for row in rows}
             if any(row["status"] != "added" for row in rows):
                 raise RuntimeFault("proposal_unexpected_file_change", 409)
             if comparison.get("total_commits") != 1:
@@ -451,12 +456,15 @@ class ProviderRegistry:
             raise RuntimeFault("proposal_affected_paths_changed", 409)
         for item in plan["files"]:
             if tree_sha is not None:
-                self._verify_tree_path(client, scm, tree_sha, item["path"])
+                blob = git_blob_sha1(base64.b64decode(item["content_base64"], validate=True))
+                if compared_blobs[item["path"]] != blob:
+                    raise RuntimeFault("proposal_blob_identity_changed", 409)
+                self._verify_tree_path(client, scm, tree_sha, item["path"], blob)
             raw = self._content(client, scm, item["path"], commit, maximum_bytes=_plan_limit(plan))
             if raw is None or len(raw) != item["size"] or hashlib.sha512(raw).hexdigest() != item["sha512"]:
                 raise RuntimeFault("proposal_content_verification_failed", 409)
 
-    def _verify_tree_path(self, client, scm, tree_sha, path):
+    def _verify_tree_path(self, client, scm, tree_sha, path, expected_blob):
         parts = path.split("/")
         for index, name in enumerate(parts):
             tree = client.get(scm.route + "/git/trees/" + tree_sha)
@@ -472,6 +480,8 @@ class ProviderRegistry:
                 tree_sha = _sha(entry["sha"])
             elif entry.get("type") != "blob" or entry.get("mode") != "100644":
                 raise RuntimeFault("proposal_tree_not_regular", 409)
+            elif entry.get("sha") != expected_blob:
+                raise RuntimeFault("proposal_blob_identity_changed", 409)
 
     def _changes(self, client, scm, plan):
         if scm.provider == "github":
@@ -528,7 +538,10 @@ class ProviderRegistry:
         entries = []
         for item in plan["files"]:
             value = client.request("POST", scm.route + "/git/blobs", {"content": item["content_base64"], "encoding": "base64"})
-            entries.append({"path": item["path"], "mode": "100644", "type": "blob", "sha": _sha(value["sha"])})
+            blob = git_blob_sha1(base64.b64decode(item["content_base64"], validate=True))
+            if value.get("sha") != blob:
+                raise RuntimeFault("proposal_blob_identity_changed", 409)
+            entries.append({"path": item["path"], "mode": "100644", "type": "blob", "sha": blob})
         tree = client.request("POST", scm.route + "/git/trees", {"base_tree": base_tree, "tree": entries})
         value = client.request("POST", scm.route + "/git/commits", {"message": self._message(plan), "tree": _sha(tree["sha"]), "parents": [plan["base_revision"]]})
         commit = _sha(value["sha"])

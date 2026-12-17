@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "44267b4648ad5b371c23e1a30bfee13f4bf321b29f1fdd508962f7a9fffae41d",
+  "coverage_canonical_sha256": "177fe5dfe9580cd67dd22272d5da15c34ce807b22b0a43c69a25f7b995c2d8ca",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -6986,6 +6986,20 @@
       "kind": "test_definition",
       "path": "tests/test_reconcile_documentation_after_merge.py",
       "symbol": "DocumentationRefreshTests.test_automatic_range_rejects_missing_stale_and_unrelated_event_data"
+    },
+    {
+      "evidence_id": "TEST-9601aed1104d4d82",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
+      "symbol": "ProviderRegistryTests.test_github_checks_uploaded_blob_before_creating_tree"
+    },
+    {
+      "evidence_id": "TEST-e55d4f1cbb2089c5",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
+      "symbol": "ProviderRegistryTests.test_github_verifies_each_blob_observation_before_draft_and_on_retry"
     }
   ],
   "functional_acceptance": false,
@@ -9817,7 +9831,9 @@
         "TEST-e4b50c2b91de172b",
         "TEST-8444d56ffdd35391",
         "TEST-15dd04d13f93452e",
-        "TEST-f557e9a0105aae91"
+        "TEST-f557e9a0105aae91",
+        "TEST-9601aed1104d4d82",
+        "TEST-e55d4f1cbb2089c5"
       ],
       "original_json_pointer": "/areas/15",
       "positive_evidence_ids": [
@@ -17283,7 +17299,8 @@
         "TEST-e4b50c2b91de172b",
         "TEST-8444d56ffdd35391",
         "TEST-15dd04d13f93452e",
-        "TEST-f557e9a0105aae91"
+        "TEST-f557e9a0105aae91",
+        "TEST-e55d4f1cbb2089c5"
       ],
       "original_json_pointer": "/operating_workflows/4",
       "positive_evidence_ids": [
@@ -18188,7 +18205,7 @@
     "partial": 202,
     "pending": 8,
     "subjects": 210,
-    "test_definitions_referenced": 997,
+    "test_definitions_referenced": 999,
     "test_execution_claims": 0
   }
 }
