@@ -170,6 +170,9 @@ def build_report(root=ROOT):
             if 'symbol' in route:
                 if route['kind'] == 'shared_package': raise CoverageError('package_symbol_invalid')
                 check_symbol(route['path'], route['symbol'])
+    definitions = {(entry['path'], entry['symbol']) for entry in evidence.values()}
+    if len(definitions) != len(evidence):
+        raise CoverageError('duplicate_test_definition')
     for entry in evidence.values():
         if not entry['path'].startswith(('tests/', 'services/control-center-api/tests/', 'apps/control-center/tests/')):
             raise CoverageError('test_definition_path_invalid')
@@ -177,6 +180,7 @@ def build_report(root=ROOT):
             raise CoverageError('test_definition_symbol_invalid')
         check_symbol(entry['path'], entry['symbol'])
     rows = []
+    referenced = set()
     for subject in reference['subjects']:
         mapping = mappings[subject['subject_id']]
         if mapping['accepted'] is not False or mapping['status'] not in ('pending', 'partial'):
@@ -185,6 +189,7 @@ def build_report(root=ROOT):
         if any(value not in gaps for value in mapping['gap_ids']): raise CoverageError('unknown_gap_reference')
         for role in ('positive_evidence_ids', 'negative_evidence_ids'):
             if any(value not in evidence for value in mapping[role]): raise CoverageError('unknown_test_reference')
+            referenced.update(mapping[role])
         if mapping['status'] == 'partial' and (not mapping['positive_evidence_ids'] or not mapping['negative_evidence_ids']):
             raise CoverageError('partial_mapping_requires_definition_references')
         row = {'subject_id':subject['subject_id'], 'kind':subject['kind'], 'status':mapping['status'],
@@ -211,6 +216,8 @@ def build_report(root=ROOT):
         elif 'current_source_binding' in mapping: raise CoverageError('unexpected_current_source_binding')
         else: row['title'] = subject['title']
         rows.append(row)
+    if referenced != evidence.keys():
+        raise CoverageError('unreferenced_test_definition')
     status = Counter(row['status'] for row in rows)
     retained = [row for row in rows if 'current_sha256' in row]
     summaries = {kind:{'subjects':count, 'partial':sum(row['kind']==kind and row['status']=='partial' for row in rows),
@@ -224,7 +231,7 @@ def build_report(root=ROOT):
                        'by_kind':summaries, 'current_source_bindings_checked':len(retained),
                        'historical_byte_and_mode_equal':sum(row['historical_byte_and_mode_equal'] for row in retained),
                        'intentional_source_changes_qualification_pending':sum(not row['historical_byte_and_mode_equal'] for row in retained),
-                       'test_definitions_referenced':len(evidence), 'test_execution_claims':0},
+                       'test_definitions_referenced':len(referenced), 'test_execution_claims':0},
             'services':coverage['services'], 'evidence':coverage['evidence'], 'gaps':coverage['gaps'], 'subjects':rows}
 
 
@@ -238,7 +245,7 @@ def render_markdown(report):
     for kind,row in summary['by_kind'].items():
         lines.append(f"| {kind} | {row['subjects']} | {row['partial']} | {row['pending']} | 0 |")
     lines.extend(['',f"Current source bindings checked: **{summary['current_source_bindings_checked']}**. Historical byte/mode equality: **{summary['historical_byte_and_mode_equal']}**. Intentional changes with qualification pending: **{summary['intentional_source_changes_qualification_pending']}**.",
-                  f"Referenced test definitions: **{summary['test_definitions_referenced']}**; this ledger makes **no test-execution claim**.", '',
+                  f"The mappings reference **{summary['test_definitions_referenced']} distinct test definitions**. Execution and results require separate evidence.", '',
                   'A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.', '',
                   '## Source lineage', '',f"- V1 reference: `{report['reference']['v1_reference']}`",
                   f"- Original inventory SHA-256: `{report['reference']['original_inventory_sha256']}`",

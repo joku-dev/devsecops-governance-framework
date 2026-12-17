@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **142**. Intentional changes with qualification pending: **30**.
-Referenced test definitions: **988**; this ledger makes **no test-execution claim**.
+The mappings reference **988 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -64,13 +64,13 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-08` | `Architektur-Bereitschaft bewerten` | SVC-architecture | partial | 4/2 | GAP-architecture |
 | `FP-09` | `Nachweise sammeln und vereinheitlichen` | SVC-ci-evidence, SVC-measured-typed | partial | 29/43 | GAP-ci-evidence, GAP-measured-typed |
 | `FP-10` | `Baselines veröffentlichen und konsumieren` | SVC-packaging | partial | 2/3 | GAP-packaging |
-| `FP-11` | `Ergebnisse zentral aufnehmen` | SVC-results, SVC-measured-typed | partial | 73/96 | GAP-results, GAP-measured-typed |
-| `FP-12` | `Ergebnisgeschichte schützen` | SVC-history, SVC-trust-replay | partial | 63/102 | GAP-history, GAP-trust-replay |
+| `FP-11` | `Ergebnisse zentral aufnehmen` | SVC-results, SVC-measured-typed | partial | 77/105 | GAP-results, GAP-measured-typed |
+| `FP-12` | `Ergebnisgeschichte schützen` | SVC-history, SVC-trust-replay | partial | 73/116 | GAP-history, GAP-trust-replay |
 | `FP-13` | `Vertrauen in Nachweise bewerten` | SVC-trust-replay, SVC-ci-evidence | partial | 50/58 | GAP-trust-replay, GAP-ci-evidence |
 | `FP-14` | `Replay und Attestierungen untersuchen` | SVC-trust-replay | partial | 73/84 | GAP-trust-replay |
 | `FP-15` | `Sammlungsfehler behandeln` | SVC-collector | partial | 2/3 | GAP-collector |
 | `FP-16` | `Operative Änderungen über PRs veröffentlichen` | SVC-scm-publication | partial | 6/8 | GAP-scm-publication |
-| `FP-17` | `Status anzeigen und untersuchen` | SVC-viewer, SVC-results | partial | 32/66 | GAP-viewer, GAP-results |
+| `FP-17` | `Status anzeigen und untersuchen` | SVC-viewer, SVC-results | partial | 34/68 | GAP-viewer, GAP-results |
 | `FP-18` | `Einführung und Betriebsreife bewerten` | SVC-readiness-capacity | partial | 4/4 | GAP-readiness-capacity |
 | `FP-19` | `Betrieb und eigene Sicherheit überwachen` | SVC-operations, SVC-security | partial | 24/34 | GAP-operations, GAP-security |
 | `FP-20` | `Reviews, Validierung und Kommunikation unterstützen` | SVC-review, SVC-opa-validation, SVC-authoring-communication | partial | 5/9 | GAP-review, GAP-opa-validation, GAP-authoring-communication |
@@ -270,14 +270,14 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `OP-publication-reconcile` | `publication-reconcile` | SVC-scm-publication | partial | 6/8 | GAP-scm-publication |
 | `OP-update` | `update` | SVC-operations | partial | 46/96 | GAP-operations |
 | `OP-failed-activation-recover` | `failed-activation-recover` | SVC-operations | partial | 4/21 | GAP-operations |
-| `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 38/56 | GAP-operations |
-| `OP-restore-inactive` | `restore-inactive` | SVC-operations | partial | 38/52 | GAP-operations |
+| `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 41/61 | GAP-operations |
+| `OP-restore-inactive` | `restore-inactive` | SVC-operations | partial | 41/53 | GAP-operations |
 | `OP-compatible-state-cutover` | `compatible-state-cutover` | SVC-operations | partial | 27/44 | GAP-operations |
 | `OP-credential-isolation-rotation` | `credential-isolation-rotation` | SVC-operations | partial | 14/33 | GAP-operations |
 | `OP-rollback` | `rollback` | SVC-operations | partial | 4/21 | GAP-operations |
 | `OP-source-authoring-review` | `source-authoring-review` | SVC-requirements-dcr | partial | 33/67 | GAP-requirements-dcr |
 | `OP-release-candidate-publish` | `release-candidate-publish` | SVC-packaging | partial | 2/3 | GAP-packaging |
-| `OP-accepted-result-intake` | `accepted-result-intake` | SVC-results | partial | 5/27 | GAP-results |
+| `OP-accepted-result-intake` | `accepted-result-intake` | SVC-results | partial | 7/30 | GAP-results |
 | `OP-lifecycle-consent-action-close-reopen` | `lifecycle-consent-action-close-reopen` | SVC-lifecycle | partial | 3/3 | GAP-lifecycle |
 
 ## Test-definition references

@@ -172,6 +172,54 @@ class FunctionalCoverageTests(unittest.TestCase):
         self.assertFalse(report['reference']['inventory_git_membership_verified'])
         self.assertEqual(report['reference']['original_inventory_sha256'],'0cdbce2d88f6756b57a9e8d04eac0918478b7ad2f1746e40d80075eeaf5d7128')
 
+    def test_every_registered_test_has_a_subject_and_a_distinct_definition(self):
+        report = coverage.build_report(self.root)
+        definitions = {test['evidence_id']: test for test in report['evidence']}
+        used = {key for row in report['subjects']
+                for field in ('positive_evidence_ids', 'negative_evidence_ids') for key in row[field]}
+        self.assertEqual(used, set(definitions))
+        self.assertEqual(report['summary']['test_definitions_referenced'], len(used))
+        self.assertEqual(len({(test['path'], test['symbol']) for test in definitions.values()}), len(used))
+
+    def test_removing_last_subject_link_or_aliasing_a_test_is_refused(self):
+        value = deepcopy(self.current)
+        target = next(item for item in value['evidence']
+                      if item['symbol'].endswith('.test_exact_released16_preserves_all_statuses_and_no_authority'))
+        for row in value['mappings']:
+            for field in ('positive_evidence_ids', 'negative_evidence_ids'):
+                row[field] = [key for key in row[field] if key != target['evidence_id']]
+        self.save(coverage.COVERAGE, value)
+        with self.assertRaisesRegex(coverage.CoverageError, 'unreferenced_test_definition'):
+            coverage.build_report(self.root)
+
+        value = deepcopy(self.current)
+        value['evidence'][0].update(path=target['path'], symbol=target['symbol'])
+        self.save(coverage.COVERAGE, value)
+        with self.assertRaisesRegex(coverage.CoverageError, 'duplicate_test_definition'):
+            coverage.build_report(self.root)
+
+    def test_manual_intake_distinguishes_capture_refusal_from_restore_refusal(self):
+        evidence = {item['evidence_id']: item['symbol'] for item in self.current['evidence']}
+        subjects = {row['subject_id']: row for row in self.current['mappings']}
+        def cases(subject, role):
+            return {evidence[key].split('.')[-1] for key in subjects[subject][role + '_evidence_ids']}
+
+        self.assertIn('test_exact_released16_preserves_all_statuses_and_no_authority', cases('FP-11', 'positive'))
+        self.assertIn('test_real_crash_final_receipt_alias_is_reconciled_only_after_full_authentication',
+                      cases('FP-12', 'positive'))
+        self.assertIn('test_missing_owned_record_fails_http_history_without_legacy_or_empty_success',
+                      cases('FP-17', 'negative'))
+        self.assertIn('test_changed_semantics_same_processing_identity_is_conflict_not_second_record',
+                      cases('OP-accepted-result-intake', 'negative'))
+        capture = 'test_missing_owned_record_started_finished_and_conflict_refs_block_capture'
+        self.assertIn(capture, cases('OP-backup-verify', 'negative'))
+        self.assertNotIn(capture, cases('OP-restore-inactive', 'negative'))
+        for op in ('OP-backup-verify', 'OP-restore-inactive'):
+            self.assertIn('test_correctly_signed_semantic_tamper_cannot_bypass_custom_callback_or_mutate_target',
+                          cases(op, 'negative'))
+            self.assertIn('test_real_postgres_ci_parent_native_record_redelivery_signed_fresh_restore',
+                          cases(op, 'positive'))
+
     def test_removal_duplicate_or_replaced_subject_cannot_hide_behind_total_counts(self):
         original=self.document(coverage.COVERAGE)
         variants=[]

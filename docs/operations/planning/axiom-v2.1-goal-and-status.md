@@ -74,6 +74,15 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 17. Dezember — Testzuordnung für die manuelle Ergebnisaufnahme
+
+Bei `3d714e4a` waren 988 Testdefinitionen erfasst. Davon waren 945 mit
+mindestens einem Inventareintrag verknüpft. [GCR-2026-299](../../governance/change-requests/GCR-2026-299-v2.1-intake-coverage.md)
+ergänzt die fehlenden Verweise für das manuelle Profil mit 16 Kontrollen.
+Der [Abdeckungsbericht](https://github.com/joku-dev/devsecops-governance-framework/blob/feat/axiom-v2.1/generated/reports/axiom-v2.1-functional-coverage.md)
+zählt jede verknüpfte Testmethode einmal. Testausführung, fachliche Abnahme
+und die Auswahl offizieller Ergebnisse bleiben gesondert nachzuweisen.
+
 ## 17. Dezember — Kapazitätsprüfung mit eigenständigem Start
 
 Bei `be2d107e` konnte GitHub die Testdaten für sechs Repositories vor dem
