@@ -30,7 +30,10 @@ def _project(job, facts):
     measured_security.check_run(run, measured_security.REPOSITORY, measured['id'])
     if (facts['profile'] != 'github-actions-run-facts-v1' or facts['repository_id'] != job['repository_id']
             or assessment['repository']['id'] != job['repository_id']
-            or any(run[key]['id'] != REPOSITORY_ID or run[key]['full_name'] != measured_security.REPOSITORY
+            or any(type(run.get(key)) is not int for key in ('id', 'workflow_id', 'run_attempt'))
+            or type(measured['attempt']) is not int
+            or any(type(run[key]['id']) is not int or run[key]['id'] != REPOSITORY_ID
+                   or run[key]['full_name'] != measured_security.REPOSITORY
                    for key in ('repository', 'head_repository'))
             or run.get('workflow_id') != WORKFLOW_ID or run['run_attempt'] != 1
             or measured['attempt'] != 1 or measured['commit'] != run['head_sha']
@@ -46,7 +49,7 @@ def _project(job, facts):
     return draft
 
 
-def prepare_case(application, repo, job_id, *, subject):
+def _verified_case(application, repo, job_id, *, subject):
     """Recheck the stored assessment, parents and original bytes before disclosure."""
     def check():
         application.assert_operating_lease()
@@ -64,4 +67,9 @@ def prepare_case(application, repo, job_id, *, subject):
     except (ValueError, KeyError, TypeError, ValidationError):
         raise RuntimeFault('measured_case_input_invalid', 409) from None
     require_operator(application.operator_configuration(), repo, subject)
-    return draft
+    check()
+    return draft, job, facts
+
+
+def prepare_case(application, repo, job_id, *, subject):
+    return _verified_case(application, repo, job_id, subject=subject)[0]

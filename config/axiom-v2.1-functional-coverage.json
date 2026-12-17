@@ -8430,6 +8430,34 @@
       "path": "tests/test_native_manual_joined_result.py",
       "symbol": "NativeManualLinked2CoreTests.test_nested_schema_and_semantic_drift_rejected_on_fresh_reads",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-bc00296ce1c772dc",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_operator_cli_rechecks_bound_request_without_writes_or_authority",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-65561c24b7e79177",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_superseded_attempt_changed_main_and_catalog_are_rejected",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-520991bc131a897f",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_every_manifest_clock_must_be_current",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-17367ffab4de1e19",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_revocation_expiry_and_request_mismatch_fail_closed",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -13441,10 +13469,14 @@
       ],
       "positive_evidence_ids": [
         "TEST-1f2b0feebff4416b",
-        "TEST-1ae2fc8d8ef05b7b"
+        "TEST-1ae2fc8d8ef05b7b",
+        "TEST-bc00296ce1c772dc"
       ],
       "negative_evidence_ids": [
-        "TEST-9483f7f6a0103fd6"
+        "TEST-9483f7f6a0103fd6",
+        "TEST-65561c24b7e79177",
+        "TEST-520991bc131a897f",
+        "TEST-17367ffab4de1e19"
       ],
       "gap_ids": [
         "GAP-lifecycle"

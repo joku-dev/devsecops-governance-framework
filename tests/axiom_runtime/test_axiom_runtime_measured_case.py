@@ -67,7 +67,7 @@ class MeasuredCaseTests(unittest.TestCase):
 
     def test_wrong_missing_or_foreign_producer_is_refused(self):
         for field, value in (('workflow_id', 1), ('workflow_id', None), ('head_repository', {'id': 8}),
-                             ('run_attempt', 2), ('head_sha', 'b' * 40), ('head_branch', 'other')):
+                             ('run_attempt', True), ('run_attempt', 1.0), ('run_attempt', 2), ('head_sha', 'b' * 40), ('head_branch', 'other')):
             facts = deepcopy(self.facts)
             if value is None:
                 del facts['run'][field]

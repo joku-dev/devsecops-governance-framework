@@ -274,6 +274,38 @@ observation, independently confirmed authority and revision-bound action
 records are required for an operational decision. No publication or
 change to official state is part of this procedure.
 
+## Private scan review request
+
+Use a fresh assessment with original streamed manifests. The separate
+`prepare-measured-action` command requires configured GitHub SCM and
+GitHub Actions read credentials for the same repository. It makes GET
+requests and prints a private proposed review of DSCB-L1-REQ-010.
+
+```sh
+python3 -B scripts/axiom_runtime.py prepare-measured-action \
+  --config "$AXIOM_RUNTIME_CONFIG" --subject "$OPERATOR_SUBJECT" \
+  --repository-id "$REPOSITORY_ID" --job-id "$MEASURED_JOB_ID"
+```
+
+Check the complete returned `request`. Keep its `request_digest` in the
+private review record. To compare it later, repeat the command with
+`--expected-request-digest "$REVIEWED_DIGEST"`. Compare the newly returned
+request with the reviewed content. A matching digest binds the request
+bytes under canonical JSON. It confers no authority.
+
+The current main commit and the newest push of the measured workflow must
+still identify the original first attempt. The runtime compares the retained
+run, jobs and artifact catalog with the provider and checks all six manifest
+times against the run interval and the provisional 24-hour policy. Missing
+or changed observations stop preparation. A historical draft remains readable
+with `prepare-measured-case`. The two provider observations bound the read
+interval. They cannot guarantee that the provider remains unchanged later.
+
+This review request leaves producer attestation, artifact job and attempt
+binding, role assignment, personal consent, execution, closure and reopening
+open. Never feed it into a pilot ledger. A clean measurement alone cannot
+authorize closure. No consumer change or publication is part of this step.
+
 ## Concrete information needed for the next target
 
 GitLab selection is explicitly deferred. If selected later, record the project

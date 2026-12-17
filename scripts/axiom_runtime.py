@@ -63,7 +63,7 @@ def main(argv=None):
     update_actions = ('package-update-schema-preview', 'package-update-migrate-schema', 'package-update-plan', 'package-update-capture', 'package-update-verify-restore',
                       'package-update-activate', 'package-update-admit', 'package-update-status',
                       'package-update-reprepare', 'package-update-abort')
-    parser.add_argument('action', choices=('check-config', 'serve', 'worker', 'prepare-measured-case', 'migrate-assurance-state', 'migrate-assurance-history-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
+    parser.add_argument('action', choices=('check-config', 'serve', 'worker', 'prepare-measured-case', 'prepare-measured-action', 'migrate-assurance-state', 'migrate-assurance-history-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
@@ -84,7 +84,10 @@ def main(argv=None):
         'native-manual-domain-intake-v1','native-manual-joined-assurance-intake-v1'), default='native-manual-devsecops-l1-intake-v1')
     parser.add_argument('--profile', choices=('vulnerability-scan-v1',), default='vulnerability-scan-v1')
     parser.add_argument('--subject', help='Operator subject in the trusted local OIDC grant configuration')
+    parser.add_argument('--expected-request-digest')
     args = parser.parse_args(argv)
+    if args.expected_request_digest is not None and args.action != 'prepare-measured-action':
+        parser.error('--expected-request-digest requires prepare-measured-action')
     if not args.config:
         parser.error('--config or AXIOM_RUNTIME_CONFIG is required')
     if not 1024 <= args.port <= 65535:
@@ -192,13 +195,18 @@ def main(argv=None):
         from lib.axiom_runtime.operator_backups import operate
         print(json.dumps(operate(config, args)))
         return 0
-    if args.action == 'prepare-measured-case':
+    if args.action in ('prepare-measured-case', 'prepare-measured-action'):
         if not all((args.repository_id, args.job_id, args.subject)):
-            parser.error('prepare-measured-case requires repository-id, job-id and subject')
+            parser.error(args.action + ' requires repository-id, job-id and subject')
         from lib.axiom_runtime.measured_case import prepare_case, require_operator
         require_operator(config, args.repository_id, args.subject)
         with create_runtime(config) as application:
-            draft = prepare_case(application, args.repository_id, args.job_id, subject=args.subject)
+            if args.action == 'prepare-measured-action':
+                from lib.axiom_runtime.measured_action import prepare_action
+                draft = prepare_action(application, args.repository_id, args.job_id, subject=args.subject,
+                                       expected_digest=args.expected_request_digest)
+            else:
+                draft = prepare_case(application, args.repository_id, args.job_id, subject=args.subject)
         print(json.dumps(draft, sort_keys=True))
         return 0
     if args.action in submissions:

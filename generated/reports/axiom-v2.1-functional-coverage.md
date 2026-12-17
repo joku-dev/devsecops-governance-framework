@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **139**. Intentional changes with qualification pending: **33**.
-The mappings reference **1005 distinct test definitions**. Execution and results require separate evidence.
+The mappings reference **1009 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -177,7 +177,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-094` | `scripts/prepare_document_consistency_semantic_catalog_run.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
 | `EP-095` | `scripts/prepare_lifecycle_architecture_candidates.py` | SVC-lifecycle | partial | 5/14 | GAP-lifecycle |
 | `EP-096` | `scripts/prepare_lifecycle_devsecops_candidates.py` | SVC-lifecycle | partial | 3/5 | GAP-lifecycle |
-| `EP-097` | `scripts/prepare_lifecycle_pilot_action.py` | SVC-lifecycle | partial | 2/1 | GAP-lifecycle |
+| `EP-097` | `scripts/prepare_lifecycle_pilot_action.py` | SVC-lifecycle | partial | 3/4 | GAP-lifecycle |
 | `EP-098` | `scripts/publish_consumer_lifecycle.py` | SVC-scm-publication | partial | 4/5 | GAP-scm-publication |
 | `EP-099` | `scripts/publish_document_consistency_projection.py` | SVC-requirements-dcr, SVC-viewer | partial | 5/8 | GAP-requirements-dcr, GAP-viewer |
 | `EP-100` | `scripts/publish_operational_update.py` | SVC-scm-publication | partial | 4/5 | GAP-scm-publication |
@@ -1287,6 +1287,10 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-a9ee9c2eee8cf203`: `tests/test_native_manual_joined_result.py:NativeManualLinked2CoreTests.test_large_record_validates_each_independent_document_once` — execution not claimed.
 - `TEST-0fcfcdf2e541dbf8`: `tests/test_native_manual_joined_result.py:NativeManualLinked2CoreTests.test_enclosing_contracts_cover_nested_structure_and_limits` — execution not claimed.
 - `TEST-1aa63f145ee0764f`: `tests/test_native_manual_joined_result.py:NativeManualLinked2CoreTests.test_nested_schema_and_semantic_drift_rejected_on_fresh_reads` — execution not claimed.
+- `TEST-bc00296ce1c772dc`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_operator_cli_rechecks_bound_request_without_writes_or_authority` — execution not claimed.
+- `TEST-65561c24b7e79177`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_superseded_attempt_changed_main_and_catalog_are_rejected` — execution not claimed.
+- `TEST-520991bc131a897f`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_every_manifest_clock_must_be_current` — execution not claimed.
+- `TEST-17367ffab4de1e19`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_revocation_expiry_and_request_mismatch_fail_closed` — execution not claimed.
 
 ## Open mapping questions
 

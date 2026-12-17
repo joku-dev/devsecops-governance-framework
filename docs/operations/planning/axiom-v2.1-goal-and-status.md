@@ -74,6 +74,16 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 17. Dezember — Vorbereitung der Maßnahmenprüfung für O19
+
+[GCR-2026-305](../../governance/change-requests/GCR-2026-305-v2.1-measured-action.md)
+ergänzt einen [privaten Prüfauftrag](axiom-v2.1-real-target-qualification.md#private-scan-review-request)
+für `DSCB-L1-REQ-010` bei `joku-dev/ha-CPsWMS`. Der Operator kann die
+ursprüngliche Bewertung mit aktuellen GitHub-Daten abgleichen und den
+Prüfauftrag erneut erzeugen. Das Architekturprofil des Demo-Consumers
+bleibt getrennt. O19-C3-FULL bleibt bis zum Nachweis der realen Herkunft,
+Berechtigung, Zustimmung, Maßnahme und Folgeentscheidung offen.
+
 ## 17. Dezember — Wiederholte Aufnahme großer Berichte
 
 Beim [Ubuntu-Lauf für 33332324](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49958985439/job/153989307898)
