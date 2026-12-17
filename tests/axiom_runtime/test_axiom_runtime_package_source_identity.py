@@ -13,7 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts'))
 from lib.axiom_runtime.crypto import CryptographySigner, KeyRegistry, TrustKey, hash_bytes
-from lib.axiom_runtime.packaging import build_package, extract_package
+from lib.axiom_runtime.packaging import LIFECYCLE_EXAMPLES, build_package, extract_package
 from lib.axiom_runtime.package_source_identity import VerifiedInstalledSourceContext
 from lib.consumer_github import AccessFailure
 
@@ -65,6 +65,11 @@ class InstalledSourceIdentityTests(unittest.TestCase):
             for name in ('scripts','schemas','model','policies','architecture','releases','pipeline-baseline','.agents','config','infra','.github','docs/governance/source-documents','docs/foundation'):
                 if (ROOT/name).is_dir():
                     shutil.copytree(ROOT/name,source/name,ignore=shutil.ignore_patterns('__pycache__','*.pyc','.DS_Store'))
+            # The copied lifecycle validator needs its synthetic inputs in the Git index.
+            for name in sorted(LIFECYCLE_EXAMPLES):
+                target = source / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / name, target)
             for name in ('.gitattributes','.gitmodules','pyproject.toml','setup.cfg','.python-version'):
                 if (ROOT/name).is_file(): shutil.copy2(ROOT/name,source/name)
             for path in ROOT.glob('requirements*'):
