@@ -373,6 +373,61 @@ def sync_replay(value):
 
 
 class NativeManualLinked2CoreTests(unittest.TestCase):
+    def test_large_record_validates_each_independent_document_once(self):
+        args = material(linked2_parent())
+        with patch.object(core, '_validate', wraps=core._validate) as validate:
+            record = core.build_record(**args)
+        roots = {'linked', 'linked1', 'linked2', 'projection', 'record', 'assessment'}
+        self.assertEqual([call.args[1] for call in validate.call_args_list if call.args[1] in roots],
+                         ['linked', 'projection', 'record', 'projection'])
+        self.assertEqual(len(record['assessment']['linked_assurance']['roles']), 119)
+        self.assertEqual(record['assessment'], args['projection']['recorded_projection'])
+        with patch.object(core, '_validate', wraps=core._validate) as validate:
+            self.assertIs(core.validate_record(record), record)
+        self.assertEqual([call.args[1] for call in validate.call_args_list if call.args[1] in roots],
+                         ['record', 'projection'])
+
+    def test_enclosing_contracts_cover_nested_structure_and_limits(self):
+        definitions = json.loads((core.ROOT / core.SCHEMA).read_text())['$defs']
+        for root, field in [('projection', 'recorded_projection'), ('record', 'assessment'),
+                            ('history_row', 'recorded_projection'), ('internal_row', 'recorded_projection')]:
+            self.assertIn(field, definitions[root]['required'])
+            self.assertEqual(definitions[root]['properties'][field], {'$ref': '#/$defs/assessment'})
+            self.assertLessEqual(core.CAPS[root], core.CAPS['assessment'])
+        self.assertIn('linked_assurance', definitions['assessment']['required'])
+        self.assertEqual(definitions['assessment']['properties']['linked_assurance'], {'$ref': '#/$defs/linked'})
+        self.assertLessEqual(core.CAPS['assessment'], core.CAPS['linked'])
+        self.assertEqual(definitions['linked']['oneOf'],
+                         [{'$ref': '#/$defs/linked1'}, {'$ref': '#/$defs/linked2'}])
+
+    def test_nested_schema_and_semantic_drift_rejected_on_fresh_reads(self):
+        for parent in (synthetic_parent(), linked2_parent('verify_evidence')):
+            args = material(parent)
+            record = core.build_record(**args)
+            row = make_row(record)
+            history = core.project_history([row], repository_id=record['repository_id'])
+            for doc, validate, assessment in [
+                (record, core.validate_record, record['assessment']),
+                (args['projection'], core.validate_projection, args['projection']['recorded_projection']),
+                (row, lambda item: core.project_history([item], repository_id=record['repository_id']),
+                 row['recorded_projection']),
+                (history, core.validate_history, history['entries'][0]['recorded_projection']),
+            ]:
+                validate(doc)
+                roles = assessment['linked_assurance']['roles']
+                roles[0]['unexpected_field'] = True
+                with self.assertRaises(RuntimeFault) as raised:
+                    validate(doc)
+                self.assertEqual(raised.exception.code, 'native_manual_joined_contract_invalid')
+                del roles[0]['unexpected_field']
+                original_role = roles[0]['role']
+                roles[0]['role'] = roles[1]['role']
+                with self.assertRaises(RuntimeFault) as raised:
+                    validate(doc)
+                self.assertEqual(raised.exception.code, 'native_manual_joined_role_set_invalid')
+                roles[0]['role'] = original_role
+                validate(doc)
+
     def test_exact_SYN_capacity_fixture_and_all_family_shapes_preserve_every_nested_field(self):
         self.assertEqual(hashlib.sha256(SYN_UI11_BYTES).hexdigest(), SYN_UI11_SHA256)
         sizes = {}

@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 17. Dezember — Wiederholte Aufnahme großer Berichte
+
+Beim [Ubuntu-Lauf für 33332324](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49958985439/job/153989307898)
+überschritt die zweite Aufnahme des Berichts mit 119 Rollen die Frist
+von 90 Sekunden. Die API-Prüfung entfiel.
+[GCR-2026-304](../../governance/change-requests/GCR-2026-304-v2.1-joined-validation.md)
+vermeidet wiederholte Schemaprüfungen derselben verschachtelten Daten.
+Die fachlichen Prüfungen, die Zeitgrenze und das unabhängige Rücklesen
+nach dem Schreiben bleiben bestehen. Für O14 sind beide großen Fälle
+und die vollständigen Ubuntu-Prüfungen erneut nachzuweisen.
+
 ## 17. Dezember — JSON-Typen in synthetischen Lifecycle-Indizes
 
 [GCR-2026-303](../../governance/change-requests/GCR-2026-303-v2.1-lifecycle-index-types.md)

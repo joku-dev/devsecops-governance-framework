@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **139**. Intentional changes with qualification pending: **33**.
-The mappings reference **1002 distinct test definitions**. Execution and results require separate evidence.
+The mappings reference **1005 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -64,8 +64,8 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-08` | `Architektur-Bereitschaft bewerten` | SVC-architecture | partial | 4/2 | GAP-architecture |
 | `FP-09` | `Nachweise sammeln und vereinheitlichen` | SVC-ci-evidence, SVC-measured-typed | partial | 29/43 | GAP-ci-evidence, GAP-measured-typed |
 | `FP-10` | `Baselines veröffentlichen und konsumieren` | SVC-packaging | partial | 2/3 | GAP-packaging |
-| `FP-11` | `Ergebnisse zentral aufnehmen` | SVC-results, SVC-measured-typed | partial | 77/105 | GAP-results, GAP-measured-typed |
-| `FP-12` | `Ergebnisgeschichte schützen` | SVC-history, SVC-trust-replay | partial | 73/116 | GAP-history, GAP-trust-replay |
+| `FP-11` | `Ergebnisse zentral aufnehmen` | SVC-results, SVC-measured-typed | partial | 79/106 | GAP-results, GAP-measured-typed |
+| `FP-12` | `Ergebnisgeschichte schützen` | SVC-history, SVC-trust-replay | partial | 75/117 | GAP-history, GAP-trust-replay |
 | `FP-13` | `Vertrauen in Nachweise bewerten` | SVC-trust-replay, SVC-ci-evidence | partial | 50/58 | GAP-trust-replay, GAP-ci-evidence |
 | `FP-14` | `Replay und Attestierungen untersuchen` | SVC-trust-replay | partial | 73/84 | GAP-trust-replay |
 | `FP-15` | `Sammlungsfehler behandeln` | SVC-collector | partial | 2/3 | GAP-collector |
@@ -1284,6 +1284,9 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-b6eb63166e823220`: `tests/test_axiom_lifecycle_index_types.py:LifecycleIndexTypeTests.test_accepts_reordered_equivalent_indexes` — execution not claimed.
 - `TEST-e9adde2ef5e1f327`: `tests/test_axiom_lifecycle_index_types.py:LifecycleIndexTypeTests.test_rejects_equal_python_values_with_different_json_types` — execution not claimed.
 - `TEST-6feab7067a80d660`: `tests/test_axiom_lifecycle_index_types.py:LifecycleIndexTypeTests.test_rejects_missing_duplicate_and_stale_index` — execution not claimed.
+- `TEST-a9ee9c2eee8cf203`: `tests/test_native_manual_joined_result.py:NativeManualLinked2CoreTests.test_large_record_validates_each_independent_document_once` — execution not claimed.
+- `TEST-0fcfcdf2e541dbf8`: `tests/test_native_manual_joined_result.py:NativeManualLinked2CoreTests.test_enclosing_contracts_cover_nested_structure_and_limits` — execution not claimed.
+- `TEST-1aa63f145ee0764f`: `tests/test_native_manual_joined_result.py:NativeManualLinked2CoreTests.test_nested_schema_and_semantic_drift_rejected_on_fresh_reads` — execution not claimed.
 
 ## Open mapping questions
 

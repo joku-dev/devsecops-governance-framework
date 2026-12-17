@@ -131,8 +131,7 @@ def _roles(profile):
     fail('source_profile_invalid')
 
 
-def _linked1(value, source_profile):
-    _validate(value, 'linked')
+def _linked1_semantics(value, source_profile):
     if len({r['role'] for r in value['roles']}) != len(value['roles']): fail('role_set_invalid')
     if set(r['role'] for r in value['roles']) not in _roles(source_profile): fail('role_set_invalid')
     if len({r['id'] for r in value['technical_summary']}) != len(value['technical_summary']): fail('summary_invalid')
@@ -221,8 +220,7 @@ def _group_decision(group):
         fail('replay_semantics_invalid')
 
 
-def _linked2(value, source_profile):
-    _validate(value, 'linked2', CAPS['linked'])
+def _linked2_semantics(value, source_profile):
     roles = value['roles']
     if len({r['role'] for r in roles}) != len(roles): fail('role_set_invalid')
     if {r['role'] for r in roles} not in _roles(source_profile): fail('role_set_invalid')
@@ -275,19 +273,31 @@ def _linked2(value, source_profile):
 
 def _linked(value, source_profile):
     _validate(value, 'linked')
-    if value['profile'] == 'axiom-native-linked-assurance-v1': return _linked1(value, source_profile)
-    return _linked2(value, source_profile)
+    return _linked_semantics(value, source_profile)
 
 
-def _assessment(value):
-    _validate(value, 'assessment'); _linked(value['linked_assurance'], value['source_profile'])
+def _linked_semantics(value, source_profile):
+    # The enclosing schema already selects exactly one linked representation.
+    # Standalone parent inputs enter through _linked and get their own validation.
+    if value['profile'] == 'axiom-native-linked-assurance-v1':
+        return _linked1_semantics(value, source_profile)
+    if value['profile'] == 'axiom-native-linked-assurance-v2':
+        return _linked2_semantics(value, source_profile)
+    fail('contract_invalid')
+
+
+def _assessment_semantics(value):
+    # Each record, projection and row validates the full assessment via $ref.
+    # Their byte and structure limits also bound every contained subtree.
+    _linked_semantics(value['linked_assurance'], value['source_profile'])
     if (value['technical_summary'] != value['linked_assurance']['technical_summary']
             or value['evidence_trust'] != value['linked_assurance']['evidence_trust']): fail('projection_duplicate_mismatch')
     return value
 
 
 def validate_projection(value):
-    _validate(value, 'projection'); _assessment(value['recorded_projection'])
+    _validate(value, 'projection')
+    _assessment_semantics(value['recorded_projection'])
     if value['source_profile'] != PARENTS[value['source_kind']][0] or value['recorded_projection']['source_profile'] != value['source_profile']:
         fail('source_profile_invalid')
     if value['declared_replay_cutoff'] != value['recorded_projection']['linked_assurance']['history']:
@@ -428,7 +438,9 @@ def build_record(*, report, parent, parent_binding, projection, projection_sha51
 
 
 def validate_record(value):
-    _validate(value, 'record'); _assessment(value['assessment']); source = value['source']
+    _validate(value, 'record')
+    _assessment_semantics(value['assessment'])
+    source = value['source']
     if (_repository(value['repository']) != (value['repository_id'],value['repository'])
             or source['source_kind'] not in PARENTS or value['assessment']['source_profile'] != PARENTS[source['source_kind']][0]
             or identity(value['repository_id'], source['report_job_id'])['processing_key'] != value['processing_key']
@@ -489,7 +501,7 @@ def project_record(record,record_ref,intake_job_id,*,conflict_ref=None,recorded_
 
 
 def _history_row(row):
-    _assessment(row['recorded_projection'])
+    _assessment_semantics(row['recorded_projection'])
     if row['recorded_projection']['source_profile']!=PARENTS[row['source_kind']][0]: fail('source_profile_invalid')
     conflict=row['conflict_reference'];record=row['record_reference']
     if (conflict is None)!=(row['entry_kind']=='recorded_manual') or (conflict is not None and conflict['id']==record['id']): fail('conflict_invalid')

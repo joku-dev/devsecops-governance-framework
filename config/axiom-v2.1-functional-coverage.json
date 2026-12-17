@@ -8409,6 +8409,27 @@
       "path": "tests/test_axiom_lifecycle_index_types.py",
       "symbol": "LifecycleIndexTypeTests.test_rejects_missing_duplicate_and_stale_index",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-a9ee9c2eee8cf203",
+      "kind": "test_definition",
+      "path": "tests/test_native_manual_joined_result.py",
+      "symbol": "NativeManualLinked2CoreTests.test_large_record_validates_each_independent_document_once",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-0fcfcdf2e541dbf8",
+      "kind": "test_definition",
+      "path": "tests/test_native_manual_joined_result.py",
+      "symbol": "NativeManualLinked2CoreTests.test_enclosing_contracts_cover_nested_structure_and_limits",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-1aa63f145ee0764f",
+      "kind": "test_definition",
+      "path": "tests/test_native_manual_joined_result.py",
+      "symbol": "NativeManualLinked2CoreTests.test_nested_schema_and_semantic_drift_rejected_on_fresh_reads",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -9145,7 +9166,9 @@
         "TEST-fe99bf49c8ae1488",
         "TEST-99c08f7541bcfc9c",
         "TEST-391deb3203fee8c6",
-        "TEST-3f116d259ea5854d"
+        "TEST-3f116d259ea5854d",
+        "TEST-a9ee9c2eee8cf203",
+        "TEST-0fcfcdf2e541dbf8"
       ],
       "negative_evidence_ids": [
         "TEST-1099373b1a5627c7",
@@ -9252,7 +9275,8 @@
         "TEST-7c9fe9cb5a07b9a5",
         "TEST-1c4d7ff068671bd5",
         "TEST-5735ddd588a69d07",
-        "TEST-02b90aed89632dd0"
+        "TEST-02b90aed89632dd0",
+        "TEST-1aa63f145ee0764f"
       ],
       "gap_ids": [
         "GAP-results",
@@ -9340,7 +9364,9 @@
         "TEST-cb05ea4abbfc00cf",
         "TEST-920428d6247f7bff",
         "TEST-aa8314c02e781d0b",
-        "TEST-055035d341bfe4d4"
+        "TEST-055035d341bfe4d4",
+        "TEST-a9ee9c2eee8cf203",
+        "TEST-0fcfcdf2e541dbf8"
       ],
       "negative_evidence_ids": [
         "TEST-0f5ad826f422c330",
@@ -9458,7 +9484,8 @@
         "TEST-9f98bc6eb1ef5787",
         "TEST-1232ab6250eda06d",
         "TEST-2d3e421caa88c2d9",
-        "TEST-12a3177eca564c19"
+        "TEST-12a3177eca564c19",
+        "TEST-1aa63f145ee0764f"
       ],
       "gap_ids": [
         "GAP-history",
