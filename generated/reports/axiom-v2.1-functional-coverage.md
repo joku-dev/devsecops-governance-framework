@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **139**. Intentional changes with qualification pending: **33**.
-The mappings reference **1009 distinct test definitions**. Execution and results require separate evidence.
+The mappings reference **1013 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -177,7 +177,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-094` | `scripts/prepare_document_consistency_semantic_catalog_run.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
 | `EP-095` | `scripts/prepare_lifecycle_architecture_candidates.py` | SVC-lifecycle | partial | 5/14 | GAP-lifecycle |
 | `EP-096` | `scripts/prepare_lifecycle_devsecops_candidates.py` | SVC-lifecycle | partial | 3/5 | GAP-lifecycle |
-| `EP-097` | `scripts/prepare_lifecycle_pilot_action.py` | SVC-lifecycle | partial | 3/4 | GAP-lifecycle |
+| `EP-097` | `scripts/prepare_lifecycle_pilot_action.py` | SVC-lifecycle | partial | 5/6 | GAP-lifecycle |
 | `EP-098` | `scripts/publish_consumer_lifecycle.py` | SVC-scm-publication | partial | 4/5 | GAP-scm-publication |
 | `EP-099` | `scripts/publish_document_consistency_projection.py` | SVC-requirements-dcr, SVC-viewer | partial | 5/8 | GAP-requirements-dcr, GAP-viewer |
 | `EP-100` | `scripts/publish_operational_update.py` | SVC-scm-publication | partial | 4/5 | GAP-scm-publication |
@@ -1291,6 +1291,10 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-65561c24b7e79177`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_superseded_attempt_changed_main_and_catalog_are_rejected` — execution not claimed.
 - `TEST-520991bc131a897f`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_every_manifest_clock_must_be_current` — execution not claimed.
 - `TEST-17367ffab4de1e19`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_revocation_expiry_and_request_mismatch_fail_closed` — execution not claimed.
+- `TEST-e3e4be0b80942db3`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_operator_cli_compares_two_real_jobs_and_binds_the_review` — execution not claimed.
+- `TEST-d09d96acbd054d49`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_different_run_keeps_finding_but_not_delivery_or_request` — execution not claimed.
+- `TEST-4baf778cc867ed7c`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_conflicting_redelivery_and_foreign_producer_are_refused` — execution not claimed.
+- `TEST-475c38da29b3b196`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_no_self_comparison_wrong_job_or_legacy_digest` — execution not claimed.
 
 ## Open mapping questions
 

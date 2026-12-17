@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 17. Dezember — Vergleich von Scanbefunden für O19
+
+[GCR-2026-306](../../governance/change-requests/GCR-2026-306-v2.1-scan-delivery.md)
+ergänzt den [privaten Prüfauftrag](axiom-v2.1-real-target-qualification.md#private-scan-review-request)
+um den Befundtyp und den Vergleich mit einer gespeicherten Bewertung.
+Zwei Bewertungen desselben Laufs können denselben Befund belegen.
+Widersprüchliche Belege zum selben Lauf stoppen den Vergleich. Für
+Prüfaufträge der Version 1 ist eine neue Prüfung erforderlich. Die
+Beobachtung eines anderen Laufs löst keine Maßnahme oder Wiederöffnung
+aus. O19-C3-FULL bleibt offen.
+
 ## 17. Dezember — Vorbereitung der Maßnahmenprüfung für O19
 
 [GCR-2026-305](../../governance/change-requests/GCR-2026-305-v2.1-measured-action.md)

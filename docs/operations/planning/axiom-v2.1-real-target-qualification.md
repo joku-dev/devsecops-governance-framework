@@ -293,6 +293,32 @@ private review record. To compare it later, repeat the command with
 request with the reviewed content. A matching digest binds the request
 bytes under canonical JSON. It confers no authority.
 
+Version 2 of the private request identifies the control-level finding by
+repository, domain, rule, finding type and resource. It retains the exact
+GitHub path in the case. Only the fingerprint uses the lowercase repository
+key after provider identity checks. Recreate any version 1 request and
+review the complete new content. A version 1 digest will fail the recheck.
+
+To compare another retained assessment for this finding, add
+`--compare-measured-job-id "$PRIOR_MEASURED_JOB_ID"` to the command.
+Supply a distinct successful assessment job in the same repository.
+Repeat the same selection when checking the digest. The operator reads
+the historical job, its evidence and its original inputs locally. Only the
+current job can supply the fresh scan. Review `request.body.comparison`.
+
+| Result | Meaning |
+| --- | --- |
+| `null` | No comparison was requested. |
+| `same_delivery` | The two assessments match in producer context and measured content. Local job IDs can differ. |
+| `different_run` | The same control has findings in a different measured push. This establishes no ordering or lifecycle transition. |
+| `measured_action_delivery_conflict` | The same run has conflicting context or content. Stop and investigate both originals. No request is returned. |
+
+The delivery key excludes local job IDs, retrieval time and result bytes.
+The content digest covers the measured evidence binding, scan references,
+assessment and counts. The request digest also binds the selected jobs.
+These comparisons are private and read-only. They never add an occurrence,
+authorize an action, close a finding or transfer a pilot decision.
+
 The current main commit and the newest push of the measured workflow must
 still identify the original first attempt. The runtime compares the retained
 run, jobs and artifact catalog with the provider and checks all six manifest

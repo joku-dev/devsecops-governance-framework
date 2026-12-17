@@ -8458,6 +8458,34 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
       "symbol": "MeasuredActionTests.test_revocation_expiry_and_request_mismatch_fail_closed",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e3e4be0b80942db3",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_operator_cli_compares_two_real_jobs_and_binds_the_review",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-d09d96acbd054d49",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_different_run_keeps_finding_but_not_delivery_or_request",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-4baf778cc867ed7c",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_conflicting_redelivery_and_foreign_producer_are_refused",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-475c38da29b3b196",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_no_self_comparison_wrong_job_or_legacy_digest",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -13470,13 +13498,17 @@
       "positive_evidence_ids": [
         "TEST-1f2b0feebff4416b",
         "TEST-1ae2fc8d8ef05b7b",
-        "TEST-bc00296ce1c772dc"
+        "TEST-bc00296ce1c772dc",
+        "TEST-e3e4be0b80942db3",
+        "TEST-d09d96acbd054d49"
       ],
       "negative_evidence_ids": [
         "TEST-9483f7f6a0103fd6",
         "TEST-65561c24b7e79177",
         "TEST-520991bc131a897f",
-        "TEST-17367ffab4de1e19"
+        "TEST-17367ffab4de1e19",
+        "TEST-4baf778cc867ed7c",
+        "TEST-475c38da29b3b196"
       ],
       "gap_ids": [
         "GAP-lifecycle"

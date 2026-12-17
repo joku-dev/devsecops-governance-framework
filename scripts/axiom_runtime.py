@@ -85,7 +85,10 @@ def main(argv=None):
     parser.add_argument('--profile', choices=('vulnerability-scan-v1',), default='vulnerability-scan-v1')
     parser.add_argument('--subject', help='Operator subject in the trusted local OIDC grant configuration')
     parser.add_argument('--expected-request-digest')
+    parser.add_argument('--compare-measured-job-id', help='Compare a separate retained scan assessment')
     args = parser.parse_args(argv)
+    if args.compare_measured_job_id is not None and args.action != 'prepare-measured-action':
+        parser.error('--compare-measured-job-id requires prepare-measured-action')
     if args.expected_request_digest is not None and args.action != 'prepare-measured-action':
         parser.error('--expected-request-digest requires prepare-measured-action')
     if not args.config:
@@ -204,7 +207,8 @@ def main(argv=None):
             if args.action == 'prepare-measured-action':
                 from lib.axiom_runtime.measured_action import prepare_action
                 draft = prepare_action(application, args.repository_id, args.job_id, subject=args.subject,
-                                       expected_digest=args.expected_request_digest)
+                                       expected_digest=args.expected_request_digest,
+                                       compare_job_id=args.compare_measured_job_id)
             else:
                 draft = prepare_case(application, args.repository_id, args.job_id, subject=args.subject)
         print(json.dumps(draft, sort_keys=True))

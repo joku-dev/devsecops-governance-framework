@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 import test_axiom_runtime_measured_jobs as jobs
 from lib.axiom_runtime import measured_action as action, measured_case as case
 from lib.axiom_runtime.contracts import RuntimeFault
+from lib.governance_lifecycle.contracts import canonical_digest, finding_id
 from lib.governance_lifecycle.measured_action import review_request
 
 
@@ -37,7 +38,9 @@ class MeasuredActionTests(unittest.TestCase):
             return inputs, context, legacy
 
         with patch.object(jobs.fixture, 'fixture', timed_fixture):
-            cls.job = f.run_job('assess_measured', f.captured())
+            captured = f.captured()
+            cls.previous = f.run_job('assess_measured', captured)
+            cls.job = f.run_job('assess_measured', captured)
         cls.wire = f.wire
         with patch.object(case, 'REPOSITORY_ID', 9):
             cls.verified = case._verified_case(f.app, f.repo, cls.job['id'], subject='operator')
@@ -97,6 +100,89 @@ class MeasuredActionTests(unittest.TestCase):
                          'blocking_authorized', 'official_state', 'latest_eligible', 'risk_acceptance')))
         self.assertNotIn(self.wire.token, output.getvalue())
         self.assertEqual(before, sorted(self.app.originals.receipt_ids(self.repo)))
+
+    def test_operator_cli_compares_two_real_jobs_and_binds_the_review(self):
+        import axiom_runtime
+        previous_id = self.previous['id']
+        before = sorted(self.app.originals.receipt_ids(self.repo))
+        single = self.prepare()
+        compared = self.prepare(compare_job_id=previous_id)
+        request = compared['request']
+        self.assertEqual('axiom-v2.1-measured-action-request/2', request['profile'])
+        self.assertEqual('1', request['finding']['fingerprint_version'])
+        self.assertEqual('finding:edcf28279c42746541b28c2c10d5da24e80b9a6016c86b5a397635de06be8a01',
+                         request['finding']['finding_id'])
+        body = request['body']
+        self.assertEqual('same_delivery', body['comparison']['relation'])
+        self.assertTrue(body['comparison']['historical_only'])
+        self.assertEqual(body['delivery'], body['comparison']['delivery'])
+        self.assertEqual(previous_id, body['comparison']['assessment_job_id'])
+        self.assertEqual(self.previous['result']['assessment']['measured_result']['result_digest'],
+                         body['comparison']['assessment_digest'])
+        self.assertNotEqual(single['request_digest'], compared['request_digest'])
+        with self.assertRaisesRegex(RuntimeFault, 'request_changed'):
+            self.prepare(expected_digest=compared['request_digest'])
+        out = io.StringIO()
+        with patch('lib.axiom_runtime.bootstrap.load_config', return_value=self.fixture.config), patch(
+                'lib.axiom_runtime.bootstrap.create_runtime', return_value=nullcontext(self.app)), redirect_stdout(out):
+            self.assertEqual(0, axiom_runtime.main(['prepare-measured-action', '--config', 'synthetic',
+                '--repository-id', self.repo, '--job-id', self.job['id'], '--subject', 'operator',
+                '--compare-measured-job-id', previous_id, '--expected-request-digest', compared['request_digest']]))
+        self.assertEqual(request, json.loads(out.getvalue())['request'])
+        self.assertEqual(before, sorted(self.app.originals.receipt_ids(self.repo)))
+        self.assertEqual(self.previous['result'], self.app.jobs.get(previous_id)['result'])
+
+    def test_different_run_keeps_finding_but_not_delivery_or_request(self):
+        draft = deepcopy(self.verified[0])
+        older = deepcopy(draft)
+        older['run']['id'] = '41'
+        older['assessment_job_id'] = self.previous['id']
+        times = dict.fromkeys(draft['evidence'], self.instant(-60))
+        result = review_request(draft, times, previous=older, observed_at=self.instant(0), provider_digest='a' * 128)
+        request = result['request']
+        body = request['body']
+        self.assertEqual('different_run', body['comparison']['relation'])
+        self.assertNotEqual(body['delivery']['delivery_key'], body['comparison']['delivery']['delivery_key'])
+        self.assertEqual(self.prepare()['request']['finding'], request['finding'])
+        self.assertFalse(request['closure_authorized'])
+        draft['run'].clear()
+        times.clear()
+        self.assertEqual(result['request_digest'], canonical_digest(request))
+
+    def test_conflicting_redelivery_and_foreign_producer_are_refused(self):
+        for field in ('commit', 'evidence_binding', 'evidence', 'workflow_id', 'repository_native_id', 'repository'):
+            other = deepcopy(self.verified[0])
+            other['assessment_job_id'] = self.previous['id']
+            if field == 'commit':
+                other['run']['commit'] = 'b' * 40
+            elif field == 'evidence':
+                next(iter(other[field].values()))['sha256'] = '0' * 64
+            elif field == 'repository':
+                other[field] = other[field].lower()
+            elif field == 'evidence_binding':
+                other[field] = '0' * 64
+            else:
+                other[field] += 1
+            error = 'delivery_conflict' if field in ('commit', 'evidence_binding', 'evidence') else 'input_invalid'
+            with self.subTest(field=field), patch.object(case, 'prepare_case', return_value=other), \
+                    self.assertRaisesRegex(RuntimeFault, error):
+                self.prepare(compare_job_id=self.previous['id'])
+
+    def test_no_self_comparison_wrong_job_or_legacy_digest(self):
+        for job_id in ('', self.job['id'], self.job['payload']['run_facts_job_id']):
+            with self.subTest(job_id=job_id), self.assertRaises(RuntimeFault):
+                self.prepare(compare_job_id=job_id)
+        self.assertFalse(self.calls)
+        old = self.prepare()['request']
+        old['profile'] = 'axiom-v2.1-measured-action-request/1'
+        old['body'].pop('comparison')
+        old['body'].pop('delivery')
+        key = old['finding']['key']
+        key.pop('finding_type')
+        key['repository_id'] = old['body']['case']['repository']
+        old['finding'] = {'key': key, 'finding_id': finding_id(key)}
+        with self.assertRaisesRegex(RuntimeFault, 'request_changed'):
+            self.prepare(expected_digest=canonical_digest(old))
 
     def test_superseded_attempt_changed_main_and_catalog_are_rejected(self):
         for suffix, change in (

@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 import re
 
-from lib.governance_lifecycle.measured_action import check_scan, review_request
+from lib.governance_lifecycle.measured_action import ScanDeliveryConflict, check_scan, review_request
 from lib.portable_intake.operations import SCM
 
 from . import measured_case, measured_jobs
@@ -70,7 +70,7 @@ def _current_source(application, repo, draft, retained, check):
     return digest(project(live))
 
 
-def prepare_action(application, repo, job_id, *, subject, expected_digest=None):
+def prepare_action(application, repo, job_id, *, subject, expected_digest=None, compare_job_id=None):
     """Read-only preflight. Return no actionable credential, consent or state transition."""
     def check():
         application.assert_operating_lease()
@@ -85,16 +85,23 @@ def prepare_action(application, repo, job_id, *, subject, expected_digest=None):
             times[ref] = manifest['context']['observed_at']
         # Reject historical or incomplete evidence before contacting either provider.
         check_scan(draft, times, observed_at=_now())
+        previous = None
+        if compare_job_id is not None:
+            if not compare_job_id or compare_job_id == job_id:
+                raise RuntimeFault('measured_action_comparison_invalid', 409)
+            previous = measured_case.prepare_case(application, repo, compare_job_id, subject=subject)
         measured_case.require_operator(application.operator_configuration(), repo, subject)
         binding = _current_source(application, repo, draft, facts, check)
         measured_case.require_operator(application.operator_configuration(), repo, subject)
-        result = review_request(draft, times, observed_at=_now(), provider_digest=binding)
+        result = review_request(draft, times, observed_at=_now(), provider_digest=binding, previous=previous)
         if expected_digest is not None and result['request_digest'] != expected_digest:
             raise RuntimeFault('measured_action_request_changed', 409)
         check()
         return result
     except RuntimeFault:
         raise
+    except ScanDeliveryConflict:
+        raise RuntimeFault('measured_action_delivery_conflict', 409) from None
     except ProviderHTTPError:
         raise RuntimeFault('measured_action_provider_unavailable', 503) from None
     except (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError):
