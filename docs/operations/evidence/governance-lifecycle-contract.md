@@ -284,6 +284,12 @@ the complete source checkout with its recorded transactions. Use
 there with an accepted Git base. The default installation excludes that history.
 Do not regenerate an official index to compensate for missing history.
 
+For V2.1 also run `python3 -B scripts/validate_governance_repo.py` in the
+checkout. It checks JSON types against replay for the synthetic, closure
+and exception indexes. An integer count of one must remain an integer.
+A Boolean or a floating-point replacement fails even if the protected
+ledger command accepts it. Whitespace and object key order may vary.
+
 ### Export the synthetic overview and viewer
 
 From the same verified installation, use the external work directory above.

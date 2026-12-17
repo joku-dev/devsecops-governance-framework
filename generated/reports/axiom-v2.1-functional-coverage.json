@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "177fe5dfe9580cd67dd22272d5da15c34ce807b22b0a43c69a25f7b995c2d8ca",
+  "coverage_canonical_sha256": "1046b400c4c1b119c1826b0458b92fe70c58a7abfbc5a5cef7599f62d942dc0b",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -7000,6 +7000,27 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
       "symbol": "ProviderRegistryTests.test_github_verifies_each_blob_observation_before_draft_and_on_retry"
+    },
+    {
+      "evidence_id": "TEST-b6eb63166e823220",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_index_types.py",
+      "symbol": "LifecycleIndexTypeTests.test_accepts_reordered_equivalent_indexes"
+    },
+    {
+      "evidence_id": "TEST-e9adde2ef5e1f327",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_index_types.py",
+      "symbol": "LifecycleIndexTypeTests.test_rejects_equal_python_values_with_different_json_types"
+    },
+    {
+      "evidence_id": "TEST-6feab7067a80d660",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_index_types.py",
+      "symbol": "LifecycleIndexTypeTests.test_rejects_missing_duplicate_and_stale_index"
     }
   ],
   "functional_acceptance": false,
@@ -15483,7 +15504,9 @@
       "negative_evidence_ids": [
         "TEST-3da6cca349935869",
         "TEST-552f7b3c68057ccb",
-        "TEST-50d4125f35f97cc2"
+        "TEST-50d4125f35f97cc2",
+        "TEST-e9adde2ef5e1f327",
+        "TEST-6feab7067a80d660"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/130",
@@ -15491,7 +15514,8 @@
       "original_sha256": "478534ca31eff21f76c42e2f53458073dc5e2f5a69803745e8266c45c1487e6e",
       "positive_evidence_ids": [
         "TEST-50d4125f35f97cc2",
-        "TEST-552f7b3c68057ccb"
+        "TEST-552f7b3c68057ccb",
+        "TEST-b6eb63166e823220"
       ],
       "service_ids": [
         "SVC-lifecycle"
@@ -15502,29 +15526,32 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "0cc28beae8174773982d9effa8ce655b28264253aa69ff5ce8bba65b6144f0e1",
+      "current_sha256": "f7a5aaab99fe375745c93e27ef99be4e19e046bc6d6a1f0525ae730010ac2bcf",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "Check JSON value types of all three synthetic lifecycle indexes against replay alongside the protected ledger validator.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "0cc28beae8174773982d9effa8ce655b28264253aa69ff5ce8bba65b6144f0e1"
+        "sha256": "f7a5aaab99fe375745c93e27ef99be4e19e046bc6d6a1f0525ae730010ac2bcf"
       },
       "gap_ids": [
         "GAP-opa-validation"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-ae8335e103c31687"
+        "TEST-ae8335e103c31687",
+        "TEST-e9adde2ef5e1f327",
+        "TEST-6feab7067a80d660"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/131",
       "original_path": "scripts/validate_governance_repo.py",
       "original_sha256": "0cc28beae8174773982d9effa8ce655b28264253aa69ff5ce8bba65b6144f0e1",
       "positive_evidence_ids": [
-        "TEST-b88f066e2856e2da"
+        "TEST-b88f066e2856e2da",
+        "TEST-b6eb63166e823220"
       ],
       "service_ids": [
         "SVC-opa-validation"
@@ -18200,12 +18227,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 140,
-    "intentional_source_changes_qualification_pending": 32,
+    "historical_byte_and_mode_equal": 139,
+    "intentional_source_changes_qualification_pending": 33,
     "partial": 202,
     "pending": 8,
     "subjects": 210,
-    "test_definitions_referenced": 999,
+    "test_definitions_referenced": 1002,
     "test_execution_claims": 0
   }
 }

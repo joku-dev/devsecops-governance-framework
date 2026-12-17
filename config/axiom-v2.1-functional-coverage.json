@@ -8388,6 +8388,27 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
       "symbol": "ProviderRegistryTests.test_github_verifies_each_blob_observation_before_draft_and_on_retry",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-b6eb63166e823220",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_index_types.py",
+      "symbol": "LifecycleIndexTypeTests.test_accepts_reordered_equivalent_indexes",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e9adde2ef5e1f327",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_index_types.py",
+      "symbol": "LifecycleIndexTypeTests.test_rejects_equal_python_values_with_different_json_types",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-6feab7067a80d660",
+      "kind": "test_definition",
+      "path": "tests/test_axiom_lifecycle_index_types.py",
+      "symbol": "LifecycleIndexTypeTests.test_rejects_missing_duplicate_and_stale_index",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -14355,12 +14376,15 @@
       ],
       "positive_evidence_ids": [
         "TEST-50d4125f35f97cc2",
-        "TEST-552f7b3c68057ccb"
+        "TEST-552f7b3c68057ccb",
+        "TEST-b6eb63166e823220"
       ],
       "negative_evidence_ids": [
         "TEST-3da6cca349935869",
         "TEST-552f7b3c68057ccb",
-        "TEST-50d4125f35f97cc2"
+        "TEST-50d4125f35f97cc2",
+        "TEST-e9adde2ef5e1f327",
+        "TEST-6feab7067a80d660"
       ],
       "gap_ids": [
         "GAP-lifecycle"
@@ -14382,20 +14406,23 @@
         "SVC-opa-validation"
       ],
       "positive_evidence_ids": [
-        "TEST-b88f066e2856e2da"
+        "TEST-b88f066e2856e2da",
+        "TEST-b6eb63166e823220"
       ],
       "negative_evidence_ids": [
-        "TEST-ae8335e103c31687"
+        "TEST-ae8335e103c31687",
+        "TEST-e9adde2ef5e1f327",
+        "TEST-6feab7067a80d660"
       ],
       "gap_ids": [
         "GAP-opa-validation"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "0cc28beae8174773982d9effa8ce655b28264253aa69ff5ce8bba65b6144f0e1",
+        "binding_revision": 2,
+        "sha256": "f7a5aaab99fe375745c93e27ef99be4e19e046bc6d6a1f0525ae730010ac2bcf",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "Check JSON value types of all three synthetic lifecycle indexes against replay alongside the protected ledger validator.",
         "semantic_qualification": "pending"
       }
     },

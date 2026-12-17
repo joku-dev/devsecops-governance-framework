@@ -13,8 +13,8 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | ci_workflows | 37 | 37 | 0 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **140**. Intentional changes with qualification pending: **32**.
-The mappings reference **999 distinct test definitions**. Execution and results require separate evidence.
+Current source bindings checked: **172**. Historical byte/mode equality: **139**. Intentional changes with qualification pending: **33**.
+The mappings reference **1002 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -211,8 +211,8 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-128` | `scripts/validate_document_consistency_semantic_review.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
 | `EP-129` | `scripts/validate_evidence_agent_provenance.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-130` | `scripts/validate_governance_lifecycle_contracts.py` | SVC-lifecycle | partial | 2/2 | GAP-lifecycle |
-| `EP-131` | `scripts/validate_governance_lifecycle_ledger.py` | SVC-lifecycle | partial | 2/3 | GAP-lifecycle |
-| `EP-132` | `scripts/validate_governance_repo.py` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
+| `EP-131` | `scripts/validate_governance_lifecycle_ledger.py` | SVC-lifecycle | partial | 3/5 | GAP-lifecycle |
+| `EP-132` | `scripts/validate_governance_repo.py` | SVC-opa-validation | partial | 2/3 | GAP-opa-validation |
 | `EP-133` | `scripts/validate_requirement_lifecycle.py` | SVC-requirements-dcr | partial | 24/42 | GAP-requirements-dcr |
 | `EP-134` | `scripts/validate_runtime_governance.py` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `EP-135` | `scripts/verify_evidence_attestation.py` | SVC-trust-replay | partial | 1/2 | GAP-trust-replay |
@@ -1281,6 +1281,9 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-678c542217ae7fdb`: `tests/test_reconcile_documentation_after_merge.py:DocumentationRefreshTests.test_automatic_range_rejects_missing_stale_and_unrelated_event_data` — execution not claimed.
 - `TEST-9601aed1104d4d82`: `tests/axiom_runtime/test_axiom_runtime_providers.py:ProviderRegistryTests.test_github_checks_uploaded_blob_before_creating_tree` — execution not claimed.
 - `TEST-e55d4f1cbb2089c5`: `tests/axiom_runtime/test_axiom_runtime_providers.py:ProviderRegistryTests.test_github_verifies_each_blob_observation_before_draft_and_on_retry` — execution not claimed.
+- `TEST-b6eb63166e823220`: `tests/test_axiom_lifecycle_index_types.py:LifecycleIndexTypeTests.test_accepts_reordered_equivalent_indexes` — execution not claimed.
+- `TEST-e9adde2ef5e1f327`: `tests/test_axiom_lifecycle_index_types.py:LifecycleIndexTypeTests.test_rejects_equal_python_values_with_different_json_types` — execution not claimed.
+- `TEST-6feab7067a80d660`: `tests/test_axiom_lifecycle_index_types.py:LifecycleIndexTypeTests.test_rejects_missing_duplicate_and_stale_index` — execution not claimed.
 
 ## Open mapping questions
 

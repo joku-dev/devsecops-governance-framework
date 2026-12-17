@@ -746,6 +746,27 @@ def validate_waiver_authority(errors, waiver, waiver_authorities, source_label: 
         )
 
 
+def validate_lifecycle_index_types(errors, root=ROOT):
+    """Compare typed JSON values after the protected pilot validator has run."""
+    from lib.governance_lifecycle.adapter import json_bytes, strict_json
+    from validate_governance_lifecycle_ledger import (
+        EXCEPTION_LEDGER_PATH, LEDGER_PATH, PILOT_LEDGER_PATH, PROFILE_PATH, validate_current,
+    )
+
+    for ledger, scenario in ((LEDGER_PATH, "synthetic"), (PILOT_LEDGER_PATH, "closure"),
+                             (EXCEPTION_LEDGER_PATH, "exception")):
+        path = root / "status" / f"governance-lifecycle-{scenario}-index.json"
+        try:
+            expected = validate_current(root / ledger, path, root / PROFILE_PATH)
+            # Python equality conflates False with 0 and True with 1 or 1.0.
+            # Serialize parsed values so formatting and object order stay irrelevant.
+            actual = strict_json(path.read_bytes())
+            if json_bytes(actual) != json_bytes(expected):
+                errors.append(f"{path.name}: JSON types differ from the ledger projection")
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            errors.append(f"{path.name}: cannot verify ledger projection ({type(error).__name__})")
+
+
 def main() -> int:
     errors = []
     lifecycle_check = subprocess.run(
@@ -760,6 +781,8 @@ def main() -> int:
     )
     if lifecycle_ledger.returncode:
         errors.append("Lifecycle ledger validation failed: " + (lifecycle_ledger.stderr or lifecycle_ledger.stdout).strip())
+    else:
+        validate_lifecycle_index_types(errors)
     controls = []
     capabilities = load_yaml(MODEL / "platform" / "platform-capabilities.yaml")
     evidence_catalog = load_yaml(MODEL / "evidence" / "evidence-types.yaml")
