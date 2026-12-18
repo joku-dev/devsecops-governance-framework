@@ -66,9 +66,9 @@ wrappers default to `block-on-error` if the mode is omitted. Architecture uses
 `fail_on_findings: false` for the pilot. A Required Check alone does not enforce
 absence of findings when its workflow remains report-only.
 
-The preexisting ha-CPsWMS blocking registration is an acknowledged risk awaiting
-review by **12 December 2026, 23:59:59 Europe/Berlin**. It is not an approval for
-new blocking. New activation needs the readiness criteria, accountable approval
+The maintainer selected report-only for ha-CPsWMS on **13 December 2026**
+(GCR-2026-232). Its expired legacy blocking record remains historical evidence.
+The mode transition grants no new blocking approval. New activation needs the readiness criteria, accountable approval
 and a separate consumer change.
 
 The central repository requires one approving review and strict checks on main.

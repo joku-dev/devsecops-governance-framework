@@ -295,19 +295,18 @@ class SelfSecurityRefreshWorkflowTests(unittest.TestCase):
         self.assertIn("inputs.base_ref", action["with"]["base-ref"])
         self.assertIn("inputs.head_ref", action["with"]["head-ref"])
 
-    def test_documentation_refresh_runs_dependency_review_from_main(self):
+    def test_documentation_refresh_exposes_token_only_to_isolated_publisher(self):
         workflow = yaml.load(
             (ROOT / ".github/workflows/documentation-refresh.yml").read_text(),
             Loader=yaml.BaseLoader,
         )
         steps = workflow["jobs"]["prepare-documentation-pr"]["steps"]
-        dispatch = next(
-            step for step in steps
-            if "dependency-review.yml/dispatches" in step.get("run", "")
-        )
-        self.assertIn("-f ref=main", dispatch["run"])
-        self.assertIn('-f inputs[base_ref]=main', dispatch["run"])
-        self.assertIn('-f inputs[head_ref]="$branch"', dispatch["run"])
+        publisher = steps[-1]
+        self.assertEqual(publisher["run"].strip(), "python3 -I scripts/publish_documentation_refresh.py")
+        self.assertEqual(steps[0]["with"]["persist-credentials"], "false")
+        self.assertEqual(steps[0]["with"]["ref"], "main")
+        self.assertFalse(any("git push" in step.get("run", "") for step in steps))
+        self.assertEqual([step for step in steps if "GH_TOKEN" in step.get("env", {})], [publisher])
 
     def test_codeql_can_read_private_repository_workflow_metadata(self):
         workflow = yaml.load(

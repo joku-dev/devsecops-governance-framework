@@ -1084,9 +1084,10 @@ Neue Piloten wählen Report-only ausdrücklich für ihre Trigger. Der
 wiederverwendbare DevSecOps-Workflow besitzt zum betrachteten Stand den Default
 `block-on-error`; der Architektur-Wrapper verwendet `fail_on_findings=false`.
 Die konkrete Consumer-Konfiguration ist deshalb entscheidend. Die bestehende
-ha-CPsWMS-DevSecOps-Integration ist als älteres Blocking-Bestandsrisiko mit
-Überprüfung bis 12. Dezember 2026 dokumentiert. Daraus folgt keine Freigabe für
-neues Blocking.
+ha-CPsWMS-DevSecOps-Integration wurde am 13. Dezember 2026 auf ausdrücklichen
+Maintainerauftrag auf Report-only umgestellt (GCR-2026-232). Der abgelaufene
+Blocking-Risikoeintrag bleibt historischer Nachweis; neue Blocking-Freigaben
+sind damit nicht erteilt.
 
 ## 22. Dokumentation nach Implementierungs-Merges abgleichen
 

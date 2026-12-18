@@ -36,7 +36,7 @@ try {
   const origin = `http://127.0.0.1:${port}`;
   apiProcess = spawn(process.env.AXIOM_TEST_PYTHON || 'python', ['-m', 'uvicorn', 'axiom_control_center.app:create_app', '--factory', '--host', '127.0.0.1', '--port', String(port)], {
     cwd: repositoryRoot,
-    env: { ...process.env, PYTHONPATH: resolve(repositoryRoot, 'services/control-center-api') },
+    env: { ...process.env, AXIOM_AUTH_MODE: 'public', PYTHONPATH: resolve(repositoryRoot, 'services/control-center-api') },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   apiProcess.stdout.on('data', chunk => { apiLog += chunk; });

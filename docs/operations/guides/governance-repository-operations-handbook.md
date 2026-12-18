@@ -64,7 +64,7 @@ clock; regenerating it does not create a new consumer evaluation.
 | Self-security and daily reports | Findings remain report-only even when report generation succeeds |
 | New consumer pilots | Explicit `governance_mode: report-only` for manual, PR and main push runs; architecture `fail_on_findings: false` |
 | Released DevSecOps wrapper | Its default is `block-on-error`; new consumer templates must explicitly override it with `report-only` |
-| Existing `ha-CPsWMS` mode | Preserved legacy blocking risk; accountable review due 12 December 2026, 23:59:59 Europe/Berlin; not a precedent for new blocking |
+| Existing `ha-CPsWMS` mode | Report-only by maintainer decision on 13 December 2026 (GCR-2026-232); expired legacy blocking record retained as history; new blocking still requires readiness and approval |
 | Operational updates | Bot PRs with allowlisted paths and immutable historical records; official indexes/viewer change after merge |
 
 The one-off administrative exceptions, including central PRs #64 and #67

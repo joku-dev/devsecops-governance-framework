@@ -9,6 +9,8 @@ import json
 
 import yaml
 
+from lib.readiness_projection import recorded_mode
+
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = ROOT / "status" / "application-repository-integrations.yaml"
@@ -28,16 +30,25 @@ def by_repository(index: dict) -> dict[str, dict]:
 
 
 def parse_timestamp(timestamp: str) -> datetime | None:
-    if not timestamp:
+    if not isinstance(timestamp, str) or not timestamp:
         return None
-    return datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    try:
+        parsed = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        return parsed if parsed.tzinfo is not None and parsed.utcoffset() is not None else None
+    except (ValueError, OverflowError):
+        return None
 
 
 def freshness(timestamp: str, now: datetime) -> dict:
     produced_at = parse_timestamp(timestamp)
     if produced_at is None:
-        return {"status": "missing", "stale_after": None}
-    stale_after = produced_at + timedelta(days=MAX_AGE_DAYS)
+        return {"status": "missing" if timestamp in (None, "") else "invalid", "stale_after": None}
+    if produced_at > now:
+        return {"status": "future", "stale_after": None}
+    try:
+        stale_after = produced_at + timedelta(days=MAX_AGE_DAYS)
+    except OverflowError:
+        return {"status": "invalid", "stale_after": None}
     return {
         "status": "stale" if now > stale_after else "current",
         "stale_after": stale_after.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
@@ -55,7 +66,8 @@ def build_payload(registry: dict, devsecops_index: dict, architecture_index: dic
         dev_freshness = freshness(dev.get("generated_at", ""), now)
         arch_freshness = freshness(arch.get("generated_at", ""), now) if arch else None
         stale = dev_freshness["status"] != "current"
-        state = "pilot" if entry.get("governance_mode") == "report-only" else "active"
+        mode = recorded_mode(entry.get("governance_mode"))
+        state = "pilot" if mode == "report-only" else "unknown" if mode == "unknown" else "active"
         rows.append({
             "repository_id": repository_id,
             "owner": entry.get("owner", "missing"),
@@ -66,7 +78,7 @@ def build_payload(registry: dict, devsecops_index: dict, architecture_index: dic
             "latest_devsecops": {
                 "status": dev.get("status", "missing"),
                 "run_id": dev.get("pipeline_run_id"),
-                "generated_at": dev.get("generated_at"),
+                "generated_at": dev.get("generated_at") if dev_freshness["status"] != "invalid" else None,
                 "freshness": dev_freshness,
             },
             "architecture_in_scope": bool(arch),
@@ -74,12 +86,12 @@ def build_payload(registry: dict, devsecops_index: dict, architecture_index: dic
             "latest_architecture": {
                 "status": arch.get("status", "missing"),
                 "run_id": arch.get("pipeline_run_id"),
-                "generated_at": arch.get("generated_at"),
+                "generated_at": arch.get("generated_at") if arch_freshness["status"] != "invalid" else None,
                 "freshness": arch_freshness,
             } if arch else None,
             "stale_or_missing": stale,
-            "governance_mode": entry.get("governance_mode", "unknown"),
-            "next_action": "Review report-only findings" if entry.get("governance_mode") == "report-only" else "Maintain accepted mainline evidence",
+            "governance_mode": mode,
+            "next_action": "Review report-only findings" if mode == "report-only" else "Resolve missing or unsupported registered mode" if mode == "unknown" else "Maintain accepted mainline evidence",
         })
     payload = {
         "schema_version": "2.0.0",

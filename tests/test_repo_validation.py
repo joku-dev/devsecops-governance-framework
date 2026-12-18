@@ -4,6 +4,8 @@ import subprocess
 import tempfile
 import unittest
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -117,7 +119,11 @@ class RepoValidationTests(unittest.TestCase):
         self.assertIn("joku-dev/ha-CPsWMS", content)
         self.assertIn("Latest Control Evaluation Snapshot", content)
         self.assertIn("DSCB-L1-REQ-003", content)
-        self.assertIn("block-on-error", content)
+        # Mode labels follow the current registry; report-only operation does
+        # not require any consumer to remain registered as blocking.
+        registry = yaml.safe_load((ROOT / "status/application-repository-integrations.yaml").read_text())
+        for integration in registry["integrations"]:
+            self.assertIn(integration["governance_mode"], content)
         self.assertIn("report-only", content)
         self.assertIn("blocks merge:", content)
         self.assertIn("Repository Governance Status", content)
@@ -266,8 +272,13 @@ class RepoValidationTests(unittest.TestCase):
                 "--output-file",
                 str(output),
             )
-            self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+            self.assertEqual(result.returncode, 1, msg=result.stdout + result.stderr)
             payload = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(payload["schema_version"], "2.0.0")
+            self.assertEqual(payload["status"], "fail")
+            self.assertEqual(payload["execution"]["unit_tests"]["status"], "skipped")
+            self.assertFalse(payload["execution"]["unit_tests"]["executed"])
+            self.assertIsNone(payload["execution"]["unit_tests"]["summary"])
             self.assertEqual(payload["governance_repo"], ROOT.name)
             self.assertIn("execution", payload)
             self.assertIn("policy_evaluations", payload)

@@ -14,6 +14,14 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Install locked publication readback dependency
+      shell: bash
+      run: python3 -m pip install --require-hashes -r doc-as-code/requirements.lock
+
+    - name: Check publication failure boundaries
+      shell: bash
+      run: python3 doc-as-code/tests/check_publication_boundaries.py -v
+
     - name: Install verified Pandoc release
       shell: bash
       run: |
@@ -34,6 +42,14 @@ runs:
         read -r -a pdf_packages <<< "$PDF_PACKAGES"
         sudo apt-get update
         sudo apt-get install --no-install-recommends -y "${pdf_packages[@]}"
+
+    - name: Check PDF inline paths with verified Pandoc
+      shell: bash
+      run: python3 doc-as-code/tests/check_pdf_inline_paths.py -v
+
+    - name: Check generated Word navigation with verified Pandoc
+      shell: bash
+      run: python3 doc-as-code/tests/check_docx_navigation.py
 
     - name: Build exports and provenance
       shell: bash

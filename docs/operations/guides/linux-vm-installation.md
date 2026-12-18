@@ -123,7 +123,18 @@ vorgesehen; dafür bleiben HTTPS, Identitäten, Rollen und eine eigene Abnahme n
 Ein Update prüft den neuen Commit zuerst separat mit der gepinnten Toolchain und
 `validate_all.sh`. Dessen privates Protokoll liegt in der versionsbezogenen
 Laufzeit als `validation.log`; Originalausgaben werden nicht in Ansible-Antworten
-übertragen. Danach wird der Dienst für eine konsistente Sicherung gestoppt.
+übertragen. Bei einem Fehler liefert der Wrapper unter
+`axiom-private-validation-failure-v1` nur den Validierungs-Exitcode, feste
+beobachtete Fehlerkategorien und gegebenenfalls erkannte Unittest-Zahlen.
+Er liest höchstens die letzten 64 KiB über denselben privaten Dateideskriptor.
+Fehlende oder ungültige Zahlen bleiben unbekannt; diese Diagnose ist keine
+Freigabe und ersetzt das vollständige private Protokoll nicht. Unsichere
+vorhandene Protokolldateien werden vor der Validierung verweigert und erhalten.
+Eine nicht blockierende exklusive Deskriptorsperre verhindert, dass gleichzeitige
+Validierungen dasselbe Protokoll überschreiben. Ein belegtes Protokoll verweigert
+vor Ausführung mit `private_validation_log_busy`.
+Eine fehlgeschlagene Validierung verhindert weiterhin die Aktivierung.
+Danach wird der Dienst für eine konsistente Sicherung gestoppt.
 Entwürfe, Schlüssel, Dienstkonfiguration und Versionsbeleg werden mit Größen und
 SHA-256-Manifest in einer privaten ZIP-Datei gesichert. Die VM behält sie unter
 `/var/backups/axiom`, der Controller unter `backup_root/backups` (Standard:

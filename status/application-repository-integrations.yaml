@@ -11,12 +11,12 @@ integrations:
     pipeline_run_id: "28314109954"
     pipeline_result: success
     evidence_status: available
-    governance_mode: block-on-error
+    governance_mode: report-only
     enforcement:
-      blocks_merge: true
+      blocks_merge: false
       records_result: true
-      requires_waiver_on_failure: true
-      mode_reason: Operational mainline L1 baseline is validated and should block failed governance runs unless approved waiver evidence exists.
+      requires_waiver_on_failure: false
+      mode_reason: Maintainer selected report-only on 13 December 2026 after the legacy risk-review deadline expired; consumer change and historical evidence are recorded in GCR-2026-232.
     notes: Successful end-to-end baseline execution through the released central L1 reusable governance workflow v1.1.3 on a protected main branch, with static-analysis, traceability, operations evidence, and full structured L1 control coverage.
   - repository: joku-dev/ai-native-engineering-factory
     owner: Repository Owner
@@ -65,8 +65,8 @@ summary:
   successful_baseline_runs: 13
   governance_modes:
     readiness: 0
-    report-only: 2
+    report-only: 3
     warn-on-error: 0
-    block-on-error: 1
+    block-on-error: 0
     waiver-required: 0
     disabled: 0

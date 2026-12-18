@@ -1,0 +1,222 @@
+# Native assurance proof receipts
+
+The `verify_assurance_proof` job verifies an existing legacy Ed25519 attestation against server-resolved, immutable captured originals. It records a report-only proof receipt and a narrow physical-execution replay decision. The proof job alone stays at `integrity_verified`; it does not approve a source or baseline, authorize blocking, or establish complete model replay. The explicitly versioned joined assessment profiles additionally consume server-validated per-role proof and history references. They preserve the original technical result and old profile guards; only fully supported role prerequisites can derive higher Trust.
+
+## Independent archive observations
+
+For a new GitHub assessment or proof, the runtime compares the separately
+captured run facts with the acquired ZIP. The selected ID and name must
+identify an unexpired artifact. When present, the provider digest must
+match the verified ZIP digest and the byte count must match the authenticated
+archive receipt. The size of an extracted member cannot establish archive
+size. Two different ZIP digests for one observed ID are contradictory.
+
+A fresh use also checks applicable measured parents and proof archives,
+including separately acquired producer signatures. A mismatch stops the
+operation. Inspect both captures and repeat the acquisition for the correct
+run if necessary. Missing optional facts stay unknown. A matching archive
+does not establish producer identity. Historical restore continues to check
+the recorded decision under its original contract.
+
+## Inputs and reads
+
+First complete `capture_ci_facts`, `capture_scm_source`, and `collect_ci` or `collect_ci_originals` jobs for the same repository/commit/run. Legacy attestation and subject originals must be members of the same captured archive. The producer-context profile instead selects a separately captured signed context archive, avoiding a signature/archive digest cycle. An arbitrary upload with identical bytes does not inherit capture authority.
+
+A private request file contains only selectors:
+
+```json
+{
+  "profile": "native-legacy-subject-proof-v1",
+  "subject_kind": "vulnerability_scan_report",
+  "run_facts_job_id": "job_00000000000000000000000000000001",
+  "source_job_id": "job_00000000000000000000000000000002",
+  "subject": {"profile": "axiom-original-stream-v1", "id": "00000000000000000000000000000003"},
+  "attestation": {"profile": "axiom-original-stream-v1", "id": "00000000000000000000000000000004"}
+}
+```
+
+These IDs illustrate shape only. Use actual completed capture receipts. Submit through `axiom_runtime.py verify-assurance-proof --config … --subject … --repository-id … --idempotency-key … --request-file …`, or authenticated `POST /api/runtime/v1/jobs`. The API accepts no caller-supplied checks, expected context, registry path, key, verifier, or Trust level.
+
+The legacy profile supports `vulnerability_scan_report` (`security/vulnerability-scan.json`), `sbom_document` (`sbom.cyclonedx.json`), and `evaluated_artifact` (one selected captured member). The container profile additionally requires one of the finite existing service names and the exact `l1-image-<service>` archive. It preserves the existing producer's service/member-derived signed subject IDs. Scan signatures cover the selected scan bytes; SBOM signatures cover the selected SBOM bytes. Basic container subject-format admission does not claim complete image/build/execution validation.
+
+Configured current viewers can read the public receipt at `/api/runtime/v1/repositories/<repository_id>/assurance-proofs/<proof_id>` and through ordinary job reads. Generic job results contain only the safe projection; raw signatures, root registries, verifier source and private prepared context remain outside public DTOs. Removing a reader's repository grant removes access. Historical publication does not grant current read authority.
+
+## Streamed image limits
+
+A container or producer proof for a supported service can hash a streamed
+`image.tar` up to the smaller of 2 GiB and the configured original-store
+limit. The archive must be named `l1-image-<service>`. Acquisition limits
+still apply. Verification reads the image in chunks and checks its length
+and digest. It does not unpack the image or renew freshness.
+
+Ordinary subjects, including images from the in-memory evidence path,
+remain capped at 256 MiB. Signature and document limits are unchanged.
+If an earlier proof job failed with `assurance_proof_original_byte_limit`,
+check the captured member, its storage profile and the configured limits.
+Use a fresh job key with the same verified inputs after upgrading. Retain the
+failed job and check the new proof receipt separately.
+
+## Signature, time and replay scope
+
+The shared legacy primitive signs only `statement`. Its envelope `signed_at`, issuer and key labels are not signed. Actual verification binds the selected registry public key and its configured repository scope. Claimed signing time is retained separately and never authenticates historical signing time. Root eligibility uses the independently retained capture time and actual verification clock; unknown, out-of-scope or not-yet-valid roots cannot consume the first replay slot.
+
+The physical ledger keys native repository and observed CI provider/instance/run/job/attempt/artifact identity plus the finite semantic role. Incomplete provider association remains `not_evaluated`. Invalid/untrusted proof remains `not_admitted` and cannot reserve a slot. Accepted first use is `new`; the same claim is `duplicate`; a different claim of that slot is `conflict`. First receipt/time remain stable across actors and capture aliases. This does not detect logical execution/digest reuse across different artifact IDs/roles or pre-ledger accepted history. `model_replay_key_unique` remains `not_evaluated`.
+
+Proof row, first slot, and sealed publication event commit in the same live fenced SQL transaction. Original/registry/source-body authentication happens before that short fence. A SQL row alone is insufficient: reads validate its authenticated job publication witness and replay closure. A crash after publication but before generic job completion preserves the first proof for exact retry reconciliation. Whole coherent database rollback still needs an independent monotonic anchor.
+
+Every retained proof job keeps its exact immutable input-parent and member closure, including queued, running, failed and cancelled jobs that have no proof row. Historical input validation compares the prepared custody binding without refreshing registry policy, helper identity, signature outcomes or verification time. The queue profile still requires its separately defined exact package-content identity.
+
+## Producer context and versioned physical claims
+
+`native-producer-context-proof-v1` uses the full domain-separated producer statement. Issuer/key/issued time, exact native SCM/provider/workflow/run/job/attempt/source/tested-checkout/artifact identity and finite subject/assertion roles are signed. The expected consumed target comes from immutable SCM capture; a signed statement cannot choose its own expected context. The independently configured private authority resource supplies key and scope policy. Missing provider association or tested-checkout observation is labelled `signed_scoped_assertion` when justified by that policy, never renamed provider-observed. Signed issued time still does not establish independent signing-time authority. Current GitLab facts lack the required independently observed workflow identity; that path remains typed unavailable until an authenticated definition resource or provider observation genuinely supplies it.
+
+Except for the two dependency SBOMs below, new producer submissions receive the server-only `axiom-native-producer-semantic-claim-v2` marker. Callers cannot select this marker, a root path or expected checks. The physical key independently includes the actual signed CI job ID. Its versioned claim compares execution meaning, including source/tested context, archive and subject digests, while preserving local capture references/times separately. Valid capture aliases and valid signer/date changes do not manufacture a different execution. First receipt/time and old slot ciphertext/digest remain unchanged. New v2 candidates can compare with an authenticated retained v1 first; missing/unsupported original closure refuses intact. Old v1 candidates retain their original full-context comparison and recorded outcomes.
+
+A known producer physical conflict is refused as a fresh joined selector before history publication, even if the narrower unchanged raw V1 kernel reports idempotence. Historical joined entries retain their original interpretation. Physical slots are not model replay decisions.
+
+### Dependency SBOM replay
+
+The server selects `axiom-native-producer-dependency-claim-v3` for exactly
+`dependency-sbom-application.cyclonedx.json` and
+`dependency-sbom-ci.cyclonedx.json` in a producer proof without a service.
+It derives the member from verified archive custody. The signed subject
+remains `sbom_document`. The archive and subject digests bind the bytes.
+The filename is a local distinction between two roles in that archive.
+It adds no producer assertion. The physical key and the compared claim
+include the member. A changed claim for the same member still conflicts.
+
+For a previous shared slot the runtime authenticates its first proof,
+including retained originals, and checks that the slot and proof remain
+unchanged at publication. The same member retains that first proof and
+time. The other member can receive its own slot. A past conflict remains
+part of history. Submit a fresh proof and use its job ID for the new join.
+A repeat of an already published request returns the recorded outcome.
+An unpublished v2 dependency request must be prepared again from the
+original selectors with a fresh idempotency key.
+
+New checkpoints declare the dependency capability. The current reader
+accepts the previous capability set for previous records. Requests or
+results using the new profile require that capability, including jobs
+that have yet to publish a proof. Keep a compatible recovery point before
+upgrading. See [GCR-2026-296](../../governance/change-requests/GCR-2026-296-v2.1-dependency-sbom-replay.md).
+
+## Joined assessments and retained history
+
+The catalogue exposes the explicit standalone, measured and consolidated profiles and their finite complete original-role maps. Proof/producer maps are sparse: missing proof remains explicit `not_evaluated`, with no synthetic default. Actual current repository authorization applies to both selector lookup and durable manual history. Public results preserve technical summaries, recorded policy diagnostics and raw/logical/combined replay separately. Private global replay can detect cross-repository reuse without publishing foreign rows, actors or original references.
+
+`capture_assurance_history` accepts only configured source/revision selectors. The private server resolver authenticates the full signed Git/package inventory and retains its exact bytes/modes plus all native sealed jobs/events/results/manual records. Unreadable/partial records and opaque legacy context remain explicit gaps. Accepted diagnostic records stay in inventory even when they cannot reserve an eligible first slot. Recorded eligibility never changes retroactively with current root revocation.
+
+Model replay uses the actual unchanged V1 aggregate groups and exact role contributions. Finite archive support binds supporting members to the genuine signed whole-archive digest; it does not transfer scan/build execution assertions to other roles. Composite assessment-input identities retain per-member custody separately and never supply CI-model replay or first-slot eligibility. The 105/119-input scope is not whole CI/producer/staging acceptance. Relevant unknown/opaque history cannot be pruned because Trust is low or proof is missing. The boundary is a complete declared immutable legacy cutoff plus a serialized native head, not live global Git consensus; active legacy writers still need a genuine bridge/cutover before unified-current-history claims.
+
+Public joined report projections, manual records and complete history rows are bounded at 512KiB. Complete private exports have separate 24MiB JSON and 32MiB text bounds and remain subject to the installed profile’s effective EvidenceStore budget. History pages are size-aware, at most 20 complete rows and 5MiB: fewer large rows are returned with a cursor, never truncated role/check lists. Old manual protocols retain their original caps and interpretation. Plan2 is available only through the validated native report origin, with 512KiB/file and 2MiB total defense bounds; free proposal clients retain Plan1 / 128KiB. Actual separate reviewer approval, source-bound stored plans, current ACLs and provider readback still gate application. A report, proof or completed draft is no governance/release/production approval.
+
+## Schema4 and explicit offline transition
+
+The schema4 controller adds an authenticated history head and append-only history
+entries to the original six schema2 tables and the two schema3 proof tables.
+Startup neither upgrades state nor repairs an incomplete layout. The controller
+version, installed package identity and requested destination schema must agree.
+
+The previously delivered schema3 controller retains its original qualified
+schema2-to-schema3 procedure. Its original package/source-bound results remain
+historical. The schema4 controller refuses that target3 request before any state
+mutation; using its old `migrate-assurance-state` entry point does not authorize an
+intermediate schema3 migration. Use the explicit schema4 operation instead.
+
+For **unanchored terminal** schema2 or schema3 state, stop the runtime and use the
+verified schema4 installation's local operator command:
+
+```sh
+python scripts/axiom_runtime.py migrate-assurance-history-state \
+  --config /absolute/private/runtime.json --subject configured-operator
+```
+
+This validates the complete original historical closure, preserves existing
+rows/keys/history, and adds only the missing schema4 tables transactionally.
+Pending work or a managed package anchor requires the controlled successor below.
+It is not a successful operational upgrade merely because offline data can be
+read: fresh schema4 preparation/admission and actual work are separate gates.
+
+For **managed or queued** state, retain the exact installed old A (schema2 or3),
+the verified installed new B (schema4), existing externally pinned package trust
+registry and private current runtime configuration. The configured local operator
+must cover every repository. A private0600 preview request contains:
+
+```json
+{
+  "source_root": "/absolute/verified/installed-A",
+  "target_root": "/absolute/verified/installed-B",
+  "trust_registry": "/absolute/private/package-trust.json",
+  "operation_key": "explicit-local-operation-key",
+  "target_schema": 4
+}
+```
+
+Run the new B controller's `package-update-schema-preview` with `--config`,
+`--subject` and `--request-file`. Retain the returned `preview_digest`, exact A/B
+package bindings, old state/inventory digests and source/target controller schemas.
+Preview is observational: missing/unsafe state, lease or storage directories
+refuse without initializing them. Changed state, keys, grants, anchor, installed
+package or target schema invalidates the preview.
+
+Then use `package-update-migrate-schema` with the same fields plus the retained
+`preview_digest`. The action retains the old authenticated anchor/inventory in an
+immutable migration receipt and creates an explicitly **blocked** schema4 package
+successor in the same SQL transaction as the schema change. It does not resume old
+work or renew old approvals. Repeat only the exact action for crash recovery:
+pre-commit failures leave the original state; post-commit reconciliation must find
+the exact sealed own successor and deterministic intent.
+
+Complete the existing `package-update-capture`, signed fresh
+`package-update-verify-restore`, `package-update-activate` and
+`package-update-admit` sequence. Only then explicitly `package-update-reprepare`
+selected old work using new idempotency keys/current authority, and execute B's
+actual handlers. Preserve the original old checkpoint bytes, exact signed context
+and restore provenance separately. The successor binds authenticated restored
+state/anchor/inventory; it does not pretend to bind external checkpoint ciphertext.
+
+The managed qualification harness requires an explicit
+`--state-schema-transition=2-to-4` (or `3-to-4`) for a schema4 target. The original
+`2-to-3` flag remains meaningful only with an actual verified schema3 target. No
+Ansible startup action performs an automatic schema upgrade.
+
+Authenticated old terminal, queue and update snapshots restore as their signed
+schema2 or schema3 version with their exact old layout/context and complete
+historical child closure. A restore does not rerun today's producer roots/models,
+reload mutable current job state, require the original actor's current grant or
+restore sessions. The separately configured fresh destination, keys and deployment
+remain authoritative. Old readers reject new schema4 state.
+
+Historical terminal/queue CLI restoration can use `--snapshot-context-file`: a
+bounded private external operator-intent file containing the exact supported old
+context. The signature must match that context exactly. The operator does not
+learn trusted intent from an unverified snapshot. The current private
+configuration independently selects the fresh destination, keys and deployment;
+update checkpoints retain their existing dedicated operator/closure path.
+
+
+Signed snapshots declare exact reader features. Current default is `(lineage, assurance-history, source-blocks-v2, producer-semantic-claim-v2)`. Only the explicitly supported historical tuples are admitted; unknown combinations/order refuse. Producer2 preparation requires its marker in every retained job state and every stored proof, including failed/cancelled/nonterminal work. Source2 keeps its independent marker and both graph-walk guards. Old snapshots retain their original schema/context and sessions remain excluded; features are not inferred from untrusted bodies or silently added to incoming contexts.
+
+Qualification remains source/package/profile specific. Local SYN fixtures, pure component tests and native Mac PostgreSQL17.12 do not establish hosted CI-image equivalence, managed schema4 package acceptance, live operational roots, real human/IdP acceptance, full O16/O17 or whole-Goal completion.
+
+The joined history view labels recorded policy checks as historical. Its finite
+role/check tables use scoped native-table spacing; Carbon tables retain their
+existing styling. Local HTTPS/OIDC synthetic browser evidence, actual backend
+responses and visual checks remain distinct from real IdP, production and whole
+journey acceptance. The generic public snapshot surface is a separate configured
+resource; a native-only restored fixture does not fabricate that snapshot.
+
+The schema4 PostgreSQL support step uses a separate fresh nonce, four explicit
+databases and a role without superuser, database/role creation, replication or
+RLS-bypass privileges. It refuses existing names before setup, retains exact
+owner/claim/layout checks and requires all twelve accepted-history/Producer2
+cases without skips. A final empty/zero-other-client check also runs after test
+failure. The original fourteen physical-proof/successor checks retain their
+separate resources. This workflow wiring is not evidence that the new hosted
+step or a current installed package has executed.
+
+Selected94 shares the ten image scan/SBOM proof-selector and resolver paths with
+full105. It omits image archives, scanner-execution originals and the typed
+manifest needed for full-container eligibility. Its inherited108-role view
+preserves that boundary. Common implementation binding does not transfer the
+full105/119 execution outcome or make missing producer prerequisites pass.

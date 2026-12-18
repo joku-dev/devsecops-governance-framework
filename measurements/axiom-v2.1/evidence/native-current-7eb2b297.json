@@ -1,0 +1,120 @@
+{
+  "schema_version": "axiom-cross-host-package-qualification/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "observed_at": "2026-12-12T21:14:29.594435+00:00",
+  "source_commit": "7eb2b297bcc06db3ffba1e5e42f32a3a46065c12",
+  "source_tree": "da88d3b2ef3e37981aa7bd8129e3a91768e486d7",
+  "artifact_classification": "manual_branch_measurement_qualification_metadata",
+  "source_document_intake_required": false,
+  "related_change_requests": [
+    "GCR-2026-224",
+    "GCR-2026-212"
+  ],
+  "package": {
+    "archive_sha256": "5dc0ddf082ac559b39d9be7c3d389132df8b6b5e75972d6c447d652dd0a810c4",
+    "archive_sha512": "9fdae36b146ebf67154dcc8308170a8fedd861ee591ecded283d7b7da8ee5909cec41a8435e3466b57e0f6cd7f6bf08888661702002b4db79cd0fa91873f93a6",
+    "release_id": "ca0202c042001ef732a44e6e59e6c1b37bf7d816b1ead64bfaf819e5460c4fbdfa4eaddf1e72fdec9dbef1b58fa545ddc81f3cf4575422953e335a5f94899ac2",
+    "payload_files": 1735,
+    "built_web_files": 3,
+    "signature": "ML-DSA-65 verified against operator-supplied TEST-only trust key",
+    "publisher_provenance": "not_established",
+    "public_key_sha256": "7fa78ae49470c296c52f82849c572e4a0821e9bc4739290c20da1093c97a0110",
+    "exact_Git_and_web_payload_index_sha256": "96a374c1973bd1df7bd596d7366e7ade64f61d79d2b4646e0d2fc5ca6467fdc2"
+  },
+  "Mac": {
+    "OS": "26.7.2",
+    "architecture": "arm64",
+    "python": "3.13.18",
+    "checks": 15,
+    "passed": true,
+    "owned_child_processes_waited_and_stopped": true,
+    "qualification_sha256": "22ec93573984be9074456c3adca0fbfc50c9a7954c46d8c041820bde7bb0a33b",
+    "built_from_clean_source": true,
+    "lock_checked_web_build_passed": true
+  },
+  "Linux": {
+    "OS": "Ubuntu 24.04.5 LTS",
+    "kernel": "7.0.0-43-generic",
+    "architecture": "x86_64",
+    "python": "3.12.3",
+    "host_scope": "user-provided isolated test VM",
+    "checks": 15,
+    "passed": true,
+    "qualification_sha256": "7af5c55d55adee218159c5ca9e1528fe2dc4d5bd8aba261e727d21afe4dad9ea",
+    "recorded_owned_PIDs_independently_absent": true,
+    "same_Mac_built_archive": true,
+    "rebuilt_on_Linux": false,
+    "private_signer_transferred": false,
+    "trusted_bootstrap_verifies_before_payload_execution": true,
+    "trust_registry_rebinding": "Only public-key filesystem location changes; key bytes, constraints and archive bytes stay identical."
+  },
+  "checked_effects": [
+    "api-worker-restart-preserves-job-evidence-idempotency",
+    "archive-traversal-member-refused-before-install",
+    "durable-submission-idempotency",
+    "existing-conflicting-install-refused",
+    "final-package-and-sentinel-unchanged",
+    "installed-module-origin",
+    "installed-tree-unmodified-after-runtime-and-restart",
+    "private-config-check",
+    "private-state-binding",
+    "public-readable-config-refused",
+    "real-https-jwks-and-authenticated-api-worker-job",
+    "repeat-extract-preserves-installed-bytes",
+    "signed-extract-and-exact-source-web-binding",
+    "symlink-install-root-refused",
+    "tampered-installed-code-refused"
+  ],
+  "fixture_usage": {
+    "identity": true,
+    "input_data": true,
+    "signing_key": true,
+    "provider_and_consent": "not_exercised"
+  },
+  "API_transport": "loopback HTTP API with real HTTPS/JWKS trust and signed test JWTs; not production HTTPS/IdP or PQ transport qualification",
+  "service_control": "isolated manual CLI API/worker subprocesses and private SQLite state; no system unit or existing user installation modified",
+  "failed_Linux_attempt_retained": {
+    "attempt": 1,
+    "cause": "NameError in adapted private test helper: missing built-web path variable",
+    "product_fault_inferred": false,
+    "checks_before_harness_error": 8,
+    "whole_attempt_passed": false,
+    "owned_processes_stopped_and_PID_absence_checked": true,
+    "receipt_sha256": "981a07fd34f76c31e8036c82a7c578f8cb06f6bb9761ddbf44931404c0ef2db3",
+    "correction": "Fresh attempt2 with corrected helper, same package/key bytes; original attempt remains unchanged."
+  },
+  "criterion_status": {
+    "AX21-O23-C1": "pass for the named isolated manual macOS profile",
+    "AX21-O23-C2": "pass for the named isolated manual macOS profile",
+    "AX21-O24-C1": "unknown for the whole criterion; manual Linux component passed",
+    "AX21-O24-C2": "unknown for the whole criterion; managed service identity, ACL/drop-in and service-conflict scope not established here"
+  },
+  "applicability": "Exact source7eb2b297 and signed archive identity retained. Later HEADs require explicit payload/source/environment impact assessment; a source label alone is not content proof.",
+  "exclusions": [
+    "managed launchd/systemd service installation and cross-UID service identity",
+    "PostgreSQL target",
+    "full OS/Python and required transport target matrix",
+    "A-to-B update on these user hosts",
+    "real SCM/CI/IdP/producer/consent target qualification",
+    "native Office GUI behavior",
+    "human/source/production/whole Goal acceptance"
+  ],
+  "real_model_calls_in_qualification": 0,
+  "current_IDE_and_collaboration_usage": "unknown_not_captured",
+  "original_measurement_skill_validation": "not_run_unavailable",
+  "whole_Goal_complete": false,
+  "renderer_permission_followup": {
+    "change_request": "GCR-2026-225",
+    "independent_source_mode_guard_failed_after_passing_tests": true,
+    "affected_files": 4,
+    "mode_drift": "0644 to0600 under restrictive umask during staged promotion",
+    "mode_drift_receipt_sha256": "88dba46fb1d754a96ec87b45810393405556a376255657ca4e26a1a1f7244d2a",
+    "targeted_red_log_sha256": "36d387c4219513cca68dc07d51e86f158f5446cbe3e20da0edf989da2b78726a",
+    "targeted_green_tests": 10,
+    "targeted_green_log_sha256": "18338299c4aeac8341719a3406fc27dce86cebb7a9e768bd163819bec77ce0c5",
+    "later_renderer_source_sha256": "71cf8e7350f6aed69a3d6f7e3fef3445c3a33b43c0a76ff01046fecd7c95324c",
+    "later_renderer_package_qualification_claimed": false,
+    "generated_document_content_bytes_changed": false,
+    "renderer_implementation_changed": true
+  }
+}

@@ -45,7 +45,7 @@ def configuration(path):
     return value,validate_profiles(read_json(registry))
 
 
-def central_operations(queue,profiles,config,pool,*,at,allow_publish=True):
+def central_operations(queue,profiles,config,pool,*,at,allow_publish=True,installed_context=None):
     """Always read-only in shadow. Fetched source is compared, never executed."""
     import tempfile
     from urllib.parse import urlsplit
@@ -80,24 +80,42 @@ def central_operations(queue,profiles,config,pool,*,at,allow_publish=True):
     scm.check_identity();base=scm.branch_sha(central['target'])
     git_reader=token('git_reader_credential')
     with tempfile.TemporaryDirectory(prefix='central-read-',dir=queue.store.root) as temporary:
-        workspace=GitWorkspace(Path(temporary)/'checkout',central['remote'],git_reader,central['git_username'])
-        workspace.prepare(base);require_compatible(ROOT,workspace.root)
+        workspace=GitWorkspace(Path(temporary)/'checkout',central['remote'],git_reader,central['git_username'],data_only=installed_context is not None)
+        workspace.prepare(base)
+        if installed_context is not None:
+            with tempfile.TemporaryDirectory(prefix='package-source-',dir=queue.store.root) as reference:
+                source=GitWorkspace(Path(reference)/'checkout',central['remote'],git_reader,central['git_username'],data_only=installed_context is not None)
+                source.prepare(installed_context.describe()['source_revision'])
+                installed_context.bind_source_checkout(source.root)
+                require_compatible(ROOT,workspace.root,installed_context=installed_context)
+                observe_committed(queue,workspace.root,at=at)
+                # Preserve the data-only reference until both publisher checks complete.
+                if config['mode']=='publish' and allow_publish:
+                    _publish_central(queue,profiles,routing,config,scm,central,git_reader,token,base,at,installed_context)
+                return
+        require_compatible(ROOT,workspace.root)
         observe_committed(queue,workspace.root,at=at)
     if config['mode']=='publish' and allow_publish:
-        # Mode selection cannot assert source ownership or shadow completion.
-        from lib.portable_intake.controller import profile_key
-        from lib.portable_intake.bundle import verifier_digest
-        if not any(route_owned(routing,p,config['node_id']) and
-                   (queue.get('shadow_match:'+profile_key(p)) or {}).get('verifier_source_digest')==verifier_digest() for p in profiles):
-            raise AccessFailure('portable_handoff_not_ready')
-        publisher=token('publisher_credential');git_publisher=token('git_publisher_credential')
-        scm.writer=Writer(central['api_url'],publisher,budget=25)
-        publish(queue,profiles,routing,config['node_id'],scm,installed=ROOT,
-            workspace_factory=lambda path:GitWorkspace(path,central['remote'],git_reader,central['git_username'],publisher_token=git_publisher),
-            base=base,target=central['target'],at=at)
+        _publish_central(queue,profiles,routing,config,scm,central,git_reader,token,base,at,installed_context)
 
 
-def projection(queue,config,*,at):
+def _publish_central(queue,profiles,routing,config,scm,central,git_reader,token,base,at,installed_context):
+    import tempfile
+    # Mode selection cannot assert source ownership or shadow completion.
+    from lib.portable_intake.controller import profile_key
+    from lib.portable_intake.bundle import verifier_digest
+    if not any(route_owned(routing,p,config['node_id']) and
+               (queue.get('shadow_match:'+profile_key(p)) or {}).get('verifier_source_digest')==verifier_digest() for p in profiles):
+        raise AccessFailure('portable_handoff_not_ready')
+    publisher=token('publisher_credential');git_publisher=token('git_publisher_credential')
+    scm.writer=Writer(central['api_url'],publisher,budget=25)
+    publish(queue,profiles,routing,config['node_id'],scm,installed=ROOT,
+        workspace_factory=lambda path:GitWorkspace(path,central['remote'],git_reader,central['git_username'],publisher_token=git_publisher,data_only=installed_context is not None),
+        base=base,target=central['target'],at=at,installed_context=installed_context)
+
+
+def projection(queue,config,*,at,installed_context=None):
+    identity=installed_context.describe() if installed_context is not None else None
     jobs=[]
     for row in queue.db.execute('SELECT * FROM native_tasks ORDER BY discovered DESC,key DESC LIMIT 100'):
         locator=json.loads(row['locator'])
@@ -119,7 +137,8 @@ def projection(queue,config,*,at):
         'generated_at':instant(at),'mode':config['mode'],'jobs':jobs,'batch':batch,
         'queue_count':sum(queue.summary(at=at)['counts'].values()),'accepted':None,
         'sync_error':queue.get('sync_error'),'last_poll':queue.get('last_poll'),
-        'installed_revision':subprocess.run(['git','-c','safe.directory='+str(ROOT),'rev-parse','HEAD'],cwd=ROOT,
+        **({'installed_source':identity,'installed_revision_is_content_proof':False} if identity is not None else {}),
+        'installed_revision':identity['source_revision'] if identity is not None else subprocess.run(['git','-c','safe.directory='+str(ROOT),'rev-parse','HEAD'],cwd=ROOT,
             check=True,capture_output=True,text=True).stdout.strip()}
 
 
@@ -130,8 +149,13 @@ def main(argv=None):
     parser.add_argument('--root',type=Path,required=True)
     parser.add_argument('--projection',type=Path)
     parser.add_argument('--opa',type=Path)
+    parser.add_argument('--installed-source-trust',type=Path)
     args=parser.parse_args(argv)
     os.umask(0o077)
+    installed_context=None
+    if args.installed_source_trust is not None:
+        from lib.axiom_runtime.package_source_identity import VerifiedInstalledSourceContext
+        installed_context=VerifiedInstalledSourceContext.from_installed(ROOT,args.installed_source_trust)
     config,profiles=configuration(args.config)
     at=datetime.now(timezone.utc).timestamp()
     args.root.mkdir(parents=True,mode=0o700,exist_ok=True)
@@ -157,9 +181,9 @@ def main(argv=None):
             elif args.action=='work':
                 opa=args.opa or Path(os.environ.get('VALIDATION_VENV',ROOT/'.venv'))/'bin/opa'
                 try:
-                    central_operations(queue,profiles,config,pool,at=at,allow_publish=False)
+                    central_operations(queue,profiles,config,pool,at=at,allow_publish=False,installed_context=installed_context)
                     result=work(queue,profiles,pool,opa=opa,at=at)
-                    if config['mode']=='publish':central_operations(queue,profiles,config,pool,at=at)
+                    if config['mode']=='publish':central_operations(queue,profiles,config,pool,at=at,installed_context=installed_context)
                     queue.put('sync_error',None)
                 except AccessFailure as error:
                     queue.put('sync_error',error.code);pending_error=error;result=queue.summary(at=at)
@@ -168,7 +192,7 @@ def main(argv=None):
                 # Never export native response bodies, SQLite, credential subjects or raw paths.
                 if args.projection.resolve().is_relative_to(args.root.resolve()) or args.root.resolve().is_relative_to(args.projection.resolve()):
                     raise ValueError('public_projection_requires_separate_root')
-                atomic_json(args.projection/'consumers.json',projection(queue,config,at=at),mode=0o640)
+                atomic_json(args.projection/'consumers.json',projection(queue,config,at=at,installed_context=installed_context),mode=0o640)
             if pending_error:raise pending_error
             print(json.dumps(result,sort_keys=True));return 0
         finally:store.close()

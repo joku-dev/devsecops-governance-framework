@@ -98,5 +98,5 @@ is satisfied. It requires current readiness evidence and accountable approval;
 several green jobs alone are insufficient. Verify actual GitHub check names
 before introducing any required-check binding.
 
-The existing `ha-CPsWMS` blocking mode is a documented legacy exception, not the
-new-pilot default. See [blocking alignment](../operations/status/blocking-mode-alignment.md).
+The maintainer moved `ha-CPsWMS` to report-only on 13 December 2026
+(GCR-2026-232). Its expired legacy blocking record remains historical evidence. See [blocking alignment](../operations/status/blocking-mode-alignment.md).

@@ -3,7 +3,14 @@
 import argparse
 from collections import Counter
 from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory, gettempdir
 
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from lib.governance_lifecycle.demo_paths import check_projection_paths
 from lib.governance_lifecycle.adapter import json_bytes, strict_json
 from lib.governance_lifecycle.contracts import ROOT, record_ref, require, schema_validator, timestamp
 from lib.governance_lifecycle.kernel import project, transaction_ref
@@ -109,14 +116,46 @@ def render_report(overview):
     return "\n".join(lines)
 
 
+def projection_for_output(repo, *, as_of=None):
+    """Keep retained history validation separate from installed example generation."""
+    root = Path(repo).resolve()
+    if root != ROOT or not (root / ".axiom-package-manifest.json").exists():
+        return validate_overview(root) if as_of is None else build_overview(root, as_of=as_of)
+
+    # Never substitute a replay for an incomplete checkout or a supplied ledger.
+    for path in (root / ".git", root / "governance/lifecycle"):
+        require(not path.exists() and not path.is_symlink(), "Installed replay requires a history-free package")
+
+    from run_governance_lifecycle_action_demo import run_action_demo
+    from run_governance_lifecycle_closure_demo import run_closure_demo
+    from run_governance_lifecycle_exception_demo import run_exception_demo
+
+    temp = Path(gettempdir()).resolve()
+    require(not temp.is_relative_to(root), "Use a temporary directory outside the installation")
+    with TemporaryDirectory(prefix="axiom-synthetic-", dir=temp) as work:
+        scratch = Path(work)
+        for relative in (PROFILE, OUTPUT, REPORT):
+            target = scratch / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((root / relative).read_bytes())
+        histories = scratch / "governance/lifecycle"
+        run_action_demo(histories / "synthetic", scratch / "action.json")
+        run_closure_demo(histories / "synthetic-closure", scratch / "closure.json", scratch / "closure.md")
+        run_exception_demo(histories / "synthetic-exceptions", scratch / "exception.json", scratch / "exception.md")
+        # Validate all scenarios at the packaged cutoff before any earlier projection.
+        current = validate_overview(scratch)
+        if as_of is None or as_of == current["as_of"]:
+            return current
+        return build_overview(scratch, as_of=as_of)
+
+
 def generate(repo=ROOT, *, as_of, output=None, report=None):
     root = Path(repo)
     output, report = Path(output) if output else root / OUTPUT, Path(report) if report else root / REPORT
-    require(output.resolve() != report.resolve(), "JSON and report paths must differ")
-    for path in (output, report):
-        require(not path.resolve().is_relative_to((root / "governance/lifecycle").resolve()), "Output must be outside immutable history")
-        require(not path.resolve().is_relative_to((root / "model").resolve()), "Output must be outside source models")
-    overview = build_overview(root, as_of=as_of)
+    destinations = ((output, OUTPUT), (report, REPORT))
+    check_projection_paths(root, *destinations)
+    overview = projection_for_output(root, as_of=as_of)
+    check_projection_paths(root, *destinations)
     for path, data in ((output, json_bytes(overview)), (report, render_report(overview).encode())):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
@@ -127,7 +166,7 @@ def validate_overview(repo=ROOT):
     root = Path(repo)
     actual = strict_json((root / OUTPUT).read_bytes())
     expected = build_overview(root, as_of=actual["as_of"])
-    require(actual == expected, "Lifecycle overview differs from immutable history")
+    require(json_bytes(actual) == json_bytes(expected), "Lifecycle overview differs from immutable history")
     for scenario in SCENARIOS:
         transactions = load_transactions(root / "governance/lifecycle" / scenario)
         require(not transactions or timestamp(actual["as_of"]) >= timestamp(transactions[-1]["recorded_at"]),

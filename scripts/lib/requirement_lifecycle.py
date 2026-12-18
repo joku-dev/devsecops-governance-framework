@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from copy import deepcopy
 from difflib import SequenceMatcher
 from hashlib import sha256
 import json
@@ -16,6 +17,8 @@ from .source_document_text import extract_source_document
 
 
 CLASSIFICATIONS = {"duplicate", "new", "extend", "change", "supersede", "conflict"}
+DERIVATION_AREAS = frozenset(('documentation', 'controls', 'platform', 'architecture',
+                              'policies', 'schemas', 'workflows', 'releases'))
 RELATIONSHIP_BY_CLASSIFICATION = {
     "duplicate": "duplicates",
     "extend": "extends",
@@ -66,6 +69,56 @@ def parse_requirement_table(path: Path) -> list[dict]:
     if not requirements:
         raise ValueError(f"no explicitly labelled requirements found in {path}")
     return requirements
+
+
+def structural_source_requirements(path: Path):
+    """Use the native v2 adapter; source approval stays with the formal operator.
+
+    Only the parsed projection is compared across native/formal imports. Their
+    caller-declared source identities/statuses need not be the same.
+    """
+    from .axiom_runtime.sources import (
+        MAX_SOURCE_BYTES, DocumentSourceAdapterV2, SourceReference, import_source,
+    )
+    from .axiom_runtime.crypto import canonical_bytes
+
+    with path.open('rb') as stream:
+        raw = stream.read(MAX_SOURCE_BYTES + 1)
+    record = import_source(SourceReference('formal-extraction', path.name), raw,
+                           DocumentSourceAdapterV2())
+    parsed = record.as_dict()['parsed']
+    rows = [{'source_requirement_id': item['identifier'],
+             'normative_strength': item['declared_strength'] or 'REQUIREMENT',
+             'context': item['context'] or item['identifier'],
+             'statement': item['statement']} for item in parsed['requirements']]
+    identifiers = [row['source_requirement_id'] for row in rows]
+    if not rows or len(set(identifiers)) != len(identifiers):
+        raise ValueError('structural source requires unique explicit requirement identifiers')
+    binding = {'adapter_id': 'documents-v2',
+               'parsed_sha256': sha256(canonical_bytes(parsed)).hexdigest(),
+               'warnings': parsed['warnings']}
+    return rows, binding, record.source_sha256
+
+
+def validate_case_extraction(case: dict, path: Path) -> None:
+    """Reopen only explicitly selected v2 cases; never reinterpret old v1 cases."""
+    binding = case['source'].get('extraction')
+    if binding is None and 'extraction' not in case['source']:
+        return
+    if (case['intake_type'] != 'source_document' or type(binding) is not dict
+            or set(binding) != {'adapter_id', 'parsed_sha256', 'warnings'}
+            or binding['adapter_id'] != 'documents-v2'):
+        raise ValueError('unsupported lifecycle source extraction binding')
+    rows, expected, source_sha256 = structural_source_requirements(path)
+    if expected != binding or source_sha256 != case['source']['source_sha256']:
+        raise ValueError('lifecycle structural source projection changed since intake')
+    proposals = case['proposals']
+    if len(rows) != len(proposals) or any(
+        (row['source_requirement_id'], row['statement'], row['normative_strength'], row['context']) !=
+        (proposal['source_requirement_id'], proposal['statement'], proposal['normative_strength'], proposal['title'])
+        for row, proposal in zip(rows, proposals)
+    ):
+        raise ValueError('lifecycle proposals differ from the bound structural source')
 
 
 def parse_native_requirement(path: Path) -> dict:
@@ -143,9 +196,16 @@ def shortlist_candidates(statement: str, candidates: list[tuple[str, str]], limi
     return exact + [(item[1], item[2]) for item in ranked[:limit]]
 
 
-def build_source_case(*, case_id: str, source: dict, source_path: Path, catalog: dict) -> dict:
+def build_source_case(*, case_id: str, source: dict, source_path: Path, catalog: dict,
+                      source_adapter: str = 'documents-v1') -> dict:
+    if source_adapter == 'documents-v1':
+        rows, extraction, source_sha256 = parse_requirement_table(source_path), None, digest(source_path)
+    elif source_adapter == 'documents-v2':
+        rows, extraction, source_sha256 = structural_source_requirements(source_path)
+    else:
+        raise ValueError('unsupported lifecycle source adapter')
     proposals = []
-    for position, row in enumerate(parse_requirement_table(source_path), start=1):
+    for position, row in enumerate(rows, start=1):
         proposals.append({
             "proposal_id": f"{case_id}-P{position:04d}",
             "source_requirement_id": row["source_requirement_id"],
@@ -157,7 +217,7 @@ def build_source_case(*, case_id: str, source: dict, source_path: Path, catalog:
             "decision": None,
             "activation": None,
         })
-    return {
+    case = {
         "schema_version": "1.0.0",
         "case_id": case_id,
         "intake_type": "source_document",
@@ -166,12 +226,15 @@ def build_source_case(*, case_id: str, source: dict, source_path: Path, catalog:
         "source": {
             "source_id": source["id"],
             "source_path": source["source_path"],
-            "source_sha256": digest(source_path),
+            "source_sha256": source_sha256,
             "owner": source["owner"],
             "decision_ref": "docs/governance/change-requests/GCR-2026-143-hybrid-requirement-lifecycle.md",
         },
         "proposals": proposals,
     }
+    if extraction is not None:
+        case['source']['extraction'] = extraction
+    return case
 
 
 def build_native_case(*, case_id: str, source_id: str, source_path: Path, owner: str, domain: str,
@@ -207,7 +270,7 @@ def build_native_case(*, case_id: str, source_id: str, source_path: Path, owner:
 def record_decision(case: dict, *, proposal_id: str, disposition: str, classification: str,
                     target_requirement_id: str | None, decided_by: str, decision_role: str,
                     rationale: str, authorized_derivations: list[str], runtime_enforcement: str,
-                    decision_ref: str | None = None) -> None:
+                    decision_ref: str | None = None, target_requirement_revision: int | None = None) -> None:
     if classification not in CLASSIFICATIONS:
         raise ValueError(f"unsupported classification: {classification}")
     if disposition not in {"approve", "reject"}:
@@ -218,6 +281,21 @@ def record_decision(case: dict, *, proposal_id: str, disposition: str, classific
         raise ValueError("new classification must not have a target requirement")
     if runtime_enforcement == "blocking":
         raise ValueError("blocking enforcement requires a separate enforcement authorization")
+    if runtime_enforcement not in {'none', 'report_only'}:
+        raise ValueError('unsupported runtime enforcement')
+    if (type(authorized_derivations) is not list
+            or any(type(value) is not str or value not in DERIVATION_AREAS for value in authorized_derivations)
+            or len(set(authorized_derivations)) != len(authorized_derivations)):
+        raise ValueError('authorized derivations must use the declared artifact types exactly once')
+    if any(type(value) is not str or not value.strip() for value in
+           (decided_by, decision_role, rationale, decision_ref or case['source']['decision_ref'])):
+        raise ValueError('named decision metadata and reference required; identity is operator supplied')
+    if target_requirement_revision is not None and (
+        type(target_requirement_revision) is not int or target_requirement_revision < 1
+        or disposition != 'approve' or not (target_requirement_id or '').startswith('GRQ-')
+        or classification == 'new'
+    ):
+        raise ValueError('target revision must bind an approved canonical target')
     proposal = next((item for item in case["proposals"] if item["proposal_id"] == proposal_id), None)
     if proposal is None:
         raise ValueError(f"unknown proposal: {proposal_id}")
@@ -235,6 +313,8 @@ def record_decision(case: dict, *, proposal_id: str, disposition: str, classific
         "authorized_derivations": authorized_derivations,
         "runtime_enforcement": runtime_enforcement,
     }
+    if target_requirement_revision is not None:
+        proposal['decision']['target_requirement_revision'] = target_requirement_revision
     case["status"] = "approved" if all(item["decision"] is not None for item in case["proposals"]) else "decision_required"
 
 
@@ -258,7 +338,20 @@ def _update_case_status(case: dict) -> None:
 
 def activate_case(case: dict, catalog: dict, *, effective_from: str, commit: str,
                   proposal_ids: list[str] | None = None) -> None:
-    """Activate approved proposals, optionally as an explicit partial batch."""
+    """Stage a whole approved batch; a refusal leaves both input records intact.
+
+    This is in-memory atomicity. The calling operator retains responsibility for
+    source/decision authority and durable publication of its resulting files.
+    """
+    staged_case, staged_catalog = deepcopy(case), deepcopy(catalog)
+    _activate_case(staged_case, staged_catalog, effective_from=effective_from,
+                   commit=commit, proposal_ids=proposal_ids)
+    case.clear(); case.update(staged_case)
+    catalog.clear(); catalog.update(staged_catalog)
+
+
+def _activate_case(case: dict, catalog: dict, *, effective_from: str, commit: str,
+                   proposal_ids: list[str] | None = None) -> None:
     selected = set(proposal_ids or [item["proposal_id"] for item in case["proposals"]])
     known_proposals = {item["proposal_id"] for item in case["proposals"]}
     unknown = selected - known_proposals
@@ -275,11 +368,21 @@ def activate_case(case: dict, catalog: dict, *, effective_from: str, commit: str
         decision = proposal["decision"]
         if decision is None:
             raise ValueError(f"proposal requires an explicit decision: {proposal['proposal_id']}")
+        target_id = decision['target_requirement_id']
+        bound_revision = decision.get('target_requirement_revision')
+        if bound_revision is not None:
+            if (type(bound_revision) is not int or bound_revision < 1 or target_id not in known
+                    or known[target_id]['active_revision'] != bound_revision):
+                raise ValueError(f'target revision changed since decision: {target_id}')
         if decision["disposition"] == "reject" or decision["classification"] == "duplicate":
             continue
         if decision["classification"] == "conflict":
             raise ValueError("an approved conflict must be resolved by a later change or supersede decision before activation")
-        target_id = decision["target_requirement_id"]
+        if target_id and decision['classification'] in {'extend', 'change', 'supersede'}:
+            if target_id not in known:
+                raise ValueError(f'unknown target requirement: {target_id}')
+            if known[target_id]['active_revision'] is None:
+                raise ValueError(f'inactive target requirement: {target_id}')
         if decision["classification"] == "new" or decision["classification"] == "extend":
             requirement_id = f"GRQ-{catalog['next_sequence']:06d}"
             catalog["next_sequence"] += 1
@@ -292,12 +395,13 @@ def activate_case(case: dict, catalog: dict, *, effective_from: str, commit: str
             requirement_id = target_id
             requirement = known[target_id]
         revision_number = len(requirement["revisions"]) + 1
+        previous_active_revision = requirement['active_revision']
         relationships = [{"type": "derived_from", "target": proposal["source_requirement_id"]}]
         relationship = RELATIONSHIP_BY_CLASSIFICATION.get(decision["classification"])
         if relationship and target_id:
             relation_target = target_id
             if decision["classification"] in {"change", "supersede"}:
-                relation_target = f"{target_id}@rev{revision_number - 1}"
+                relation_target = f"{target_id}@rev{previous_active_revision}"
             relationships.append({"type": relationship, "target": relation_target})
         requirement["revisions"].append({
             "revision": revision_number,
