@@ -74,6 +74,15 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 18. Dezember — Fehler bei der Prüfung der Releasepakete
+
+[GCR-2026-309](../../governance/change-requests/GCR-2026-309-v2.1-release-diagnostics.md)
+trennt Fehler im Prüfsummenmanifest von abweichenden Dateiinhalten und
+einer falschen Releasekennung. DevSecOps und Architektur brechen die
+Bewertung in diesen Fällen weiterhin vor der Regelausführung ab. Die
+veröffentlichten Pakete, Tags und die Report-only-Grenze bleiben unverändert.
+Für die Auslieferung ist das neu gebaute Paket gesondert zu prüfen.
+
 ## 17. Dezember — GitHub-Branch und Commit für O30
 
 [GCR-2026-308](../../governance/change-requests/GCR-2026-308-v2.1-github-proposal-refs.md)

@@ -1,5 +1,6 @@
 """Actual pinned OPA domain parity, scope boundaries and source-bound failures."""
 from copy import deepcopy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -199,13 +200,39 @@ class DomainAssessmentTests(unittest.TestCase):
             service.assess(value, REPOSITORY, opa=OPA, expected_binding=frozen)
 
     def test_release_manifest_and_content_tampering_are_refused_without_editing_package(self):
-        value = bundle(profile='released-l1'); original = service._read
-        for target in ('checksums.sha256', 'dscb-l1.yaml'):
-            def altered(path):
-                raw = original(path)
-                return raw + b'altered' if path.name == target else raw
-            with self.subTest(target=target), patch.object(service, '_read', side_effect=altered), self.assertRaisesRegex(RuntimeFault, 'assessment_baseline_'):
-                self.prepare(value)
+        original = service._read
+        for domain, model in (('devsecops', 'dscb-l1.yaml'), ('architecture', 'arch-l1.yaml')):
+            value = bundle(domain, 'released-l1')
+            for target, code in (('checksums.sha256', 'assessment_baseline_manifest_mismatch'),
+                                 (model, 'assessment_baseline_content_mismatch')):
+                def altered(path):
+                    raw = original(path)
+                    return raw + b'altered' if path.name == target else raw
+
+                with self.subTest(domain=domain, target=target), patch.object(service, '_read', side_effect=altered):
+                    with self.assertRaises(RuntimeFault) as raised:
+                        self.prepare(value)
+                    self.assertEqual((raised.exception.code, raised.exception.status), (code, 503))
+
+    def test_release_identity_and_malformed_manifest_have_distinct_errors(self):
+        for domain, (relative, identity, expected) in service.RELEASES.copy().items():
+            value = bundle(domain, 'released-l1')
+            wrong_identity = (relative, 'synthetic-wrong-id', expected)
+            with self.subTest(domain=domain, case='identity'), patch.dict(service.RELEASES, {domain: wrong_identity}):
+                with self.assertRaises(RuntimeFault) as raised:
+                    self.prepare(value)
+                self.assertEqual(raised.exception.code, 'assessment_baseline_identity_mismatch')
+                self.assertEqual(raised.exception.status, 503)
+
+            # Pin deliberately malformed bytes in memory to reach the parser after digest verification.
+            malformed = b'synthetic row without a checksum separator'
+            pinned = (relative, identity, hashlib.sha256(malformed).hexdigest())
+            with self.subTest(domain=domain, case='syntax'), patch.dict(service.RELEASES, {domain: pinned}), \
+                    patch.object(service, '_read', return_value=malformed):
+                with self.assertRaises(RuntimeFault) as raised:
+                    self.prepare(value)
+                self.assertEqual(raised.exception.code, 'assessment_baseline_manifest_invalid')
+                self.assertEqual(raised.exception.status, 503)
 
     def test_unpinned_opa_is_never_executed_and_cancellation_prevents_work(self):
         with tempfile.TemporaryDirectory() as temporary:

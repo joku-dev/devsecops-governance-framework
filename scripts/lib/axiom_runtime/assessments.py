@@ -134,11 +134,12 @@ def _source_profile(domain, profile):
         relative, identity, expected = RELEASES[domain]
         package = ROOT / relative
         manifest = package / 'checksums.sha256'
-        if _sha(manifest) != expected:
+        manifest_bytes = _read(manifest)
+        if hashlib.sha256(manifest_bytes).hexdigest() != expected:
             raise RuntimeFault('assessment_baseline_manifest_mismatch', 503)
         seen = set()
         try:
-            for row in _read(manifest).decode('utf-8').splitlines():
+            for row in manifest_bytes.decode('utf-8').splitlines():
                 checksum, name = row.split('  ', 1)
                 path = ROOT / name
                 if (name in seen or not re.fullmatch('[a-f0-9]{64}', checksum)
@@ -147,7 +148,10 @@ def _source_profile(domain, profile):
                 seen.add(name)
             if not seen or _json(package / 'release-metadata.json')['release_id'] != identity:
                 raise RuntimeFault('assessment_baseline_identity_mismatch', 503)
-        except (ValueError, KeyError, TypeError, UnicodeError):
+        except RuntimeFault:
+            # RuntimeFault derives from ValueError. Preserve authenticated read and integrity failures.
+            raise
+        except (ValueError, KeyError, TypeError):
             raise RuntimeFault('assessment_baseline_manifest_invalid', 503) from None
         source = package / 'source'
         baseline = {'id': identity, 'manifest_sha256': expected,
