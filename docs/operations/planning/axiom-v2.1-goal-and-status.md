@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 18. Dezember — Vollständigkeit der Baselines im Installationspaket
+
+[GCR-2026-310](../../governance/change-requests/GCR-2026-310-v2.1-required-baselines.md)
+prüft für die Bewertungsdienste beide Pflichtbaselines und das
+Kompatibilitätsregister beim Bau, beim Lesen des Archivs und in der
+Installation. Vier mit Testschlüsseln signierte Gegenbeispiele auf
+`ea69c590` zeigten, dass bisher eine ganze Baseline fehlen konnte.
+Für den neuen Stand sind die Paketprüfung und die Abnahme von
+[PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+erneut nachzuweisen. Die fachlichen Abnahmegrenzen bleiben erhalten.
+
 ## 18. Dezember — Fehler bei der Prüfung der Releasepakete
 
 [GCR-2026-309](../../governance/change-requests/GCR-2026-309-v2.1-release-diagnostics.md)

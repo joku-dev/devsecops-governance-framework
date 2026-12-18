@@ -337,6 +337,108 @@ class RuntimePackagingTests(unittest.TestCase):
         self.git("add", "config", "releases")
         return active, legacy, config
 
+    def assessment_fixture(self):
+        # Actual release pins and source bytes, synthetic runtime and signer.
+        root = Path(__file__).resolve().parents[2]
+        paths = ("config/portable-runtime-compatibility.json", "scripts/lib/axiom_runtime/assessments.py",
+                 "releases/l1/v1.1.3", "releases/architecture/l1/v0.1.0")
+        for path in paths:
+            target = self.source / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if (root / path).is_dir():
+                shutil.copytree(root / path, target)
+            else:
+                shutil.copyfile(root / path, target)
+        self.git("add", *paths)
+        return [self.source / path for path in paths]
+
+    def test_domain_runtime_requires_both_releases_and_registry_before_signing(self):
+        from unittest.mock import patch
+        config, reader, devsecops, architecture = self.assessment_fixture()
+        for missing in (config, reader, devsecops, architecture):
+            with self.subTest(missing=missing.name), patch.object(self.signer, "sign") as sign:
+                displaced = self.root / "displaced"
+                missing.rename(displaced)
+                try:
+                    with self.assertRaisesRegex(PackageError, "package_required_"):
+                        self.build()
+                    sign.assert_not_called()
+                    self.assertFalse(self.archive.exists())
+                finally:
+                    displaced.rename(missing)
+        built = self.build()
+        admitted = built["source"]["release_admission"]["included"]
+        self.assertEqual({row["package"] for row in admitted},
+                         {str(p.relative_to(self.source)) for p in (devsecops, architecture)})
+        target = self.root / "installed"
+        extract_package(self.archive, target, self.registry)
+        self.assertEqual(verify_installed(target, self.registry)["release_id"], built["release_id"])
+
+    def test_domain_consumers_require_reader_even_if_removed_from_index(self):
+        _, reader, _, _ = self.assessment_fixture()
+        reader.rename(self.root / "displaced")
+        self.git("add", "-u")
+        for module in ("measured_assurance.py", "domain_reports.py"):
+            with self.subTest(module=module):
+                consumer = reader.with_name(module)
+                consumer.write_text("from .assessments import _source_profile\n")
+                self.git("add", str(consumer.relative_to(self.source)))
+                with self.assertRaisesRegex(PackageError, "package_required_assessment_module_missing"):
+                    self.build()
+                self.assertFalse(self.archive.exists())
+                consumer.rename(self.root / module)
+                self.git("add", "-u")
+
+    def test_domain_runtime_refuses_deviating_registry_even_with_matching_member_bytes(self):
+        config, _, _, _ = self.assessment_fixture()
+        original = json.loads(config.read_bytes())
+        for key, value in (("id", "other"), ("package", "releases/l1/v-other"), ("manifest_sha256", "0" * 64)):
+            with self.subTest(key=key):
+                row = dict(original["baselines"][0], **{key: value})
+                config.write_text(json.dumps(dict(original, default_baseline=row["id"], baselines=[row])))
+                with self.assertRaisesRegex(PackageError, "package_required_baseline"):
+                    self.build()
+                self.assertFalse(self.archive.exists())
+
+    def test_legacy_signed_runtime_missing_required_baseline_refused_at_read_boundaries(self):
+        _, _, devsecops, _ = self.assessment_fixture()
+        devsecops.rename(self.root / "displaced")
+        self.assert_incomplete_runtime_rejected()
+
+    def test_application_without_assessment_modules_still_requires_baselines(self):
+        self.add_runtime_module("application.py")
+        self.assert_incomplete_runtime_rejected()
+
+    def test_bootstrap_without_assessment_modules_still_requires_baselines(self):
+        self.add_runtime_module("bootstrap.py")
+        self.assert_incomplete_runtime_rejected()
+
+    def add_runtime_module(self, name):
+        path = Path("scripts/lib/axiom_runtime") / name
+        (self.source / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(Path(__file__).resolve().parents[2] / path, self.source / path)
+        self.git("add", str(path))
+
+    def assert_incomplete_runtime_rejected(self):
+        from unittest.mock import patch
+        from scripts.lib.axiom_runtime import packaging
+        with self.assertRaisesRegex(PackageError, "package_required_baseline"):
+            self.build()
+        self.assertFalse(self.archive.exists())
+        target = self.root / "installed"
+        # Simulate the former builder and extractor only. The package and installed
+        # files have valid ML-DSA signatures and matching manifests.
+        with patch.object(packaging, "_require_assessment_baselines", return_value=None):
+            self.build()
+            extract_package(self.archive, target, self.registry)
+        second = self.root / "second"
+        for operation in (lambda: verify_package(self.archive, self.registry),
+                          lambda: extract_package(self.archive, second, self.registry),
+                          lambda: verify_installed(target, self.registry)):
+            with self.assertRaisesRegex(PackageError, "package_required_baseline"):
+                operation()
+        self.assertFalse(second.exists())
+
     def test_only_admitted_checksum_verified_baseline_is_packaged(self):
         active, legacy, _ = self.baseline_fixture()
         # A preexisting historical mismatch is preserved; it is not admitted.
@@ -367,7 +469,7 @@ class RuntimePackagingTests(unittest.TestCase):
         policy = self.source / active / "source/policy.rego"
         original = policy.read_bytes()
         policy.write_bytes(b"corrupt active policy")
-        with self.assertRaisesRegex(PackageError, "baseline_checksum"):
+        with self.assertRaisesRegex(PackageError, "^package_baseline_checksum_mismatch$"):
             self.build()
         self.assertFalse(self.archive.exists())
         policy.write_bytes(original)

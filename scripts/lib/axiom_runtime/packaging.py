@@ -55,7 +55,12 @@ TEST_ONLY_SERVICES = frozenset((
 ))
 PRIVATE_KEY_HEADER = re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----")
 COMPATIBILITY_REGISTRY = "config/portable-runtime-compatibility.json"
-# Explicit current architecture baseline; not an admission of historical releases.
+ASSESSMENT_MODULE = "scripts/lib/axiom_runtime/assessments.py"
+# Installer-owned pins for the released-l1 reader. Never load code from a candidate.
+DEVSECOPS_BASELINE = {
+    "id": "l1-baseline-v1.1.3", "package": "releases/l1/v1.1.3",
+    "manifest_sha256": "8af833f2786e176544e2e73ed7dcb594d2af7c988a56208fb0fef986b9486b7d",
+}
 ARCHITECTURE_BASELINE = {
     "id": "architecture-baseline-l1-v0.1.0", "package": "releases/architecture/l1/v0.1.0",
     "manifest_sha256": "55070535fd3a7f82b693d423b660dbe42351ac71736a97419b6a7536a55464df",
@@ -189,7 +194,27 @@ def _excluded_release(name: str) -> str:
     return name
 
 
-def _verify_release_payload(payload: dict[str, tuple[bytes, int]], *, excluded=()) -> dict:
+def _require_assessment_baselines(files, registry_raw, admitted, selected_roots):
+    # Older application packages predate the reader but already ship both
+    # baselines. Only standalone tools without these services are exempt.
+    if ASSESSMENT_MODULE not in files:
+        if ("scripts/lib/axiom_runtime/measured_assurance.py" in files
+                or "scripts/lib/axiom_runtime/domain_reports.py" in files):
+            raise PackageError("package_required_assessment_module_missing")
+        if ("scripts/lib/axiom_runtime/application.py" not in files
+                and "scripts/lib/axiom_runtime/bootstrap.py" not in files):
+            return
+    if registry_raw is None:
+        raise PackageError("package_required_baseline_registry_missing")
+    if (_json(registry_raw)["default_baseline"] != DEVSECOPS_BASELINE["id"]
+            or admitted.get(DEVSECOPS_BASELINE["package"]) != DEVSECOPS_BASELINE):
+        raise PackageError("package_required_baseline_binding_mismatch")
+    for baseline in (DEVSECOPS_BASELINE, ARCHITECTURE_BASELINE):
+        if baseline["package"] not in selected_roots:
+            raise PackageError("package_required_baseline_missing")
+
+
+def _verify_release_payload(payload: dict[str, tuple[bytes, int]], *, files, excluded=()) -> dict:
     registry_raw = payload.get(COMPATIBILITY_REGISTRY, (None, None))[0]
     admitted = _release_policy(registry_raw)
     if any(any(name == root or name.startswith(root + "/") or root.startswith(name + "/")
@@ -203,6 +228,7 @@ def _verify_release_payload(payload: dict[str, tuple[bytes, int]], *, excluded=(
         if root is None:
             raise PackageError("package_unadmitted_release")
         selected_roots.add(root)
+    _require_assessment_baselines(files, registry_raw, admitted, selected_roots)
     included = []
     for root in sorted(selected_roots):
         admission = admitted[root]
@@ -224,6 +250,8 @@ def _verify_release_payload(payload: dict[str, tuple[bytes, int]], *, excluded=(
                 members.add(name)
                 if hashlib.sha256(payload[name][0]).hexdigest() != digest:
                     raise PackageError("package_baseline_checksum_mismatch")
+        except PackageError:
+            raise
         except (UnicodeError, ValueError) as error:
             raise PackageError("package_baseline_checksum_invalid") from error
         if len(members) <= 1 or members != {name for name in payload if name.startswith(root + "/")}:
@@ -379,7 +407,9 @@ def build_package(source_root: str | Path, output: str | Path, *, signer: Crypto
             or "scripts/axiom_runtime.py" not in payload
             or "services/control-center-api/requirements-runtime.lock" not in payload):
         raise PackageError("package_incomplete_or_oversized_runtime")
-    release_admission = _verify_release_payload(payload, excluded=excluded)
+    if ASSESSMENT_MODULE in index_modes and ASSESSMENT_MODULE not in payload:
+        raise PackageError("package_required_assessment_module_missing")
+    release_admission = _verify_release_payload(payload, files=payload, excluded=excluded)
     if source_registry is not None and release_admission["included"] and (
             release_admission["registry"] is None
             or release_admission["registry"]["sha512"] != hash_bytes(source_registry).value):
@@ -556,9 +586,13 @@ def _verified_archive(archive_path: str | Path, registry: KeyRegistry):
         if name.startswith("releases/") or name == COMPATIBILITY_REGISTRY:
             baseline_payload[name] = (raw, member.mode)
     exclusions = [row["package"] for row in manifest["source"]["release_admission"]["excluded"]]
-    if _verify_release_payload(baseline_payload, excluded=exclusions) != manifest["source"]["release_admission"]:
+    try:
+        admission = _verify_release_payload(baseline_payload, files=files, excluded=exclusions)
+        if admission != manifest["source"]["release_admission"]:
+            raise PackageError("package_release_admission_binding_mismatch")
+    except Exception:
         archive.close()
-        raise PackageError("package_release_admission_binding_mismatch")
+        raise
     summary = {"release_id": hash_bytes(raw_manifest).value, "archive_sha512": hashlib.sha512(compressed).hexdigest(),
                "files": len(files), "web_root": manifest["web_root"], "source": manifest["source"],
                "signature": verification}
@@ -623,7 +657,7 @@ def _verify_installation(destination: str | Path, registry: KeyRegistry, expecte
         if name.startswith("releases/") or name == COMPATIBILITY_REGISTRY:
             baseline_payload[name] = (raw, mode)
     exclusions = [row["package"] for row in manifest["source"]["release_admission"]["excluded"]]
-    if _verify_release_payload(baseline_payload, excluded=exclusions) != manifest["source"]["release_admission"]:
+    if _verify_release_payload(baseline_payload, files=files, excluded=exclusions) != manifest["source"]["release_admission"]:
         raise PackageError("package_release_admission_binding_mismatch")
     return {"release_id": release_id, "files": len(files), "web_root": manifest["web_root"], "signature": signature}, members
 
