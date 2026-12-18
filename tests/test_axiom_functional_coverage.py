@@ -65,6 +65,27 @@ class FunctionalCoverageTests(unittest.TestCase):
                 self.assertTrue(any(t["symbol"].startswith("InstalledOverviewTests." + prefix) for t in tests))
                 self.assertTrue(all(t["execution"] == "not_claimed" for t in tests))
 
+    def test_sbom_exporter_and_workflow_bind_distinct_positive_and_negative_tests(self):
+        rows = {x["subject_id"]: x for x in self.current["mappings"]}
+        evidence = {x["evidence_id"]: x for x in self.current["evidence"]}
+        routes = next(x["routes"] for x in self.current["services"] if x["service_id"] == "SVC-security")
+        self.assertIn({"kind": "retained_operator_route", "path": "scripts/export_repository_sbom.py",
+                       "symbol": "generate"}, routes)
+        self.assertIn({"kind": "retained_ci_adapter", "path": ".github/workflows/repository-sbom.yml"}, routes)
+        for sid, positive, negative in (
+            ("EP-019", "RepositorySbomTests.test_generation_writes_", "RepositorySbomTests.test_generation_fails_"),
+            ("CI-030", "RepositorySbomWorkflowTests.test_workflow_stages_", "RepositorySbomWorkflowTests.test_workflow_stops_"),
+        ):
+            row = rows[sid]
+            self.assertIn("SVC-security", row["service_ids"])
+            self.assertFalse(row["accepted"])
+            self.assertTrue(set(row["positive_evidence_ids"]).isdisjoint(row["negative_evidence_ids"]))
+            for role, prefix in (("positive", positive), ("negative", negative)):
+                tests = [evidence[k] for k in row[role + "_evidence_ids"]]
+                self.assertEqual({t["path"] for t in tests}, {"tests/test_repository_sbom.py"})
+                self.assertTrue(any(t["symbol"].startswith(prefix) for t in tests))
+                self.assertTrue(all(t["execution"] == "not_claimed" for t in tests))
+
     def test_document_workflows_have_distinct_handoff_tests_and_routes(self):
         rows = {x["subject_id"]: x for x in self.current["mappings"]}
         evidence = {x["evidence_id"]: x for x in self.current["evidence"]}

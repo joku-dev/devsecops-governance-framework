@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 18. Dezember — Stücklistenexport und Übergabe an GitHub Actions
+
+Auf `feat/axiom-v2.1` in [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+verweist EP-019 auf die Prüfung des Exports für den aktuellen Standardbranch.
+CI-030 verknüpft den Workflow mit dem Aufruf des Exporters und den erwarteten
+Artefakten. Die lokalen Tests in `tests/test_repository_sbom.py` verwenden
+synthetische GitHub-Antworten. Sie prüfen die Zuordnung zum Commit, den Wechsel
+des Commits während der Erstellung und die Ablehnung einer fremden Stückliste.
+Beide Einträge bleiben bis zur fachlichen Abnahme offen. Ein tatsächlicher
+Upload auf GitHub erfordert einen eigenen Nachweis.
+
 ## 18. Dezember — Vollständigkeit der Baselines im Installationspaket
 
 [GCR-2026-310](../../governance/change-requests/GCR-2026-310-v2.1-required-baselines.md)

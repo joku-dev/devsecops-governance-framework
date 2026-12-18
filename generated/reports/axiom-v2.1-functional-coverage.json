@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "a22578051f6c444da87b6c70e731a43ead775be49061e3926d6e926464d0c42d",
+  "coverage_canonical_sha256": "8ab0bc929e844b681b38ff1b51220d48022246f1225a5a38a38e220956d38b3d",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -7126,6 +7126,41 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
       "symbol": "ProviderRegistryTests.test_github_rechecks_both_refs_and_comparison_on_reconciliation"
+    },
+    {
+      "evidence_id": "TEST-7f19ce85ca9e751c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_repository_sbom.py",
+      "symbol": "RepositorySbomTests.test_generation_writes_sbom_and_metadata_only_when_branch_is_stable"
+    },
+    {
+      "evidence_id": "TEST-39f7de14fca98460",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_repository_sbom.py",
+      "symbol": "RepositorySbomTests.test_generation_refuses_stale_or_non_default_branch_commits"
+    },
+    {
+      "evidence_id": "TEST-722b14143e1c9b27",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_repository_sbom.py",
+      "symbol": "RepositorySbomTests.test_generation_fails_if_default_branch_moves_before_artifact_write"
+    },
+    {
+      "evidence_id": "TEST-9ce32557fa2a56d5",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_repository_sbom.py",
+      "symbol": "RepositorySbomWorkflowTests.test_workflow_stages_only_the_matching_document_and_commit_metadata"
+    },
+    {
+      "evidence_id": "TEST-9ea4de63660fae0a",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_repository_sbom.py",
+      "symbol": "RepositorySbomWorkflowTests.test_workflow_stops_without_artifacts_on_branch_drift_or_foreign_document"
     }
   ],
   "functional_acceptance": false,
@@ -8056,7 +8091,12 @@
         },
         {
           "kind": "retained_operator_route",
-          "path": "scripts/export_repository_sbom.py"
+          "path": "scripts/export_repository_sbom.py",
+          "symbol": "generate"
+        },
+        {
+          "kind": "retained_ci_adapter",
+          "path": ".github/workflows/repository-sbom.yml"
         },
         {
           "kind": "retained_operator_route",
@@ -11068,14 +11108,15 @@
       "historical_byte_and_mode_equal": true,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-a9c619bd3e487479"
+        "TEST-39f7de14fca98460",
+        "TEST-722b14143e1c9b27"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/18",
       "original_path": "scripts/export_repository_sbom.py",
       "original_sha256": "acbb6441bd8fd74e1974ad40d755466e1882d6a5fb3c5dcef0880046d24adf3b",
       "positive_evidence_ids": [
-        "TEST-abbcc5ab0d3072de"
+        "TEST-7f19ce85ca9e751c"
       ],
       "service_ids": [
         "SVC-security"
@@ -16942,14 +16983,14 @@
       "historical_byte_and_mode_equal": true,
       "kind": "ci_workflows",
       "negative_evidence_ids": [
-        "TEST-a9c619bd3e487479"
+        "TEST-9ea4de63660fae0a"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/ci_workflows/29",
       "original_path": ".github/workflows/repository-sbom.yml",
       "original_sha256": "f2743af367b4e12d47e4ad978cc2e50d6ea71ae227f66c88cd87a158a1595518",
       "positive_evidence_ids": [
-        "TEST-abbcc5ab0d3072de"
+        "TEST-9ce32557fa2a56d5"
       ],
       "service_ids": [
         "SVC-security"
@@ -18357,7 +18398,7 @@
     "partial": 202,
     "pending": 8,
     "subjects": 210,
-    "test_definitions_referenced": 1017,
+    "test_definitions_referenced": 1022,
     "test_execution_claims": 0
   }
 }

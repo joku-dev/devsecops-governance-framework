@@ -809,7 +809,12 @@
         },
         {
           "kind": "retained_operator_route",
-          "path": "scripts/export_repository_sbom.py"
+          "path": "scripts/export_repository_sbom.py",
+          "symbol": "generate"
+        },
+        {
+          "kind": "retained_ci_adapter",
+          "path": ".github/workflows/repository-sbom.yml"
         },
         {
           "kind": "retained_operator_route",
@@ -8514,6 +8519,41 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
       "symbol": "ProviderRegistryTests.test_github_rechecks_both_refs_and_comparison_on_reconciliation",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-7f19ce85ca9e751c",
+      "kind": "test_definition",
+      "path": "tests/test_repository_sbom.py",
+      "symbol": "RepositorySbomTests.test_generation_writes_sbom_and_metadata_only_when_branch_is_stable",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-39f7de14fca98460",
+      "kind": "test_definition",
+      "path": "tests/test_repository_sbom.py",
+      "symbol": "RepositorySbomTests.test_generation_refuses_stale_or_non_default_branch_commits",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-722b14143e1c9b27",
+      "kind": "test_definition",
+      "path": "tests/test_repository_sbom.py",
+      "symbol": "RepositorySbomTests.test_generation_fails_if_default_branch_moves_before_artifact_write",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-9ce32557fa2a56d5",
+      "kind": "test_definition",
+      "path": "tests/test_repository_sbom.py",
+      "symbol": "RepositorySbomWorkflowTests.test_workflow_stages_only_the_matching_document_and_commit_metadata",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-9ea4de63660fae0a",
+      "kind": "test_definition",
+      "path": "tests/test_repository_sbom.py",
+      "symbol": "RepositorySbomWorkflowTests.test_workflow_stops_without_artifacts_on_branch_drift_or_foreign_document",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -10837,10 +10877,11 @@
         "SVC-security"
       ],
       "positive_evidence_ids": [
-        "TEST-abbcc5ab0d3072de"
+        "TEST-7f19ce85ca9e751c"
       ],
       "negative_evidence_ids": [
-        "TEST-a9c619bd3e487479"
+        "TEST-39f7de14fca98460",
+        "TEST-722b14143e1c9b27"
       ],
       "gap_ids": [
         "GAP-security"
@@ -15543,10 +15584,10 @@
         "SVC-security"
       ],
       "positive_evidence_ids": [
-        "TEST-abbcc5ab0d3072de"
+        "TEST-9ce32557fa2a56d5"
       ],
       "negative_evidence_ids": [
-        "TEST-a9c619bd3e487479"
+        "TEST-9ea4de63660fae0a"
       ],
       "gap_ids": [
         "GAP-security"
