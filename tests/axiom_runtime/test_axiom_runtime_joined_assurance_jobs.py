@@ -100,7 +100,7 @@ def child(source, private, folder):
                     or path.startswith('/git/blobs/') and identity in publication.blobs):
                 return publication.request(method, url, headers=headers, payload=payload)
             if path == '': return {'id': 9, 'full_name': 'team/app', 'default_branch': 'main'}
-            if path == '/git/ref/heads/main': return {'object': {'sha': source_revision}}
+            if path == '/git/ref/heads/main': return {'ref': 'refs/heads/main', 'object': {'type': 'commit', 'sha': source_revision}}
             if path.startswith('/contents/axiom-candidates/'):
                 from lib.axiom_runtime.providers import ProviderHTTPError
                 raise ProviderHTTPError(404)

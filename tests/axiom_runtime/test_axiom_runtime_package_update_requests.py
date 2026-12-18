@@ -203,7 +203,7 @@ class ReadOnlyWire:
         assert method=='GET','No provider write permitted in package-update profile tests'
         path=unquote(urlsplit(url).path);route='/repos/'+config['repositories'][0]['path']
         if path==route:return {'id':config['repositories'][0]['native_id'],'full_name':config['repositories'][0]['path'],'default_branch':'main'}
-        if path==route+'/git/ref/heads/main':return {'object':{'sha':'a'*40}}
+        if path==route+'/git/ref/heads/main':return {'ref':'refs/heads/main','object':{'type':'commit','sha':'a'*40}}
         if path.startswith(route+'/contents/'):raise ProviderHTTPError(404)
         raise AssertionError('Unexpected read-only fixture route: '+path)
 

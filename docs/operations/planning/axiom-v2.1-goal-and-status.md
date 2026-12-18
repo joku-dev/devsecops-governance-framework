@@ -74,6 +74,14 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 17. Dezember — GitHub-Branch und Commit für O30
+
+[GCR-2026-308](../../governance/change-requests/GCR-2026-308-v2.1-github-proposal-refs.md)
+verknüpft Branch-Namen, Eltern-Commit, Git-Baum und Vergleich mit dem
+geprüften Vorschlag. Bei widersprüchlichen Antworten stoppt die Runtime
+weitere Schreibzugriffe. Nach einem Schreibversuch bleibt der Ausgang bis
+zur Klärung offen. Die reale Abnahme von O30 steht weiterhin aus.
+
 ## 17. Dezember — Erneute Prüfung der Evidenzhistorie für O16 und O17
 
 [GCR-2026-307](../../governance/change-requests/GCR-2026-307-v2.1-assessment-history-refresh.md)

@@ -331,7 +331,7 @@ class ProviderRegistry:
         scm = SCM(profile, client)
         try:
             scm.check_identity()
-            base = _sha(scm.branch_sha(target))
+            base = self._branch_tip(client, scm, target)
             evaluation_digest = digest(evaluation_result)
             if changes is None:
                 report = {"schema_version": 1, "kind": "axiom-governance-candidate", "repository_id": repository_id,
@@ -417,31 +417,60 @@ class ProviderRegistry:
             raise RuntimeFault("proposal_blob_identity_changed", 409)
         return raw
 
-    def _branch_optional(self, client, scm, source):
-        route = scm.route + ("/git/ref/heads/" if scm.provider == "github" else "/repository/branches/") + quote(source, safe="")
-        value = client.optional(route)
-        if value is None:
-            return None
-        return _sha(value["object"]["sha"] if scm.provider == "github" else value["commit"]["id"])
+    @staticmethod
+    def _github_ref(value, name):
+        obj = value.get("object") if type(value) is dict else None
+        if (type(obj) is not dict or obj.get("type") != "commit"
+                or value.get("ref") != "refs/heads/" + name):
+            raise RuntimeFault("proposal_branch_identity_changed", 409)
+        return _sha(obj.get("sha"))
+
+    def _branch_tip(self, client, scm, name, *, optional=False):
+        try:
+            if scm.provider == "github":
+                route = scm.route + "/git/ref/heads/" + quote(branch(name), safe="")
+                return self._github_ref(client.get(route), name)
+            return _sha(scm.branch_sha(name))
+        except ProviderHTTPError as error:
+            if optional and error.status == 404:
+                return None
+            raise
 
     def _message(self, plan):
         return "AXIOM governance candidate\n\nAXIOM-Plan: " + plan["plan_digest"]
 
-    def _verify_commit(self, client, scm, plan, commit):
+    def _github_commit_tree(self, value, plan, commit, expected_tree):
+        parents = [parent["sha"] for parent in value["parents"]]
+        tree = _sha(value["tree"]["sha"])
+        if (value["sha"] != commit or parents != [plan["base_revision"]]
+                or value["message"].rstrip("\n") != self._message(plan)
+                or (expected_tree is not None and tree != expected_tree)):
+            raise RuntimeFault("proposal_commit_binding_changed", 409)
+        return tree
+
+    @staticmethod
+    def _verify_github_comparison(comparison, base, commit):
+        # A single direct child must be compared to the reviewed parent.
+        for key, expected in (("total_commits", 1), ("ahead_by", 1), ("behind_by", 0)):
+            if type(comparison.get(key)) is not int or comparison[key] != expected:
+                raise RuntimeFault("proposal_commit_history_changed", 409)
+        if (comparison.get("status") != "ahead" or comparison["base_commit"]["sha"] != base
+                or comparison["merge_base_commit"]["sha"] != base
+                or [row["sha"] for row in comparison["commits"]] != [commit]):
+            raise RuntimeFault("proposal_commit_history_changed", 409)
+
+    def _verify_commit(self, client, scm, plan, commit, expected_tree=None):
         tree_sha = None
         if scm.provider == "github":
             value = client.get(scm.route + "/git/commits/" + quote(commit, safe=""))
-            parents = [parent["sha"] for parent in value["parents"]]
-            identity, message = value["sha"], value["message"]
-            tree_sha = _sha(value["tree"]["sha"])
+            tree_sha = self._github_commit_tree(value, plan, commit, expected_tree)
             comparison = client.get(scm.route + "/compare/" + plan["base_revision"] + "..." + commit)
+            self._verify_github_comparison(comparison, plan["base_revision"], commit)
             rows = comparison["files"]
             paths = [row["filename"] for row in rows]
             compared_blobs = {row["filename"]: row.get("sha") for row in rows}
             if any(row["status"] != "added" for row in rows):
                 raise RuntimeFault("proposal_unexpected_file_change", 409)
-            if comparison.get("total_commits") != 1:
-                raise RuntimeFault("proposal_commit_history_changed", 409)
         else:
             value = client.get(scm.route + "/repository/commits/" + quote(commit, safe=""))
             parents, identity, message = value["parent_ids"], value["id"], value["message"]
@@ -450,8 +479,8 @@ class ProviderRegistry:
             if any(row.get("new_file") is not True or row.get("renamed_file") or row.get("deleted_file") or row.get("too_large") or row.get("collapsed")
                    or row.get("b_mode") != "100644" for row in rows):
                 raise RuntimeFault("proposal_unexpected_file_change", 409)
-        if identity != commit or parents != [plan["base_revision"]] or message.rstrip("\n") != self._message(plan):
-            raise RuntimeFault("proposal_commit_binding_changed", 409)
+            if identity != commit or parents != [plan["base_revision"]] or message.rstrip("\n") != self._message(plan):
+                raise RuntimeFault("proposal_commit_binding_changed", 409)
         if len(paths) != len(plan["files"]) or set(paths) != {item["path"] for item in plan["files"]}:
             raise RuntimeFault("proposal_affected_paths_changed", 409)
         for item in plan["files"]:
@@ -532,8 +561,10 @@ class ProviderRegistry:
                 "branch": plan["source_branch"], "start_sha": plan["base_revision"], "force": False,
                 "commit_message": self._message(plan),
                 "actions": [{"action": "create", "file_path": item["path"], "encoding": "base64", "content": item["content_base64"]} for item in plan["files"]]})
-            return _sha(result["id"])
+            return _sha(result["id"]), None
         parent = client.get(scm.route + "/git/commits/" + plan["base_revision"])
+        if parent.get("sha") != plan["base_revision"]:
+            raise RuntimeFault("proposal_commit_binding_changed", 409)
         base_tree = _sha(parent["tree"]["sha"])
         entries = []
         for item in plan["files"]:
@@ -543,10 +574,16 @@ class ProviderRegistry:
                 raise RuntimeFault("proposal_blob_identity_changed", 409)
             entries.append({"path": item["path"], "mode": "100644", "type": "blob", "sha": blob})
         tree = client.request("POST", scm.route + "/git/trees", {"base_tree": base_tree, "tree": entries})
-        value = client.request("POST", scm.route + "/git/commits", {"message": self._message(plan), "tree": _sha(tree["sha"]), "parents": [plan["base_revision"]]})
+        expected_tree = _sha(tree["sha"])
+        value = client.request("POST", scm.route + "/git/commits", {
+            "message": self._message(plan), "tree": expected_tree, "parents": [plan["base_revision"]]})
         commit = _sha(value["sha"])
-        client.request("POST", scm.route + "/git/refs", {"ref": "refs/heads/" + plan["source_branch"], "sha": commit})
-        return commit
+        self._github_commit_tree(value, plan, commit, expected_tree)
+        ref = client.request("POST", scm.route + "/git/refs", {
+            "ref": "refs/heads/" + plan["source_branch"], "sha": commit})
+        if self._github_ref(ref, plan["source_branch"]) != commit:
+            raise RuntimeFault("proposal_branch_identity_changed", 409)
+        return commit, expected_tree
 
     def apply(self, repository, plan, cancelled=lambda: False, *, origin=None):
         if type(plan) is dict and plan.get("version") == 2: plan = json.loads(canonical_json(plan))
@@ -556,21 +593,22 @@ class ProviderRegistry:
             client = _Client(profile, config, self.transport, cancelled)
             scm = SCM(profile, client)
             scm.check_identity()
-            if _sha(scm.branch_sha(plan["target_branch"])) != plan["base_revision"]:
+            if self._branch_tip(client, scm, plan["target_branch"]) != plan["base_revision"]:
                 raise RuntimeFault("proposal_base_revision_changed", 409)
             existing = self._changes(client, scm, plan)
             if len(existing) > 1:
                 raise RuntimeFault("proposal_multiple_changes", 409)
-            commit = self._branch_optional(client, scm, plan["source_branch"])
+            commit = self._branch_tip(client, scm, plan["source_branch"], optional=True)
             reconciled = commit is not None
+            expected_tree = None
             if existing and commit is None:
                 raise RuntimeFault("proposal_branch_missing", 409)
             if commit is None:
                 for item in plan["files"]:
                     if self._content(client, scm, item["path"], plan["base_revision"], maximum_bytes=_plan_limit(plan)) is not None:
                         raise RuntimeFault("candidate_path_already_exists", 409)
-                commit = self._create_commit(client, scm, plan)
-            self._verify_commit(client, scm, plan, commit)
+                commit, expected_tree = self._create_commit(client, scm, plan)
+            self._verify_commit(client, scm, plan, commit, expected_tree)
             if not existing:
                 if scm.provider == "github":
                     created = client.request("POST", scm.route + "/pulls", {"head": plan["source_branch"], "base": plan["target_branch"], "title": plan["title"], "body": plan["body"], "draft": True})
@@ -579,7 +617,8 @@ class ProviderRegistry:
             else:
                 created = existing[0]
             verified = self._verify_change(client, scm, plan, created, commit)
-            if _sha(scm.branch_sha(plan["target_branch"])) != plan["base_revision"] or self._branch_optional(client, scm, plan["source_branch"]) != commit:
+            if (self._branch_tip(client, scm, plan["target_branch"]) != plan["base_revision"]
+                    or self._branch_tip(client, scm, plan["source_branch"], optional=True) != commit):
                 raise RuntimeFault("proposal_branch_changed_during_delivery", 409)
             return {"provider": profile["provider"], "repository_id": plan["repository_id"], "plan_digest": plan["plan_digest"],
                     "base_revision": plan["base_revision"], "commit_sha": commit, "source_branch": plan["source_branch"],

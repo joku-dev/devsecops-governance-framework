@@ -101,7 +101,8 @@ class WireProvider:
             if name not in self.branches:
                 raise ProviderHTTPError(404)
             sha = self.branches[name]
-            return {"object": {"sha": sha}, "commit": {"id": sha}, "name": name}
+            return {"ref": "refs/heads/" + name, "object": {"type": "commit", "sha": sha},
+                    "commit": {"id": sha}, "name": name}
         if method == "GET" and suffix.startswith(("/contents/", "/repository/files/")):
             path = suffix.split("/contents/", 1)[1] if "/contents/" in suffix else suffix.split("/repository/files/", 1)[1]
             revision = query["ref"][0]
@@ -138,7 +139,10 @@ class WireProvider:
                     for name, raw in self.commits[commit]["files"].items()]
             if self.extra_diff:
                 rows.append({"filename": "policies/opa/unexpected.rego", "status": "added"})
-            return {"total_commits": 1, "files": rows}
+            base = suffix.split("/compare/")[1].split("...")[0]
+            return {"total_commits": 1, "status": "ahead", "ahead_by": 1, "behind_by": 0,
+                    "base_commit": {"sha": base}, "merge_base_commit": {"sha": base},
+                    "commits": [{"sha": commit}], "files": rows}
         if suffix in ("/pulls", "/merge_requests") and method == "GET":
             return self.changes
         if method == "GET" and suffix.startswith(("/pulls/", "/merge_requests/")):
@@ -162,13 +166,13 @@ class WireProvider:
             files = self.trees[payload["tree"]]["files"]
             identity = self._identity({"message": payload["message"], "parents": payload["parents"], "tree": payload["tree"]})
             self.commits[identity] = {"message": payload["message"], "parents": payload["parents"], "files": deepcopy(files)}
-            return {"sha": identity}
+            return self._native_commit(identity)
         if method == "POST" and suffix == "/git/refs":
             name = payload["ref"].removeprefix("refs/heads/")
             if name in self.branches:
                 raise ProviderHTTPError(422)
             self.branches[name] = payload["sha"]
-            return {"ref": payload["ref"], "object": {"sha": payload["sha"]}}
+            return {"ref": payload["ref"], "object": {"type": "commit", "sha": payload["sha"]}}
         if method == "POST" and suffix == "/repository/commits":
             name = payload["branch"]
             if name in self.branches or payload.get("force") is not False:
@@ -245,6 +249,139 @@ class ProviderRegistryTests(unittest.TestCase):
                 self.assertNotIn(self.token, json.dumps(receipt))
                 self.assertNotIn(str(self.token_file), json.dumps(plan))
                 self.assertNotIn(self.token, json.dumps(wire.requests))
+
+    def test_github_checks_target_ref_before_preparation_and_delivery(self):
+        for fault in ("wrong-branch", "wrong-type", "missing-ref"):
+            with self.subTest(fault=fault):
+                repo, wire, registry, plan = self.system("github")
+                original = wire.request
+
+                def contradictory(method, url, **kwargs):
+                    result = original(method, url, **kwargs)
+                    if url.endswith("/git/ref/heads/main"):
+                        if fault == "wrong-branch":
+                            result["ref"] = "refs/heads/another"
+                        elif fault == "wrong-type":
+                            result["object"]["type"] = "tag"
+                        else:
+                            del result["ref"]
+                    return result
+
+                wire.request = contradictory
+                with self.assertRaisesRegex(RuntimeFault, "proposal_branch_identity_changed"):
+                    registry.prepare(repo, {}, "Synthetic proposal")
+                with self.assertRaisesRegex(MutationNotStarted, "proposal_branch_identity_changed"):
+                    registry.apply(repo, plan)
+                self.assertEqual([], wire.writes)
+
+    def test_github_stops_writes_at_first_contradictory_commit_or_ref(self):
+        cases = (("base", None), ("tree", "/git/commits"), ("parent", "/git/commits"),
+                 ("message", "/git/commits"), ("ref", "/git/refs"), ("type", "/git/refs"),
+                 ("tip", "/git/refs"))
+        for fault, last_write in cases:
+            with self.subTest(fault=fault):
+                repo, wire, registry, plan = self.system("github")
+                original = wire.request
+
+                def contradictory(method, url, **kwargs):
+                    result = original(method, url, **kwargs)
+                    if fault == "base" and url.endswith("/git/commits/" + wire.base):
+                        result["sha"] = "b" * 40
+                    elif method == "POST" and url.endswith("/git/commits"):
+                        if fault == "tree":
+                            result["tree"]["sha"] = "b" * 40
+                        elif fault == "parent":
+                            result["parents"].append({"sha": "b" * 40})
+                        elif fault == "message":
+                            result["message"] = "Unrelated"
+                    elif method == "POST" and url.endswith("/git/refs"):
+                        if fault == "ref":
+                            result["ref"] = "refs/heads/another"
+                        elif fault == "type":
+                            result["object"]["type"] = "tree"
+                        elif fault == "tip":
+                            result["object"]["sha"] = "b" * 40
+                    return result
+
+                wire.request = contradictory
+                with self.assertRaises(RuntimeFault) as caught:
+                    registry.apply(repo, plan)
+                self.assertEqual(last_write is None, isinstance(caught.exception, MutationNotStarted))
+                self.assertEqual("proposal_branch_identity_changed" if last_write == "/git/refs"
+                                 else "proposal_commit_binding_changed", caught.exception.code)
+                self.assertEqual(last_write, wire.writes[-1]["path"][len(wire.route):] if wire.writes else None)
+                self.assertEqual([], wire.changes)
+                wire.request = original
+                receipt = registry.apply(repo, plan)
+                self.assertEqual(last_write == "/git/refs", receipt["reconciled"])
+                self.assertEqual(1, len(wire.changes))
+
+    def test_github_refuses_null_source_ref_and_changed_commit_tree_on_readback(self):
+        for fault in ("null-source", "readback-tree"):
+            with self.subTest(fault=fault):
+                repo, wire, registry, plan = self.system("github")
+                original = wire.request
+
+                def contradictory(method, url, **kwargs):
+                    if fault == "null-source" and unquote(url).endswith("/git/ref/heads/" + plan["source_branch"]):
+                        return None
+                    result = original(method, url, **kwargs)
+                    if fault == "readback-tree" and "/git/commits/" in url and not url.endswith(wire.base):
+                        returned = result["tree"]["sha"]
+                        other = "b" * 40
+                        wire.trees[other] = {**wire.trees[returned], "sha": other}
+                        result["tree"]["sha"] = other
+                    return result
+
+                wire.request = contradictory
+                with self.assertRaises(RuntimeFault) as caught:
+                    registry.apply(repo, plan)
+                if fault == "null-source":
+                    self.assertIsInstance(caught.exception, MutationNotStarted)
+                    self.assertEqual("proposal_branch_identity_changed", caught.exception.code)
+                    self.assertEqual([], wire.writes)
+                else:
+                    self.assertNotIsInstance(caught.exception, MutationNotStarted)
+                    self.assertEqual("proposal_commit_binding_changed", caught.exception.code)
+                    self.assertIn(plan["source_branch"], wire.branches)
+                self.assertEqual([], wire.changes)
+
+    def test_github_rechecks_both_refs_and_comparison_on_reconciliation(self):
+        for fault in ("source", "final-target", "final-source", "base_commit", "merge_base_commit",
+                      "commits", "total_commits", "ahead_by", "behind_by", "status"):
+            with self.subTest(fault=fault):
+                repo, wire, registry, plan = self.system("github")
+                receipt = registry.apply(repo, plan)
+                count = len(wire.writes)
+                original = wire.request
+                reads = {"main": 0, plan["source_branch"]: 0}
+
+                def contradictory(method, url, **kwargs):
+                    result = original(method, url, **kwargs)
+                    if "/git/ref/heads/" in url:
+                        name = unquote(url.split("/git/ref/heads/")[1])
+                        reads[name] += 1
+                        if ((fault == "source" and name != "main" and reads[name] == 1)
+                                or (fault == "final-target" and name == "main" and reads[name] == 2)
+                                or (fault == "final-source" and name != "main" and reads[name] == 2)):
+                            result["ref"] = "refs/heads/different"
+                    elif "/compare/" in url:
+                        if fault in ("base_commit", "merge_base_commit"):
+                            result[fault]["sha"] = "b" * 40
+                        elif fault == "commits":
+                            result[fault][0]["sha"] = "b" * 40
+                        elif fault in ("total_commits", "ahead_by", "behind_by"):
+                            result[fault] = bool(result[fault])
+                        elif fault == "status":
+                            result[fault] = "diverged"
+                    return result
+
+                wire.request = contradictory
+                with self.assertRaisesRegex(MutationNotStarted, "proposal_branch_identity_changed|proposal_commit_history_changed"):
+                    registry.apply(repo, plan)
+                wire.request = original
+                self.assertEqual(receipt["change_id"], registry.apply(repo, plan)["change_id"])
+                self.assertEqual(count, len(wire.writes))
 
     def test_github_checks_uploaded_blob_before_creating_tree(self):
         repo, wire, registry, plan = self.system("github")

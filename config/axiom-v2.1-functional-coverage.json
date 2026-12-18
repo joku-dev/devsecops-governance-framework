@@ -8486,6 +8486,34 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
       "symbol": "MeasuredActionTests.test_no_self_comparison_wrong_job_or_legacy_digest",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-5683abb90e5fefce",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
+      "symbol": "ProviderRegistryTests.test_github_checks_target_ref_before_preparation_and_delivery",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-9c8671d3d545f491",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
+      "symbol": "ProviderRegistryTests.test_github_stops_writes_at_first_contradictory_commit_or_ref",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e3b49a064633de51",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
+      "symbol": "ProviderRegistryTests.test_github_refuses_null_source_ref_and_changed_commit_tree_on_readback",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-f60fdaee5b0de50f",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_providers.py",
+      "symbol": "ProviderRegistryTests.test_github_rechecks_both_refs_and_comparison_on_reconciliation",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -9890,7 +9918,11 @@
         "TEST-15dd04d13f93452e",
         "TEST-f557e9a0105aae91",
         "TEST-9601aed1104d4d82",
-        "TEST-e55d4f1cbb2089c5"
+        "TEST-e55d4f1cbb2089c5",
+        "TEST-5683abb90e5fefce",
+        "TEST-9c8671d3d545f491",
+        "TEST-e3b49a064633de51",
+        "TEST-f60fdaee5b0de50f"
       ],
       "gap_ids": [
         "GAP-scm-publication"
@@ -15962,7 +15994,9 @@
         "TEST-8444d56ffdd35391",
         "TEST-15dd04d13f93452e",
         "TEST-f557e9a0105aae91",
-        "TEST-e55d4f1cbb2089c5"
+        "TEST-e55d4f1cbb2089c5",
+        "TEST-9c8671d3d545f491",
+        "TEST-f60fdaee5b0de50f"
       ],
       "gap_ids": [
         "GAP-scm-publication"

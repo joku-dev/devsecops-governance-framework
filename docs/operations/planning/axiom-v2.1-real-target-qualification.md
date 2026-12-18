@@ -114,6 +114,14 @@ entry must agree with the detail read on repository identity, number, URL,
 state, branches and head revision. The adapter also checks the draft content
 and rechecks both branch tips. See [GCR-2026-294](../../governance/change-requests/GCR-2026-294-v2.1-github-draft-readback.md).
 
+Each GitHub branch observation must identify the exact `refs/heads/` name
+and a commit. Check the created commit against the proposed tree, parent
+and plan message before creating the branch. Read the commit back and
+require a direct, one-commit comparison from the reviewed base to the
+proposed head. Reconciliation checks both branches again. A contradictory
+response stops further writes. See
+[GCR-2026-308](../../governance/change-requests/GCR-2026-308-v2.1-github-proposal-refs.md).
+
 For every approved file, derive the Git blob ID from its bytes. Verify the
 upload response before using that ID to create a tree. On delivery and
 reconciliation, check the added file in the comparison and the regular

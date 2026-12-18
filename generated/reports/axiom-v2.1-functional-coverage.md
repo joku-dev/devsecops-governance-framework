@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **139**. Intentional changes with qualification pending: **33**.
-The mappings reference **1013 distinct test definitions**. Execution and results require separate evidence.
+The mappings reference **1017 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -69,7 +69,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-13` | `Vertrauen in Nachweise bewerten` | SVC-trust-replay, SVC-ci-evidence | partial | 50/58 | GAP-trust-replay, GAP-ci-evidence |
 | `FP-14` | `Replay und Attestierungen untersuchen` | SVC-trust-replay | partial | 73/84 | GAP-trust-replay |
 | `FP-15` | `Sammlungsfehler behandeln` | SVC-collector | partial | 2/3 | GAP-collector |
-| `FP-16` | `Operative Änderungen über PRs veröffentlichen` | SVC-scm-publication | partial | 6/10 | GAP-scm-publication |
+| `FP-16` | `Operative Änderungen über PRs veröffentlichen` | SVC-scm-publication | partial | 6/14 | GAP-scm-publication |
 | `FP-17` | `Status anzeigen und untersuchen` | SVC-viewer, SVC-results | partial | 34/68 | GAP-viewer, GAP-results |
 | `FP-18` | `Einführung und Betriebsreife bewerten` | SVC-readiness-capacity | partial | 4/4 | GAP-readiness-capacity |
 | `FP-19` | `Betrieb und eigene Sicherheit überwachen` | SVC-operations, SVC-security | partial | 24/34 | GAP-operations, GAP-security |
@@ -267,7 +267,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `OP-repeat-install` | `repeat-install` | SVC-packaging | partial | 2/3 | GAP-packaging |
 | `OP-start-stop-restart` | `start-stop-restart` | SVC-operations | partial | 15/29 | GAP-operations |
 | `OP-paused-shadow-collect` | `paused-shadow-collect` | SVC-collector | partial | 2/3 | GAP-collector |
-| `OP-publication-reconcile` | `publication-reconcile` | SVC-scm-publication | partial | 6/9 | GAP-scm-publication |
+| `OP-publication-reconcile` | `publication-reconcile` | SVC-scm-publication | partial | 6/11 | GAP-scm-publication |
 | `OP-update` | `update` | SVC-operations | partial | 46/96 | GAP-operations |
 | `OP-failed-activation-recover` | `failed-activation-recover` | SVC-operations | partial | 4/21 | GAP-operations |
 | `OP-backup-verify` | `backup-verify` | SVC-operations | partial | 41/61 | GAP-operations |
@@ -1295,6 +1295,10 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-d09d96acbd054d49`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_different_run_keeps_finding_but_not_delivery_or_request` — execution not claimed.
 - `TEST-4baf778cc867ed7c`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_conflicting_redelivery_and_foreign_producer_are_refused` — execution not claimed.
 - `TEST-475c38da29b3b196`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_no_self_comparison_wrong_job_or_legacy_digest` — execution not claimed.
+- `TEST-5683abb90e5fefce`: `tests/axiom_runtime/test_axiom_runtime_providers.py:ProviderRegistryTests.test_github_checks_target_ref_before_preparation_and_delivery` — execution not claimed.
+- `TEST-9c8671d3d545f491`: `tests/axiom_runtime/test_axiom_runtime_providers.py:ProviderRegistryTests.test_github_stops_writes_at_first_contradictory_commit_or_ref` — execution not claimed.
+- `TEST-e3b49a064633de51`: `tests/axiom_runtime/test_axiom_runtime_providers.py:ProviderRegistryTests.test_github_refuses_null_source_ref_and_changed_commit_tree_on_readback` — execution not claimed.
+- `TEST-f60fdaee5b0de50f`: `tests/axiom_runtime/test_axiom_runtime_providers.py:ProviderRegistryTests.test_github_rechecks_both_refs_and_comparison_on_reconciliation` — execution not claimed.
 
 ## Open mapping questions
 
