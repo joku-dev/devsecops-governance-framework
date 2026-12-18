@@ -12,7 +12,9 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,16 +23,102 @@ sys.path.insert(0, str(ROOT / 'tests/axiom_runtime'))
 from test_axiom_runtime_assurance_proofs import fixture_source
 
 
+# Bound the two halves of this integration scenario independently. A stalled
+# child gets no extension. Only a verified delivery starts the second phase.
+PHASE_SECONDS = 180
+
+
+def verification_deadline(folder, started):
+    try:
+        delivered = float((folder / 'delivery-verified').read_text())
+    except (OSError, ValueError):
+        return None
+    if not started <= delivered <= started + PHASE_SECONDS:
+        return None
+    return delivered + PHASE_SECONDS
+
+
+def run_joined_child(args, folder):
+    started = time.monotonic()
+    with subprocess.Popen(args, env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'},
+                          text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+        try:
+            try:
+                stdout, stderr = process.communicate(timeout=PHASE_SECONDS)
+            except subprocess.TimeoutExpired:
+                deadline = verification_deadline(folder, started)
+                if deadline is None:
+                    raise AssertionError('No verified joined delivery within 180 seconds') from None
+                try:
+                    stdout, stderr = process.communicate(timeout=max(0, deadline - time.monotonic()))
+                except subprocess.TimeoutExpired:
+                    raise AssertionError('Joined history and revocation checks exceeded 180 seconds') from None
+        except BaseException:
+            process.kill()
+            process.communicate()
+            raise
+        if process.returncode:
+            raise AssertionError(f'Joined child exited with {process.returncode}\n{stdout}\n{stderr}')
+        finished = time.monotonic()
+        deadline = verification_deadline(folder, started)
+        if deadline is None or finished > deadline:
+            raise AssertionError('Missing or late joined delivery or history check')
+        durations = {'joined_delivery_seconds': round(deadline - PHASE_SECONDS - started, 3),
+                     'joined_history_seconds': round(finished - deadline + PHASE_SECONDS, 3)}
+        return stdout, durations
+
+
 class JoinedStandaloneJobTests(unittest.TestCase):
     def test_actual_standalone_higher_trust_and_per_role_current_policy(self):
         with tempfile.TemporaryDirectory(prefix='axiom-producer-proof-') as name:
             folder = Path(name); source, private = fixture_source(folder)
             import shutil
             shutil.copytree(ROOT / 'releases/l1/v1.1.3', source / 'releases/l1/v1.1.3')
-            result = subprocess.run([sys.executable, '-B', str(TEST), '--joined-child', str(source), str(private), str(folder)],
-                env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'}, text=True, capture_output=True, timeout=180)
-            self.assertEqual(result.returncode, 0, result.stdout + '\n' + result.stderr)
-            print(result.stdout.strip(), flush=True)
+            args = [sys.executable, '-B', str(TEST), '--joined-child', str(source), str(private), str(folder)]
+            stdout, durations = run_joined_child(args, folder)
+            print(json.dumps(durations), flush=True)
+            print(stdout.strip(), flush=True)
+
+    def test_only_timely_verified_delivery_changes_the_deadline(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            self.assertIsNone(verification_deadline(folder, 100))
+            marker = folder / 'delivery-verified'
+            for value in ('', 'invalid', 'nan', 'inf', '99', '280.01'):
+                with self.subTest(value=value):
+                    marker.write_text(value)
+                    self.assertIsNone(verification_deadline(folder, 100))
+            marker.write_text('180')
+            self.assertEqual(verification_deadline(folder, 100), 360)
+            marker.write_text('280')
+            self.assertEqual(verification_deadline(folder, 100), 460)
+
+    def test_timeout_only_uses_remaining_history_budget_and_reaps_stalled_child(self):
+        for stage in ('before-delivery', 'after-delivery', 'completed'):
+            with self.subTest(stage=stage), tempfile.TemporaryDirectory() as name, \
+                    patch.object(subprocess, 'Popen') as popen, \
+                    patch.object(time, 'monotonic', side_effect=[100, 280, 310]):
+                folder = Path(name)
+                process = popen.return_value.__enter__.return_value
+                process.returncode = 0
+                timeout = subprocess.TimeoutExpired(['synthetic'], 180)
+                if stage != 'before-delivery':
+                    (folder / 'delivery-verified').write_text('160')
+                if stage == 'completed':
+                    process.communicate.side_effect = [timeout, ('done', '')]
+                    stdout, durations = run_joined_child(['synthetic'], folder)
+                    self.assertEqual('done', stdout)
+                    self.assertEqual({'joined_delivery_seconds': 60, 'joined_history_seconds': 150}, durations)
+                    process.kill.assert_not_called()
+                else:
+                    process.communicate.side_effect = ([timeout] * (1 if stage == 'before-delivery' else 2)
+                                                       + [('', '')])
+                    with self.assertRaisesRegex(AssertionError, '180 seconds'):
+                        run_joined_child(['synthetic'], folder)
+                    process.kill.assert_called_once_with()
+                    process.communicate.assert_called_with()
+                waits = [call.kwargs['timeout'] for call in process.communicate.call_args_list if call.kwargs]
+                self.assertEqual([180] if stage == 'before-delivery' else [180, 60], waits)
 
 
 def child(source, private, folder):
@@ -294,6 +382,7 @@ def child(source, private, folder):
         assert publication.writes and publication.branches['main'] == publication.base
         from lib.axiom_runtime import native_report_jobs
         native_report_jobs.validate_snapshot(app, report)
+        (folder / 'delivery-verified').write_text(str(time.monotonic()))
         # Historical semantics do not consult today's producer root or source.
         authority['roots'][0]['status'] = 'revoked'; resource.write_text(json.dumps(authority))
         joins.validate_snapshot(app, result)
@@ -325,7 +414,7 @@ def child(source, private, folder):
                 'joined_job': {'id': result['id'], 'repository_id': repo, 'kind': result['kind'], 'state': result['state'], 'result': result['result']}}, indent=2) + '\n')
         # Genuine external authority drift while actual body receipt publication
         # waits on its real filesystem lock: no production helper is mocked.
-        import fcntl, threading, time
+        import fcntl, threading
         authority['roots'][0]['status'] = 'active'; resource.write_text(json.dumps(authority))
         prepared = app.prepare_submission('verify_evidence', repo, payload, actor=actor)
         queued = app.jobs.submit('verify_evidence', repo, prepared, actor=actor, idempotency_key='authority-drift')
