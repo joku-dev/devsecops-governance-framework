@@ -1,4 +1,5 @@
 """Synthetic CI selection, real Git resolution, and fail-closed gate regressions."""
+import ast
 from copy import deepcopy
 import hashlib
 import importlib.util
@@ -308,8 +309,46 @@ class WorkflowContract(unittest.TestCase):
         self.assertNotIn('AXIOM_RUNTIME_TEST_POSTGRES_DSN', script)
         self.assertIn('expected_port=5433', script)
         self.assertEqual(script.count('load(empty=True)'), 2)
-        self.assertIn('result.testsRun == 12 and result.wasSuccessful() and not result.skipped', script)
+        success = 'result.testsRun == 12 and result.wasSuccessful() and not result.skipped'
+        self.assertIn(success, script)
+        self.assertIn('and not result.expectedFailures', script)
+        self.assertLess(script.index(success), script.index('    run_mapping_guards()'))
+        self.assertLess(script.index('    run_mapping_guards()'), script.index('status = 0'))
+        self.assertLess(script.index('status = 0'), script.rindex('load(empty=True)'))
         self.assertIn('raise SystemExit(status if postflight_ok else 1)', script)
+
+    def test_schema4_mapping_guards_require_all_three_successes(self):
+        job = self.load('axiom-runtime.yml')['jobs']['postgres']
+        step, = [v for v in job['steps'] if 'AXIOM_SCHEMA4_CI_DSN' in v.get('env', {})]
+        code = '\n'.join(step['run'].splitlines()[1:-1])
+        fn, = [node for node in ast.parse(code).body
+               if isinstance(node, ast.FunctionDef) and node.name == 'run_mapping_guards']
+        namespace = {'unittest': unittest}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), '<schema4-guards>', 'exec'), namespace)
+        run_mapping_guards = namespace['run_mapping_guards']
+
+        class Guards(unittest.TestCase):
+            def test_pass(self): pass
+            @unittest.skip('synthetic skip')
+            def test_skip(self): pass
+            @unittest.expectedFailure
+            def test_expected_failure(self): self.fail()
+            def test_fail(self): self.fail()
+
+        name = 'test_axiom_runtime_schema4_postgres_fixture.ActualNativePostgresMappingGuards'
+        for case, count in [('pass', 3), ('pass', 2), ('pass', 4), ('skip', 3),
+                            ('expected_failure', 3), ('fail', 3)]:
+            suite = unittest.TestSuite(Guards('test_' + case) for _ in range(count))
+            runner = unittest.TextTestRunner(stream=io.StringIO())
+            with self.subTest(case=case, count=count), \
+                    mock.patch.object(unittest.defaultTestLoader, 'loadTestsFromName', return_value=suite) as load, \
+                    mock.patch.object(unittest, 'TextTestRunner', return_value=runner):
+                if case == 'pass' and count == 3:
+                    run_mapping_guards()
+                else:
+                    with self.assertRaisesRegex(RuntimeError, 'schema4_ci_'):
+                        run_mapping_guards()
+                load.assert_called_once_with(name)
 
     def test_schema4_rejects_an_unqualified_service_before_creating_resources(self):
         job = self.load('axiom-runtime.yml')['jobs']['postgres']

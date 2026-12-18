@@ -74,6 +74,15 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 18. Dezember — Schutzprüfungen für die PostgreSQL-Testdatenbanken
+
+Für G03 führt der PostgreSQL-Job auf `feat/axiom-v2.1` nach den zwölf
+Schema-4-Fällen drei zusätzliche Prüfungen zum Schutz fremder Daten aus.
+[GCR-2026-313](../../governance/change-requests/GCR-2026-313-v2.1-schema4-mapping-guards.md)
+beschreibt die Bedingungen. Die Änderung in
+[PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+braucht einen neuen erfolgreichen CI-Lauf auf dem betreffenden Stand.
+
 ## 18. Dezember — Dateigröße bei der Prüfung von Änderungsvorschlägen
 
 Für O30 prüft das Control Center auf `feat/axiom-v2.1` auch bei Vorschlägen

@@ -30,8 +30,14 @@ PostgreSQL check remains blocking for affected PRs and all full/release runs.
 
 The PostgreSQL job uses the same pinned PostgreSQL 17 image twice. The main
 service on port 5432 keeps normal maintenance for capture, restore, fencing,
-proof and migration tests. Only the twelve schema4 history and producer cases
-use a separate disposable service on loopback port 5433. Routine autovacuum
+proof and migration tests. The twelve schema4 history and producer cases
+use a separate disposable service on loopback port 5433. After they pass,
+three mapping guards check exclusive access, preservation of a foreign table
+and refusal of an incorrect database comment or schema version. Missing,
+skipped or failing cases and expected failures fail the job. The final
+empty-database check still runs after a failure.
+See [GCR-2026-313](../../governance/change-requests/GCR-2026-313-v2.1-schema4-mapping-guards.md).
+Routine autovacuum
 is disabled at initialization of that service because these tests require
 exclusive database access even during cleanup. The step checks service identity,
 maintenance and durability settings before provisioning. Every other backend

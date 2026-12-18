@@ -269,6 +269,20 @@ jobs:
           from schema4_ci_service import require_isolated_service
           from schema4_postgres_fixture import load
           from schema4_postgres_observation import start_observation
+
+          # Manual qualification may check out an older source than the workflow.
+          # The runner belongs here and selects the existing class in that source.
+          def run_mapping_guards():
+              # Load after provisioning. The fixture evaluates its skip condition at import.
+              suite = unittest.defaultTestLoader.loadTestsFromName(
+                  'test_axiom_runtime_schema4_postgres_fixture.ActualNativePostgresMappingGuards')
+              if suite.countTestCases() != 3:
+                  raise RuntimeError('schema4_ci_expected_three_mapping_guards')
+              result = unittest.TextTestRunner(verbosity=2).run(suite)
+              if (result.testsRun != 3 or not result.wasSuccessful()
+                      or result.skipped or result.expectedFailures):
+                  raise RuntimeError('schema4_ci_mapping_guards_incomplete')
+
           # Separate fresh least-privilege domain; the original fourteen proof
           # and successor cases above retain their existing resource contract.
           owner = 'axiom_schema4_test_owner'
@@ -318,7 +332,10 @@ jobs:
               if suite.countTestCases() != 12:
                   raise RuntimeError('schema4_ci_expected_twelve_cases')
               result = unittest.TextTestRunner(verbosity=2, resultclass=observation.result_class()).run(suite)
-              status = 0 if result.testsRun == 12 and result.wasSuccessful() and not result.skipped else 1
+              if (result.testsRun == 12 and result.wasSuccessful() and not result.skipped
+                      and not result.expectedFailures):
+                  run_mapping_guards()
+                  status = 0
           finally:
               # Runs even on test failure; never hides it or drops a foreign
               # table. Strict mapping checks owner/claim/layout/zero clients.
