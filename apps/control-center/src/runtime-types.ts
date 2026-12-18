@@ -89,7 +89,8 @@ function validateProposalReviewV1(input: unknown, job: RuntimeJob): ProposalRevi
     const row = file as Record<string, unknown>;
     if (typeof row.path !== 'string' || !row.path || paths.has(row.path) || !digest(row.sha512)
         || typeof row.size_bytes !== 'number' || !Number.isInteger(row.size_bytes) || row.size_bytes < 0 || row.size_bytes > 128 * 1024
-        || typeof row.content_utf8 !== 'string' || typeof row.diff !== 'string') return invalid();
+        || typeof row.content_utf8 !== 'string' || typeof row.diff !== 'string'
+        || new TextEncoder().encode(row.content_utf8).byteLength !== row.size_bytes) return invalid();
     paths.add(row.path);
   }
   return value as unknown as ProposalReviewV1;

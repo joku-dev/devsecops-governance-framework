@@ -74,6 +74,18 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 18. Dezember — Dateigröße bei der Prüfung von Änderungsvorschlägen
+
+Für O30 prüft das Control Center auf `feat/axiom-v2.1` auch bei Vorschlägen
+der Version 1 jede Dateigröße anhand des UTF-8-Inhalts. Weicht die Bytezahl
+ab, verwirft es die gesamte Ansicht vor der Freigabe. Die Grenzen und
+synthetischen Tests beschreibt
+[GCR-2026-312](../../governance/change-requests/GCR-2026-312-v2.1-proposal-review-size.md).
+[PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+dient der Integration. Für die Abnahme von O30 bleiben der eigenständige
+Runtime-Zugang, die unabhängige Prüfung und ein autorisierter Vorschlag mit
+Rücklesen auf GitHub erforderlich.
+
 ## 18. Dezember — Vollständigkeit der Prüfung öffentlicher Dateien
 
 Für EP-006 auf `feat/axiom-v2.1` in [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)

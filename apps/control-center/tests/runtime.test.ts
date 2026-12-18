@@ -152,6 +152,26 @@ test('proposal review transport retains faults, cancellation and refuses malform
   } finally { globalThis.fetch = oldFetch; }
 });
 
+test('v1 proposal review checks actual UTF-8 bytes for every file before approval', () => {
+  const valid = reviewFixture();
+  const file = valid.files[0];
+  const content = 'é'.repeat(64 * 1024);
+  const second = { ...file, path: 'axiom-candidates/multibyte.txt', content_utf8: content, size_bytes: 128 * 1024 };
+  const review = { ...valid, files: [file, second] };
+  assert.deepEqual(validateProposalReview(review, reviewJob), review);
+  for (const change of [
+    { size_bytes: content.length },
+    { size_bytes: second.size_bytes - 1 },
+    { content_utf8: content.slice(1) },
+    { content_utf8: content + 'a' },
+  ]) {
+    const changed = { ...review, files: [file, { ...second, ...change }] };
+    assert.throws(() => validateProposalReview(changed, reviewJob), /nicht vollständig/);
+  }
+  const empty = { ...file, content_utf8: '', size_bytes: 0, diff: '' };
+  assert.equal(validateProposalReview({ ...valid, files: [empty] }, reviewJob).files[0].size_bytes, 0);
+});
+
 test('proposal review must bind this job, repository, digest and complete readable files', () => {
   const good = reviewFixture();
   assert.equal(validateProposalReview(good, reviewJob).files[0].path, 'axiom-candidates/report.json');
