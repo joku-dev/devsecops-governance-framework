@@ -14,6 +14,93 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class PublicArtifactHygieneTests(unittest.TestCase):
+    def scan(self, *files):
+        return subprocess.run(
+            [sys.executable, "-I", "-B", str(ROOT / "scripts/check_public_artifact_hygiene.py"), *files],
+            env={**os.environ, "PUBLIC_ARTIFACT_FORBIDDEN_TERMS": "SyntheticTenant"},
+            text=True, capture_output=True, check=False,
+        )
+
+    def test_scans_every_input_including_wide_xml_and_binary_attachments(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            text = folder / "overview.md"
+            text.write_text("public description", encoding="utf-8")
+            office = folder / "report.docx"
+            with ZipFile(office, "w") as archive:
+                archive.writestr("word/document.xml", "<document>public</document>".encode("utf-16"))
+                archive.writestr("word/media/image.png", b"\x89PNG")
+            result = self.scan(text, office)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("passed for 2 paths", result.stdout)
+
+    def test_detects_forbidden_term_in_office_xml_without_printing_the_term(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            office = Path(temporary) / "slides.pptx"
+            for encoding in ("utf-8", "utf-16", "utf-16-be", "utf-16-le"):
+                with self.subTest(encoding=encoding):
+                    with ZipFile(office, "w") as archive:
+                        archive.writestr("docProps/core.xml", "<name>synthetictenant</name>".encode(encoding))
+                    result = self.scan(office)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("docProps/core.xml", result.stdout)
+                    self.assertNotIn("synthetictenant", (result.stdout + result.stderr).casefold())
+
+    def test_diagnostics_redact_file_and_member_names_containing_the_configured_term(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            text = folder / "SyntheticTenant.md"
+            text.write_text("synthetictenant", encoding="utf-8")
+            office = folder / "report.xlsx"
+            with ZipFile(office, "w") as archive:
+                archive.writestr("xl/SYNTHETICTENANT.xml", "<name>SyntheticTenant</name>")
+            for path, code in ((text, 1), (office, 1), (folder / "synthetictenant.txt", 2)):
+                with self.subTest(path=path):
+                    result = self.scan(path)
+                    self.assertEqual(result.returncode, code)
+                    diagnostic = result.stdout + result.stderr
+                    self.assertIn("[redacted]", diagnostic)
+                    self.assertNotIn("synthetictenant", diagnostic.casefold())
+
+    def test_duplicate_member_does_not_hide_the_first_match_and_incomplete_takes_priority(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            office = Path(temporary) / "report.xlsx"
+            with ZipFile(office, "w") as archive:
+                archive.writestr("docProps/core.xml", "<name>SyntheticTenant</name>")
+                with self.assertWarns(UserWarning):
+                    archive.writestr("docProps/core.xml", "<name>public</name>")
+            self.assertEqual(self.scan(office).returncode, 1)
+            result = self.scan(office, Path(temporary) / "missing")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("docProps/core.xml", result.stdout)
+            self.assertIn("incomplete", result.stderr)
+            self.assertNotIn("passed", result.stdout)
+
+    def test_refuses_missing_directory_malformed_or_undecodable_inputs_even_after_clean_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            clean = folder / "clean.md"
+            clean.write_text("public", encoding="utf-8")
+            broken = folder / "broken.xlsx"
+            broken.write_bytes(b"not an archive")
+            unreadable = folder / "bad.docx"
+            with ZipFile(unreadable, "w") as archive:
+                archive.writestr("docProps/core.xml", b"<name>\xff</name>")
+            binary = folder / "binary.md"
+            binary.write_bytes(b"\xfe")
+            empty = folder / "empty.pptx"
+            with ZipFile(empty, "w"):
+                pass
+            for path in (folder / "missing", folder, broken, unreadable, binary, empty):
+                with self.subTest(path=path):
+                    result = self.scan(clean, path)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("incomplete", result.stderr)
+                    self.assertNotIn("passed", result.stdout)
+                    self.assertNotIn("Traceback", result.stderr)
+
+
 class HarmonizedRequirementsCandidateTests(unittest.TestCase):
     def setUp(self):
         self.model = yaml.safe_load(

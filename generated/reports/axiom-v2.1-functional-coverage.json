@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "8ab0bc929e844b681b38ff1b51220d48022246f1225a5a38a38e220956d38b3d",
+  "coverage_canonical_sha256": "3e7df0874f106a3ec73b2bd76e42bea26a32dac68c6432c598785650bc39fb71",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -7161,6 +7161,27 @@
       "kind": "test_definition",
       "path": "tests/test_repository_sbom.py",
       "symbol": "RepositorySbomWorkflowTests.test_workflow_stops_without_artifacts_on_branch_drift_or_foreign_document"
+    },
+    {
+      "evidence_id": "TEST-3f8b998a27495591",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_harmonized_requirements.py",
+      "symbol": "PublicArtifactHygieneTests.test_scans_every_input_including_wide_xml_and_binary_attachments"
+    },
+    {
+      "evidence_id": "TEST-4147d38ce35a584a",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_harmonized_requirements.py",
+      "symbol": "PublicArtifactHygieneTests.test_detects_forbidden_term_in_office_xml_without_printing_the_term"
+    },
+    {
+      "evidence_id": "TEST-8fb52169ac7a0baf",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_harmonized_requirements.py",
+      "symbol": "PublicArtifactHygieneTests.test_refuses_missing_directory_malformed_or_undecodable_inputs_even_after_clean_file"
     }
   ],
   "functional_acceptance": false,
@@ -8105,6 +8126,11 @@
         {
           "kind": "retained_operator_route",
           "path": "scripts/lib/axiom_runtime/permissions.py"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/check_public_artifact_hygiene.py",
+          "symbol": "main"
         }
       ],
       "service_id": "SVC-security"
@@ -10515,29 +10541,30 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "1b1e08f31533374d3fe4ba9b3ad9ca7ae478dfe7e2843eb009074e5525ebe53a",
+      "current_sha256": "dd93aea575274bfe5d93be6020cba915dde3b072d552021bf71ad6c3c3acc426",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "Refuse incomplete scans and inspect Unicode Office metadata. A local scan alone grants no publication authority.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "1b1e08f31533374d3fe4ba9b3ad9ca7ae478dfe7e2843eb009074e5525ebe53a"
+        "sha256": "dd93aea575274bfe5d93be6020cba915dde3b072d552021bf71ad6c3c3acc426"
       },
       "gap_ids": [
         "GAP-security"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-a9c619bd3e487479"
+        "TEST-4147d38ce35a584a",
+        "TEST-8fb52169ac7a0baf"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/5",
       "original_path": "scripts/check_public_artifact_hygiene.py",
       "original_sha256": "1b1e08f31533374d3fe4ba9b3ad9ca7ae478dfe7e2843eb009074e5525ebe53a",
       "positive_evidence_ids": [
-        "TEST-abbcc5ab0d3072de"
+        "TEST-3f8b998a27495591"
       ],
       "service_ids": [
         "SVC-security"
@@ -18393,12 +18420,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 139,
-    "intentional_source_changes_qualification_pending": 33,
+    "historical_byte_and_mode_equal": 138,
+    "intentional_source_changes_qualification_pending": 34,
     "partial": 202,
     "pending": 8,
     "subjects": 210,
-    "test_definitions_referenced": 1022,
+    "test_definitions_referenced": 1025,
     "test_execution_claims": 0
   }
 }

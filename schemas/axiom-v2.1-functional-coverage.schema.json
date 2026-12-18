@@ -196,7 +196,7 @@
             "$ref": "#/$defs/evidence"
           },
           "minItems": 0,
-          "maxItems": 1024,
+          "maxItems": 2048,
           "uniqueItems": true
         },
         "gaps": {

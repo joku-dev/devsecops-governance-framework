@@ -1252,7 +1252,7 @@
       "path": "schemas/axiom-v2.1-functional-coverage.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "92f5e66d70cdd3a7f4a50b4fc41af2031b89965497cb9fc2e7b5018fd219a68c",
+      "sha256": "d20d62cbed0ed5415afb8a8ebfc3639afef2c3e16f5b7829340f8c6002cf5875",
       "source_basis": null
     },
     {

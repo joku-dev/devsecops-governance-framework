@@ -74,6 +74,15 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 18. Dezember — Vollständigkeit der Prüfung öffentlicher Dateien
+
+Für EP-006 auf `feat/axiom-v2.1` in [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+unterscheidet die lokale Prüfung einen Treffer von einer unvollständigen
+Prüfung. Fehlende Dateien, Verzeichnisse und unlesbare Office-Metadaten dürfen
+keinen Erfolg auslösen. Der Scanner prüft auch UTF-16-kodierte XML-Metadaten.
+[GCR-2026-311](../../governance/change-requests/GCR-2026-311-v2.1-public-artifact-scan.md)
+beschreibt die Grenzen. Eine Veröffentlichung erfordert weiterhin eine eigene Freigabe.
+
 ## 18. Dezember — Stücklistenexport und Übergabe an GitHub Actions
 
 Auf `feat/axiom-v2.1` in [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)

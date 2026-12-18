@@ -65,6 +65,30 @@ class FunctionalCoverageTests(unittest.TestCase):
                 self.assertTrue(any(t["symbol"].startswith("InstalledOverviewTests." + prefix) for t in tests))
                 self.assertTrue(all(t["execution"] == "not_claimed" for t in tests))
 
+    def test_candidate_evidence_capacity_is_bounded_and_definitions_remain_unique(self):
+        schema = self.document(coverage.SCHEMA)
+        rule = schema["$defs"]["coverage"]["properties"]["evidence"]
+        validator = coverage.Draft202012Validator(schema).evolve(schema=rule)
+        example = self.current["evidence"][0]
+        rows = [dict(example, evidence_id=f"TEST-{i:016x}", symbol=f"Example.test_{i}") for i in range(2049)]
+        self.assertTrue(validator.is_valid(rows[:-1]))
+        self.assertEqual(next(validator.iter_errors(rows)).validator, "maxItems")
+        self.assertEqual(next(validator.iter_errors([example, example])).validator, "uniqueItems")
+
+    def test_public_artifact_scan_binds_its_direct_cli_checks(self):
+        row = next(r for r in self.current["mappings"] if r["subject_id"] == "EP-006")
+        service = next(s for s in self.current["services"] if s["service_id"] == "SVC-security")
+        self.assertIn(service["service_id"], row["service_ids"])
+        self.assertIn({"kind": "retained_operator_route", "path": "scripts/check_public_artifact_hygiene.py",
+                       "symbol": "main"}, service["routes"])
+        tests = {t["evidence_id"]: t for t in self.current["evidence"]}
+        for role, expected in (("positive", {"scans"}), ("negative", {"detects", "refuses"})):
+            linked = [tests[k] for k in row[role + "_evidence_ids"]]
+            self.assertEqual({t["path"] for t in linked}, {"tests/test_harmonized_requirements.py"})
+            self.assertEqual({t["symbol"].removeprefix("PublicArtifactHygieneTests.test_").split("_")[0]
+                              for t in linked}, expected)
+        self.assertFalse(row["accepted"])
+
     def test_sbom_exporter_and_workflow_bind_distinct_positive_and_negative_tests(self):
         rows = {x["subject_id"]: x for x in self.current["mappings"]}
         evidence = {x["evidence_id"]: x for x in self.current["evidence"]}

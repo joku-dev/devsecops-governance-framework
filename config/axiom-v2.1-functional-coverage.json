@@ -823,6 +823,11 @@
         {
           "kind": "retained_operator_route",
           "path": "scripts/lib/axiom_runtime/permissions.py"
+        },
+        {
+          "kind": "retained_operator_route",
+          "path": "scripts/check_public_artifact_hygiene.py",
+          "symbol": "main"
         }
       ]
     },
@@ -8554,6 +8559,27 @@
       "path": "tests/test_repository_sbom.py",
       "symbol": "RepositorySbomWorkflowTests.test_workflow_stops_without_artifacts_on_branch_drift_or_foreign_document",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-3f8b998a27495591",
+      "kind": "test_definition",
+      "path": "tests/test_harmonized_requirements.py",
+      "symbol": "PublicArtifactHygieneTests.test_scans_every_input_including_wide_xml_and_binary_attachments",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-4147d38ce35a584a",
+      "kind": "test_definition",
+      "path": "tests/test_harmonized_requirements.py",
+      "symbol": "PublicArtifactHygieneTests.test_detects_forbidden_term_in_office_xml_without_printing_the_term",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-8fb52169ac7a0baf",
+      "kind": "test_definition",
+      "path": "tests/test_harmonized_requirements.py",
+      "symbol": "PublicArtifactHygieneTests.test_refuses_missing_directory_malformed_or_undecodable_inputs_even_after_clean_file",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -10403,20 +10429,21 @@
         "SVC-security"
       ],
       "positive_evidence_ids": [
-        "TEST-abbcc5ab0d3072de"
+        "TEST-3f8b998a27495591"
       ],
       "negative_evidence_ids": [
-        "TEST-a9c619bd3e487479"
+        "TEST-4147d38ce35a584a",
+        "TEST-8fb52169ac7a0baf"
       ],
       "gap_ids": [
         "GAP-security"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "1b1e08f31533374d3fe4ba9b3ad9ca7ae478dfe7e2843eb009074e5525ebe53a",
+        "binding_revision": 2,
+        "sha256": "dd93aea575274bfe5d93be6020cba915dde3b072d552021bf71ad6c3c3acc426",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "Refuse incomplete scans and inspect Unicode Office metadata. A local scan alone grants no publication authority.",
         "semantic_qualification": "pending"
       }
     },
