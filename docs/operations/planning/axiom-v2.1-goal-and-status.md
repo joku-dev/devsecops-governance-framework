@@ -74,6 +74,18 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 20. Dezember — Nachweis des Branchschutzes für O19
+
+Beim erneuten Prüfen des ha-CPsWMS-Laufs `49048475987` fehlt im archivierten
+Regelsatz `23678106` die Liste der Ausnahmen. Der damalige Bericht wertete
+sie als leer. [GCR-2026-314](../../governance/change-requests/GCR-2026-314-v2.1-measured-ruleset-proof.md)
+korrigiert die Eingangsprüfung für DSCB-L1-REQ-003 auf `feat/axiom-v2.1`.
+Die gespeicherte Bewertung bleibt historisch erhalten. Für die erneute
+Abnahme des Scanbefunds DSCB-L1-REQ-010 braucht O19 einen neuen Lauf mit
+einem Bericht, der die verfügbaren Rohdaten korrekt wiedergibt. Die Änderung
+erteilt keine Aktionsfreigabe. [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt im Entwurf.
+
 ## 18. Dezember — Schutzprüfungen für die PostgreSQL-Testdatenbanken
 
 Für G03 führt der PostgreSQL-Job auf `feat/axiom-v2.1` nach den zwölf
