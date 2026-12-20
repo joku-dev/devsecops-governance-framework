@@ -1065,9 +1065,40 @@ def failed_A_constructor_diagnostic(prefix, release, *, env, expected_helper_sha
     return result
 
 
+def replacement_id(link, update_id, old_job_id):
+    identifier = link.get('new_job_id')
+    require(link.get('update_id') == update_id and link.get('old_job_id') == old_job_id
+            and type(identifier) is str and re.fullmatch(r'job_[a-f0-9]{32}', identifier)
+            and identifier != old_job_id, 'invalid_B_replacement_link')
+    return identifier
+
+
+def wait_for_replacement(jobs, repo, identifier):
+    """Only observe the linked job. The full inspection below decides acceptance."""
+    for attempt in range(90):
+        job = jobs.get(identifier)
+        require(job['id'] == identifier and job['repository_id'] == repo
+                and job['kind'] == 'intake_native_result' and job['state'] in B_JOB_STATES,
+                'invalid_B_replacement_job')
+        if job['state'] in ('succeeded', 'failed', 'cancelled', 'outcome_unknown'):
+            break
+        if attempt < 89:
+            time.sleep(2)
+
+
+def require_replacement(before, current, identifier):
+    new = set(current['immutable_jobs']) - set(before['immutable_jobs'])
+    require(new == {identifier} and current['immutable_jobs'][identifier]['kind'] == 'intake_native_result'
+            and current['job_states'][identifier] == 'succeeded', 'fresh_B_work_not_completed')
+    return new
+
+
 def scenario(argv):
     """Unprivileged test-data child. No installer/systemd/host administration."""
-    mode, installed, config_file, output = argv
+    mode, installed, config_file, output, *wait = argv
+    if wait:
+        require(mode == 'inspect' and len(wait) == 1 and type(wait[0]) is str
+                and re.fullmatch(r'job_[a-f0-9]{32}', wait[0]), 'invalid_inspect_wait_target')
     if mode == 'diagnostic':
         require(all(type(value) is str for value in (installed, config_file, output)), 'fixed_diagnostic_strings_required')
         require(output == '@safe-json', 'fixed_diagnostic_output_required')
@@ -1147,6 +1178,8 @@ def scenario(argv):
             finally: fixture.doCleanups()
             # fixture cleanup may close the shared app; no further calls here.
             origins(); return
+        if wait:
+            wait_for_replacement(app.jobs, repo, wait[0])
         inspect_phase_marker(mode, 'jobs_begin')
         jobs = app.jobs.list_jobs(repo)
         inspect_phase_marker(mode, 'jobs_complete')
@@ -1317,12 +1350,14 @@ def main(argv=None):
         return result,log
     def service(action,label):return run(['systemctl',action,*units],label,env=env)
     def readonly_acl(path,directory=False):run(['setfacl','-m','u:'+prefix+(':r-x'if directory else ':r--'),path],'acl-'+uuid.uuid4().hex[:6],env=env)
-    def child(mode,installed,label,*,success=True):
+    def child(mode,installed,label,*,success=True,wait_for=None):
         out=work/(label+'.json');out.touch(mode=0o600);shutil.chown(out,user=prefix)
         f=work/('fixture-'+label);record['fixture_bindings_'+label]=public_fixture_closure(installed,f);readonly_acl(f,True)
         for path in f.iterdir():readonly_acl(path)
         ce={**env,'PYTHONPATH':os.pathsep.join(map(str,(f,installed/'scripts',installed/'services/control-center-api')))}
         command=['runuser','-u',prefix,'--','env',*[k+'='+v for k,v in ce.items()if k in ('PYTHONDONTWRITEBYTECODE','PYTHONPATH','AXIOM_RUNTIME_TEST_OPA')],base/'environments'/summaries['A' if installed.name==summaries['A']['release_id']else 'B']['release_id']/'bin/python',scenario_script,'_scenario',mode,installed,service_config,out]
+        if wait_for is not None:
+            command.append(wait_for)
         _,log=run(command,label,success=False if mode=='partial'else success,env=env)
         if mode=='partial':require(record['checks'][label]['exit_code']==23,'actual_partial_child_exit23_required');return None
         if success is False:return log
@@ -1390,14 +1425,14 @@ def main(argv=None):
         after=child('inspect',base/'releases'/summaries['B']['release_id'],'B-retained-before-admit');compare_retained(before,after)
         require(after['job_states'][seeded['unknown']]=='outcome_unknown','unknown_replayed')
         admitted=update('admit',{'update_id':identifier},'explicit-current-B-admit');require(admitted['phase']=='admitted','B_not_admitted')
-        update('reprepare',{'update_id':identifier,'old_job_id':seeded['pending_native'],'idempotency_key':'fresh-B-native-replacement'},'fresh-B-native-reprepare')
-        # Managed B worker must perform the newly prepared request, not old A work.
-        for _ in range(90):
-            current=child('inspect',base/'releases'/summaries['B']['release_id'],'B-poll-'+str(_));new=set(current['immutable_jobs'])-set(before['immutable_jobs'])
-            if new and all(current['job_states'][j]=='succeeded'for j in new):break
-            time.sleep(1)
-        record_b_work_observation(record,before,current,seeded)
-        require(new and all(current['job_states'][j]=='succeeded'for j in new),'fresh_B_work_not_completed');compare_retained(before,current,compare_history=False)
+        link = update('reprepare', {'update_id':identifier, 'old_job_id':seeded['pending_native'],
+            'idempotency_key':'fresh-B-native-replacement'}, 'fresh-B-native-reprepare')
+        replacement = replacement_id(link, identifier, seeded['pending_native'])
+        # One installed child waits for B, then takes the complete retained snapshot.
+        current = child('inspect', base/'releases'/summaries['B']['release_id'], 'B-poll-0', wait_for=replacement)
+        record_b_work_observation(record, before, current, seeded)
+        new = require_replacement(before, current, replacement)
+        compare_retained(before, current, compare_history=False)
         require(current['job_states'][seeded['unknown']]=='outcome_unknown','unknown_replayed_after_admit')
         # A schema match is not compatibility. A genuinely requested downgrade
         # must fail and leave B selected/state intact; it never restores history.

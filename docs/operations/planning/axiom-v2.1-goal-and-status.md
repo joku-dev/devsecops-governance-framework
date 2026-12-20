@@ -74,6 +74,18 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 20. Dezember — Paketwechsel auf Linux bleibt offen
+
+Im [Paketwechsel für 7fe61619](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/50662416328/job/156328011554)
+überschritt der neue Auftrag nach Freigabe von Paket B die Zeitgrenze.
+Die letzte Prüfung bestätigte den Erhalt der bisherigen Aufträge, Ereignisse,
+Dateien und des ungeklärten Ergebnisses. Die anschließende Prüfung von
+Rollback und Wiederanlauf steht aus.
+[GCR-2026-315](../../governance/change-requests/GCR-2026-315-v2.1-package-update-observation.md)
+bindet die Beobachtung an den ausdrücklich neu angelegten Auftrag und
+prüft anschließend den gesamten Zustand. Die Ursache des Zeitüberschritts
+bleibt offen. G03 erfordert einen neuen erfolgreichen Linux-Nachweis.
+
 ## 20. Dezember — Nachweis des Branchschutzes für O19
 
 Beim erneuten Prüfen des ha-CPsWMS-Laufs `49048475987` fehlt im archivierten

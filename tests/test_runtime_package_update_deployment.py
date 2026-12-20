@@ -945,6 +945,66 @@ class CheckpointSignerAndCaptureDiagnostics(unittest.TestCase):
             # private-key cryptography, signing or native capture is invoked.
 
 
+class ReplacementObservationTests(unittest.TestCase):
+    old = 'job_' + 'a' * 32
+    fresh = 'job_' + 'b' * 32
+
+    def job(self, state):
+        return dict(id=self.fresh, repository_id='repo', kind='intake_native_result', state=state)
+
+    def test_only_the_linked_new_job_is_accepted(self):
+        link = dict(update_id='update', old_job_id=self.old, new_job_id=self.fresh)
+        self.assertEqual(update.replacement_id(link, 'update', self.old), self.fresh)
+        for change in (dict(update_id='other'), dict(old_job_id=self.fresh), dict(new_job_id=self.old),
+                       dict(new_job_id='bad'), dict(new_job_id=None)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                update.replacement_id({**link, **change}, 'update', self.old)
+        for args in (['seed', self.fresh], ['diagnostic', self.fresh], ['inspect', 'unknown'],
+                     ['inspect', self.fresh, self.old]):
+            with self.assertRaises(ValueError):
+                update.scenario([args[0], 'installed', 'config', 'output', *args[1:]])
+
+    def test_terminal_state_ends_polling_but_only_final_success_passes(self):
+        before = {'immutable_jobs':{self.old:{}}}
+        for state in ('succeeded', 'failed', 'cancelled', 'outcome_unknown'):
+            reads = []
+            def lookup(identifier):
+                reads.append(identifier)
+                return self.job(('queued', 'running', state)[len(reads)-1])
+            with self.subTest(state=state), patch.object(update.time, 'sleep') as sleep:
+                update.wait_for_replacement(SimpleNamespace(get=lookup), 'repo', self.fresh)
+                self.assertEqual(reads, [self.fresh] * 3)
+                self.assertEqual(sleep.call_count, 2)
+                current = {'immutable_jobs':{self.old:{}, self.fresh:self.job(state)},
+                           'job_states':{self.fresh:state}}
+                if state == 'succeeded':
+                    self.assertEqual(update.require_replacement(before, current, self.fresh), {self.fresh})
+                else:
+                    with self.assertRaisesRegex(ValueError, 'fresh_B_work_not_completed'):
+                        update.require_replacement(before, current, self.fresh)
+
+    def test_bounded_wait_and_invalid_identity_or_snapshot(self):
+        reads = []
+        def lookup(identifier):
+            reads.append(identifier)
+            return self.job('running')
+        with patch.object(update.time, 'sleep') as sleep:
+            update.wait_for_replacement(SimpleNamespace(get=lookup), 'repo', self.fresh)
+            self.assertEqual(len(reads), 90)
+            self.assertEqual(sleep.call_count, 89)
+        for change in (dict(id=self.old), dict(repository_id='other'), dict(kind='other'), dict(state='invalid')):
+            job = {**self.job('succeeded'), **change}
+            with self.assertRaises(ValueError):
+                update.wait_for_replacement(SimpleNamespace(get=lambda _: job), 'repo', self.fresh)
+        before = {'immutable_jobs':{self.old:{}}}
+        for extra, state in (({}, 'succeeded'), ({self.fresh:self.job('running')}, 'running'),
+                             ({self.fresh:{'kind':'other'}}, 'succeeded'),
+                             ({self.fresh:self.job('succeeded'), 'extra':{}}, 'succeeded')):
+            current = {'immutable_jobs':{self.old:{}, **extra}, 'job_states':{self.fresh:state}}
+            with self.assertRaises(ValueError):
+                update.require_replacement(before, current, self.fresh)
+
+
 class PackageUpdateFailureSummaryDiagnostics(unittest.TestCase):
     SECRET = 'SYNTHETIC-PRIVATE-CANARY-postgresql://private/token'
 
