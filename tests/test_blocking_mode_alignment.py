@@ -43,11 +43,15 @@ class BlockingModeAlignmentTests(unittest.TestCase):
         model_schema = json.loads((ROOT / "schemas/blocking-mode-alignment-model.schema.json").read_text())
         Draft202012Validator(model_schema).validate(registry)
         self.assertEqual(report["alignment_status"], "controlled")
-        self.assertEqual(report["summary"]["legacy_risk_active"], 1)
+        self.assertEqual(report["summary"]["nonblocking"], 3)
+        self.assertEqual(report["summary"]["legacy_risk_active"], 0)
+        self.assertEqual(registry["legacy_risk_records"], [])
         self.assertEqual(report["summary"]["unsafe_blocking"], 0)
         legacy = next(item for item in report["repositories"] if item["repository_id"] == "joku-dev/ha-CPsWMS")
         self.assertFalse(legacy["blocking_activation_valid"])
-        self.assertEqual(legacy["alignment"], "legacy_risk_active")
+        self.assertEqual(legacy["alignment"], "nonblocking")
+        self.assertEqual(legacy["current_mode"], "report-only")
+        self.assertFalse(report["enforcement_change_authorized"])
 
     def test_new_blocking_without_readiness_or_record_requires_review(self):
         repo = "owner/new-repo"
@@ -90,8 +94,12 @@ class BlockingModeAlignmentTests(unittest.TestCase):
         self.assertEqual(result["alignment_status"], "review_required")
 
     def test_extended_review_expires_after_12_december_in_berlin(self):
-        integrations = yaml.safe_load((ROOT / "status/application-repository-integrations.yaml").read_text())
-        registry = yaml.safe_load((ROOT / "model/enforcement/blocking-mode-alignment.yaml").read_text())
+        # Replay the archived blocking configuration; current mode is report-only.
+        integrations = {"integrations": [{"repository": "joku-dev/ha-CPsWMS",
+                                         "governance_mode": "block-on-error"}]}
+        registry = yaml.safe_load((ROOT / "docs/operations/reference-runs/2026-12-13-blocking-mode-transition.yaml").read_text())
+        model_schema = json.loads((ROOT / "schemas/blocking-mode-alignment-model.schema.json").read_text())
+        Draft202012Validator(model_schema).validate(registry)
         current_readiness = json.loads((ROOT / "generated/reports/blocking-readiness.json").read_text())
         for as_of, expected in (
             ("2026-12-12T23:59:59+01:00", "legacy_risk_active"),

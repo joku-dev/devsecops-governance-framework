@@ -10,11 +10,12 @@ switch. Its current result is:
 | Registered repositories assessed | 3 |
 | Technically ready | 0 |
 | Not ready | 3 |
-| Already blocking but below the new readiness bar | 1 |
+| Already blocking but below the new readiness bar | 0 |
 
-`joku-dev/ha-CPsWMS` is the existing `block-on-error` integration that does not
-yet satisfy the stronger new bar. This is a visible migration risk, not an
-automatic rollback or mode change. Its current integration remains unchanged.
+All three registered integrations use report-only. The maintainer explicitly
+selected that transition for `joku-dev/ha-CPsWMS` on 13 December 2026
+([GCR-2026-232](../../governance/change-requests/GCR-2026-232-ha-cpswms-report-only.md)).
+The readiness criteria and approval requirements remain unchanged.
 
 These numbers describe the stored projection, not a fresh evaluation of producer
 runs. Inspect `generated/reports/blocking-readiness.json` and its source timestamps
@@ -57,9 +58,9 @@ predates this stronger model. Operators must review it; the projection never
 weakens or strengthens enforcement automatically.
 
 The companion Blocking Mode Alignment projection now prevents that state from
-remaining an unstructured warning. It records the preexisting `ha-CPsWMS` mode
-as a time-bounded risk and rejects new unsafe Blocking registrations during
-repository validation. See
+remaining an unstructured warning. Its historical `ha-CPsWMS` risk record is
+archived after the authorized move to report-only; new unsafe blocking
+registrations still fail repository validation. See
 `docs/operations/status/blocking-mode-alignment.md`.
 
 ## Generate And Validate

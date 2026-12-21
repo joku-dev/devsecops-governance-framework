@@ -29,8 +29,9 @@ The current demo target is `joku-dev/ha-CPsWMS`.
 | Control evidence assurance | `control-evidence-assurance-v1` | run `35241262722`: 7 complete/integrity-verified, 9 partial or missing/unverified |
 
 New consumer demos are report-only. ha-CPsWMS architecture remains report-only,
-while its preexisting DevSecOps blocking is a recorded legacy risk with review
-due 12 December 2026. Its passing controls coexist with a separate replay finding.
+and its DevSecOps integration uses report-only following the 13 December 2026
+maintainer decision (GCR-2026-232). The expired legacy risk remains historical
+evidence; this mode change grants no evidence or blocking approval.
 The table reflects accepted governance evidence from 16 September and measured
 evidence from 17 September 2026; consult the
 [current platform state](operations/status/current-governance-platform-state.md)

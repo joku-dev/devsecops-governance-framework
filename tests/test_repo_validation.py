@@ -4,6 +4,8 @@ import subprocess
 import tempfile
 import unittest
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -117,7 +119,11 @@ class RepoValidationTests(unittest.TestCase):
         self.assertIn("joku-dev/ha-CPsWMS", content)
         self.assertIn("Latest Control Evaluation Snapshot", content)
         self.assertIn("DSCB-L1-REQ-003", content)
-        self.assertIn("block-on-error", content)
+        # Mode labels follow the current registry; report-only operation does
+        # not require any consumer to remain registered as blocking.
+        registry = yaml.safe_load((ROOT / "status/application-repository-integrations.yaml").read_text())
+        for integration in registry["integrations"]:
+            self.assertIn(integration["governance_mode"], content)
         self.assertIn("report-only", content)
         self.assertIn("blocks merge:", content)
         self.assertIn("Repository Governance Status", content)

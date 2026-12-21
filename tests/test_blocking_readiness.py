@@ -24,7 +24,7 @@ class BlockingReadinessTests(unittest.TestCase):
         self.assertFalse(report["enforcement_change_authorized"])
         self.assertEqual(report["summary"]["repositories"], 3)
         self.assertEqual(report["summary"]["ready"], 0)
-        self.assertGreaterEqual(report["summary"]["already_blocking_but_not_ready"], 1)
+        self.assertEqual(report["summary"]["already_blocking_but_not_ready"], 0)
 
     def test_complete_technical_fixture_is_only_ready_for_human_approval(self):
         repo = "owner/repo"

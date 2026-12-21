@@ -168,9 +168,10 @@ If they are present as untracked files, leave them alone unless explicitly asked
 ## Report-Only Versus Blocking
 
 New consumer demos must explicitly remain report-only unless a scoped change
-authorizes blocking. The existing ha-CPsWMS DevSecOps integration is a recorded
-legacy blocking risk, with review due 12 December 2026, 23:59:59 Europe/Berlin.
-Its architecture evaluation remains report-only. See
+authorizes blocking. The ha-CPsWMS DevSecOps integration
+was moved to report-only by the maintainer's 13 December 2026 decision
+(GCR-2026-232). Its architecture evaluation remains report-only. The expired
+legacy blocking-risk record is retained as historical evidence. See
 `docs/operations/status/blocking-mode-alignment.md`.
 
 - Report-only means findings are visible in reports, artifacts, indexes and the viewer.

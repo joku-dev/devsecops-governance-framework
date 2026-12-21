@@ -8,7 +8,7 @@
     "repositories": 3,
     "ready": 0,
     "not_ready": 3,
-    "already_blocking_but_not_ready": 1
+    "already_blocking_but_not_ready": 0
   },
   "repositories": [
     {
@@ -355,11 +355,11 @@
     },
     {
       "repository_id": "joku-dev/ha-CPsWMS",
-      "current_mode": "block-on-error",
+      "current_mode": "report-only",
       "decision": "not_ready",
       "technical_ready": false,
       "manual_approval": "pending",
-      "mode_alignment": "already_blocking_but_not_ready",
+      "mode_alignment": "aligned",
       "criteria": [
         {
           "id": "released_baseline_pinned",

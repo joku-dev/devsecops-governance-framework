@@ -1,6 +1,6 @@
 # Multi-Consumer Readiness
 
-Generated: `2026-10-03T08:05:25Z`
+Generated: `2026-12-13T01:02:57Z`
 
 Readiness: `PASS` (report-only)
 
@@ -28,6 +28,6 @@ Readiness: `PASS` (report-only)
 |---|---|---:|---:|---:|---:|
 | `joku-dev/ai-native-engineering-factory` | `report-only` | True | False | False | 0 |
 | `joku-dev/governance-framework-demo-consumer` | `report-only` | True | True | True | 7 |
-| `joku-dev/ha-CPsWMS` | `block-on-error` | True | True | True | 22 |
+| `joku-dev/ha-CPsWMS` | `report-only` | True | True | True | 22 |
 
 Readiness proves isolated central storage, indexing, concurrency, portfolio projection, and telemetry identity. It does not require every consumer to produce every optional evidence domain and does not change enforcement.
