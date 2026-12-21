@@ -84,8 +84,19 @@ The viewer derives lifecycle without rewriting historical attempts:
 | Lifecycle | Meaning |
 |---|---|
 | `open` | Every error is retryable, but no matching successful snapshot exists. |
-| `resolved` | A successful snapshot matches repository, downstream run ID, and artifact. |
+| `resolved` | A later collected snapshot matches repository, downstream run ID, artifact and evidence type. |
 | `permanent` | At least one error is not retryable. |
+
+The first matching central verification time (`trust.verified_at`) strictly
+after `attempted_at` supplies `resolved_at`. An earlier or simultaneous
+verification, a missing time zone, or a missing verification timestamp leaves
+the attempt unresolved. The producer's `generated_at` can precede a successful
+retry by days. One archive can contain several evidence types.
+
+An identical retry preserves the earlier snapshot. For that case a successful
+central intake event for the same identity, evidence type and collector can
+supply the completion time. It must start after the failure. Neither an event
+alone nor a quarantined event or snapshot establishes an identical retry.
 
 `resolved` means collection succeeded later. It does not assign Evidence Trust,
 does not mean the collected governance outcome passed, and does not change

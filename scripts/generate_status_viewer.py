@@ -1770,9 +1770,15 @@ def main() -> int:
             snapshot = load_json(path)
             snapshot["_source_file"] = str(path.relative_to(ROOT))
             successful_collection_snapshots.append(snapshot)
+    intake_events = [
+        {**load_json(path), "_source_file": path.relative_to(ROOT).as_posix()}
+        for path in sorted((ROOT / "status" / "intake-events").rglob("*.json"))
+    ]
     collection_attempts = project_collection_attempt_lifecycle(
         collection_attempts,
         successful_collection_snapshots,
+        events=intake_events,
+        conflicts=intake_conflicts,
     )
     control_report_path = ROOT / "generated" / "control-evaluation-report.json"
     control_report = load_json(control_report_path) if control_report_path.exists() else None

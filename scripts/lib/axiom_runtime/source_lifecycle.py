@@ -229,7 +229,10 @@ def compare_sources(before: SourceVersion, after: SourceVersion, *, cancelled=la
         # projected future derivation effect as current runtime authority.
         option['projected_derivation_after_separate_owner_decision'] = option.pop('derived_artifacts_allowed_after_decision', False)
         option['derivation_authorized'] = False
-    warnings = sorted(set(previous['parsed']['warnings'] + candidate['parsed']['warnings']))
+    warnings = set(previous['parsed']['warnings'] + candidate['parsed']['warnings'])
+    if not deltas and previous['source_sha256'] != candidate['source_sha256']:
+        warnings.add('changed_originals_without_explicit_declarations')
+    warnings = sorted(warnings)
     result = {'schema_version': 1, 'profile': 'axiom-source-comparison-v1',
         'before': _binding(previous), 'after': _binding(candidate), 'deltas': deltas,
         'summary': {status: counts[status] for status in ('added','changed','removed','equivalent')},
@@ -263,7 +266,11 @@ def record_source_review(comparison, *, comparison_digest, decision, rationale,
         raise SourceError('source_review_invalid')
     if decision_ref is not None and not _label(decision_ref, 2048):
         raise SourceError('source_review_reference_invalid')
-    if decision == 'recommend_approval' and not snapshot['review_brief']['complete_extraction']:
+    # Older saved comparisons can report a clean parse with zero declarations.
+    # Preserve the signed record and recheck its originals for new advice.
+    if decision == 'recommend_approval' and (
+            not snapshot['review_brief']['complete_extraction']
+            or (not snapshot['deltas'] and snapshot['before']['source_sha256'] != snapshot['after']['source_sha256'])):
         raise SourceError('source_incomplete_extraction_review_required')
     result = {'schema_version': 1, 'profile': 'axiom-source-review-recommendation-v1',
         'comparison_digest': comparison_digest, 'before': snapshot['before'], 'after': snapshot['after'],

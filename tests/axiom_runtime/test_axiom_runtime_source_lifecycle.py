@@ -137,6 +137,33 @@ class SourceLifecycleTests(unittest.TestCase):
         self.assertEqual(version.as_dict()['parsed']['requirements'], [])
         self.assertEqual(compare_sources(version, self.version(raw, version='2'))['summary'], dict.fromkeys(('added','changed','removed','equivalent'), 0))
 
+    def test_changed_originals_without_declarations_require_manual_review(self):
+        old = b'| `SYN-STD-SRC-001-REQ-035` | MUST | Levels | Level three extends level two. |'
+        new = old.replace(b'two.', b'one.')
+        before = self.version(old)
+        value = compare_sources(before, self.version(new, version='2'))
+        self.assertEqual(value['deltas'], [])
+        self.assertNotEqual(value['before']['source_sha256'], value['after']['source_sha256'])
+        self.assertFalse(value['review_brief']['complete_extraction'])
+        self.assertIn('changed_originals_without_explicit_declarations', value['review_brief']['extraction_warnings'])
+        for decision in ('request_changes', 'reject_candidate'):
+            self.assertFalse(self.review(value, decision=decision)['derivation_authorized'])
+        with self.assertRaisesRegex(SourceError, 'incomplete_extraction'):
+            self.review(value)
+        # Reconstruct the persisted pre-guard comparison with its original digest.
+        value['review_brief'].update(complete_extraction=True, extraction_warnings=[])
+        del value['comparison_digest']
+        import hashlib
+        value['comparison_digest'] = hashlib.sha512(canonical_bytes(value)).hexdigest()
+        snapshot = canonical_bytes(value)
+        with self.assertRaisesRegex(SourceError, 'incomplete_extraction'):
+            self.review(value)
+        self.assertEqual(self.review(value, decision='request_changes')['decision'], 'request_changes')
+        self.assertEqual(canonical_bytes(value), snapshot)
+        same = compare_sources(before, self.version(old, version='2'))
+        self.assertEqual(same['review_brief']['extraction_warnings'], [])
+        self.assertEqual(self.review(same)['review_semantics'], 'recommendation_only')
+
     def test_caller_author_and_approved_claims_do_not_grant_priority_or_authority(self):
         source = replace(self.source, status='approved', identifier_origin='author_provided')
         before = import_version(source, self.raw, source_metadata={'status':'approved','identifier_origin':'author_provided','verified':True})

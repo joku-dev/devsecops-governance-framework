@@ -181,6 +181,21 @@ class SelfSecurityRefreshPublicationTests(unittest.TestCase):
 
 
 class SelfSecurityRefreshWorkflowTests(unittest.TestCase):
+    def test_refresh_requires_viewer_and_validation_before_publication(self):
+        path = ROOT / ".github/workflows/refresh-governance-repository-security.yml"
+        job = yaml.load(path.read_text(), Loader=yaml.BaseLoader)["jobs"]["refresh"]
+        viewer, validate, publish = job["steps"][-3:]
+        self.assertEqual(viewer["run"], "python3 scripts/generate_status_viewer.py")
+        self.assertEqual(validate["run"].splitlines(), [
+            "python3 scripts/validate_governance_repo.py",
+            "python3 -m unittest tests.test_governance_repository_security tests.test_self_security_refresh_publication",
+        ])
+        self.assertEqual(publish["run"], "python3 scripts/publish_self_security_refresh.py")
+        for step in job["steps"]:
+            self.assertNotIn("continue-on-error", step)
+            self.assertNotIn("if", step)
+        self.assertEqual(path.read_text().count("scripts/publish_self_security_refresh.py"), 1)
+
     def test_refresh_is_trusted_main_only_and_never_merges(self):
         path = ROOT / ".github/workflows/refresh-governance-repository-security.yml"
         text = path.read_text()
@@ -292,8 +307,10 @@ class SelfSecurityRefreshWorkflowTests(unittest.TestCase):
         self.assertEqual(
             action["if"], "steps.dependency-scope.outputs.changed == 'true'"
         )
-        self.assertIn("inputs.base_ref", action["with"]["base-ref"])
-        self.assertIn("inputs.head_ref", action["with"]["head-ref"])
+        self.assertIn("inputs.base_ref", detector["env"]["BASE_REF"])
+        self.assertEqual(action["with"]["base-ref"], "${{ steps.dependency-scope.outputs.base_sha }}")
+        self.assertIn("inputs.head_ref", detector["env"]["HEAD_REF"])
+        self.assertEqual(action["with"]["head-ref"], "${{ steps.dependency-scope.outputs.head_sha }}")
 
     def test_documentation_refresh_exposes_token_only_to_isolated_publisher(self):
         workflow = yaml.load(

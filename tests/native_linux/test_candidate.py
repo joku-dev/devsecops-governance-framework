@@ -178,7 +178,13 @@ class NativeCandidateAdmission(unittest.TestCase):
         index.write_bytes(original); index.chmod(0o755)
         with self.assertRaisesRegex(ValueError, 'exact_web_content_required'):
             self.admit()
-        index.chmod(0o644); (self.web/'extra.js').write_bytes(b'SYNTHETIC extra')
+        index.chmod(0o644)
+        extra = self.web/'extra.js'
+        extra.write_bytes(b'SYNTHETIC extra')
+        extra.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, 'package_source_type_mode_or_size_invalid'):
+            self.admit()
+        extra.chmod(0o644)
         with self.assertRaisesRegex(ValueError, 'exact_web_set_required'):
             self.admit()
 

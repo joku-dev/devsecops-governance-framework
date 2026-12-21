@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 import os
@@ -108,6 +109,52 @@ def load_smoke_suite(root: Path) -> unittest.TestSuite:
         seen.update(ids)
         suite.addTests(selected)
     return suite
+
+
+MEASURED_MODULE = "test_axiom_runtime_native_measured_result_intake"
+
+
+def measured_postgres_ids(ids: list[str], *, routine: bool) -> set[str]:
+    """Narrow only the known SQLite/diagnostic overlap with the full reference job."""
+    required = {
+        MEASURED_MODULE + ".NativeMeasuredPostgreSQLTests." + name for name in (
+            "test_concurrent_postgresql_delivery_and_explicit_redelivery_keep_one_business_record",
+            "test_signed_fresh_postgresql_restore_keeps_measured_and_consolidated_history",
+        )
+    }
+    found = set(ids)
+    if (len(found) != len(ids) or not required <= found
+            or any(not name.startswith(MEASURED_MODULE + ".") for name in found)):
+        raise ValueError("measured_postgres_inventory_invalid")
+    reference = Counter(name.rsplit(".", 1)[0] for name in found - required)
+    if routine and reference == {
+        MEASURED_MODULE + ".IntakeDiagnosticTests": 6,
+        MEASURED_MODULE + ".NativeMeasuredCurrentParentTests": 5,
+        MEASURED_MODULE + ".NativeMeasuredIntakeTests": 13,
+    }:
+        return required
+    return found
+
+
+def check_measured_postgres_result(result: unittest.TestResult, expected: int) -> None:
+    if (expected < 2 or result.testsRun != expected or not result.wasSuccessful()
+            or result.skipped or result.expectedFailures):
+        raise ValueError("measured_postgres_execution_incomplete")
+
+
+def run_measured_postgres(root: Path) -> None:
+    loader = unittest.TestLoader()
+    suite = loader.discover(str(root / "tests/axiom_runtime"), pattern=MEASURED_MODULE + ".py")
+    cases = list(smoke_cases(suite))
+    selected = measured_postgres_ids([case.id() for case in cases],
+                                     routine=os.environ.get("AXIOM_MEASURED_PR") == "true")
+    if loader.errors:
+        raise ValueError("measured_postgres_inventory_invalid")
+    tests = unittest.TestSuite(case for case in cases if case.id() in selected)
+    result = unittest.TextTestRunner(verbosity=2).run(tests)
+    check_measured_postgres_result(result, len(selected))
+    print(json.dumps({"measured_intake_discovered": len(cases), "executed": result.testsRun,
+                      "assigned_to_reference_job": len(cases) - len(selected)}))
 
 
 def check_smoke_result(result: unittest.TestResult, expected: int) -> None:
@@ -360,7 +407,7 @@ def artifact_binding(archive_zip: Path, expected_digest: str, source_sha: str, m
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("plan", "check", "bind-artifact", "smoke", "record-source",
+    parser.add_argument("command", choices=("plan", "check", "bind-artifact", "smoke", "measured-postgres", "record-source",
                                           "prepare-candidate", "use-candidate", "candidate-result", "check-qualification"))
     parser.add_argument("--family", choices=("runtime", "vm", "install", "update"))
     args = parser.parse_args()
@@ -386,6 +433,9 @@ def main() -> None:
         with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
             output.write('binding=' + json.dumps(result, sort_keys=True, separators=(',', ':')) + '\n')
         print(json.dumps(result, sort_keys=True))
+        return
+    if args.command == "measured-postgres":
+        run_measured_postgres(Path(__file__).resolve().parents[2])
         return
     if args.command == "smoke":
         run_smoke(Path(__file__).resolve().parents[2])

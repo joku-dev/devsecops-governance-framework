@@ -22,6 +22,21 @@ status stays candidate, and comparison/reviewer output remains advice. Source
 adoption and normative derivation use the separately governed owner workflow.
 The missing original GRQ43/46 lists are not reconstructed by this parser.
 
+## Review an empty comparison
+
+The delta covers explicitly identified declarations. Review both originals
+for changes in prose and tables outside those declarations. An empty table
+alone cannot establish that two originals match.
+
+When the original SHA-256 values differ and there are no declarations on
+either side, the Control Center displays a warning. A new comparison records
+`changed_originals_without_explicit_declarations` and sets
+`complete_extraction` to false. The service also checks both original digests
+before it accepts new recommendations on older comparisons. Request changes
+or reject the candidate and refer the originals to the document owner. The
+existing review and authority requirements still apply to matching bytes.
+See [GCR-2026-327](../../governance/change-requests/GCR-2026-327-v2.1-empty-source-comparison.md).
+
 ## Existing work and repeatable reads
 
 Already prepared jobs without a parser selector execute with documents-v1.

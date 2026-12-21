@@ -31,6 +31,8 @@ class ActualCandidatePacketTests(unittest.TestCase):
         profile['keys'][0]['public_key_path'] = 'config/test-public.pub'
         self.profile = 'config/test-public-trust.json'
         (self.f.source / self.profile).write_text(json.dumps(profile))
+        for path in (reader, key, self.f.source / self.profile):
+            path.chmod(0o644)
         self.f.git('add', '.'); self.f.commit('SYNTHETIC reviewed public root profile')
         self.source = self.f.git('rev-parse', 'HEAD').decode().strip()
         self.original = self.f.root / 'selected-RC.tar.gz'

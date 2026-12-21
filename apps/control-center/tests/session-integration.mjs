@@ -248,6 +248,38 @@ try {
   assert.equal(document.querySelector('form'), null);
   checks.push('source review opens concrete versions/deltas and submits an exact bound recommendation with idempotency');
 
+  const emptyComparison = { ...comparisonJob.result.comparison, deltas: [],
+    before: { source_sha256: '1'.repeat(64) }, after: { source_sha256: '2'.repeat(64) },
+    review_brief: { complete_extraction: true, extraction_warnings: [] } };
+  const display = async comparison => {
+    const job = { ...comparisonJob, result: { comparison } };
+    await act(async () => root.render(React.createElement(SourceComparisonReview, { ...reviewProps, job })));
+  };
+  await display(comparisonJob.result.comparison);
+  const select = document.querySelector('select');
+  await act(async () => {
+    select.value = 'recommend_approval';
+    select.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+  });
+  await display(emptyComparison);
+  assert.equal(button('Geprüfte Empfehlung dokumentieren').disabled, true);
+  await act(async () => document.querySelector('form').dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true })));
+  assert.equal(reviewCalls.length, 2);
+  const approval = () => document.querySelector('option[value="recommend_approval"]');
+  assert.match(document.body.textContent, /Originale unterscheiden sich/);
+  assert.equal(approval().disabled, true);
+  assert.equal(document.querySelector('option[value="request_changes"]').disabled, false);
+  assert.equal(document.querySelector('option[value="reject_candidate"]').disabled, false);
+  await display({ ...emptyComparison, after: emptyComparison.before });
+  assert.match(document.body.textContent, /Keine explizit gekennzeichneten Anforderungen/);
+  assert.equal(approval().disabled, false);
+  await display({ ...comparisonJob.result.comparison, review_brief: { complete_extraction: false } });
+  assert.equal(approval().disabled, true);
+  assert.match(document.body.textContent, /unvollständig/);
+  await display(comparisonJob.result.comparison);
+  assert.equal(approval().disabled, false);
+  checks.push('empty comparisons distinguish changed originals and incomplete extraction limits approval advice');
+
   const { RuntimeView } = await vite.ssrLoadModule('/src/RuntimeView.tsx');
   await act(async () => root.unmount());
   root = createRoot(document.getElementById('root'));

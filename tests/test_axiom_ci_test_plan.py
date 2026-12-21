@@ -264,7 +264,64 @@ class SmokeCompleteness(unittest.TestCase):
             with self.assertRaises(ValueError): ci.check_smoke_result(result, expected)
 
 
+class MeasuredPostgresSelection(unittest.TestCase):
+    module = "test_axiom_runtime_native_measured_result_intake"
+    required = {
+        "test_concurrent_postgresql_delivery_and_explicit_redelivery_keep_one_business_record",
+        "test_signed_fresh_postgresql_restore_keeps_measured_and_consolidated_history",
+    }
+
+    def cases(self):
+        # The lightweight validation environment does not install runtime dependencies.
+        source = (ROOT / "tests/axiom_runtime" / (self.module + ".py")).read_text()
+        return [f"{self.module}.{cls.name}.{method.name}"
+                for cls in ast.parse(source).body if isinstance(cls, ast.ClassDef)
+                for method in cls.body if isinstance(method, ast.FunctionDef) and method.name.startswith("test_")]
+
+    def test_reference_covers_sqlite_and_full_keeps_every_case(self):
+        ids = self.cases()
+        pg = {self.module + ".NativeMeasuredPostgreSQLTests." + name for name in self.required}
+        self.assertEqual(len(ids), 26)
+        self.assertEqual(ci.measured_postgres_ids(ids, routine=True), pg)
+        self.assertEqual(ci.measured_postgres_ids(ids, routine=False), set(ids))
+        self.assertEqual({name.split(".")[1] for name in set(ids) - pg},
+                         {"IntakeDiagnosticTests", "NativeMeasuredIntakeTests", "NativeMeasuredCurrentParentTests"})
+
+    def test_unclassified_inventory_runs_in_full_and_missing_guards_fail(self):
+        ids = self.cases()
+        for extra in ("NewBackend", "NativeMeasuredPostgreSQLTests", "NativeMeasuredIntakeTests"):
+            expanded = ids + [self.module + "." + extra + ".test_added"]
+            self.assertEqual(ci.measured_postgres_ids(expanded, routine=True), set(expanded))
+        for bad in ([], ids + [ids[0]], ["unittest.loader._FailedTest.missing"] + ids,
+                    *[[n for n in ids if not n.endswith(required)] for required in self.required]):
+            for routine in (False, True):
+                with self.assertRaisesRegex(ValueError, "measured_postgres_inventory_invalid"):
+                    ci.measured_postgres_ids(bad, routine=routine)
+
+    def test_no_database_skip_or_incomplete_execution_can_pass(self):
+        good = unittest.TestResult()
+        good.testsRun = 2
+        ci.check_measured_postgres_result(good, 2)
+        for field in ("skipped", "expectedFailures", "unexpectedSuccesses", "failures", "errors"):
+            result = unittest.TestResult()
+            result.testsRun = 2
+            getattr(result, field).append("synthetic")
+            with self.assertRaisesRegex(ValueError, "measured_postgres_execution_incomplete"):
+                ci.check_measured_postgres_result(result, 2)
+        for expected in (0, 3):
+            with self.assertRaisesRegex(ValueError, "measured_postgres_execution_incomplete"):
+                ci.check_measured_postgres_result(good, expected)
+
+
 class WorkflowContract(unittest.TestCase):
+    def test_requirement_migration_tracks_each_workflow_digest(self):
+        report = ROOT / "generated/reports/implemented-requirement-migration.json"
+        inventory = json.loads(report.read_text(encoding="utf-8"))["artifact_inventory"]
+        recorded = [(row["path"], row["sha256"]) for row in inventory if row["type"] == "workflows"]
+        expected = [(path.relative_to(ROOT).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest())
+                    for path in (ROOT / ".github/workflows").rglob("*.yml") if path.is_file()]
+        self.assertCountEqual(recorded, expected, "Run python3 scripts/generate_implemented_requirement_migration.py")
+
     def test_full_entry_refuses_control_character_output_injection_before_checkout(self):
         step = self.load('axiom-full-qualification.yml')['jobs']['resolve']['steps'][0]
         code = '\n'.join(step['run'].splitlines()[1:-1])
@@ -482,6 +539,17 @@ class WorkflowContract(unittest.TestCase):
         full = [step["run"] for step in steps if step.get("if") == "${{ matrix.full }}"]
         self.assertEqual(full, ["python -m unittest discover -s tests/axiom_runtime",
                                 "python -m unittest discover -s services/control-center-api/tests"])
+
+    def test_measured_postgres_only_narrows_on_direct_routine_pr(self):
+        steps = self.load("axiom-runtime.yml")["jobs"]["postgres"]["steps"]
+        step, = [s for s in steps if "measured-postgres" in s.get("run", "")]
+        self.assertIn("python scripts/ci/axiom_test_plan.py measured-postgres", step["run"].splitlines())
+        self.assertIn("AXIOM_STREAM_SNAPSHOT_TEST_CONFIG", step["env"])
+        self.assertEqual(step["env"]["AXIOM_MEASURED_PR"],
+                         "${{ github.event_name == 'pull_request' && !inputs.source_sha && "
+                         "!inputs.qualification_mode && needs.test-plan.outputs.full_matrix == 'false' }}")
+        self.assertNotIn("continue-on-error", step)
+        self.assertNotIn("if", step)
 
     def test_fork_prs_keep_read_only_permissions_without_secrets_or_privileged_trigger(self):
         for name in ("axiom-runtime.yml", "vm-installation.yml", "axiom-full-qualification.yml"):

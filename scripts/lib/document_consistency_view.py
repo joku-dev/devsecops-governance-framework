@@ -116,10 +116,11 @@ def _refresh_public_snapshot(root: Path, snapshot: dict, tracked_paths: frozense
         result["freshness"]["source_register_matches"] = register_matches
         if not (register_matches and population_matches):
             result["coverage"]["source_integrity_verified_count"] = 0
-    except (OSError, KeyError, TypeError, ValueError):
+    except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError):
         result["freshness"]["status"] = "unknown"
         result["freshness"]["sources_match"] = None
         result["freshness"]["source_register_matches"] = None
+        result["coverage"]["source_integrity_verified_count"] = 0
     _validate(result, root / PROJECTION_SCHEMA)
     return result
 

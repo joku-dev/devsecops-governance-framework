@@ -45,6 +45,180 @@ class FunctionalCoverageTests(unittest.TestCase):
     def changed(self,edit):
         data=self.document(coverage.COVERAGE);edit(data);self.save(coverage.COVERAGE,data)
 
+    def test_receipt_and_attestation_links_distinguish_success_and_refusal(self):
+        services = {s["service_id"]: s["routes"] for s in self.current["services"]}
+        definitions = {d["evidence_id"]: (d["path"], d["symbol"]) for d in self.current["evidence"]}
+        for subject, service, path, symbol, required in (
+            ("EP-083", "SVC-lifecycle", "scripts/lib/governance_lifecycle/review.py", "advance", (
+                ("positive", "tests/test_axiom_lifecycle_review.py",
+                 "ReviewTests.test_stored_observations_reconstruct_each_original_receipt"),
+                ("negative", "tests/test_axiom_lifecycle_review.py",
+                 "ReviewTests.test_observation_rejects_stale_initial_capture_and_missing_history"),
+                ("negative", "tests/test_axiom_lifecycle_review.py",
+                 "ReviewTests.test_observation_replay_is_idempotent_and_conflict_is_quarantined"),
+            )),
+            ("EP-135", "SVC-trust-replay", "scripts/lib/evidence_attestation.py", "assess_attestation", (
+                ("positive", "tests/test_evidence_attestation.py",
+                 "EvidenceAttestationTests.test_pilot_cli_verifies_registered_example_without_promotion"),
+                ("negative", "tests/test_evidence_attestation.py",
+                 "EvidenceAttestationTests.test_pilot_cli_reports_unknown_issuer_without_candidate"),
+                ("negative", "tests/test_evidence_attestation.py",
+                 "EvidenceAttestationTests.test_valid_signature_does_not_authorize_another_collection"),
+                ("negative", "tests/test_evidence_attestation.py",
+                 "EvidenceAttestationTests.test_collected_subject_mismatch_is_reported"),
+                ("positive", "tests/axiom_runtime/test_axiom_runtime_assurance_join_mapping.py",
+                 "AssuranceJoinMappingTests.test_real_signature_exact_context_and_current_resource_all_actual_v1_prerequisites"),
+                ("negative", "tests/axiom_runtime/test_axiom_runtime_assurance_join_mapping.py",
+                 "AssuranceJoinMappingTests.test_pilot_root_and_document_byte_signature_never_transfer_execution_or_production_issuer"),
+            )),
+        ):
+            with self.subTest(subject=subject):
+                row = next(m for m in self.current["mappings"] if m["subject_id"] == subject)
+                self.assertIn(service, row["service_ids"])
+                self.assertIn((path, symbol), {(r["path"], r.get("symbol")) for r in services[service]})
+                self.assertTrue(set(row["positive_evidence_ids"]).isdisjoint(row["negative_evidence_ids"]))
+                for role, filename, method in required:
+                    self.assertIn((filename, method), {definitions[k] for k in row[role + "_evidence_ids"]})
+
+    def test_workbench_launcher_server_and_client_have_distinct_direct_evidence(self):
+        entries = {item['evidence_id']: item for item in self.current['evidence']}
+        service = next(s for s in self.current['services'] if s['service_id'] == 'SVC-source')
+        routes = {route['path'] for route in service['routes']}
+        self.assertIn('scripts/workbench/app.js', routes)
+        for key, path, positive, negative in (
+            ('EP-121', 'scripts/serve_governance_workbench.py', 'http_login_csrf_host_and_private_data',
+             'expired_session_refuses_private_operations_and_relogin_preserves_saved_draft'),
+            ('EP-123', 'scripts/start_governance_workbench.sh', 'launcher_resolves_workbench_from_another_directory',
+             'launcher_refuses_short_key_before_starting'),
+            ('CI-037', '.github/workflows/workbench-ui.yml', 'workspace_navigation_client',
+             'js_escapes_untrusted_source_text'),
+        ):
+            with self.subTest(key=key):
+                row = next(m for m in self.current['mappings'] if m['subject_id'] == key)
+                self.assertIn(service['service_id'], row['service_ids'])
+                self.assertIn(path, routes)
+                for side, expected in [('positive', positive), ('negative', negative)]:
+                    tests = [entries[eid] for eid in row[side + '_evidence_ids']]
+                    self.assertEqual({t['path'] for t in tests}, {'tests/test_governance_workbench.py'})
+                    self.assertIn('WorkbenchTests.test_' + expected, {t['symbol'] for t in tests})
+
+    def test_readiness_commands_bind_their_own_decisions_and_failure_cases(self):
+        service = next(s for s in self.current['services'] if s['service_id'] == 'SVC-readiness-capacity')
+        routes = {route['path']: route for route in service['routes']}
+        entries = {item['evidence_id']: item for item in self.current['evidence']}
+        for key, command, symbol, positive, negative in (
+            ('EP-007', 'check_repo_governance_integration', 'main',
+             'azure_pipeline_is_recognized_by_both_commands', 'scanner_reports_missing_pipeline_and_references'),
+            ('EP-008', 'check_repository_onboarding_readiness', 'assess_repository',
+             'azure_pipeline_is_recognized_by_both_commands', 'nonzero_exit_cannot_turn_a_pass_payload_into_readiness'),
+            ('EP-026', 'generate_blocking_mode_alignment', 'assess',
+             'current_projection_and_model_validate', 'new_blocking_without_readiness_or_record_requires_review'),
+            ('EP-122', 'simulate_consumer_scale', 'run_simulation',
+             'simulation_is_isolated_and_counts_consumers', 'cli_rejects_official_status_output'),
+        ):
+            with self.subTest(key=key):
+                row = next(m for m in self.current['mappings'] if m['subject_id'] == key)
+                self.assertIn(service['service_id'], row['service_ids'])
+                self.assertEqual(routes['scripts/' + command + '.py']['symbol'], symbol)
+                self.assertEqual(row['status'], 'partial')
+                for side, expected in [('positive', positive), ('negative', negative)]:
+                    tests = [entries[eid]['symbol'] for eid in row[side + '_evidence_ids']]
+                    self.assertIn('test_' + expected, {test.split('.')[-1] for test in tests})
+
+    def test_repository_security_routes_bind_each_workflow_to_direct_checks(self):
+        entries = {item['evidence_id']: item for item in self.current['evidence']}
+        service = next(s for s in self.current['services'] if s['service_id'] == 'SVC-security')
+        routes = {route['path']: route for route in service['routes']}
+        self.assertEqual(routes['scripts/assess_governance_repository_security.py']['symbol'], 'main')
+        self.assertEqual(routes['scripts/publish_self_security_refresh.py']['symbol'], 'publish')
+        for key, path, positive, negative in (
+            ('EP-002', 'scripts/assess_governance_repository_security.py',
+             'assessment_cli_writes_both_reports_for_secure_input',
+             'missing_codeql_reports_a_finding_and_only_explicit_strict_mode_fails'),
+            ('CI-003', '.github/workflows/codeql.yml',
+             'codeql_analyzes_both_languages_under_the_required_check',
+             'mutable_codeql_action_fails_pinning_even_with_scanning_present'),
+            ('CI-021', '.github/workflows/governance-repository-security.yml',
+             'read_only_assessment_uploads_the_json_and_summary_report',
+             'missing_codeql_reports_a_finding_and_only_explicit_strict_mode_fails'),
+            ('CI-029', '.github/workflows/refresh-governance-repository-security.yml',
+             'material_change_opens_bounded_pr_and_dispatches_every_required_check',
+             'normative_change_is_rejected'),
+        ):
+            with self.subTest(key=key):
+                row = next(m for m in self.current['mappings'] if m['subject_id'] == key)
+                self.assertIn(service['service_id'], row['service_ids'])
+                self.assertEqual(row['status'], 'partial')
+                if key.startswith('CI-'):
+                    self.assertEqual(routes[path]['kind'], 'retained_ci_adapter')
+                for side, expected in [('positive', positive), ('negative', negative)]:
+                    tests = [entries[eid] for eid in row[side + '_evidence_ids']]
+                    self.assertIn('test_' + expected, {t['symbol'].split('.')[-1] for t in tests})
+                    self.assertTrue(all(t['execution'] == 'not_claimed' for t in tests))
+
+    def test_lifecycle_workflows_bind_the_guard_and_each_publication_path(self):
+        import yaml
+
+        service = next(s for s in self.current['services'] if s['service_id'] == 'SVC-lifecycle')
+        paths = {route['path'] for route in service['routes']}
+        evidence = {item['evidence_id']: item['symbol'] for item in self.current['evidence']}
+        mappings = {row['subject_id']: row for row in self.current['mappings']}
+        for key, workflow, role, runner, publisher in (
+            ('CI-004', 'consumer-lifecycle-guard', 'ConsumerGuardHistoryTests',
+             'run_consumer_lifecycle', None),
+            ('CI-005', 'consumer-lifecycle-update', 'ConsumerAcceptanceTests',
+             'run_consumer_lifecycle', 'publish_consumer_lifecycle'),
+            ('CI-025', 'lifecycle-pilot-update', 'OperatingAcceptanceTests',
+             'run_lifecycle_pilot_update', 'publish_operational_update'),
+        ):
+            with self.subTest(key=key):
+                row = mappings[key]
+                self.assertIn(service['service_id'], row['service_ids'])
+                adapter = '.github/workflows/' + workflow + '.yml'
+                self.assertIn(adapter, paths)
+                definition = yaml.load((self.root / adapter).read_text(), Loader=yaml.BaseLoader)
+                job = definition['jobs']['propose' if publisher else 'verify-consumer']
+                commands = [s.get('run', '') for s in job['steps']]
+                runner_path = 'scripts/' + runner + '.py'
+                self.assertIn(runner_path, paths)
+                step = next(i for i, command in enumerate(commands) if runner_path in command)
+                if publisher:
+                    target = 'scripts/' + publisher + '.py'
+                    self.assertIn(target, paths)
+                    validation = commands.index('./scripts/validate_all.sh')
+                    self.assertLess(step, validation)
+                    self.assertLess(validation, next(i for i, cmd in enumerate(commands) if target in cmd))
+                else:
+                    for arg in ('--operation validate', '--base-ref', '--verify-provider'):
+                        self.assertIn(arg, commands[step])
+                for side in ('positive_evidence_ids', 'negative_evidence_ids'):
+                    classes = {evidence[eid].split('.')[0] for eid in row[side]}
+                    self.assertIn(role, classes)
+                    if publisher:
+                        self.assertIn('OperationalPublicationTests', classes)
+
+    def test_capacity_portfolio_and_runtime_package_use_their_own_workflows_and_tests(self):
+        evidence = {e['evidence_id']: e['path'] for e in self.current['evidence']}
+        routes = {s['service_id']: {r['path'] for r in s['routes']} for s in self.current['services']}
+        mappings = {m['subject_id']: m for m in self.current['mappings']}
+        for key, workflow, implementation, tests in (
+            ('CI-026', 'portable-capacity', 'tests/capacity/summarize_portable_intake.py',
+             {'tests/test_portable_capacity.py'}),
+            ('CI-027', 'portfolio-status', 'scripts/generate_portfolio_onboarding_status.py',
+             {'tests/test_portfolio_onboarding_status.py', 'tests/test_operational_review_publication.py'}),
+            ('CI-033', 'runtime-package', 'tests/integration/run_runtime_package.py',
+             {'tests/test_runtime_package.py'}),
+        ):
+            with self.subTest(key=key):
+                row = mappings[key]
+                paths = set().union(*(routes[sid] for sid in row['service_ids']))
+                adapter = '.github/workflows/' + workflow + '.yml'
+                self.assertIn(adapter, paths)
+                self.assertIn(implementation, paths)
+                self.assertIn(implementation, (self.root / adapter).read_text())
+                for side in ('positive_evidence_ids', 'negative_evidence_ids'):
+                    self.assertEqual({evidence[eid] for eid in row[side]}, tests)
+
     def test_overview_and_viewer_keep_installed_and_checkout_proofs_separate(self):
         rows = {x["subject_id"]: x for x in self.current["mappings"]}
         evidence = {x["evidence_id"]: x for x in self.current["evidence"]}

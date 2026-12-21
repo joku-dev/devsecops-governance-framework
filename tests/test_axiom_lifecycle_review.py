@@ -105,6 +105,20 @@ class ReviewTests(unittest.TestCase):
         (self.work / "synthetic/report.json").write_bytes(b"PRIVATE-REVIEW")
         self.run_cli("preflight", "--capture", "synthetic", refused=True)
 
+    def test_stored_observations_reconstruct_each_original_receipt(self):
+        original = retained(self.profile)
+        self.assertTrue(original["receipts"])
+        history = None
+        for revision, receipt in enumerate(original["receipts"], start=1):
+            history, outcome = advance(self.profile, history, capture=receipt["capture"],
+                                       at=receipt["recorded_at"])
+            self.assertEqual(outcome, receipt["outcome"])
+            self.assertEqual(history["receipts"], original["receipts"][:revision])
+            self.assertEqual(history["actions"], [])
+            projection = review(self.profile, history)
+            self.assertEqual(projection["revision"], revision)
+            self.assertEqual(projection["receipt_head"]["id"], receipt["transaction_id"])
+
     def test_observation_replay_is_idempotent_and_conflict_is_quarantined(self):
         history = self.opened()
         same, outcome = advance(self.profile, history, capture=history["receipts"][0]["capture"],

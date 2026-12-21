@@ -133,6 +133,19 @@ class OperatingAcceptanceTests(unittest.TestCase):
             (directory/'00000002.json').write_bytes(json_bytes(snapshot))
             with self.assertRaisesRegex(ContractError,'loses prior statement history'):op.captures(root)
 
+    def test_pilot_runner_requires_current_authority_for_action_and_refresh(self):
+        import run_lifecycle_pilot_update as runner
+
+        for operation in ("action", "refresh"):
+            with self.subTest(operation=operation), patch.object(
+                runner, "verify_provider", side_effect=ContractError("Authorization withdrawn")
+            ) as verify, patch.object(runner, "collect_action") as collect, patch.object(runner, "generate") as generate:
+                with self.assertRaisesRegex(ContractError, "Authorization withdrawn"):
+                    runner.run(operation, request_path="synthetic.json")
+                verify.assert_called_once_with()
+                collect.assert_not_called()
+                generate.assert_not_called()
+
     def test_manual_workflow_and_dispatched_checks_preserve_publication_gate(self):
         text=(ROOT/'.github/workflows/lifecycle-pilot-update.yml').read_text()
         workflow=yaml.load(text,Loader=yaml.BaseLoader)

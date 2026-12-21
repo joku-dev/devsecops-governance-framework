@@ -28,6 +28,23 @@ status, generated content, agent contracts and unknown roots reach the selector.
 Missing/ambiguous inputs broaden the operating gates or fail planning. A failed
 PostgreSQL check remains blocking for affected PRs and all full/release runs.
 
+For measured result intake, the full reference suite owns the diagnostic
+and SQLite cases. On a direct routine PR the PostgreSQL job runs the two
+additional cases for concurrent delivery and signed restore against fresh
+databases. The full runtime job remains mandatory. Scheduled, manual and
+release qualifications run the entire module again with PostgreSQL available.
+Unexpected class counts or extra cases widen selection to the entire module.
+Missing mandatory database methods, import errors, duplicate IDs, skips,
+expected failures or incomplete execution in the selected suite fail the job.
+
+To repeat this step in the disposable PostgreSQL environment prepared by
+the workflow, run `python scripts/ci/axiom_test_plan.py measured-postgres`
+from the checkout. The default is the full module. Only the exact value
+`AXIOM_MEASURED_PR=true` selects the routine profile. Keep the workflow's
+`PYTHONPATH`, `AXIOM_RUNTIME_TEST_OPA` and `AXIOM_STREAM_SNAPSHOT_TEST_CONFIG`.
+Use dedicated empty test databases. The restore tests replace their contents.
+See [GCR-2026-326](../../governance/change-requests/GCR-2026-326-v2.1-measured-postgres.md).
+
 The PostgreSQL job uses the same pinned PostgreSQL 17 image twice. The main
 service on port 5432 keeps normal maintenance for capture, restore, fencing,
 proof and migration tests. The twelve schema4 history and producer cases

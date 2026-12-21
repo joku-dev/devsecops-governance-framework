@@ -74,17 +74,154 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
-## 20. Dezember — Paketwechsel auf Linux bleibt offen
+## 21. Dezember — Leerer Quellenvergleich bei geänderten Originalen
+
+[GCR-2026-327](../../governance/change-requests/GCR-2026-327-v2.1-empty-source-comparison.md)
+betrifft O08. Wenn die Originale unterschiedliche Prüfsummen haben und auf
+beiden Seiten explizite Anforderungskennungen fehlen, zeigt das Control Center
+eine Warnung. Der Dienst lehnt neue Freigabeempfehlungen für diesen Fall
+auch bei früheren Vergleichen ab. Überarbeitung und Ablehnung bleiben möglich.
+Die fachliche Quellenentscheidung und der Nachweis einer geänderten Bewertung
+stehen weiterhin aus.
+
+## 21. Dezember — PostgreSQL-Prüfung der Ergebnisaufnahme
+
+[GCR-2026-326](../../governance/change-requests/GCR-2026-326-v2.1-measured-postgres.md)
+ordnet bei regulären Pull Requests die 24 SQLite- und Diagnosefälle der
+vollständigen Runtime-Suite zu. Der PostgreSQL-Job prüft die beiden
+eigenständigen Fälle für konkurrierende Zustellung und signierte
+Wiederherstellung. Bei der Vollqualifikation läuft weiterhin das gesamte
+Modul in beiden Jobs. Die gehostete Prüfung des geänderten Ablaufs und
+eine Messung der Laufzeit auf GitHub stehen aus.
+Der neu erzeugte Migrationsbericht enthält die Prüfsumme des geänderten
+Workflows. Ein Regressionstest vergleicht alle erfassten Workflow-Pfade
+und Prüfsummen mit dem aktuellen Dateibestand.
+
+## 21. Dezember — Beobachtungen und Attestierungen
+
+[GCR-2026-325](../../governance/change-requests/GCR-2026-325-v2.1-receipt-attestation-evidence.md)
+trennt die Wiederholung der historischen GRS-002-Beobachtungen von der
+Ablehnung einer veralteten Erstaufnahme (EP-083). Für EP-135 sind der
+Pilotbefehl und die Prüfung gegen getrennt erfasste Kontext- und
+Subjektdaten einzeln zugeordnet. Die beiden Einträge bleiben teilweise
+belegt. Die reale Bestätigung von Herkunft und Attestierung für O16 und O17
+bleibt offen.
+
+## 21. Dezember — Integrationsprüfung vor dem Onboarding
+
+[GCR-2026-324](../../governance/change-requests/GCR-2026-324-v2.1-onboarding-scanner.md)
+verknüpft die Integrationsprüfung (EP-007), die Onboarding-Einschätzung
+(EP-008), den Modusabgleich (EP-026) und die isolierte Simulation (EP-122)
+mit ihren jeweiligen Testfällen. Die ersten beiden Befehle erkennen
+dieselben CI-Dateien. Eine fehlende zentrale Integration ist ein Hinweis.
+Scheitert die Ausführung oder widersprechen sich die Ergebnisse, meldet
+das Onboarding `not_ready` und empfiehlt eine erneute Prüfung. Die vier
+Einträge bleiben teilweise belegt. Report-only und Freigabewege bleiben
+unverändert.
+
+## 20. Dezember — Nachweise für die Repository-Sicherheit
+
+[GCR-2026-323](../../governance/change-requests/GCR-2026-323-v2.1-self-security-evidence.md)
+ordnet EP-002 dem Berichtsaufruf, CI-003 der CodeQL-Konfiguration,
+CI-021 der schreibgeschützten Prüfung und CI-029 der Vorbereitung eines
+Review-PRs zu. Die Tests mit synthetischen Beobachtungen unterscheiden
+fehlende Scan-Konfiguration und eine veränderliche Action-Referenz.
+Befunde bleiben im Report-only-Modus sichtbar. Die Prüfung des Reviewwegs
+verwendet ein lokales Git-Repository und eine simulierte GitHub-API.
+Alle vier Einträge bleiben teilweise belegt. Die offenen Befunde GRS-002
+und GRS-005, die Abnahme des integrierten Stands und die Freigabe durch
+einen Menschen bleiben gesondert nachzuweisen. Frühere Paketprüfungen
+gelten jeweils für den geprüften Quellstand.
+
+## 20. Dezember — Sitzungsende in der lokalen Workbench
+
+[GCR-2026-322](../../governance/change-requests/GCR-2026-322-v2.1-workbench-session-end.md)
+verknüpft EP-121, EP-123 und CI-037 mit Server, Startskript und Client der
+[Workbench](../guides/governance-review-workbench.md). Bei Abmeldung,
+abgewiesener Sitzung oder erkanntem Sitzungswechsel verwirft der Client
+temporäre Eingaben und verspätete Antworten. Gespeicherte Entwürfe bleiben
+erhalten. Die lokalen Tests verwenden synthetische Eingaben. Die geschützte
+Anmeldung im Control Center und die fachliche Freigabe von Quellen haben
+eigene Nachweise.
+
+## 20. Dezember — Prüfung der Lifecycle-Workflows
+
+[GCR-2026-321](../../governance/change-requests/GCR-2026-321-v2.1-lifecycle-ci-evidence.md)
+ordnet CI-004 dem Schutz der Consumer-Historie, CI-005 der Consumer-Aktualisierung
+und CI-025 dem GRS-002-Piloten zu. Die lokalen Tests prüfen unter anderem den
+Abbruch vor dem Push und die Übergabe an vier Checks des Consumer-Reviewzweigs.
+Der [Consumer Lifecycle Guard](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/50667198180)
+lief für PR #450 auf `0fc67a57` erfolgreich. Im testsignierten Mac-Paket dieses
+Stands bestanden 18 Prüfungen mit historischen Eingaben und gezielten
+Fehlerfällen. Die beiden manuellen Aktualisierungen wurden dabei nicht
+ausgelöst. Die Freigabe für den konkreten Scanbefund bei `ha-CPsWMS` und die
+Abnahme von O19 bleiben offen.
+
+## 20. Dezember — Kapazitätsmessung und Zuordnung der CI-Nachweise
+
+[GCR-2026-320](../../governance/change-requests/GCR-2026-320-v2.1-portable-capacity-audit.md)
+verknüpft CI-026 mit dem synthetischen Neustarttest, CI-027 mit der
+Portfolio-Projektion und ihrem Reviewweg sowie CI-033 mit dem Offline-Paket
+der Governance-Runtime. Beim lokalen Lauf auf `0fc67a57` mit sechs simulierten
+Repositories übernahm der zweite Prozess einen offenen Auftrag. Die bisherige
+Auswertung akzeptierte elf von 14 fehlerhaften Kopien. Die überarbeitete
+Auswertung akzeptiert den intakten Lauf und weist alle 14 Kopien zurück.
+Bei sechs Repositories gibt es keine Wiederholung eines CI-Jobs. Die
+[Messanleitung](../guides/portable-capacity-profile.md) beschreibt die
+größeren Profile und die Grenzen der Prüfung. Die fachliche Abnahme der drei
+CI-Wege und eine produktive Kapazitätsfreigabe bleiben offen.
+
+## 20. Dezember — Aktualität des Quellenreviews
+
+[GCR-2026-319](../../governance/change-requests/GCR-2026-319-v2.1-source-review-freshness.md)
+verbindet den Quellenbericht EP-065 mit derselben Prüfung wie die
+Konsistenzansicht. Die registrierten Anforderungsdateien stimmen mit dem
+historischen Review überein. Das Register hat sich geändert. Damit ist das
+Review veraltet und die Konsistenzphase blockiert. CI-034 prüft auch
+abweichende Dateien und fehlende Nachweise. Die neun genehmigten Quellen,
+sechs Kandidaten und bisherigen Entscheidungen bleiben erhalten. O08 erfordert
+weiterhin eine berechtigte Entscheidung mit nachgewiesener Wirkung.
+
+## 20. Dezember — Wiederholung der Ergebnisaufnahme
+
+Die Consumer-Jobs für [Architektur](https://github.com/joku-dev/ha-CPsWMS/actions/runs/49048475924/job/150871544765),
+[DevSecOps](https://github.com/joku-dev/ha-CPsWMS/actions/runs/49048476374/job/150871791075)
+und [typisierte Evidenz](https://github.com/joku-dev/ha-CPsWMS/actions/runs/49048738386/job/150872383930)
+meldeten am 13. Dezember Erfolg. Die drei Benachrichtigungen an das zentrale
+Repository scheiterten jedoch mit HTTP 401. Für O19 bleibt die tatsächliche
+Übergabe offen. Der historische Messlauf liefert keine neue Zustimmung.
+
+[GCR-2026-318](../../governance/change-requests/GCR-2026-318-v2.1-collection-resolution.md)
+bindet die Auflösung eines fehlgeschlagenen Aufnahmeversuchs in EP-047
+und EP-068 an einen späteren Erfolg derselben Evidenzart. Bei identischen
+Daten bleibt der erste Nachweis erhalten. Die spätere erfolgreiche Aufnahme
+benötigt ein passendes Ereignis. Die automatische Wiederholung bleibt aus.
+
+## 20. Dezember — Paketwechsel und täglicher Sicherheitsbericht
+
+Der [Linux-Paketwechsel für 0fc67a57](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/50667198339/job/156351360093)
+bestand auf dem verwalteten Ubuntu-Runner mit Testsignaturen und synthetischen
+Daten. Nach Migration und Wiederherstellung gelang die erneute Aktivierung.
+Genau ein neuer Auftrag wurde ausgeführt. Die Rückkehr zum inkompatiblen
+Paket wurde abgewiesen. Das Ergebnis gilt für O27 auf diesem Stand.
+Die vollständige CI und die menschliche Abnahme bleiben gesondert zu prüfen.
+
+[GCR-2026-316](../../governance/change-requests/GCR-2026-316-v2.1-self-security-schedule.md)
+ordnet die tägliche Beobachtung des Sicherheitslaufs in EP-052 und CI-020
+dem geplanten Refresh auf `main` zu. Die Befunde und die Entscheidung über
+ihre Behandlung bleiben eigenständig. Der Report-only-Modus bleibt erhalten.
+
+## 20. Dezember — Historischer Paketwechsel auf 7fe61619
 
 Im [Paketwechsel für 7fe61619](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/50662416328/job/156328011554)
 überschritt der neue Auftrag nach Freigabe von Paket B die Zeitgrenze.
 Die letzte Prüfung bestätigte den Erhalt der bisherigen Aufträge, Ereignisse,
-Dateien und des ungeklärten Ergebnisses. Die anschließende Prüfung von
-Rollback und Wiederanlauf steht aus.
+Dateien und des ungeklärten Ergebnisses. Dieser Lauf erreichte die Prüfung
+von Rollback und Wiederanlauf nicht mehr.
 [GCR-2026-315](../../governance/change-requests/GCR-2026-315-v2.1-package-update-observation.md)
 bindet die Beobachtung an den ausdrücklich neu angelegten Auftrag und
 prüft anschließend den gesamten Zustand. Die Ursache des Zeitüberschritts
-bleibt offen. G03 erfordert einen neuen erfolgreichen Linux-Nachweis.
+bleibt offen. Den erneuten Linux-Nachweis lieferte der Lauf für `0fc67a57`.
 
 ## 20. Dezember — Nachweis des Branchschutzes für O19
 
@@ -97,6 +234,25 @@ Abnahme des Scanbefunds DSCB-L1-REQ-010 braucht O19 einen neuen Lauf mit
 einem Bericht, der die verfügbaren Rohdaten korrekt wiedergibt. Die Änderung
 erteilt keine Aktionsfreigabe. [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
 bleibt im Entwurf.
+
+## 20. Dezember — Testzuordnung für Betrieb und Paketprüfung
+
+Die [Funktionsmatrix](https://github.com/joku-dev/devsecops-governance-framework/blob/feat/axiom-v2.1/generated/reports/axiom-v2.1-functional-coverage.md)
+verknüpft EP-052 und CI-020 mit dem Betriebsbericht, seinen Zeitgrenzen
+und dem Umgang mit fehlgeschlagenen Aktualisierungen. CI-036 umfasst
+auch die Ablehnung fehlender oder fremder ACL-Nachweise im Installationsbericht.
+Die synthetischen Linux-Pakettests setzen die benötigten Dateimodi explizit.
+So prüfen sie den unzulässigen Modus und die zusätzliche Web-Datei getrennt.
+Die Betriebsregeln und die Zugriffsrechte der Installation bleiben unverändert.
+
+## 20. Dezember — Abhängigkeitsprüfung für Python-Lockdateien
+
+Im V2.1-Kern konnte CI-006 eine Änderung an einer einzelnen
+`requirements*.lock` übersehen. [GCR-2026-317](../../governance/change-requests/GCR-2026-317-v2.1-dependency-review-lockfiles.md)
+ergänzt die Pfadauswahl und übergibt der Dependency Review die beiden
+aufgelösten Commit-IDs des Vergleichs. Lokale Git-Tests prüfen die Auswahl
+und die Übergabe. Die Ausführung der GitHub-Action auf diesem Stand und
+die fachliche Abnahme bleiben offen.
 
 ## 18. Dezember — Schutzprüfungen für die PostgreSQL-Testdatenbanken
 

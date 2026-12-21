@@ -86,6 +86,13 @@ export function SourceComparisonReview({ job, canReview, busy, onSubmit }: {
   const comparison = job.result?.comparison as Record<string, unknown> | undefined;
   const comparisonDigest = comparison?.comparison_digest;
   const deltas = Array.isArray(comparison?.deltas) ? comparison.deltas as Record<string, unknown>[] : [];
+  const before = (comparison?.before as { source_sha256?: string } | undefined)?.source_sha256;
+  const after = (comparison?.after as { source_sha256?: string } | undefined)?.source_sha256;
+  const empty = deltas.length === 0;
+  const different = before !== undefined && after !== undefined && before !== after;
+  const incomplete = (comparison?.review_brief as { complete_extraction?: boolean } | undefined)?.complete_extraction === false;
+  const approvalUnavailable = incomplete || (empty && different);
+  const blockedDecision = approvalUnavailable && decision === 'recommend_approval';
   const sourceLabel = (binding: unknown) => {
     const source = (binding as { source?: { source_id?: string; version?: string } })?.source;
     return source ? `${source.source_id} · Version ${source.version || '(ohne Versionsangabe)'}` : '(nicht verfügbar)';
@@ -95,23 +102,28 @@ export function SourceComparisonReview({ job, canReview, busy, onSubmit }: {
     {opened && comparison && <>
       <p>Gespeicherter Vergleich beider Originale mit Version, Kennung, Fundstellen und SHA-512. Die Empfehlung benötigt eine vom Import und Vergleich getrennte berechtigte Identität. Die Quellenentscheidung durch den zuständigen Owner bleibt erforderlich.</p>
       <dl><dt>Bisherige Quelle</dt><dd>{sourceLabel(comparison.before)}</dd><dt>Neue Quelle</dt><dd>{sourceLabel(comparison.after)}</dd></dl>
-      <table><caption>Explizite Anforderungsänderungen</caption><thead><tr><th>Status</th><th>Bisher</th><th>Neu</th></tr></thead><tbody>{deltas.map((delta, index) => {
+      <p>Der Vergleich erfasst nur explizit gekennzeichnete Anforderungen. Prüfen Sie weitere Änderungen anhand der Originale.</p>
+      {empty && <p role="status">Keine explizit gekennzeichneten Anforderungen in beiden Quellen erkannt.</p>}
+      {empty && different
+        ? <p role="alert">Die Originale unterscheiden sich. Prüfen Sie die Änderungen manuell. Eine Freigabeempfehlung ist für diesen Vergleich gesperrt.</p>
+        : incomplete && <p role="alert">Die Extraktion ist unvollständig. Prüfen Sie die Warnungen im vollständigen Vergleich.</p>}
+      {!empty && <table><caption>Explizite Anforderungsänderungen</caption><thead><tr><th>Status</th><th>Bisher</th><th>Neu</th></tr></thead><tbody>{deltas.map((delta, index) => {
         const before = delta.target_requirement as { source_requirement_id?: string; statement?: string } | null;
         const after = delta.candidate_requirement as { source_requirement_id?: string; statement?: string } | null;
         return <tr key={index}><td>{String(delta.status)}</td><td>{before ? `${before.source_requirement_id}: ${before.statement}` : '—'}</td><td>{after ? `${after.source_requirement_id}: ${after.statement}` : '—'}</td></tr>;
-      })}</tbody></table>
+      })}</tbody></table>}
       <details><summary>Vollständiger Vergleich mit Originalbezügen</summary><pre aria-label="Gebundener Quellenvergleich">{JSON.stringify(comparison, null, 2)}</pre></details>
       {canReview && <form onSubmit={event => {
         event.preventDefault();
-        if (typeof comparisonDigest !== 'string' || !rationale.trim()) return;
+        if (blockedDecision || typeof comparisonDigest !== 'string' || !rationale.trim()) return;
         const payload = { comparison_job_id: job.id, comparison_digest: comparisonDigest, decision, rationale };
         const signature = JSON.stringify(payload);
         if (request.current.signature !== signature) request.current = { signature, key: crypto.randomUUID() };
         void onSubmit(payload, request.current.key);
       }}>
-        <label className="runtime-field">Review-Empfehlung<select value={decision} onChange={event => setDecision(event.target.value)}><option value="request_changes">Überarbeitung anfordern</option><option value="recommend_approval">Freigabe empfehlen</option><option value="reject_candidate">Kandidat ablehnen</option></select></label>
+        <label className="runtime-field">Review-Empfehlung<select value={decision} onChange={event => setDecision(event.target.value)}><option value="request_changes">Überarbeitung anfordern</option><option value="recommend_approval" disabled={approvalUnavailable}>Freigabe empfehlen</option><option value="reject_candidate">Kandidat ablehnen</option></select></label>
         <label className="runtime-field">Begründung<textarea required maxLength={16384} value={rationale} onChange={event => setRationale(event.target.value)} /></label>
-        <Button type="submit" size="sm" disabled={busy || typeof comparisonDigest !== 'string' || !rationale.trim()}>Geprüfte Empfehlung dokumentieren</Button>
+        <Button type="submit" size="sm" disabled={busy || blockedDecision || typeof comparisonDigest !== 'string' || !rationale.trim()}>Geprüfte Empfehlung dokumentieren</Button>
       </form>}
     </>}
   </section>;
@@ -889,7 +901,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
             </div>
             {job.kind === 'apply_proposal' && <ProposalPlanReview job={job} session={session} canReview={canReview && canReviewRecoveredJob(job)} busy={busy} onApprove={digest => { void action(() => runtimeApi.approve(job.id, digest, session.csrf)); }} />}
             {job.kind === 'record_source_review' && job.state === 'succeeded' && <SourceCaseView job={job} session={session} scope={scope} />}
-            {job.kind === 'compare_sources' && job.state === 'succeeded' && <SourceComparisonReview job={job} canReview={canReview} busy={busy} onSubmit={(payload, key) => action(async () => { await runtimeApi.submit('record_source_review', selected, payload, session.csrf, key); })} />}
+            {job.kind === 'compare_sources' && job.state === 'succeeded' && <SourceComparisonReview key={job.id} job={job} canReview={canReview} busy={busy} onSubmit={(payload, key) => action(async () => { await runtimeApi.submit('record_source_review', selected, payload, session.csrf, key); })} />}
             {hasNativeReport(job) && <section aria-label="Geschützte Bewertungsberichte"><NativeResultView job={job} session={session} scope={scope} /><p>Vollständige interne Bewertung. Die öffentlichen Vorschlagsdateien enthalten eine begrenzte Projektion.</p>
               <div className="runtime-actions"><Button kind="tertiary" size="sm" disabled={busy} onClick={() => void downloadReport(job, 'report.md')}>Vollständigen Bericht herunterladen</Button>
                 <Button kind="tertiary" size="sm" disabled={busy} onClick={() => void downloadReport(job, 'assessment.json')}>Vollständige Bewertung als JSON herunterladen</Button></div>

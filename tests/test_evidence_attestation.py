@@ -1,5 +1,7 @@
 from pathlib import Path
 import json
+import subprocess
+import tempfile
 import sys
 import unittest
 
@@ -25,6 +27,48 @@ class EvidenceAttestationTests(unittest.TestCase):
             expected_context=context or self.context, expected_subject=subject or self.subject,
             evaluated_at="2026-07-17T10:01:00Z", attestation_ref="docs/examples/evidence-attestation.example.json",
         )
+
+    def pilot_cli(self, attestation):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "example.json"
+            target = Path(tmp) / "assessment.json"
+            source.write_text(json.dumps(attestation), encoding="utf-8")
+            subprocess.run(
+                [sys.executable, "-B", str(ROOT / "scripts/verify_evidence_attestation.py"),
+                 str(source), "--output", str(target), "--evaluated-at", "2026-07-17T10:01:00Z"],
+                cwd=tmp, capture_output=True, check=True, timeout=60,
+            )
+            result = json.loads(target.read_bytes())
+            self.assertEqual(result["enforcement"], "report_only")
+            self.assertEqual(result["effective_level"], "integrity_verified")
+            self.assertEqual(json.loads(source.read_bytes()), attestation)
+            return result
+
+    def test_pilot_cli_verifies_registered_example_without_promotion(self):
+        result = self.pilot_cli(self.attestation)
+        self.assertEqual(result["status"], "pass")
+        self.assertEqual(result["candidate_level"], "attested")
+        self.assertEqual({row["result"] for row in result["checks"]}, {"pass"})
+
+    def test_pilot_cli_reports_unknown_issuer_without_candidate(self):
+        result = self.pilot_cli({**self.attestation, "issuer": "unregistered-test-issuer"})
+        self.assertEqual(result["status"], "fail")
+        self.assertEqual(result["candidate_level"], "none")
+        checks = {row["id"]: row["result"] for row in result["checks"]}
+        self.assertEqual(checks["trust_root_known"], "fail")
+        self.assertEqual(checks["attestation_signature_valid"], "not_evaluated")
+
+    def test_valid_signature_does_not_authorize_another_collection(self):
+        for field, value in (("repository_id", "synthetic/other"), ("commit_id", "different"),
+                             ("run_id", "999"), ("run_attempt", 2), ("artifact_name", "other")):
+            with self.subTest(field=field):
+                result = self.assess(context={**self.context, field: value})
+                checks = {row["id"]: row["result"] for row in result["checks"]}
+                self.assertEqual(checks["attestation_signature_valid"], "pass")
+                self.assertEqual(checks["attestation_context_matches"], "fail")
+                self.assertEqual(result["status"], "fail")
+                self.assertEqual(result["candidate_level"], "none")
+                self.assertEqual(result["effective_level"], "integrity_verified")
 
     def test_example_and_successful_assessment_validate(self):
         Draft202012Validator(json.loads((ROOT / "schemas/evidence-attestation.schema.json").read_text())).validate(self.attestation)
