@@ -74,6 +74,14 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 21. Dezember — Zeitlimit für große CI-Archive
+
+[GCR-2026-334](../../governance/change-requests/GCR-2026-334-v2.1-ci-stream-deadline.md)
+ergänzt für O31 ein optionales Zeitlimit pro CI-Profil für den gestreamten
+Abruf. Der Standard bleibt bei 300 Sekunden. Die Prüfung eines großen
+Originalarchivs über eine lokale TLS-Verbindung ersetzt keinen direkten
+GitHub-Abruf. Herkunft, Trust und Freigabe bleiben getrennt.
+
 ## 21. Dezember — Quellenzuordnung im Control Center
 
 [GCR-2026-333](../../governance/change-requests/GCR-2026-333-v2.1-assessment-lineage-view.md)

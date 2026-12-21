@@ -16,6 +16,7 @@ import zipfile
 
 import test_axiom_runtime_ci as base_ci
 from test_axiom_runtime_ci import WireCI, REPOSITORY, REVISION, SELECTOR, ROOT
+from lib.axiom_runtime.archive_streaming import ArchiveLimits
 from lib.axiom_runtime.bootstrap import create_runtime
 from lib.axiom_runtime.ci import CIRegistry
 from lib.axiom_runtime.ci_artifacts import (CIArtifact, CICatalog, CIJob, HTTPSArtifactTransport,
@@ -100,6 +101,62 @@ class RuntimeCIArtifactTests(unittest.TestCase):
                 self.assertEqual(len(binary.calls), 1)
                 self.assertTrue(all(method == 'GET' for method, _ in wire.requests))
                 self.assertNotIn('SYNTHETIC-CI-TOKEN', json.dumps(metadata))
+
+    def test_stream_deadline_is_per_profile_and_never_renews_on_redirect(self):
+        raw = archive_bytes()
+        limits = ArchiveLimits(65536, 65536, 65536)
+        for provider, artifact_id, adapter_type in (
+                ('github-actions', '9', GitHubActionsAdapter), ('gitlab-ci', '7', GitLabCIAdapter)):
+            _, wire, _, profile = self.system(provider)
+            adapter = adapter_type(wire)
+            for seconds, elapsed, succeeds in ((1800, 1078, True), (None, 300, False),
+                                                (1, 1, False), (1800, 1800, False), (None, 299, True)):
+                with self.subTest(provider=provider, seconds=seconds, elapsed=elapsed):
+                    mapped = dict(profile, artifact_origins=['https://storage.example'])
+                    if seconds is not None:
+                        mapped['stream_timeout_seconds'] = seconds
+                    registry = CIRegistry({self.repository_id: mapped}, adapters={provider: adapter})
+                    sink = io.BytesIO()
+                    with patch('lib.axiom_runtime.ci_artifacts.time') as clock, \
+                            patch('lib.axiom_runtime.ci_artifacts.build_opener') as build:
+                        clock.monotonic.return_value = 10
+                        body = io.BytesIO(raw)
+                        body.status = 200
+
+                        def redirect(request, timeout):
+                            if request.host != 'storage.example':
+                                clock.monotonic.return_value = 10 + elapsed
+                                raise HTTPError(request.full_url, 302, 'redirect',
+                                                {'Location': 'https://storage.example/file'}, io.BytesIO())
+                            self.assertIsNone(request.get_header('Authorization'))
+                            return body
+
+                        build.return_value.open.side_effect = redirect
+                        def capture():
+                            registry.collect_streaming(REPOSITORY, SELECTOR, sink, job_id='7',
+                                artifact_id=artifact_id, limits=limits)
+                        if succeeds:
+                            capture()
+                            self.assertEqual(sink.getvalue(), raw)
+                        else:
+                            with self.assertRaisesRegex(RuntimeFault, 'ci_download_deadline_exceeded'):
+                                capture()
+                            self.assertEqual(sink.getvalue(), b'')
+                            self.assertEqual(build.return_value.open.call_count, 1)
+                    self.assertEqual(adapter.artifact_transport.total_timeout, 60)
+
+    def test_stream_timeout_rejects_bad_operator_values_before_provider_io(self):
+        _, wire, _, profile = self.system()
+        for value in (True, False, None, 1.0, '300', 0, -1, 1801, [], {}):
+            with self.subTest(value=value), self.assertRaisesRegex(RuntimeFault, 'ci_download_deadline_invalid'):
+                CIRegistry({self.repository_id: dict(profile, stream_timeout_seconds=value)},
+                           adapters={'github-actions': GitHubActionsAdapter(wire)}).catalog(REPOSITORY, SELECTOR)
+        with self.assertRaisesRegex(RuntimeFault, 'ci_selector_invalid'):
+            CIRegistry({self.repository_id: profile}, adapters={'github-actions': GitHubActionsAdapter(wire)}).catalog(
+                REPOSITORY, dict(SELECTOR, stream_timeout_seconds=1800))
+        self.assertEqual(wire.requests, [])
+        with self.assertRaisesRegex(RuntimeFault, 'ci_download_deadline_invalid'):
+            HTTPSArtifactTransport(total_timeout=301)
 
     def test_github_job_attempt_must_match_when_reported(self):
         for attempt in (2, True, 1.0, '1', None):

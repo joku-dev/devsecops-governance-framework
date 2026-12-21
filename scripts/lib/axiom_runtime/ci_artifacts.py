@@ -30,6 +30,13 @@ MAX_EXPANDED_BYTES = 16 * 1024 * 1024
 MAX_MEMBERS = 256
 
 
+def streaming_timeout(seconds):
+    """Only operator-configured streaming downloads may exceed five minutes."""
+    if type(seconds) is not int or not 1 <= seconds <= 1800:
+        raise RuntimeFault('ci_download_deadline_invalid', 503)
+    return seconds
+
+
 def https_origin(url, *, origin_only=False):
     try:
         parsed = urlsplit(url)
@@ -58,7 +65,8 @@ class HTTPSArtifactTransport:
                          redirect_origins=redirect_origins, cancelled=cancelled)
         return output.getvalue()
 
-    def download_to(self, url, sink, *, maximum_bytes, headers, redirect_origins=(), cancelled=lambda: False):
+    def download_to(self, url, sink, *, maximum_bytes, headers, redirect_origins=(),
+                    cancelled=lambda: False, stream_timeout_seconds=None):
         # Trusted composition selects this bounded streaming port. No request
         # can enlarge the existing byte-returning download contract.
         if (type(maximum_bytes) is not int or not 1 <= maximum_bytes <= 2 * 1024**3 + 128 * 1024**2
@@ -68,7 +76,8 @@ class HTTPSArtifactTransport:
         if type(redirect_origins) not in (list, tuple) or len(redirect_origins) > 16:
             raise RuntimeFault('ci_download_origins_invalid', 503)
         allowed = {https_origin(origin, origin_only=True) for origin in redirect_origins}
-        deadline = time.monotonic() + self.total_timeout
+        timeout = self.total_timeout if stream_timeout_seconds is None else streaming_timeout(stream_timeout_seconds)
+        deadline = time.monotonic() + timeout
         def check():
             if cancelled():
                 raise JobCancelled(cleanup_confirmed=True)

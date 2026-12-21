@@ -12,7 +12,7 @@ import hashlib
 from typing import Protocol
 
 from .contracts import JobCancelled, RuntimeFault, label, repository_identity
-from .ci_artifacts import CIArtifact, CICatalog, CIJob, MAX_ARCHIVE_BYTES, https_origin, verified_members
+from .ci_artifacts import CIArtifact, CICatalog, CIJob, MAX_ARCHIVE_BYTES, https_origin, streaming_timeout, verified_members
 
 
 def validate_selector(value):
@@ -66,7 +66,8 @@ class CIRegistry:
         if repository_id not in self.config:
             raise RuntimeFault('ci_adapter_not_configured', 503)
         profile = deepcopy(self.config[repository_id])
-        if (type(profile) is not dict or set(profile) - {'provider', 'instance', 'native_id', 'path', 'token_file', 'artifact_origins'}
+        if (type(profile) is not dict or set(profile) - {
+                'provider', 'instance', 'native_id', 'path', 'token_file', 'artifact_origins', 'stream_timeout_seconds'}
                 or not {'provider', 'instance', 'native_id', 'path', 'token_file'} <= profile.keys()
                 or type(profile.get('provider')) is not str):
             raise RuntimeFault('ci_configuration_invalid', 503)
@@ -75,6 +76,8 @@ class CIRegistry:
         adapter = self.adapters.get(profile['provider'])
         if adapter is None:
             raise RuntimeFault('ci_provider_unsupported', 503)
+        if 'stream_timeout_seconds' in profile:
+            streaming_timeout(profile['stream_timeout_seconds'])
         origins = profile.get('artifact_origins', [])
         if type(origins) is not list or len(origins) > 16:
             raise RuntimeFault('ci_download_origins_invalid', 503)

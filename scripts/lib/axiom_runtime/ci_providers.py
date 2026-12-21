@@ -7,6 +7,7 @@ drop credentials and retain bounded reads and TLS verification.
 """
 from __future__ import annotations
 
+from functools import partial
 import re
 from urllib.parse import quote, urlsplit
 
@@ -14,6 +15,15 @@ from .ci import CIObservation
 from .ci_artifacts import CIArtifact, CICatalog, CIJob, HTTPSArtifactTransport
 from .contracts import JobCancelled, RuntimeFault, label
 from .providers import HTTPSJSONTransport, ProviderHTTPError, _token_file
+
+
+def _streaming_method(transport, profile):
+    if type(transport) is HTTPSArtifactTransport:
+        return partial(transport.download_to, stream_timeout_seconds=profile.get('stream_timeout_seconds', 300))
+    method = getattr(transport, 'download_to', None)
+    if not callable(method):
+        raise RuntimeFault('ci_streaming_download_unsupported', 503)
+    return method
 
 
 def _native_id(value):
@@ -151,10 +161,7 @@ class GitHubActionsAdapter:
         return github_facts(self, profile, selector, cancelled=cancelled)
 
     def download_to(self, profile, artifact, sink, *, maximum_bytes, cancelled):
-        transport = (HTTPSArtifactTransport(total_timeout=300)
-                     if type(self.artifact_transport) is HTTPSArtifactTransport else self.artifact_transport)
-        method = getattr(transport, 'download_to', None)
-        if not callable(method): raise RuntimeFault('ci_streaming_download_unsupported', 503)
+        method = _streaming_method(self.artifact_transport, profile)
         client = ReadClient(profile, self.transport, cancelled, github=True)
         route = '/repos/' + '/'.join(quote(part, safe='') for part in profile['path'].split('/'))
         return method(client.base + route + '/actions/artifacts/' + quote(artifact.id, safe='') + '/zip',
@@ -232,10 +239,7 @@ class GitLabCIAdapter:
         return gitlab_facts(self, profile, selector, cancelled=cancelled)
 
     def download_to(self, profile, artifact, sink, *, maximum_bytes, cancelled):
-        transport = (HTTPSArtifactTransport(total_timeout=300)
-                     if type(self.artifact_transport) is HTTPSArtifactTransport else self.artifact_transport)
-        method = getattr(transport, 'download_to', None)
-        if not callable(method): raise RuntimeFault('ci_streaming_download_unsupported', 503)
+        method = _streaming_method(self.artifact_transport, profile)
         client = ReadClient(profile, self.transport, cancelled)
         return method(client.base + '/projects/' + quote(profile['native_id'], safe='')
             + '/jobs/' + quote(artifact.job_id, safe='') + '/artifacts', sink,

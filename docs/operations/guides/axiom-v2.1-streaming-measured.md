@@ -160,8 +160,21 @@ branch aliases cannot select another endpoint or source revision.
 `collect-ci-originals` uses run/attempt/revision plus catalog-selected job and
 artifact IDs, like `collect-ci`. It retains the full verified archive and each
 member through the common streaming store. Built-in streaming downloads retain
-TLS/deadline/origin rules and drop credentials on redirects; their total deadline
-is 300 seconds. GitHub artifact job/attempt provenance remains unavailable.
+TLS and origin checks and drop credentials on redirects. The GitHub Actions
+and GitLab CI adapters allow 300 seconds per streaming download by default.
+For a slow link, an operator can set `"stream_timeout_seconds": 1200` in the
+individual repository profile under `ci_integrations`. Use an integer from
+1 through 1800. Omit the field for the default. An invalid value prevents use
+of that mapping before provider access. Requests cannot select the timeout.
+
+The same deadline covers all redirects, response headers and body reads
+for one archive. It excludes catalog requests and local verification. Longer
+downloads occupy a worker and temporary storage for longer. Retain the
+existing byte quotas, review capacity and check cancellation on slow links.
+The in-memory `collect-ci` path keeps its own deadline. Remove the optional
+field before rolling back to a version that rejects unknown profile fields.
+
+GitHub artifact job/attempt provenance remains unavailable.
 GitLab current-pipeline snapshot and native job-retry semantics remain explicit.
 Provider observations, collection success and original signatures do not attest
 scanner execution, tested checkout, replay, policy acceptance or production use.
