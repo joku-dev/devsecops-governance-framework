@@ -352,6 +352,118 @@ class RuntimePackagingTests(unittest.TestCase):
         self.git("add", *paths)
         return [self.source / path for path in paths]
 
+    def signing_fixture(self):
+        from scripts.lib.axiom_runtime import packaging
+        _, reader, _, _ = self.assessment_fixture()
+        root = Path(__file__).resolve().parents[2]
+        policy, pair = packaging.SIGNING_POLICY, packaging.SIGNING_PAIR
+        for name in (policy, pair):
+            target = self.source / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / name, target)
+        self.git("add", policy, pair)
+        return reader, self.source / policy, self.source / pair
+
+    def test_signing_pair_survives_roundtrip_and_ignores_review_candidates(self):
+        reader, policy, pair = self.signing_fixture()
+        draft = self.source / "docs/governance/review-packets/OPA-SYNTHETIC/candidates/artifact_signing.rego"
+        draft.parent.mkdir(parents=True)
+        draft.write_text("package synthetic.review_only\n")
+        self.git("add", "docs")
+        built = self.build()
+        destination = self.root / "installed"
+        self.assertEqual(verify_package(self.archive, self.registry)["release_id"], built["release_id"])
+        extract_package(self.archive, destination, self.registry)
+        self.assertEqual(verify_installed(destination, self.registry)["release_id"], built["release_id"])
+        for path in (reader, policy, pair, draft):
+            self.assertEqual((destination / path.relative_to(self.source)).read_bytes(), path.read_bytes())
+
+    def test_signing_pair_is_checked_before_signing_and_never_derived_on_build(self):
+        from unittest.mock import patch
+        reader, policy, pair = self.signing_fixture()
+        with patch.object(self.signer, "sign") as sign:
+            for path in (reader, policy, pair):
+                original = path.read_bytes()
+                with self.subTest(missing=path.name):
+                    path.unlink()
+                    with self.assertRaisesRegex(PackageError, "package_required_"):
+                        self.build()
+                    path.write_bytes(original)
+            for raw in (b"[]", b"{}", b"{", b'{"profile":1,"profile":2}', b" " * 4097,
+                        json.dumps(dict(json.loads(original), extra=True)).encode()):
+                with self.subTest(contract=raw[:24]):
+                    pair.write_bytes(raw)
+                    with self.assertRaises(PackageError):
+                        self.build()
+            pair.write_bytes(original)
+            sign.assert_not_called()
+        self.assertFalse(self.archive.exists())
+
+    def test_signed_mixed_assessment_generations_refused_at_all_read_boundaries(self):
+        from unittest.mock import patch
+        from scripts.lib.axiom_runtime import packaging
+        reader, policy, pair = self.signing_fixture()
+        for index, changed in enumerate((reader, policy)):
+            with self.subTest(changed=changed.name):
+                original = changed.read_bytes()
+                changed.write_bytes(original + b"\n# SYNTHETIC other generation\n")
+                with patch.object(self.signer, "sign") as sign:
+                    with self.assertRaisesRegex(PackageError, "package_signing_pair_mismatch"):
+                        self.build()
+                    sign.assert_not_called()
+                installed = self.root / f"installed-{index}"
+                # Only simulate a pre-check producer and installer. Signatures and
+                # all manifest digests are real. Use the actual verifier below.
+                with patch.object(packaging, "_require_signing_pair", return_value=None):
+                    built = self.build()
+                    extract_package(self.archive, installed, self.registry)
+                second = self.root / "second"
+                for operation in (lambda: verify_package(self.archive, self.registry),
+                                  lambda: extract_package(self.archive, second, self.registry),
+                                  lambda: verify_installed(installed, self.registry),
+                                  lambda: packaging.verified_installed_members(
+                                      installed, self.registry, expected_release_id=built["release_id"],
+                                      select=lambda name: False)):
+                    with self.assertRaisesRegex(PackageError, "package_signing_pair_mismatch"):
+                        operation()
+                self.assertFalse(second.exists())
+                self.archive.unlink()
+                changed.write_bytes(original)
+
+    def test_legacy_pair_exception_requires_known_bytes_and_complete_application(self):
+        reader, policy, pair = self.signing_fixture()
+        pair.unlink()
+        self.git("add", "-u")
+        self.add_runtime_module("application.py")
+        self.build()
+        verify_package(self.archive, self.registry)
+        self.archive.unlink()
+        for path in (reader, policy):
+            with self.subTest(legacy_change=path.name):
+                original = path.read_bytes()
+                path.write_bytes(original + b"\n")
+                with self.assertRaisesRegex(PackageError, "package_required_signing_pair_missing"):
+                    self.build()
+                path.write_bytes(original)
+        policy.unlink()
+        with self.assertRaisesRegex(PackageError, "package_required_signing_pair_missing"):
+            self.build()
+
+    def test_new_reviewed_pair_uses_exact_bytes_without_loading_programs(self):
+        import hashlib
+        reader, policy, pair = self.signing_fixture()
+        reader.write_text("raise AssertionError('package code must never execute')\n")
+        policy.write_text("package synthetic.only\n")
+        contract = json.loads(pair.read_bytes())
+        for path in (reader, policy):
+            contract["sha256"][path.relative_to(self.source).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+        pair.write_text(json.dumps(contract))
+        self.build()
+        verify_package(self.archive, self.registry)
+        destination = self.root / "installed"
+        extract_package(self.archive, destination, self.registry)
+        verify_installed(destination, self.registry)
+
     def test_domain_runtime_requires_both_releases_and_registry_before_signing(self):
         from unittest.mock import patch
         config, reader, devsecops, architecture = self.assessment_fixture()

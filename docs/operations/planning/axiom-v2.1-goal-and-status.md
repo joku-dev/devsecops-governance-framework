@@ -74,6 +74,16 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 21. Dezember — Paketprüfung für O08
+
+[GCR-2026-331](../../governance/change-requests/GCR-2026-331-v2.1-assessment-package-binding.md)
+bindet die Regel zur Artefaktsignatur und das Auswertungsmodul über ihre
+Prüfsummen im Paket zusammen. Die Prüfung schützt vor dem versehentlichen
+Austausch einer einzelnen Datei. Für DSCB-L2-REQ-007 ist die fachliche
+Richtung für Level 2 und 3 im Report-only-Modus festgelegt. Die signierte
+Owner-Entscheidung, Aktivierung und der fachliche Abnahmenachweis für O08
+stehen aus. Die aktive Regel bleibt unverändert.
+
 ## 21. Dezember — Leerer Quellenvergleich bei geänderten Originalen
 
 [GCR-2026-327](../../governance/change-requests/GCR-2026-327-v2.1-empty-source-comparison.md)

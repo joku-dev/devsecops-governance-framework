@@ -325,6 +325,24 @@ not as proof that the packaged uncommitted bytes equal that commit. Every
 selected byte, relative path, file size and executable mode has a SHA-512 entry.
 Source changes during the build prevent publication.
 
+For repository-model assessments, review the Python reader and the artifact
+signing rule together. When either file changes, check its SHA-256 with
+`shasum -a 256 scripts/lib/axiom_runtime/assessments.py policies/opa/artifact_signing.rego`
+and update the matching entry in `config/axiom-artifact-signing-pair.json`
+in the same reviewed change. Keep the profile `axiom-artifact-signing-pair-v1`
+and both exact paths. Exercise positive and negative assessment cases before
+signing. The builder never refreshes this declaration automatically.
+
+The builder checks the declaration before signing. Archive verification,
+extraction and installed verification check the same bytes without running
+package code. For `package_required_signing_pair_missing` or
+`package_signing_pair_mismatch`, restore a complete reviewed set and rebuild.
+A matching declaration establishes byte consistency. Reviewers still need to
+verify the rule's behavior and obtain any required owner decision. For older
+packages without a declaration, the installer recognizes the five recorded
+reader versions with their shared historical rule. Standalone tools without a
+reader and standalone legacy baseline readers without a rule remain supported.
+
 The archive contains canonical `MANIFEST.json`, an ML-DSA-65 `SIGNATURE.json` and
 `payload/` files. Its `release_id` is the SHA-512 of the canonical manifest; its
 `archive_sha512` identifies the actual compressed archive. These are different

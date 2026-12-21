@@ -56,6 +56,18 @@ TEST_ONLY_SERVICES = frozenset((
 PRIVATE_KEY_HEADER = re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----")
 COMPATIBILITY_REGISTRY = "config/portable-runtime-compatibility.json"
 ASSESSMENT_MODULE = "scripts/lib/axiom_runtime/assessments.py"
+SIGNING_POLICY = "policies/opa/artifact_signing.rego"
+SIGNING_PAIR = "config/axiom-artifact-signing-pair.json"
+# Pre-contract readers shipped with the same deny rule. Limit the compatibility
+# exception to these exact bytes, independent of the manifest's Git label.
+LEGACY_SIGNING_POLICY = "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c"
+LEGACY_ASSESSMENTS = frozenset((
+    "f62961abbe0e7dd57cbc59a028022d7a54d818623d1bbb673ef51c537c4b91d4",  # ea69c590
+    "89a3c63e57729b04eb0a35996ee322f6a4463e5538b1cf7d9b5ee9136d11283b",  # 5155060f
+    "a03eac6444bfacb2d7d7b519a0df866b428d46a5703f64888366a5b51d296c9d",  # 6d9cddc3
+    "8dabeff39a8811ef3662d2f29227b12384cbe0b34f0715e2c86274ab4a3b78e0",  # 96927fb0
+    "3439bef8ef1bb540e3172799b2856d152f86b56624bc1a8cfe6dd2cb950e0268",  # fc596dca
+))
 # Installer-owned pins for the released-l1 reader. Never load code from a candidate.
 DEVSECOPS_BASELINE = {
     "id": "l1-baseline-v1.1.3", "package": "releases/l1/v1.1.3",
@@ -214,6 +226,31 @@ def _require_assessment_baselines(files, registry_raw, admitted, selected_roots)
             raise PackageError("package_required_baseline_missing")
 
 
+def _require_signing_pair(payload, files):
+    """Check data from the same signed members, without importing candidate code."""
+    if SIGNING_PAIR not in files and ASSESSMENT_MODULE not in files:
+        return  # Standalone tools and releases predating the assessment service.
+    if ASSESSMENT_MODULE not in files:
+        raise PackageError("package_required_assessment_module_missing")
+    reader = hashlib.sha256(payload[ASSESSMENT_MODULE][0]).hexdigest()
+    if SIGNING_PAIR not in files and reader in LEGACY_ASSESSMENTS:
+        if SIGNING_POLICY not in files:
+            # Standalone baseline readers have no repository-model application.
+            if not any("scripts/lib/axiom_runtime/" + name in files for name in
+                       ("application.py", "bootstrap.py", "domain_reports.py", "measured_assurance.py")):
+                return
+        elif hashlib.sha256(payload[SIGNING_POLICY][0]).hexdigest() == LEGACY_SIGNING_POLICY:
+            return
+    if SIGNING_POLICY not in files or SIGNING_PAIR not in files:
+        raise PackageError("package_required_signing_pair_missing")
+    raw = payload[SIGNING_PAIR][0]
+    if len(raw) > 4096 or _json(raw) != {
+        "profile": "axiom-artifact-signing-pair-v1",
+        "sha256": {ASSESSMENT_MODULE: reader, SIGNING_POLICY: hashlib.sha256(payload[SIGNING_POLICY][0]).hexdigest()},
+    }:
+        raise PackageError("package_signing_pair_mismatch")
+
+
 def _verify_release_payload(payload: dict[str, tuple[bytes, int]], *, files, excluded=()) -> dict:
     registry_raw = payload.get(COMPATIBILITY_REGISTRY, (None, None))[0]
     admitted = _release_policy(registry_raw)
@@ -229,6 +266,7 @@ def _verify_release_payload(payload: dict[str, tuple[bytes, int]], *, files, exc
             raise PackageError("package_unadmitted_release")
         selected_roots.add(root)
     _require_assessment_baselines(files, registry_raw, admitted, selected_roots)
+    _require_signing_pair(payload, files)
     included = []
     for root in sorted(selected_roots):
         admission = admitted[root]
@@ -409,6 +447,8 @@ def build_package(source_root: str | Path, output: str | Path, *, signer: Crypto
         raise PackageError("package_incomplete_or_oversized_runtime")
     if ASSESSMENT_MODULE in index_modes and ASSESSMENT_MODULE not in payload:
         raise PackageError("package_required_assessment_module_missing")
+    if SIGNING_PAIR in index_modes and SIGNING_PAIR not in payload:
+        raise PackageError("package_required_signing_pair_missing")
     release_admission = _verify_release_payload(payload, files=payload, excluded=excluded)
     if source_registry is not None and release_admission["included"] and (
             release_admission["registry"] is None
@@ -583,7 +623,7 @@ def _verified_archive(archive_path: str | Path, registry: KeyRegistry):
         if PRIVATE_KEY_HEADER.search(raw):
             archive.close()
             raise PackageError("package_private_key_material_excluded")
-        if name.startswith("releases/") or name == COMPATIBILITY_REGISTRY:
+        if name.startswith("releases/") or name in (COMPATIBILITY_REGISTRY, SIGNING_PAIR, SIGNING_POLICY, ASSESSMENT_MODULE):
             baseline_payload[name] = (raw, member.mode)
     exclusions = [row["package"] for row in manifest["source"]["release_admission"]["excluded"]]
     try:
@@ -654,7 +694,7 @@ def _verify_installation(destination: str | Path, registry: KeyRegistry, expecte
             raise PackageError("package_installed_content_mismatch")
         if select is not None and select(name):
             members[name] = raw
-        if name.startswith("releases/") or name == COMPATIBILITY_REGISTRY:
+        if name.startswith("releases/") or name in (COMPATIBILITY_REGISTRY, SIGNING_PAIR, SIGNING_POLICY, ASSESSMENT_MODULE):
             baseline_payload[name] = (raw, mode)
     exclusions = [row["package"] for row in manifest["source"]["release_admission"]["excluded"]]
     if _verify_release_payload(baseline_payload, files=files, excluded=exclusions) != manifest["source"]["release_admission"]:
