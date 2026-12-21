@@ -1,6 +1,6 @@
 # Governance Repository Self-Security Assessment
 
-Observed: `2026-11-08T11:25:21Z`
+Observed: `2026-12-04T05:25:57Z`
 
 ## Executive Assessment
 
