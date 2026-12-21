@@ -74,6 +74,62 @@ Except for the two dependency SBOMs below, new producer submissions receive the 
 
 A known producer physical conflict is refused as a fresh joined selector before history publication, even if the narrower unchanged raw V1 kernel reports idempotence. Historical joined entries retain their original interpretation. Physical slots are not model replay decisions.
 
+### Prepare a measured GitHub upload
+
+The optional [GCR-2026-335](../../governance/change-requests/GCR-2026-335-v2.1-github-producer.md)
+adapter runs in a protected producer after the original upload job finishes
+and while the same GitHub Actions run is in progress. It supports the
+`.github/workflows/l1-measured-evidence.yml` push to `refs/heads/main`
+on github.com. A PR, a tag or a historical run is ineligible. Use the
+installed package's `scripts` directory on the trusted Python import path.
+
+1. Independently authenticate the originating job, attempt, successful
+   execution, actual checkout, full ref, upload ID and SHA-256. Record the
+   subject digests from the actual output bytes before upload. A job name,
+   a run-wide artifact listing or a file in the ZIP cannot establish this link.
+   Keep the producer, signer and credentials outside consumer-controlled code.
+2. Use a configured read-only `CIRegistry` and a private stream of the
+   exact uploaded ZIP, positioned at byte zero. Set `ArchiveLimits` for the
+   worker's disk and expansion budgets. Pin the Ed25519 public key independently.
+   The signer must enforce the repository, workflow, job, issuer, key and role
+   scope on each request. It receives bytes and returns a raw signature.
+3. For each of the six subject uploads call the adapter as shown below.
+   Collect the returned files in a fresh private directory. Publish all 17
+   files once in a **separate artifact of the same run**. Stop on any error
+   and reconcile partial signer activity before retrying. No upload is automatic.
+
+```python
+from lib.axiom_runtime.github_producer import GitHubUpload, attest_upload
+
+# Values come from the protected execution witness and signer configuration.
+receipt = GitHubUpload(
+    repository_id=native_id, repository_path=owner_and_name, ref=full_ref,
+    source_revision=source_sha, tested_revision=checkout_sha, run_id=run_id,
+    attempt=attempt, job_id=originating_job_id, artifact_id=artifact_id,
+    artifact_name=upload_name, archive_sha256=zip_digest_hex,
+)
+files = attest_upload(
+    registry, receipt, uploaded_zip, produced_sha256=output_digests,
+    limits=limits, issuer=issuer, key_id=key_id, public_key=pinned_public_key,
+    sign=authorized_signer.sign,
+)
+```
+
+Use decimal strings for IDs and an integer for the attempt. Digests are lowercase
+SHA-256 hex without a prefix. For `l1-source` supply the two dependency filenames
+below. For each `l1-image-<service>` supply `image.tar`, `sbom.cyclonedx.json`
+and `vulnerabilities.json`. The current profile checks the completed job names
+`Source tests and SAST` and `Image evidence (<service>)`.
+The adapter verifies the bounded ZIP, matching provider metadata, exact subject
+set and returned signatures. It cannot itself observe the checkout, establish
+independent signing time, attest job success or authorize the producer.
+
+After completion, use the normal capture jobs for the run, SCM source and both
+archives. Select each subject and its corresponding
+`<artifact>-<member>.proof.json` in a producer proof request. The runtime
+checks its own separately configured authority and original references.
+Technical signature validity alone grants no Trust upgrade or blocking authority.
+
 ### Dependency SBOM replay
 
 The server selects `axiom-native-producer-dependency-claim-v3` for exactly

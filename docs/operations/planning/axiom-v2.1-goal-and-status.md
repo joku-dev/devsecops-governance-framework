@@ -74,6 +74,16 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 21. Dezember — Herkunftserklärungen für GitHub Actions
+
+[GCR-2026-335](../../governance/change-requests/GCR-2026-335-v2.1-github-producer.md)
+ergänzt auf `feat/axiom-v2.1` die Produzentenseite für O16 und O17.
+Der Adapter gleicht hochgeladene Archive mit den beobachteten GitHub-Daten
+und den Prüfsummen der erzeugten Dateien ab. Ein getrennter Signaturdienst
+muss jeden Auftrag selbst autorisieren. [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt der Integrationsentwurf. Die echte Ausstellerentscheidung, der Einsatz
+im Consumer und die unabhängige Abnahme sind offen. Report-only bleibt bestehen.
+
 ## 21. Dezember — Zeitlimit für große CI-Archive
 
 [GCR-2026-334](../../governance/change-requests/GCR-2026-334-v2.1-ci-stream-deadline.md)
