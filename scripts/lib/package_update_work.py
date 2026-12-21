@@ -24,6 +24,9 @@ JOINED_PROFILES = {'verify_evidence':'native-typed-assurance-joined-v2',
     'assess_measured':'ha-cpswms-l1-measured-joined-v3',
     'assess_consolidated':'ha-cpswms-l1-staging-consolidated-joined-v2'}
 JOIN_FIELDS = ('history_capture_job_id','proof_jobs','producer_context_jobs')
+# Versioned input allowlist for the update reader, checked against the proof service.
+PRODUCER_PROOF = 'native-producer-context-proof-v1'
+PRODUCER_CLAIMS = ('axiom-native-producer-semantic-claim-v2', 'axiom-native-producer-dependency-claim-v3')
 PUBLIC_FIELDS = {
     'capture_assurance_history': (('source_id','revision'),()),
     'verify_assurance_proof': (('profile', 'subject_kind', 'run_facts_job_id', 'source_job_id', 'attestation', 'subject'), ('service',)),
@@ -129,6 +132,12 @@ def _fields(kind, payload):
     if kind == 'prepare_proposal' and 'export_profile' in payload:
         return ('evaluation_job_id','export_profile'), (), SERVER_FIELDS.get(kind,set())
     server = SERVER_FIELDS.get(kind,set())
+    if kind == 'verify_assurance_proof' and 'claim_profile' in payload:
+        # A recorded the claim selector. B derives it again from fresh inputs.
+        if (payload.get('profile') != PRODUCER_PROOF or payload['claim_profile'] not in PRODUCER_CLAIMS
+                or not server.issubset(payload)):
+            fail('request_fields_invalid')
+        server = server | {'claim_profile'}
     if kind in JOINED_PROFILES and payload.get('profile') == JOINED_PROFILES[kind]:
         required = (*required,*JOIN_FIELDS)
         if kind == 'verify_evidence': required += ('run_facts_job_id','source_job_id')

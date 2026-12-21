@@ -74,6 +74,15 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 22. Dezember — Produzentennachweise beim Paketwechsel
+
+[GCR-2026-339](../../governance/change-requests/GCR-2026-339-v2.1-producer-proof-update.md)
+betrifft die Statusansicht beim Wechsel zwischen installierten Paketen.
+Bei gespeicherten Produzentennachweisen berücksichtigt sie das vom Server
+bestimmte Anspruchsprofil in der Prüfsumme. Eine erneute Vorbereitung
+bestimmt das Profil aus den aktuellen Eingaben. Die bisherigen Ergebnisse,
+Freigaben und Grenzen für O16, O17 und O19 bleiben erhalten.
+
 ## 21. Dezember — Verknüpfte Messnachweise für O19
 
 [GCR-2026-338](../../governance/change-requests/GCR-2026-338-v2.1-joined-measured-case.md)

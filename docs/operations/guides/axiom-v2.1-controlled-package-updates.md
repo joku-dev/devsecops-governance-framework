@@ -67,6 +67,16 @@ and current same-repository B input. A retained evaluation tied to A's source
 context requires an explicitly revised input; changing its context silently is
 not a valid replacement.
 
+### Producer proof history
+
+The status reader accepts a stored `claim_profile` on prepared producer
+context proofs with both server bindings. It includes the marker in the
+source payload digest. Older proofs without a marker remain readable.
+Unknown markers and markers on legacy or container proofs are rejected.
+The status page and replacement request omit the marker. When queued work
+is prepared again, the target runtime derives the applicable claim profile
+from the newly resolved inputs. Terminal proofs remain historical.
+
 ## Control Center
 
 An installation-wide operator may read bounded status pages through

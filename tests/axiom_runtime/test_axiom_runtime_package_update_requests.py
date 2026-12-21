@@ -20,6 +20,26 @@ from lib.axiom_runtime.contracts import RuntimeFault, digest
 from lib.axiom_runtime.package_update_requests import VerifiedUpdateContext, prepare_replacement
 
 
+class ProducerProofProjectionTests(unittest.TestCase):
+    def test_update_contract_matches_the_proof_service(self):
+        from lib.axiom_runtime import assurance_proofs as proofs
+        self.assertEqual(work.PRODUCER_PROOF, proofs.PRODUCER)
+        self.assertCountEqual(work.PRODUCER_CLAIMS, proofs.CLAIM_PROFILES)
+        self.assertEqual(work.SERVER_FIELDS[proofs.KIND], proofs.PREPARED_FIELDS)
+        for marker in proofs.CLAIM_PROFILES:
+            payload = dict(profile=proofs.PRODUCER, subject_kind='vulnerability_scan_report',
+                           run_facts_job_id='job_'+'1'*32, source_job_id='job_'+'2'*32,
+                           attestation={'profile':'axiom-original-stream-v1','id':'3'*32},
+                           subject={'profile':'axiom-evidence-v1','id':'4'*32},
+                           input_binding='5'*128, domain_binding='6'*128, claim_profile=marker)
+            job = dict(kind=proofs.KIND, id='job_'+'7'*32, repository_id='repo_'+'8'*128,
+                       state='queued', payload=payload)
+            projected = work.project_request(job)
+            self.assertEqual(projected['public_request']['payload'], proofs._request(payload, prepared=True))
+            self.assertEqual(proofs._request(projected['public_request']['payload']),
+                             projected['public_request']['payload'])
+
+
 class TestUpdateContext(VerifiedUpdateContext):
     """Explicit test capability; no package/admission proof is claimed."""
     def __init__(self,fixture,old,*,source_state=None):

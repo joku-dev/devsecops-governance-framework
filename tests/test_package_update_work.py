@@ -106,6 +106,44 @@ class PackageUpdateWorkTests(unittest.TestCase):
         malformed=deepcopy(value);malformed['dependencies'][2]['kind']='evidence'
         with self.assertRaises(RuntimeFault):work.validate_disposition(malformed)
 
+    def test_producer_claim_marker_is_bound_but_never_forwarded(self):
+        for marker in work.PRODUCER_CLAIMS:
+            for state in work.STATES:
+                with self.subTest(marker=marker, state=state):
+                    source = row('verify_assurance_proof', state)
+                    source['payload']['profile'] = work.PRODUCER_PROOF
+                    historical = work.project_request(source)
+                    source['payload']['claim_profile'] = marker
+                    before = deepcopy(source)
+                    projected = work.project_request(source)
+                    self.assertEqual(source, before)
+                    self.assertNotEqual(projected['source_payload_digest'], historical['source_payload_digest'])
+                    self.assertEqual(projected, dict(historical, source_payload_digest=digest(source['payload'])))
+                    self.assertEqual(work.public_work(projected), work.public_work(historical))
+                    if projected['public_request']:
+                        payload = projected['public_request']['payload']
+                        self.assertNotIn('claim_profile', payload)
+                        payload['claim_profile'] = marker
+                        with self.assertRaises(RuntimeFault):
+                            work.validate_disposition(projected)
+
+    def test_producer_claim_marker_is_restricted_to_prepared_producer_proofs(self):
+        semantic, dependency = work.PRODUCER_CLAIMS
+        for profile, marker, missing in (
+                ('native-legacy-subject-proof-v1', semantic, None),
+                ('native-container-subject-proof-v1', dependency, None),
+                (work.PRODUCER_PROOF, 'unknown', None),
+                (work.PRODUCER_PROOF, None, None),
+                (work.PRODUCER_PROOF, semantic, 'input_binding'),
+                (work.PRODUCER_PROOF, dependency, 'domain_binding')):
+            with self.subTest(profile=profile, marker=marker, missing=missing):
+                source = row('verify_assurance_proof')
+                source['payload'].update(profile=profile, claim_profile=marker)
+                if missing:
+                    del source['payload'][missing]
+                with self.assertRaisesRegex(RuntimeFault, 'request_fields_invalid'):
+                    work.project_request(source)
+
     def test_actual_eight_states_preserve_terminal_and_unknown_effects(self):
         for state in work.STATES:
             with self.subTest(state=state):
