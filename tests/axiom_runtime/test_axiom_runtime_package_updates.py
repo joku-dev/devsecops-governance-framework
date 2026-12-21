@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+from contextlib import closing
 from copy import deepcopy
 import hashlib
 import io
@@ -283,7 +284,12 @@ finally:app.close()
     def test_critical_identity_change_rejected_before_registration_and_db_writes(self):
         import sqlite3
         self.admit_update();dbpath=Path(self.config['state_root'])/'runtime.sqlite3'
-        with sqlite3.connect(dbpath) as db:before=db.execute('SELECT id,identity,document FROM axiom_runtime_repositories ORDER BY id').fetchall()
+
+        def repository_rows():
+            with closing(sqlite3.connect(dbpath)) as db:
+                return db.execute('SELECT id,identity,document FROM axiom_runtime_repositories ORDER BY id').fetchall()
+
+        before=repository_rows()
         original=deepcopy(self.config);extra={**self.repository,'native_id':'different-native-identity','path':'isolated/new-repo'}
         self.config['repositories'].append(extra);self.config['oidc']['grants']['operator'][repository_identity(extra)[0]]=['operator'];self.write_config()
         result=self.child('b',"""
@@ -293,7 +299,7 @@ else:
     app.close();raise AssertionError('changed identity silently initialized')
 """)
         self.assertEqual(result['code'],'package_update_configuration_changed')
-        with sqlite3.connect(dbpath) as db:self.assertEqual(db.execute('SELECT id,identity,document FROM axiom_runtime_repositories ORDER BY id').fetchall(),before)
+        self.assertEqual(repository_rows(),before)
         self.config=original;self.write_config()
 
     def test_admitted_same_native_identity_rename_uses_current_b_preparation(self):

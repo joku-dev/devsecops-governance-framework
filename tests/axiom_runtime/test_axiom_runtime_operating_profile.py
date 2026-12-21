@@ -6,7 +6,7 @@ original-object limit, not the default HTTP limit or large-profile capacity.
 An external installed-fixture loader may call load_operating_profile_suite().
 """
 import base64
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import hashlib
 import importlib.util
 import json
@@ -207,7 +207,7 @@ class OperatingProfileQualificationTests(unittest.TestCase):
             self.assertEqual(result['result']['content_digest']['value'], hashlib.sha512(raw).hexdigest())
             self.assertEqual(result['result']['verification']['provenance'], 'unverified')
             self.assertTrue(visits)
-            with sqlite3.connect(Path(self.config['state_root'])/'runtime.sqlite3', timeout=2) as db:
+            with closing(sqlite3.connect(Path(self.config['state_root'])/'runtime.sqlite3', timeout=2)) as db, db:
                 db.execute('DROP TABLE axiom_runtime_repositories')
             unavailable = client.get(PREFIX+'/repositories', headers=headers)
             self.assertEqual(unavailable.status_code, 503)
