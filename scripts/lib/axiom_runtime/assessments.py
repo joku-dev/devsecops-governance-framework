@@ -21,7 +21,7 @@ import time
 from jsonschema import Draft202012Validator
 import yaml
 
-from control_evaluation import POLICY_QUERIES, evaluate_single_control
+from control_evaluation import CONTROL_POLICY_MAP, POLICY_QUERIES, evaluate_single_control
 from generate_architecture_governance_report import (
     GATES, detailed_evidence_advisories, match_remediations,
 )
@@ -363,10 +363,51 @@ def _query(opa, directory, input_path, query, cancelled):
         raise RuntimeFault('assessment_opa_result_invalid', 503) from None
 
 
-def _devsecops(payload, controls, queries):
+# Only these current queries have a reviewed, control-prefixed message contract.
+# Some siblings use direct evidence checks instead of a CONTROL_POLICY_MAP entry.
+_SHARED_DENIALS = {
+    'vulnerability_gate': ('DSCB-L1-REQ-009', 'DSCB-L1-REQ-010'),
+    'access_control': ('DSCB-L2-REQ-003', 'DSCB-L2-REQ-004'),
+    'artifact_signing': ('DSCB-L2-REQ-007', 'DSCB-L2-REQ-008'),
+    'iac': ('DSCB-L2-REQ-009', 'DSCB-L2-REQ-010'),
+    'pipeline_security_gates': ('DSCB-L2-REQ-011', 'DSCB-L2-REQ-012'),
+}
+
+
+def _control_policies(control_id, policies):
+    policy_id = CONTROL_POLICY_MAP.get(control_id)
+    pair = _SHARED_DENIALS.get(policy_id, ())
+    if control_id not in pair or policy_id not in policies:
+        return policies
+    messages = policies[policy_id]['deny_messages']
+    own = []
+    for message in messages:
+        # A vulnerability identifier can itself contain a control ID. Inspect
+        # only the leading token. Preserve the aggregate failure on format drift.
+        subject, _, detail = message.partition(': ')
+        if subject not in pair or not detail.strip():
+            return policies
+        if subject == control_id:
+            own.append(message)
+    if len(own) == len(messages):
+        return policies
+    return {**policies, policy_id: {'status': 'fail' if own else 'pass',
+                                    'deny_count': len(own), 'deny_messages': own}}
+
+
+def _devsecops(payload, controls, queries, *, profile):
     policy_results = {name: {'status': 'fail' if messages else 'pass', 'deny_count': len(messages),
                               'deny_messages': messages} for name, messages in queries.items() if name in POLICY_QUERIES}
-    decisions = [evaluate_single_control(control, payload, policy_results) for control in controls]
+    decisions = []
+    for control in controls:
+        selected = (_control_policies(control['id'], policy_results)
+                    if profile == 'repository-model' else policy_results)
+        decision = evaluate_single_control(control, payload, selected)
+        if selected is not policy_results and decision['status'] in ('pass', 'fail'):
+            name = decision['policy_id']
+            count = selected[name]['deny_count']
+            decision['message'] = f"Mapped policy `{name}` returned {count} denials for {control['id']}."
+        decisions.append(decision)
     counts = Counter(item['status'] for item in decisions)
     summary = {'total_controls': len(decisions), **{status: counts[status] for status in ('pass', 'fail', 'not_tested', 'not_applicable')},
                'applicable_controls': len(decisions) - counts['not_applicable'], 'tested_controls': counts['pass'] + counts['fail']}
@@ -440,7 +481,7 @@ def _assess(bundle, repository, *, opa, expected_binding, cancelled, lineage_sto
     if binding['version'] == 2:
         validate_binding_retained(lineage_store, binding['repository_id'], binding, check=cancelled)
     try:
-        result = (_devsecops(normalized['payload'], controls, observed) if binding['domain'] == 'devsecops'
+        result = (_devsecops(normalized['payload'], controls, observed, profile=binding['profile']) if binding['domain'] == 'devsecops'
                   else _architecture(normalized['payload'], controls, observed, source))
     except (KeyError, TypeError, ValueError) as error:
         if isinstance(error, RuntimeFault):

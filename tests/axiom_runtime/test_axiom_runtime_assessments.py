@@ -81,6 +81,67 @@ class DomainAssessmentTests(unittest.TestCase):
         self.assertEqual(result['binding']['authority'], 'repository_source_snapshot_not_released_baseline')
         self.assertIsNotNone(result['release_gate'])
 
+    def test_shared_denials_keep_policy_totals_and_only_fail_the_named_controls(self):
+        value = bundle()
+        payload = value['payload']
+        payload['required_platform_level'] = 'PRA-Level 2'
+        payload['platform'] = {'central_identity_management': False, 'privileged_access': True, 'mfa_enforced': True}
+        payload['artifact']['signature']['exists'] = True
+        payload['signing'] = {'keys_protected': False}
+        payload['infrastructure']['iac_repository']['version_controlled'] = False
+        payload['pipeline']['security_thresholds_exceeded'] = True
+        payload['vulnerabilities'] = [
+            {'id': 'SYNTHETIC DSCB-L1-REQ-009: embedded text', 'severity': 'critical'},
+            {'id': 'SYNTHETIC-second', 'severity': 'critical'},
+        ]
+        payload['evidence']['vulnerability_scan']['max_severity'] = 'critical'
+        result = self.assess(value)
+        evaluation = result['evaluation']
+        rows = {r['control_id']: r['status'] for r in evaluation['controls']}
+        for name, failing, passing in (
+            ('vulnerability_gate', 'DSCB-L1-REQ-010', 'DSCB-L1-REQ-009'),
+            ('pipeline_security_gates', 'DSCB-L2-REQ-012', 'DSCB-L2-REQ-011'),
+            ('artifact_signing', 'DSCB-L2-REQ-008', 'DSCB-L2-REQ-007'),
+            ('access_control', 'DSCB-L2-REQ-003', 'DSCB-L2-REQ-004'),
+            ('iac', 'DSCB-L2-REQ-010', 'DSCB-L2-REQ-009'),
+        ):
+            with self.subTest(policy=name):
+                self.assertEqual((rows[failing], rows[passing]), ('fail', 'pass'))
+                policy = evaluation['policy_results'][name]
+                self.assertEqual(policy['status'], 'fail')
+                self.assertEqual(policy['deny_count'], 2 if name == 'vulnerability_gate' else 1)
+                self.assertEqual(policy['deny_messages'], [
+                    row['message'] for row in evaluation['findings'] if row.get('policy_id') == name])
+                self.assertNotIn(passing, [row.get('control_id') for row in evaluation['findings']])
+        self.assertEqual(evaluation['summary']['fail'], list(rows.values()).count('fail'))
+        self.assertEqual(evaluation['release_gate']['status'], 'findings')
+        self.assertFalse(result['blocking_authorized'])
+
+    def test_shared_policy_reverse_and_simultaneous_denials(self):
+        value = bundle()
+        payload = value['payload']
+        payload['evidence']['vulnerability_scan']['exists'] = False
+        payload['pipeline']['security_gates']['enforced'] = False
+        for both in (False, True):
+            with self.subTest(both=both):
+                if both:
+                    payload['vulnerabilities'] = [{'id': 'SYNTHETIC-CRITICAL', 'severity': 'critical'}]
+                    payload['pipeline']['security_thresholds_exceeded'] = True
+                evaluation = self.assess(value)['evaluation']
+                rows = {r['control_id']: r['status'] for r in evaluation['controls']}
+                for first, second in (('DSCB-L1-REQ-009', 'DSCB-L1-REQ-010'),
+                                      ('DSCB-L2-REQ-011', 'DSCB-L2-REQ-012')):
+                    self.assertEqual(rows[first], 'fail')
+                    self.assertEqual(rows[second], 'fail' if both else 'pass')
+
+    def test_unknown_or_malformed_denial_cannot_clear_a_shared_failure(self):
+        known = 'DSCB-L2-REQ-008: test key protection'
+        for extra in ('no ID', 'DSCB-L2-REQ-008:', 'DSCB-L2-REQ-008:  ', 'DSCB-L2-REQ-0080: test',
+                      'DSCB-L2-REQ-012: unrelated policy', 'prefix DSCB-L2-REQ-008: test'):
+            with self.subTest(extra=extra):
+                results = {'artifact_signing': {'status': 'fail', 'deny_messages': [known, extra], 'deny_count': 2}}
+                self.assertEqual(service._control_policies('DSCB-L2-REQ-007', deepcopy(results)), results)
+
     def test_real_missing_traceability_operations_and_critical_scan_fail_correct_controls(self):
         value = bundle(profile='released-l1')
         value['payload']['traceability']['testcases_linked'] = False

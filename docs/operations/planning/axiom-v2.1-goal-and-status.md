@@ -74,6 +74,16 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 21. Dezember — Zuordnung einzelner OPA-Befunde
+
+[GCR-2026-332](../../governance/change-requests/GCR-2026-332-v2.1-control-finding-attribution.md)
+trennt die Befunde von fünf gemeinsam genutzten Abfragen in der nativen
+Auswertung von `repository-model`. Ein vorhandener Scan und ein kritischer
+Scanbefund können damit unterschiedliche Kontrollstatus haben. Die
+Originalmeldungen und die Entscheidung des Release-Gates bleiben erhalten.
+Für O08 muss der bisherige Regelentwurf vor einer Übernahme erneut auf den
+geänderten Auswerter bezogen werden. Die reale Abnahme von O19 bleibt offen.
+
 ## 21. Dezember — Paketprüfung für O08
 
 [GCR-2026-331](../../governance/change-requests/GCR-2026-331-v2.1-assessment-package-binding.md)

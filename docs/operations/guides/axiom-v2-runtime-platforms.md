@@ -185,6 +185,27 @@ source-bound assessment, not an approved replacement baseline. The service
 freezes input, repository/revision, model/schema/policy/helper bytes, release
 checksums and actual OPA identity; queued work rejects drift before execution.
 
+In native DevSecOps `repository-model` reports a single OPA query can
+cover two controls. The control row counts only denials beginning with its
+own identifier for the following shared queries. A control with a separate
+structured evidence check keeps that check.
+
+| Query | Control IDs in the query |
+| --- | --- |
+| `vulnerability_gate` | DSCB-L1-REQ-009 and DSCB-L1-REQ-010 |
+| `access_control` | DSCB-L2-REQ-003 and DSCB-L2-REQ-004 |
+| `artifact_signing` | DSCB-L2-REQ-007 and DSCB-L2-REQ-008 |
+| `iac` | DSCB-L2-REQ-009 and DSCB-L2-REQ-010 |
+| `pipeline_security_gates` | DSCB-L2-REQ-011 and DSCB-L2-REQ-012 |
+
+For example, a scan can be present while a critical vulnerability remains
+unresolved. In that case 009 passes and 010 fails. The policy still fails,
+and the private assessment retains its complete messages. A missing or
+unrecognized leading ID, separator or description keeps the aggregate
+failure for mapped controls. The released profile retains its original
+aggregate behavior. Compare stored results using their source digests.
+Reprepare work queued against an earlier reader.
+
 The result retains V1 control states, including `not_tested` and
 `not_applicable`, architecture findings/remediations and advisory evidence.
 Architecture gate execution does not supply individual requirement decisions.

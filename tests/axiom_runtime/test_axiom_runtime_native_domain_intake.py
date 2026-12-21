@@ -70,6 +70,33 @@ class NativeManualDomainIntakeTests(NativeDomainIntakeFixture):
                 intake.validate_snapshot(self.app,done)
         self.assertEqual(len(intake.history(self.app,self.repo,profile=core.PROFILE)['entries']),3)
         self.assertEqual(self.wire.writes,[])
+    def test_key_protection_finding_survives_report_and_history_without_a_missing_signature(self):
+        bundle = general_fixture.domain_fixture.bundle('devsecops', 'repository-model')
+        bundle['payload']['required_platform_level'] = 'PRA-Level 2'
+        bundle['payload']['artifact']['signature']['exists'] = True
+        bundle['payload']['signing'] = {'keys_protected': False}
+        original = self.run_job('intake_evidence', {
+            'content_base64': base64.b64encode(canonical_json(bundle).encode()).decode(),
+            'metadata': {'origin': 'synthetic-key-protection'},
+        })
+        parent = self.run_job('assess_evidence', {'evidence_id': original['result']['id']})
+        report = self.general.prepare_report(parent)
+        exported = next(f for f in report['result']['plan']['files'] if f['path'].endswith('/assessment.json'))
+        public = json.loads(base64.b64decode(exported['content_base64']))
+        done = self.run_intake(report)
+        intake.validate_snapshot(self.app, done)
+        saved = intake.read(self.app, done, verify_originals=True)
+        for stage in (parent['result']['evaluation'], public, saved):
+            statuses = {row['control_id']: row['status'] for row in stage['controls']}
+            self.assertEqual(len(statuses), 46)
+            self.assertEqual(statuses['DSCB-L2-REQ-007'], 'pass')
+            self.assertEqual(statuses['DSCB-L2-REQ-008'], 'fail')
+            self.assertEqual(stage['summary']['fail'], list(statuses.values()).count('fail'))
+        signing = next(p for p in saved['policies'] if p['id'] == 'artifact_signing')
+        self.assertEqual((signing['status'], signing['deny_count']), ('fail', 1))
+        self.assertFalse(intake.history(self.app, self.repo, profile=core.PROFILE)['official_latest'])
+        self.assertEqual(self.wire.writes, [])
+
     def test_old16_and_new_domain_histories_coexist_without_old_dto_change(self):
         oldreport=self.create_report(profile='released-l1');old=self.run_intake(oldreport,profile=legacy.PROFILE)
         report=self.create_report();new=self.run_intake(report)

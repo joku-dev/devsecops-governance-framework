@@ -349,20 +349,18 @@ class RuntimePackagingTests(unittest.TestCase):
                 shutil.copytree(root / path, target)
             else:
                 shutil.copyfile(root / path, target)
-        self.git("add", *paths)
+        from scripts.lib.axiom_runtime import packaging
+        for name in (packaging.SIGNING_POLICY, packaging.SIGNING_PAIR):
+            target = self.source / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / name, target)
+        self.git("add", *paths, packaging.SIGNING_POLICY, packaging.SIGNING_PAIR)
         return [self.source / path for path in paths]
 
     def signing_fixture(self):
         from scripts.lib.axiom_runtime import packaging
         _, reader, _, _ = self.assessment_fixture()
-        root = Path(__file__).resolve().parents[2]
-        policy, pair = packaging.SIGNING_POLICY, packaging.SIGNING_PAIR
-        for name in (policy, pair):
-            target = self.source / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(root / name, target)
-        self.git("add", policy, pair)
-        return reader, self.source / policy, self.source / pair
+        return reader, self.source / packaging.SIGNING_POLICY, self.source / packaging.SIGNING_PAIR
 
     def test_signing_pair_survives_roundtrip_and_ignores_review_candidates(self):
         reader, policy, pair = self.signing_fixture()
@@ -433,6 +431,12 @@ class RuntimePackagingTests(unittest.TestCase):
     def test_legacy_pair_exception_requires_known_bytes_and_complete_application(self):
         reader, policy, pair = self.signing_fixture()
         pair.unlink()
+        # Use the actual pre-contract update fixture, independently of today's reader.
+        old = "59c51c8baad0baf3416e5e0a275ee7e415970cc2"
+        for path in (reader, policy):
+            member = path.relative_to(self.source).as_posix()
+            path.write_bytes(subprocess.check_output(
+                ["git", "show", f"{old}:{member}"], cwd=Path(__file__).resolve().parents[2]))
         self.git("add", "-u")
         self.add_runtime_module("application.py")
         self.build()

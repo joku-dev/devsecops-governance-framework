@@ -1,7 +1,7 @@
 {
   "profile": "axiom-artifact-signing-pair-v1",
   "sha256": {
-    "scripts/lib/axiom_runtime/assessments.py": "f62961abbe0e7dd57cbc59a028022d7a54d818623d1bbb673ef51c537c4b91d4",
+    "scripts/lib/axiom_runtime/assessments.py": "7f0e56dc624ae0229f672f2346e33c50310b03ab366ac04098fddac453044500",
     "policies/opa/artifact_signing.rego": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c"
   }
 }
