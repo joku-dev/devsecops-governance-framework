@@ -63,7 +63,7 @@ def main(argv=None):
     update_actions = ('package-update-schema-preview', 'package-update-migrate-schema', 'package-update-plan', 'package-update-capture', 'package-update-verify-restore',
                       'package-update-activate', 'package-update-admit', 'package-update-status',
                       'package-update-reprepare', 'package-update-abort')
-    parser.add_argument('action', choices=('check-config', 'serve', 'worker', 'prepare-measured-case', 'prepare-measured-action', 'migrate-assurance-state', 'migrate-assurance-history-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
+    parser.add_argument('action', choices=('check-config', 'observe-scm-reviews', 'serve', 'worker', 'prepare-measured-case', 'prepare-measured-action', 'migrate-assurance-state', 'migrate-assurance-history-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
@@ -105,6 +105,15 @@ def main(argv=None):
             parser.error('server TLS requires both tls-cert-file and tls-key-file')
         from lib.axiom_runtime.native_tls import load_server_tls
         native_tls = load_server_tls(args.tls_cert_file, args.tls_key_file)
+    if args.action == 'observe-scm-reviews':
+        if not (args.subject and args.repository_id and args.request_file and Path(args.request_file).is_absolute()):
+            parser.error('observe-scm-reviews requires subject, repository-id and an absolute request-file')
+        from lib.axiom_runtime.application import strict_json
+        from lib.axiom_runtime.permissions import read_private_configuration
+        from lib.axiom_runtime.scm_reviews import operator_observation
+        selector = strict_json(read_private_configuration(Path(args.request_file), maximum_bytes=4096))
+        print(json.dumps(operator_observation(config, args.repository_id, args.subject, selector)))
+        return 0
     if args.action == 'check-config':
         print('AXIOM runtime configuration valid; database and service health not tested.')
         return 0

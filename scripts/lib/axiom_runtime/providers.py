@@ -297,6 +297,11 @@ class ProviderRegistry:
         profile = {**identity, "path": repository["path"]}
         return repository_id, profile, config, target, prefix, prefixes
 
+    def review_observation(self, repository, selector, *, cancelled=lambda: False):
+        """Read a pinned review snapshot without granting authority or writing to SCM."""
+        from .scm_reviews import observe
+        return observe(self, repository, selector, cancelled=cancelled)
+
     def source_content(self, repository, selector, *, cancelled=lambda: False):
         """Read exact commit/blob bytes; never use branch aliases or producer claims."""
         from .scm_sources import read_source

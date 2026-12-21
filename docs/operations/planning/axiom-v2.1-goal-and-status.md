@@ -74,6 +74,16 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 21. Dezember — GitHub-Reviews im installierten Operator-Werkzeug
+
+Für O30 kann ein berechtigter Operator die Reviews eines GitHub-PR mit
+`observe-scm-reviews` für einen vorgegebenen Quell- und Basiscommit zurücklesen.
+Die [Prüfung](../guides/provider-assurance-candidates.md#native-review-observation)
+erkennt abweichende Revisionen und Änderungen während der Erfassung. Sie erteilt
+keine Freigabe. Die autorisierte Zustellung eines eigenen Runtime-Vorschlags
+und die unabhängige Prüfung stehen für O30 weiterhin aus. Der Integrationsweg
+bleibt `feat/axiom-v2.1` mit [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450).
+
 ## 21. Dezember — Herkunftserklärungen für GitHub Actions
 
 [GCR-2026-335](../../governance/change-requests/GCR-2026-335-v2.1-github-producer.md)
