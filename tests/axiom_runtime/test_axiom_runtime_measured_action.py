@@ -9,6 +9,8 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import test_axiom_runtime_measured_jobs as jobs
+from test_axiom_runtime_joined_measured_jobs import history_source
+from lib.axiom_runtime import assurance_history, assurance_links
 from lib.axiom_runtime import measured_action as action, measured_case as case
 from lib.axiom_runtime.contracts import RuntimeFault
 from lib.governance_lifecycle.contracts import canonical_digest, finding_id
@@ -37,10 +39,14 @@ class MeasuredActionTests(unittest.TestCase):
                     files['manifest.json'] = json.dumps(manifest).encode()
             return inputs, context, legacy
 
+        cutoff = history_source(f)
         with patch.object(jobs.fixture, 'fixture', timed_fixture):
             captured = f.captured()
             cls.previous = f.run_job('assess_measured', captured)
             cls.job = f.run_job('assess_measured', captured)
+            cls.joined = f.run_job('assess_measured', {
+                **captured, 'profile': assurance_links.MEASURED, 'history_capture_job_id': cutoff['id'],
+                'proof_jobs': {}, 'producer_context_jobs': {}})
         cls.wire = f.wire
         with patch.object(case, 'REPOSITORY_ID', 9):
             cls.verified = case._verified_case(f.app, f.repo, cls.job['id'], subject='operator')
@@ -75,6 +81,47 @@ class MeasuredActionTests(unittest.TestCase):
 
     def prepare(self, **kwargs):
         return action.prepare_action(self.app, self.repo, self.job['id'], subject='operator', **kwargs)
+
+    def test_joined_case_binds_published_result_without_transferring_authority(self):
+        job = self.joined
+        draft = case.prepare_case(self.app, self.repo, job['id'], subject='operator')
+        self.assertEqual([], self.calls)
+        self.assertEqual(job['id'], draft['assessment_job_id'])
+        self.assertEqual(job['result']['assessment']['measured_result']['result_digest'],
+                         draft['assessment_digest'])
+        result = action.prepare_action(self.app, self.repo, job['id'], subject='operator',
+                                       compare_job_id=self.job['id'])
+        request = result['request']
+        self.assertEqual(draft, request['body']['case'])
+        self.assertEqual('same_delivery', request['body']['comparison']['relation'])
+        self.assertEqual('report_only', request['enforcement'])
+        self.assertEqual('absent', request['consent'])
+        self.assertEqual('unverified', request['producer_provenance'])
+        self.assertFalse(request['action_authorized'])
+
+    def test_joined_case_requires_history_before_provider_reads(self):
+        lookup = assurance_history.find_publication
+
+        def without_assessment(view, job_id):
+            return None if job_id == self.joined['id'] else lookup(view, job_id)
+
+        with patch.object(assurance_history, 'find_publication', without_assessment):
+            with self.assertRaisesRegex(RuntimeFault, 'historical_publication_missing'):
+                action.prepare_action(self.app, self.repo, self.joined['id'], subject='operator')
+        self.assertEqual([], self.calls)
+
+    def test_joined_case_rejects_replaced_result(self):
+        replaced = deepcopy(self.joined)
+        replaced['result'] = self.job['result']
+        parent = case.measured_jobs._parent
+
+        def substitute(app, repo, job_id, kind):
+            return replaced if job_id == replaced['id'] else parent(app, repo, job_id, kind)
+
+        with patch.object(case.measured_jobs, '_parent', substitute):
+            with self.assertRaisesRegex(RuntimeFault, 'historical_job_changed'):
+                case.prepare_case(self.app, self.repo, self.joined['id'], subject='operator')
+        self.assertEqual([], self.calls)
 
     def test_operator_cli_rechecks_bound_request_without_writes_or_authority(self):
         import axiom_runtime

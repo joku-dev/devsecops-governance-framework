@@ -1024,7 +1024,7 @@ def validate_entry(application, entry, *, memo, check=None):
     return True
 
 
-def validate_snapshot(application, job):
+def validate_snapshot(application, job, *, check=None):
     if not is_joined(job['kind'], job['payload']): _fail('historical_job_kind_invalid', 503)
     from .assurance_history_jobs import _snapshot_history
     # A successful job must be covered by validate_entry, including its
@@ -1032,8 +1032,8 @@ def validate_snapshot(application, job):
     # own input check even when the history contains no entry for them.
     succeeded = job['state'] == 'succeeded'
     if not succeeded:
-        _historical_inputs(application, job, None)
-    view, memo = _snapshot_history(application, None)
+        _historical_inputs(application, job, check)
+    view, memo = _snapshot_history(application, check)
     entry = history.find_publication(view, job['id'])
     if succeeded:
         if entry is None: _fail('historical_publication_missing', 503)

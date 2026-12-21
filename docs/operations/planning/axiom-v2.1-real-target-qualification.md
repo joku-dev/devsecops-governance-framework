@@ -259,6 +259,13 @@ checks selected files only. The second also checks the five image bundles.
 Use the AXIOM repository ID, the assessment job ID and a configured local
 operator subject. Keep stdout private.
 
+Both case and action preparation accept `ha-cpswms-l1-measured-v2` and
+`ha-cpswms-l1-measured-joined-v3`. For a joined job, use its own job ID.
+The reader verifies the published entry in the local history, its linked
+proofs and the retained originals. The draft binds the joined result digest.
+Missing or inconsistent history stops the read before any provider request.
+The action request still requires fresh scan data and current provider facts.
+
 ```sh
 python3 -B scripts/axiom_runtime.py prepare-measured-case \
   --config "$AXIOM_RUNTIME_CONFIG" --subject "$OPERATOR_SUBJECT" \

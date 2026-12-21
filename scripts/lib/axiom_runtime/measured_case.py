@@ -4,7 +4,7 @@ from jsonschema.exceptions import ValidationError
 from lib import measured_security
 from lib.governance_lifecycle.measured_case import scan_case
 
-from . import measured_jobs, provider_fact_jobs
+from . import assurance_join_jobs, measured_jobs, provider_fact_jobs
 from .bootstrap import configured_policy
 from .contracts import RuntimeFault, digest, repository_identity
 
@@ -57,7 +57,11 @@ def _verified_case(application, repo, job_id, *, subject):
 
     require_operator(application.operator_configuration(), repo, subject)
     job = measured_jobs._parent(application, repo, job_id, measured_jobs.KIND)
-    measured_jobs.validate_snapshot(application, job, check=check)
+    if assurance_join_jobs.is_joined(job['kind'], job['payload']):
+        # Require the published history entry and its entire proof graph.
+        assurance_join_jobs.validate_snapshot(application, job, check=check)
+    else:
+        measured_jobs.validate_snapshot(application, job, check=check)
     _, _, facts, _ = measured_jobs._fact_parent(
         application, repo, job['payload']['run_facts_job_id'], provider_fact_jobs.CI_KIND, check, read=True)
     try:

@@ -74,6 +74,16 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 21. Dezember — Verknüpfte Messnachweise für O19
+
+[GCR-2026-338](../../governance/change-requests/GCR-2026-338-v2.1-joined-measured-case.md)
+verbindet die [Fallvorbereitung](axiom-v2.1-real-target-qualification.md#measured-scan-case)
+für `DSCB-L1-REQ-010` mit der Nachweisprüfung aus O16/O17. Bei verknüpften
+Messaufträgen prüft die Runtime den Eintrag in der lokalen Historie und
+bindet den Entwurf an das vollständige Ergebnis. Für O19-C3-FULL bleiben
+aktuelle Nachweise, persönliche Zustimmung und die reale Abnahme offen.
+Der Betrieb bleibt auf Report-only beschränkt.
+
 ## 21. Dezember — GitHub-Reviews im installierten Operator-Werkzeug
 
 Für O30 kann ein berechtigter Operator die Reviews eines GitHub-PR mit
