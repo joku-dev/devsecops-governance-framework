@@ -6,6 +6,23 @@ PDF records `documents-v1`; this change does not add PDF layout reconstruction
 or OCR. No new caller-supplied module name, parser flag or filesystem path is
 needed. A declared source path describes the admitted bytes and is never opened.
 
+### PDF intake failures
+
+The worker needs the optional parser pinned in
+`requirements-source-document-intake.lock`. If a new intake job fails with
+`source_pdf_parser_unavailable`, install this profile in the worker's Python
+environment, restart the worker and submit a new job. For
+`source_extraction_failed`, check whether the input can be read, including
+whether a PDF is encrypted or malformed. Preserve the original and handle any
+replacement through the normal source review process. Both failures occur
+before an original receipt is issued. Previously recorded errors stay unchanged.
+
+An unreadable page in an otherwise accepted PDF may instead produce an
+extraction warning. Inspect the pages identified in that warning. Incomplete
+extraction prevents an approval recommendation.
+
+### Structural declarations
+
 The structural parser preserves explicitly declared requirement bodies and their
 attached nested list items. It retains actual declaration/fragment locators,
 heading context and exact consumed DOCX main/relationship/style/numbering part

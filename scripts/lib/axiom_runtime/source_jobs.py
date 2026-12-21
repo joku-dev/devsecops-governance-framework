@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 from pathlib import PurePosixPath
 
+from ..source_document_text import PdfParserUnavailable, SourceDocumentExtractionError
 from .contracts import JobCancelled, RuntimeFault, digest, label
 from .crypto import canonical_bytes
 from .source_lifecycle import SourceVersion, compare_sources, import_version, record_source_review
@@ -128,8 +129,13 @@ def execute(application, job, cancelled):
     checkpoint()
     if kind == 'intake_source':
         source = source_reference(payload)
-        version = import_version(source, base64.b64decode(payload['content_base64'], validate=True),
-                                 adapter=_recorded_adapter(payload))
+        try:
+            version = import_version(source, base64.b64decode(payload['content_base64'], validate=True),
+                                     adapter=_recorded_adapter(payload))
+        except PdfParserUnavailable:
+            raise RuntimeFault('source_pdf_parser_unavailable', 503) from None
+        except SourceDocumentExtractionError:
+            raise RuntimeFault('source_extraction_failed', 400) from None
         checkpoint()
         receipt = application.evidence.put(repository_id, version.original_bytes,
             {'origin': 'source_intake', 'import_job_id': job['id'], 'source_id': source.source_id,

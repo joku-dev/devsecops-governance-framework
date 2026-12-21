@@ -161,6 +161,31 @@ class SourceBlockJobTests(unittest.TestCase):
         self.assertEqual(actual['state'], 'succeeded', actual.get('error'))
         return actual
 
+    def test_pdf_worker_distinguishes_unavailable_parser_from_refused_input(self):
+        class BrokenPdf:
+            @staticmethod
+            def PdfReader(path, *, strict):
+                raise ValueError('SYNTHETIC private parser detail')
+
+        for module, code in ((None, 'source_pdf_parser_unavailable'),
+                             (BrokenPdf, 'source_extraction_failed')):
+            with self.subTest(code=code):
+                payload = {**self.payload(b'SYNTHETIC PDF fixture'), 'format': 'pdf',
+                           'source_path': 'untrusted/source.pdf'}
+                prepared = self.app.prepare_submission('intake_source', self.repo, payload, actor=self.actor)
+                self.assertEqual(prepared['source_adapter_id'], 'documents-v1')
+                queued = self.app.jobs.submit('intake_source', self.repo, prepared,
+                    actor=self.actor, idempotency_key='SYNTHETIC-pdf-' + code)
+                with patch.dict(sys.modules, {'pypdf': module}), patch.object(self.app.evidence, 'put') as put:
+                    result = self.app.jobs.run_one(self.app.handlers)
+                    put.assert_not_called()
+                self.assertEqual(result['id'], queued['id'])
+                self.assertEqual(result['state'], 'failed')
+                self.assertEqual(result['error'], code)
+                self.assertIsNone(result.get('result'))
+                self.assertEqual(self.app.jobs.get(result['id']), result)
+                source_jobs.validate_snapshot(self.app, result)
+
     def test_old_queued_payload_keeps_v1_new_preparation_pins_v2_and_pdf_pins_v1(self):
         old = self.run_job('intake_source', self.payload(), historical=True)
         new = self.run_job('intake_source', self.payload())
