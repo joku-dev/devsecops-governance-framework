@@ -15,7 +15,13 @@ import type { ProposalReview, RuntimeJob, RuntimeJobKind, RuntimeRepository, Run
 import { validateHistoryCaptureResult, validateLinkedAssurance, joinedStandaloneProfile, joinedMeasuredProfile, joinedConsolidatedProfile, joinedReportProfile, joinedManualProfile } from './runtime-types.ts';
 import type { AssuranceContracts, AssuranceReferenceKind, AssuranceReference, AssuranceReferencePage, AssuranceMemberPage, LinkedAssurance, NativeManualJoinedHistory } from './runtime-types.ts';
 import { NativeResultView } from './NativeResultView.tsx';
+import { assessmentLineage } from './assessment-lineage.ts';
 import './runtime.scss';
+
+function AssessmentLineage({ job, repository }: { job: RuntimeJob; repository: string }) {
+  const summary = assessmentLineage(job, repository);
+  return summary && <section aria-label="Quellenzuordnung"><p>{summary}</p></section>;
+}
 
 function message(error: unknown): string {
   if (error instanceof RuntimeApiError) {
@@ -893,6 +899,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
         <AssuranceWorkspace key={`assurance:${selected}:${session.subject}:${session.service_identity}:${session.csrf}`} repository={selected} session={session} scope={scope} onQueued={() => setRefresh(value => value + 1)} />
         <section><h3>Letzte Aufträge</h3>{!jobs.length && <p role="status">Keine Aufträge erfasst.</p>}
           <div className="runtime-job-list">{jobs.map(job => <article key={job.id} className="runtime-job"><div><strong>{runtimeJobLabels[job.kind as RuntimeJobKind] || job.kind}</strong><p role="status">{jobStateLabel(job.state)}</p>{job.recovery && <p role="status">{recoveryStateLabel(job.recovery)}</p>}<code>{job.id}</code></div>
+            <AssessmentLineage job={job} repository={selected} />
             {job.error && <p>Fehlercode: <code>{job.error}</code></p>}
             <div className="runtime-actions">
               <Button kind="ghost" size="sm" disabled={busy} onClick={() => action(async () => setEvents((await runtimeApi.events(job.id)).events))}>Verlauf öffnen</Button>

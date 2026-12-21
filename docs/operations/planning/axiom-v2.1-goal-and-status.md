@@ -74,6 +74,15 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 21. Dezember — Quellenzuordnung im Control Center
+
+[GCR-2026-333](../../governance/change-requests/GCR-2026-333-v2.1-assessment-lineage-view.md)
+zeigt bei abgeschlossenen Bewertungen im geschützten Auftragsverlauf die
+damals erfasste Quellenzuordnung. Die Anzahl zugeordneter Anforderungen
+und die Vollständigkeit des Nachweises bleiben getrennt. Die Architektur-Gates
+liefern keine Einzelbewertungen. Die Anzeige allein schließt weder O08
+noch O16 ab. Report-only und die Freigabegrenzen bleiben bestehen.
+
 ## 21. Dezember — Zuordnung einzelner OPA-Befunde
 
 [GCR-2026-332](../../governance/change-requests/GCR-2026-332-v2.1-control-finding-attribution.md)
