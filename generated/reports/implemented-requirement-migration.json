@@ -1175,7 +1175,7 @@
       "path": "schemas/axiom-native-assurance-proof.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "f37713bb2d93b908cd9f0179905bcd9c5786dcdcee259f5799d427e1e64c86d0",
+      "sha256": "0d832ca53d69b9aef0c7b96a29b0ce842fa1faaf51d8c7228d4bac76a555612e",
       "source_basis": null
     },
     {
@@ -1224,7 +1224,7 @@
       "path": "schemas/axiom-producer-context-statement.schema.json",
       "type": "schemas",
       "artifact_id": null,
-      "sha256": "3a4ba03435cfa6368c717e2066fb94b4b3f9f3c1a2030fa2df5ccbf4c8f30447",
+      "sha256": "d0ca37f90ab1c78ddfb0d424ea47090cdc5a0be8e8491fcbd9938c3ce4cba4ce",
       "source_basis": null
     },
     {
