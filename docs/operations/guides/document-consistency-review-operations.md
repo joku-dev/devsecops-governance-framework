@@ -37,6 +37,31 @@ Validate all contracts and referenced bytes with:
 The same check runs through `scripts/validate_governance_repo.py` and therefore
 the normal repository validation.
 
+## Installed operator checks
+
+Use a verified AXIOM V2.1 installation and its Python environment. Set
+`AXIOM_RELEASE` to the absolute path of the extracted release. Create a
+private output directory outside the installation. Run these commands
+from the same shell.
+
+```bash
+review_dir="$(mktemp -d)"
+python3 -IB "$AXIOM_RELEASE/scripts/validate_document_consistency_review_operations.py"
+python3 -IB "$AXIOM_RELEASE/scripts/prepare_document_consistency_semantic_catalog_run.py" \
+  --output-dir "$review_dir/catalog"
+```
+
+The operations check reports `limited_pilot_ready`, a pending production
+rollout and an unconfigured provider. The synthetic version 1 catalog
+preparation writes a run manifest and six provider input files. Its status
+is `prepared_not_run`. Use a new directory for each run. Keep outputs private.
+Neither command contacts a provider or publishes a review.
+
+The [packaging change](../../governance/change-requests/GCR-2026-344-v2.1-document-review-package.md)
+requires a newly built and signed runtime package. An older installation
+may lack the synthetic inputs even if its own signature verifies. Use a
+verified replacement package instead of adding files to a signed release.
+
 ## Finding continuity
 
 A persistent finding identity uses a stable rule or category, stable governed

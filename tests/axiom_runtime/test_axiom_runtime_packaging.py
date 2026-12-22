@@ -81,6 +81,110 @@ class RuntimePackagingTests(unittest.TestCase):
         self.assertEqual(verify_installed(destination, self.registry)["release_id"], built["release_id"])
         self.assertEqual(extract_package(self.archive, destination, self.registry)["release_id"], built["release_id"])
 
+    def _document_review_source(self):
+        root = Path(__file__).resolve().parents[2]
+        for name in ("schemas", "model/governance/document-consistency"):
+            shutil.copytree(root / name, self.source / name)
+        for group in ("operations", "semantic", "semantic-v2"):
+            folder = Path("tests/fixtures/document-consistency-review-" + group)
+            shutil.copytree(root / folder, self.source / folder)
+        paths = {
+            "scripts/prepare_document_consistency_semantic_catalog_run.py",
+            "scripts/validate_document_consistency_review_operations.py",
+            "docs/examples/document-consistency-review-phase4-candidate-package.json",
+        }
+        for file, key in (
+            ("model/governance/document-consistency/rollout-decision-v2.json", "evidence"),
+            ("docs/examples/document-consistency-review-phase4-candidate-package.json", "artifacts"),
+        ):
+            paths.update(item["path"] for item in json.loads((root / file).read_bytes())[key])
+        for name in paths:
+            (self.source / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / name, self.source / name)
+        (self.source / "tests/fixtures/document-consistency-review-semantic/helper.py").write_text("raise SystemExit")
+        self.git("add", ".")
+
+    def test_installed_document_review_uses_only_required_synthetic_inputs(self):
+        self._document_review_source()
+        self.build()
+        install = self.root / "installed"
+        extract_package(self.archive, install, self.registry)
+        before = verify_installed(install, self.registry)
+        expected = {
+            "document-consistency-review-semantic/manifest.json",
+            "document-consistency-review-semantic/source-a.md",
+            "document-consistency-review-semantic/source-b.md",
+            "document-consistency-review-semantic/source-document-register.yaml",
+            "document-consistency-review-semantic-v2/manifest.json",
+            "document-consistency-review-operations/synthetic-ledger.json",
+        }
+        self.assertEqual({p.relative_to(install / "tests/fixtures").as_posix()
+                          for p in (install / "tests").rglob("*") if p.is_file()}, expected)
+
+        def invoke(script, *args):
+            result = subprocess.run([sys.executable, "-IB", install / "scripts" / script, *args],
+                                    cwd=self.root, capture_output=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+
+        status = invoke("validate_document_consistency_review_operations.py")
+        self.assertEqual(status["status"], "pass")
+        self.assertEqual(status["rollout"], "pending")
+        self.assertEqual(status["provider"], "not_configured")
+        out = self.root / "private-review"
+        summary = invoke("prepare_document_consistency_semantic_catalog_run.py", "--output-dir", out)
+        self.assertEqual(summary, {"provider_input_files": 6, "status": "prepared_not_run"})
+        package = json.loads((out / "run-package.json").read_bytes())
+        self.assertEqual(package["provider_binding"], "runtime_authorization_required")
+        self.assertEqual(verify_installed(install, self.registry), before)
+
+    def test_document_review_selects_inputs_only_for_present_commands(self):
+        self._document_review_source()
+        semantic = Path("tests/fixtures/document-consistency-review-semantic")
+        shared = semantic / "manifest.json"
+        catalog = {shared, semantic / "source-a.md", semantic / "source-b.md",
+                   semantic / "source-document-register.yaml"}
+        operations = {shared, Path("tests/fixtures/document-consistency-review-semantic-v2/manifest.json"),
+                      Path("tests/fixtures/document-consistency-review-operations/synthetic-ledger.json")}
+        commands = ("prepare_document_consistency_semantic_catalog_run.py",
+                    "validate_document_consistency_review_operations.py")
+        for command, expected in ((commands[0], catalog), (commands[1], operations), (None, set())):
+            with self.subTest(command=command):
+                for name in commands:
+                    path = Path("scripts") / name
+                    if name == command:
+                        self.git("checkout", "--", str(path))
+                    else:
+                        (self.source / path).unlink(missing_ok=True)
+                self.build()
+                install = self.root / (command or "neither")
+                extract_package(self.archive, install, self.registry)
+                actual = {p.relative_to(install) for p in (install / "tests").rglob("*") if p.is_file()}
+                self.assertEqual(actual, expected)
+                self.archive.unlink()
+
+    def test_document_review_rejects_missing_untracked_or_executable_inputs_before_signing(self):
+        self._document_review_source()
+        folder = Path("tests/fixtures/document-consistency-review-semantic")
+        for fault, name in (("deleted", folder / "source-b.md"), ("untracked", folder / "manifest.json"),
+                            ("executable", Path("tests/fixtures/document-consistency-review-operations/synthetic-ledger.json"))):
+            with self.subTest(fault=fault):
+                if fault == "deleted":
+                    (self.source / name).unlink()
+                elif fault == "untracked":
+                    self.git("rm", "--cached", "-f", str(name))
+                else:
+                    self.git("update-index", "--chmod=+x", str(name))
+                with self.assertRaisesRegex(PackageError, "package_document_review_input_invalid"):
+                    self.build(includes=(str(folder),) if fault == "untracked" else ())
+                self.assertFalse(self.archive.exists())
+                if fault == "deleted":
+                    self.git("checkout", "--", str(name))
+                elif fault == "untracked":
+                    self.git("add", str(name))
+                else:
+                    self.git("update-index", "--chmod=-x", str(name))
+
     def _lifecycle_source(self):
         root = Path(__file__).resolve().parents[2]
         resources = "tests/fixtures/governance-lifecycle"

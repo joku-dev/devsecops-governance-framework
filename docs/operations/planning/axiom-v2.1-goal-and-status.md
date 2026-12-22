@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 22. Dezember — Dokumentenprüfung im installierten Paket
+
+Auf `feat/axiom-v2.1` fehlten im testsignierten Paket von `edfad58a`
+Eingaben für die Vorbereitung des synthetischen Prüfkatalogs und die
+Betriebsprüfung. [GCR-2026-344](../../governance/change-requests/GCR-2026-344-v2.1-document-review-package.md)
+ordnet EP-094 und EP-127 die erforderlichen Testdaten und Paketprüfungen zu.
+Die Prüfung bleibt lokal und Report-only. Eine semantische Prüfung durch
+einen Anbieter, fachliche Entscheidungen und die Veröffentlichung über
+[PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleiben getrennt.
+
 ## 22. Dezember — Abhängigkeitsaudit für den Scanbefund 010
 
 [GCR-2026-343](../../governance/change-requests/GCR-2026-343-v2.1-dependency-audit.md)

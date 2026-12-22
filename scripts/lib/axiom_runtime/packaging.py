@@ -49,6 +49,21 @@ LIFECYCLE_EXAMPLES = frozenset((
     "tests/fixtures/governance-lifecycle/resources/synthetic-pass-acceptance.json",
     "tests/fixtures/governance-lifecycle/resources/synthetic-pass-report.json",
 ))
+# Only the two retained operator commands need these synthetic review inputs.
+# Exclude adjacent provider responses, decision files and test code from this selection.
+DOCUMENT_REVIEW_INPUTS = {
+    "scripts/prepare_document_consistency_semantic_catalog_run.py": (
+        "tests/fixtures/document-consistency-review-semantic/manifest.json",
+        "tests/fixtures/document-consistency-review-semantic/source-a.md",
+        "tests/fixtures/document-consistency-review-semantic/source-b.md",
+        "tests/fixtures/document-consistency-review-semantic/source-document-register.yaml",
+    ),
+    "scripts/validate_document_consistency_review_operations.py": (
+        "tests/fixtures/document-consistency-review-semantic/manifest.json",
+        "tests/fixtures/document-consistency-review-semantic-v2/manifest.json",
+        "tests/fixtures/document-consistency-review-operations/synthetic-ledger.json",
+    ),
+}
 TEST_ONLY_SERVICES = frozenset((
     "services/control-center-api/tests/oidc_test_provider.py",
     "services/control-center-api/tests/shared_runtime_test_server.py",
@@ -415,6 +430,12 @@ def build_package(source_root: str | Path, output: str | Path, *, signer: Crypto
             or "scripts/lib/governance_lifecycle/synthetic.py" in selected):
         if not LIFECYCLE_EXAMPLES <= selected.intersection(index_modes):
             raise PackageError("package_lifecycle_examples_incomplete")
+    for command, inputs in DOCUMENT_REVIEW_INPUTS.items():
+        if command in selected:
+            for name in inputs:
+                if index_modes.get(name) != 0o644 or not (root / name).is_file():
+                    raise PackageError("package_document_review_input_invalid")
+                selected.add(name)
     payload = {}
     source_bindings = {}
     for name in sorted(selected):

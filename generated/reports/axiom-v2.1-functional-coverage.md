@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **130**. Intentional changes with qualification pending: **42**.
-The mappings reference **1188 distinct test definitions**. Execution and results require separate evidence.
+The mappings reference **1191 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -174,7 +174,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-091` | `scripts/portable_consumer_intake.py` | SVC-collector | partial | 2/3 | GAP-collector |
 | `EP-092` | `scripts/preflight_lifecycle_live_evidence.py` | SVC-lifecycle | partial | 1/2 | GAP-lifecycle |
 | `EP-093` | `scripts/prepare_collection_attempt_retry.py` | SVC-collector | partial | 2/3 | GAP-collector |
-| `EP-094` | `scripts/prepare_document_consistency_semantic_catalog_run.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
+| `EP-094` | `scripts/prepare_document_consistency_semantic_catalog_run.py` | SVC-requirements-dcr | partial | 5/4 | GAP-requirements-dcr |
 | `EP-095` | `scripts/prepare_lifecycle_architecture_candidates.py` | SVC-lifecycle | partial | 5/14 | GAP-lifecycle |
 | `EP-096` | `scripts/prepare_lifecycle_devsecops_candidates.py` | SVC-lifecycle | partial | 3/5 | GAP-lifecycle |
 | `EP-097` | `scripts/prepare_lifecycle_pilot_action.py` | SVC-lifecycle | partial | 5/6 | GAP-lifecycle |
@@ -207,7 +207,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-124` | `scripts/validate_all.sh` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `EP-125` | `scripts/validate_ci_artifact_bundle.py` | SVC-results | partial | 2/22 | GAP-results |
 | `EP-126` | `scripts/validate_document_consistency_review.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
-| `EP-127` | `scripts/validate_document_consistency_review_operations.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
+| `EP-127` | `scripts/validate_document_consistency_review_operations.py` | SVC-requirements-dcr | partial | 5/4 | GAP-requirements-dcr |
 | `EP-128` | `scripts/validate_document_consistency_semantic_review.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
 | `EP-129` | `scripts/validate_evidence_agent_provenance.py` | SVC-review | partial | 1/1 | GAP-review |
 | `EP-130` | `scripts/validate_governance_lifecycle_contracts.py` | SVC-lifecycle | partial | 2/2 | GAP-lifecycle |
@@ -1470,6 +1470,9 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-230d48426bde0516`: `tests/axiom_runtime/test_axiom_runtime_packaging.py:RuntimePackagingTests.test_changed_source_during_signing_is_not_published` — execution not claimed.
 - `TEST-656277e85f5416ce`: `tests/test_requirement_artifact_register.py:PlatformReviewTests.test_zero_similarity_is_a_measured_score` — execution not claimed.
 - `TEST-01ee6ecd51cc7668`: `tests/test_requirement_artifact_register.py:PlatformReviewTests.test_absent_candidates_preserve_recorded_decisions_without_similarity_scores` — execution not claimed.
+- `TEST-51059b74ab65de87`: `tests/axiom_runtime/test_axiom_runtime_packaging.py:RuntimePackagingTests.test_installed_document_review_uses_only_required_synthetic_inputs` — execution not claimed.
+- `TEST-433b84c99657939e`: `tests/axiom_runtime/test_axiom_runtime_packaging.py:RuntimePackagingTests.test_document_review_selects_inputs_only_for_present_commands` — execution not claimed.
+- `TEST-1fcf50ea34bc5282`: `tests/axiom_runtime/test_axiom_runtime_packaging.py:RuntimePackagingTests.test_document_review_rejects_missing_untracked_or_executable_inputs_before_signing` — execution not claimed.
 
 ## Open mapping questions
 

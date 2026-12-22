@@ -9929,6 +9929,27 @@
       "path": "tests/test_requirement_artifact_register.py",
       "symbol": "PlatformReviewTests.test_absent_candidates_preserve_recorded_decisions_without_similarity_scores",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-51059b74ab65de87",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_packaging.py",
+      "symbol": "RuntimePackagingTests.test_installed_document_review_uses_only_required_synthetic_inputs",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-433b84c99657939e",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_packaging.py",
+      "symbol": "RuntimePackagingTests.test_document_review_selects_inputs_only_for_present_commands",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-1fcf50ea34bc5282",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_packaging.py",
+      "symbol": "RuntimePackagingTests.test_document_review_rejects_missing_untracked_or_executable_inputs_before_signing",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -14877,12 +14898,15 @@
       "positive_evidence_ids": [
         "TEST-3b8424e9ac0a008c",
         "TEST-3dc47a23be6638fb",
-        "TEST-ca01836b22a41f4c"
+        "TEST-ca01836b22a41f4c",
+        "TEST-51059b74ab65de87",
+        "TEST-433b84c99657939e"
       ],
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
         "TEST-40bdaef62cfcbce7",
-        "TEST-8f7261ada377eec3"
+        "TEST-8f7261ada377eec3",
+        "TEST-1fcf50ea34bc5282"
       ],
       "gap_ids": [
         "GAP-requirements-dcr"
@@ -15839,12 +15863,15 @@
       "positive_evidence_ids": [
         "TEST-3b8424e9ac0a008c",
         "TEST-3dc47a23be6638fb",
-        "TEST-ca01836b22a41f4c"
+        "TEST-ca01836b22a41f4c",
+        "TEST-51059b74ab65de87",
+        "TEST-433b84c99657939e"
       ],
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
         "TEST-40bdaef62cfcbce7",
-        "TEST-8f7261ada377eec3"
+        "TEST-8f7261ada377eec3",
+        "TEST-1fcf50ea34bc5282"
       ],
       "gap_ids": [
         "GAP-requirements-dcr"
