@@ -13,8 +13,8 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | ci_workflows | 37 | 37 | 0 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **131**. Intentional changes with qualification pending: **41**.
-The mappings reference **1186 distinct test definitions**. Execution and results require separate evidence.
+Current source bindings checked: **172**. Historical byte/mode equality: **130**. Intentional changes with qualification pending: **42**.
+The mappings reference **1188 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -140,7 +140,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-057` | `scripts/generate_platform_context.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
 | `EP-058` | `scripts/generate_portable_candidate_index.py` | SVC-results | partial | 3/23 | GAP-results |
 | `EP-059` | `scripts/generate_portfolio_onboarding_status.py` | SVC-readiness-capacity | partial | 2/4 | GAP-readiness-capacity |
-| `EP-060` | `scripts/generate_pra_requirement_platform_review.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
+| `EP-060` | `scripts/generate_pra_requirement_platform_review.py` | SVC-requirements-dcr | partial | 4/4 | GAP-requirements-dcr |
 | `EP-061` | `scripts/generate_replay_triage_report.py` | SVC-trust-replay | partial | 1/2 | GAP-trust-replay |
 | `EP-062` | `scripts/generate_repository_results_index.py` | SVC-results | partial | 2/22 | GAP-results |
 | `EP-063` | `scripts/generate_source_document_intake_review_briefs.py` | SVC-source-reports | partial | 1/1 | GAP-source-reports |
@@ -1468,6 +1468,8 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-2c8e232d23c1e775`: `tests/test_portable_controller.py:ControllerTests.test_profile_rejects_cross_issuer_credentials_and_free_env` — execution not claimed.
 - `TEST-262629d03f0e7e52`: `tests/test_portable_intake.py:StateTests.test_legacy_restore_keeps_original_database_and_later_evidence_separate` — execution not claimed.
 - `TEST-230d48426bde0516`: `tests/axiom_runtime/test_axiom_runtime_packaging.py:RuntimePackagingTests.test_changed_source_during_signing_is_not_published` — execution not claimed.
+- `TEST-656277e85f5416ce`: `tests/test_requirement_artifact_register.py:PlatformReviewTests.test_zero_similarity_is_a_measured_score` — execution not claimed.
+- `TEST-01ee6ecd51cc7668`: `tests/test_requirement_artifact_register.py:PlatformReviewTests.test_absent_candidates_preserve_recorded_decisions_without_similarity_scores` — execution not claimed.
 
 ## Open mapping questions
 

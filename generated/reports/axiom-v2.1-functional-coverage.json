@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "db9d25eb85091ff9db835597a8e7c811023e63629aab70a90f7bbc5fff67c301",
+  "coverage_canonical_sha256": "e4e5b5c10bc92555ff4002c4b4ba8ba532d1fb9f9cb6c6378b4f789bf3507afd",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -8309,6 +8309,20 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_packaging.py",
       "symbol": "RuntimePackagingTests.test_changed_source_during_signing_is_not_published"
+    },
+    {
+      "evidence_id": "TEST-656277e85f5416ce",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_artifact_register.py",
+      "symbol": "PlatformReviewTests.test_zero_similarity_is_a_measured_score"
+    },
+    {
+      "evidence_id": "TEST-01ee6ecd51cc7668",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_artifact_register.py",
+      "symbol": "PlatformReviewTests.test_absent_candidates_preserve_recorded_decisions_without_similarity_scores"
     }
   ],
   "functional_acceptance": false,
@@ -14033,24 +14047,25 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "5160bb924bd38c8411a91f32b5d50299ae489f74776da4989ae1ac024b800a79",
+      "current_sha256": "c8e7f5ae82b60247e4f82fac394f5c0631b2834262beb9db23833da385a48567",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "PRA review retains decisions and effective mappings when no platform suggestions exist. Missing similarity bounds are distinct from numeric zero.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "5160bb924bd38c8411a91f32b5d50299ae489f74776da4989ae1ac024b800a79"
+        "sha256": "c8e7f5ae82b60247e4f82fac394f5c0631b2834262beb9db23833da385a48567"
       },
       "gap_ids": [
         "GAP-requirements-dcr"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
         "TEST-40bdaef62cfcbce7",
-        "TEST-8f7261ada377eec3"
+        "TEST-8f7261ada377eec3",
+        "TEST-01ee6ecd51cc7668"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/59",
@@ -14059,7 +14074,8 @@
       "positive_evidence_ids": [
         "TEST-3b8424e9ac0a008c",
         "TEST-3dc47a23be6638fb",
-        "TEST-ca01836b22a41f4c"
+        "TEST-ca01836b22a41f4c",
+        "TEST-656277e85f5416ce"
       ],
       "service_ids": [
         "SVC-requirements-dcr"
@@ -19849,12 +19865,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 131,
-    "intentional_source_changes_qualification_pending": 41,
+    "historical_byte_and_mode_equal": 130,
+    "intentional_source_changes_qualification_pending": 42,
     "partial": 202,
     "pending": 8,
     "subjects": 210,
-    "test_definitions_referenced": 1186,
+    "test_definitions_referenced": 1188,
     "test_execution_claims": 0
   }
 }

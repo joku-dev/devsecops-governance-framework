@@ -1,4 +1,5 @@
 import hashlib
+import json
 import sys
 import tempfile
 import unittest
@@ -6,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import generate_pra_requirement_platform_review as review
 import validate_requirement_lifecycle as validator
 
 
@@ -110,6 +112,41 @@ class RequirementArtifactRegisterTests(unittest.TestCase):
                 {"SRC-1": "DOC-1"},
             )
         self.assertTrue(any("legacy adoption" in item for item in errors))
+
+
+class PlatformReviewTests(unittest.TestCase):
+    def test_absent_candidates_preserve_recorded_decisions_without_similarity_scores(self):
+        reference = review.build()
+        migration = json.loads(review.CANDIDATES.read_text(encoding="utf-8"))
+        for row in migration["requirement_candidates"]:
+            if row["source_id"] == reference["source"]["source_id"]:
+                row["mapping_candidates"] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "migration.json"
+            path.write_text(json.dumps(migration), encoding="utf-8")
+            with patch.object(review, "CANDIDATES", path):
+                report = review.build()
+
+        summary = report["summary"]
+        self.assertGreater(summary["requirements"], 0)
+        self.assertEqual(summary["without_platform_candidates"], summary["requirements"])
+        self.assertEqual(summary["with_platform_candidates"], 0)
+        self.assertIsNone(summary["top_similarity_min"])
+        self.assertIsNone(summary["top_similarity_max"])
+        self.assertEqual(report["status"], reference["status"])
+        for row, original in zip(report["requirements"], reference["requirements"], strict=True):
+            self.assertEqual(row["platform_candidates"], [])
+            for key in ("proposal_id", "requirement_decision", "platform_equivalence_decision"):
+                self.assertEqual(row[key], original[key])
+        self.assertIn("| Lowest top similarity | — |", review.render(report))
+        self.assertIn("| Highest top similarity | — |", review.render(report))
+
+    def test_zero_similarity_is_a_measured_score(self):
+        report = review.build()
+        report["summary"].update(top_similarity_min=0.0, top_similarity_max=0.0)
+        rendered = review.render(report)
+        self.assertIn("| Lowest top similarity | 0.0000 |", rendered)
+        self.assertIn("| Highest top similarity | 0.0000 |", rendered)
 
 
 if __name__ == "__main__":
