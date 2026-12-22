@@ -13,8 +13,8 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | ci_workflows | 37 | 37 | 0 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **130**. Intentional changes with qualification pending: **42**.
-The mappings reference **1191 distinct test definitions**. Execution and results require separate evidence.
+Current source bindings checked: **172**. Historical byte/mode equality: **129**. Intentional changes with qualification pending: **43**.
+The mappings reference **1194 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -112,7 +112,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-029` | `scripts/generate_control_evaluation_report.py` | SVC-controls | partial | 2/2 | GAP-controls |
 | `EP-030` | `scripts/generate_devsecops_governance_report.py` | SVC-controls | partial | 2/2 | GAP-controls |
 | `EP-031` | `scripts/generate_document_consistency_review_manifest.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
-| `EP-032` | `scripts/generate_document_consistency_review_model.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
+| `EP-032` | `scripts/generate_document_consistency_review_model.py` | SVC-requirements-dcr | partial | 5/5 | GAP-requirements-dcr |
 | `EP-033` | `scripts/generate_document_control_matrix.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
 | `EP-034` | `scripts/generate_end_to_end_governance_report.py` | SVC-controls | partial | 5/8 | GAP-controls |
 | `EP-035` | `scripts/generate_evidence_agent_provenance_index.py` | SVC-review | partial | 1/1 | GAP-review |
@@ -206,7 +206,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-123` | `scripts/start_governance_workbench.sh` | SVC-source | partial | 1/1 | GAP-source |
 | `EP-124` | `scripts/validate_all.sh` | SVC-opa-validation | partial | 1/1 | GAP-opa-validation |
 | `EP-125` | `scripts/validate_ci_artifact_bundle.py` | SVC-results | partial | 2/22 | GAP-results |
-| `EP-126` | `scripts/validate_document_consistency_review.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
+| `EP-126` | `scripts/validate_document_consistency_review.py` | SVC-requirements-dcr | partial | 5/5 | GAP-requirements-dcr |
 | `EP-127` | `scripts/validate_document_consistency_review_operations.py` | SVC-requirements-dcr | partial | 5/4 | GAP-requirements-dcr |
 | `EP-128` | `scripts/validate_document_consistency_semantic_review.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
 | `EP-129` | `scripts/validate_evidence_agent_provenance.py` | SVC-review | partial | 1/1 | GAP-review |
@@ -1473,6 +1473,9 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-51059b74ab65de87`: `tests/axiom_runtime/test_axiom_runtime_packaging.py:RuntimePackagingTests.test_installed_document_review_uses_only_required_synthetic_inputs` — execution not claimed.
 - `TEST-433b84c99657939e`: `tests/axiom_runtime/test_axiom_runtime_packaging.py:RuntimePackagingTests.test_document_review_selects_inputs_only_for_present_commands` — execution not claimed.
 - `TEST-1fcf50ea34bc5282`: `tests/axiom_runtime/test_axiom_runtime_packaging.py:RuntimePackagingTests.test_document_review_rejects_missing_untracked_or_executable_inputs_before_signing` — execution not claimed.
+- `TEST-eaa327f78eeb44c7`: `tests/test_document_consistency_review_model.py:DocumentConsistencyReviewModelTests.test_generated_dscb_labels_have_one_definition_and_keep_line_references` — execution not claimed.
+- `TEST-1058ceda159dbe1d`: `tests/test_document_consistency_review_model.py:DocumentConsistencyReviewModelTests.test_same_prefix_mentions_cannot_supply_missing_requirement_targets` — execution not claimed.
+- `TEST-ad61447a3d63005c`: `tests/test_document_consistency_review_model.py:DocumentConsistencyReviewModelTests.test_explicit_target_resolves_and_repeated_definition_still_fails` — execution not claimed.
 
 ## Open mapping questions
 

@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 22. Dezember — Eindeutige Anforderungskennungen in der Dokumentenprüfung
+
+Bei EP-032 und EP-126 zählte DCR-001 im Stand `e7d14466` alle 46 expliziten
+Anforderungen von `DSCB-STD-REQ-001` doppelt. Der Modellgenerator führt
+Anforderungen gemäß [GCR-2026-151](../../governance/change-requests/GCR-2026-151-explicit-requirement-intake.md)
+einmal je expliziter Deklaration. Die zusätzliche Zeilenangabe im ID-Verzeichnis
+bleibt ein Verweis. Erwähnungen mit demselben Präfix und synthetische Zeilen-IDs
+können fehlende Anforderungsziele nicht belegen. Mehrfachdeklarationen bleiben
+prüfbar. Die Prüfung der Quellrevision durch DCR-009 gilt unverändert.
+Historische Modelle, Quellenentscheidungen und Abnahmestände bleiben erhalten.
+
 ## 22. Dezember — Dokumentenprüfung im installierten Paket
 
 Auf `feat/axiom-v2.1` fehlten im testsignierten Paket von `edfad58a`

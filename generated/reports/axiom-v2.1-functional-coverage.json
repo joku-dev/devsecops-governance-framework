@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "4a6d54ca94cc2d1db2090f2d917d818be6eedc4ba0005cda9c84231250f1b18b",
+  "coverage_canonical_sha256": "9ce7e0670d46115dee9d66cb5badf08920130525a6175d0bddd1c6931b753c3f",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -8344,6 +8344,27 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_packaging.py",
       "symbol": "RuntimePackagingTests.test_document_review_rejects_missing_untracked_or_executable_inputs_before_signing"
+    },
+    {
+      "evidence_id": "TEST-eaa327f78eeb44c7",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_document_consistency_review_model.py",
+      "symbol": "DocumentConsistencyReviewModelTests.test_generated_dscb_labels_have_one_definition_and_keep_line_references"
+    },
+    {
+      "evidence_id": "TEST-1058ceda159dbe1d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_document_consistency_review_model.py",
+      "symbol": "DocumentConsistencyReviewModelTests.test_same_prefix_mentions_cannot_supply_missing_requirement_targets"
+    },
+    {
+      "evidence_id": "TEST-ad61447a3d63005c",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_document_consistency_review_model.py",
+      "symbol": "DocumentConsistencyReviewModelTests.test_explicit_target_resolves_and_repeated_definition_still_fails"
     }
   ],
   "functional_acceptance": false,
@@ -12997,24 +13018,26 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "abd2ebbac17c7c3081332478e9e65c61f60360cb7c837ae0a901b143e86e7861",
+      "current_sha256": "4bccaa1aaa81c1f43b75e89a84a2af710c64bb5d5feec39f352cafa27e2f2ee8",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-151. Only explicit requirement rows define requirements. The table identifier inventory retains their locations as references and cannot resolve dangling requirement targets.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "abd2ebbac17c7c3081332478e9e65c61f60360cb7c837ae0a901b143e86e7861"
+        "sha256": "4bccaa1aaa81c1f43b75e89a84a2af710c64bb5d5feec39f352cafa27e2f2ee8"
       },
       "gap_ids": [
         "GAP-requirements-dcr"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
         "TEST-40bdaef62cfcbce7",
-        "TEST-8f7261ada377eec3"
+        "TEST-8f7261ada377eec3",
+        "TEST-1058ceda159dbe1d",
+        "TEST-ad61447a3d63005c"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/31",
@@ -13023,7 +13046,9 @@
       "positive_evidence_ids": [
         "TEST-3b8424e9ac0a008c",
         "TEST-3dc47a23be6638fb",
-        "TEST-ca01836b22a41f4c"
+        "TEST-ca01836b22a41f4c",
+        "TEST-eaa327f78eeb44c7",
+        "TEST-ad61447a3d63005c"
       ],
       "service_ids": [
         "SVC-requirements-dcr"
@@ -16921,7 +16946,9 @@
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
         "TEST-40bdaef62cfcbce7",
-        "TEST-8f7261ada377eec3"
+        "TEST-8f7261ada377eec3",
+        "TEST-1058ceda159dbe1d",
+        "TEST-ad61447a3d63005c"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/125",
@@ -16930,7 +16957,9 @@
       "positive_evidence_ids": [
         "TEST-3b8424e9ac0a008c",
         "TEST-3dc47a23be6638fb",
-        "TEST-ca01836b22a41f4c"
+        "TEST-ca01836b22a41f4c",
+        "TEST-eaa327f78eeb44c7",
+        "TEST-ad61447a3d63005c"
       ],
       "service_ids": [
         "SVC-requirements-dcr"
@@ -19892,12 +19921,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 130,
-    "intentional_source_changes_qualification_pending": 42,
+    "historical_byte_and_mode_equal": 129,
+    "intentional_source_changes_qualification_pending": 43,
     "partial": 202,
     "pending": 8,
     "subjects": 210,
-    "test_definitions_referenced": 1191,
+    "test_definitions_referenced": 1194,
     "test_execution_claims": 0
   }
 }
