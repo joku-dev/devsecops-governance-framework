@@ -67,6 +67,18 @@ and current same-repository B input. A retained evaluation tied to A's source
 context requires an explicitly revised input; changing its context silently is
 not a valid replacement.
 
+### Repeated installation checks
+
+The worker reads the installed manifest on each package identity check.
+When its bytes are identical, the process can reuse the validated file
+list from its most recent manifest. It still checks the actual package
+files, sidecars and loaded code. A new process starts with an empty cache.
+No operator action is needed to refresh it.
+
+Keep verifying the signature with the external trust registry. Treat
+manifest or file mismatches as integrity failures. Restarting a worker
+does not authorize a different installation or an older checkpoint.
+
 ### Producer proof history
 
 The status reader accepts a stored `claim_profile` on prepared producer

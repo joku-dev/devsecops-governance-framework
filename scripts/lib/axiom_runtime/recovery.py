@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 from contextlib import closing, contextmanager, ExitStack
+from functools import lru_cache
 import hashlib
 import hmac
 import json
@@ -73,17 +74,31 @@ def _file_hash(path):
     return {'size': info.st_size, 'mode': 0o755 if info.st_mode & 0o111 else 0o644, 'sha512': h.hexdigest()}
 
 
+def _manifest_entries(raw):
+    """Keep only immutable paths and expected file attributes from canonical bytes."""
+    from . import packaging
+    manifest = packaging._json(raw)
+    files = packaging._validate_manifest(manifest)
+    if canonical_bytes(manifest) != raw:
+        fail('package_manifest_invalid', 503)
+    return tuple((name, row['size'], row['mode'], row['sha512'])
+                 for name, row in sorted(files.items()))
+
+
+# Cache only the parse, never the file checks or admission decision. Re-read
+# the manifest every time. Different bytes always go through full validation.
+_cached_manifest_entries = lru_cache(maxsize=1)(_manifest_entries)
+
+
 def package_binding():
     """Content identity; installed signature authority remains external preflight."""
     from . import packaging
     manifest_path = ROOT / packaging.MANIFEST_NAME
     if manifest_path.exists():
         raw = manifest_path.read_bytes()
-        manifest = packaging._json(raw)
-        files = packaging._validate_manifest(manifest)
-        if canonical_bytes(manifest) != raw:
-            fail('package_manifest_invalid', 503)
-        names = sorted(files)
+        entries = (_cached_manifest_entries(raw) if len(raw) <= packaging.MAX_METADATA_BYTES
+                   else _manifest_entries(raw))
+        names = {name: (size, mode, sha512) for name, size, mode, sha512 in entries}
         mode = 'installed-manifest-content'
         sidecars = (packaging.MANIFEST_NAME, packaging.SIGNATURE_NAME)
     else:
@@ -100,7 +115,7 @@ def package_binding():
     records, current_cache = {}, {}
     total = 0
     for name in (*names, *sidecars):
-        if name not in sidecars:
+        if mode == 'development-content':
             packaging.safe_relative(name)
         path = ROOT / name
         info = path.lstat()
@@ -111,7 +126,7 @@ def package_binding():
         if total > packaging.MAX_TOTAL_BYTES:
             fail('package_byte_limit', 503)
         if name not in sidecars and mode == 'installed-manifest-content':
-            if any(record[key] != files[name][key] for key in ('size', 'mode', 'sha512')):
+            if (record['size'], record['mode'], record['sha512']) != names[name]:
                 fail('package_content_mismatch', 503)
         records[name] = record
         current_cache[name] = (identity, record)

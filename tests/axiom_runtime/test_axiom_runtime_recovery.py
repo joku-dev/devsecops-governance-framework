@@ -76,6 +76,76 @@ class RecoveryFixture:
             inventory_digest=inventory['inventory_digest'], **changes)
 
 
+class InstalledManifestRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        from lib.axiom_runtime import packaging
+        self.packaging = packaging
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        self.enterContext(patch.object(recovery, 'ROOT', root))
+        self.manifest = root / packaging.MANIFEST_NAME
+        self.sidecar = root / packaging.SIGNATURE_NAME
+        self.sidecar.write_bytes(b'fixture')
+        self.rows = []
+        for name in ('scripts/axiom_runtime.py', 'services/control-center-api/requirements-runtime.lock'):
+            self.payload = root / name
+            self.payload.parent.mkdir(parents=True, exist_ok=True)
+            self.payload.write_bytes(b'original')
+            self.payload.chmod(0o644)
+            self.rows.append(dict(path=name, **recovery._file_hash(self.payload)))
+        self.data = dict(schema_version=1, profile=packaging.PACKAGE_PROFILE,
+                         entrypoint=self.rows[0]['path'], web_root=None, files=self.rows,
+                         source=dict(revision='a' * 40, revision_is_content_proof=False,
+                                     selection='indexed-worktree-and-explicit-candidate-files',
+                                     release_admission=dict(registry=None, included=[], excluded=[])))
+        self.manifest.write_bytes(recovery.canonical_bytes(self.data))
+        recovery._cached_manifest_entries.cache_clear()
+        self.addCleanup(recovery._cached_manifest_entries.cache_clear)
+        self.validate = self.enterContext(patch.object(packaging, '_validate_manifest',
+                                                      wraps=packaging._validate_manifest))
+
+    def test_equal_bytes_reuse_only_validation_and_preserve_binding(self):
+        from lib.axiom_runtime.contracts import digest
+        records = {row['path']: {k: v for k, v in row.items() if k != 'path'} for row in self.rows}
+        for path in (self.manifest, self.sidecar):
+            records[path.name] = recovery._file_hash(path)
+        expected = dict(profile='axiom-runtime-content-binding-v1',
+                        kind='installed-manifest-content', digest=digest(records))
+        recovery.assert_package(expected)
+        self.manifest.write_bytes(recovery.canonical_bytes(self.data))
+        recovery.assert_package(expected)
+        self.assertEqual(self.validate.call_count, 1)
+        self.payload.write_bytes(b'modified')
+        with self.assertRaisesRegex(RuntimeFault, 'package_content_mismatch'):
+            recovery.package_binding()
+        self.payload.write_bytes(b'original')
+        self.sidecar.write_bytes(b'changed')
+        with self.assertRaisesRegex(RuntimeFault, 'package_changed'):
+            recovery.assert_package(expected)
+        self.assertEqual(self.validate.call_count, 1)
+
+    def test_changed_bytes_cannot_reuse_validation(self):
+        original = recovery.package_binding()
+        self.data['source']['revision'] = 'b' * 40
+        changed = recovery.canonical_bytes(self.data)
+        self.manifest.write_bytes(changed)
+        with self.assertRaisesRegex(RuntimeFault, 'package_changed'):
+            recovery.assert_package(original)
+        self.assertEqual(self.validate.call_count, 2)
+        self.manifest.write_bytes(changed + b' ')
+        with self.assertRaisesRegex(RuntimeFault, 'package_manifest_invalid'):
+            recovery.package_binding()
+        self.rows[1]['path'] = '../escape'
+        self.manifest.write_bytes(recovery.canonical_bytes(self.data))
+        for _ in range(2):
+            with self.assertRaisesRegex(self.packaging.PackageError, 'package_unsafe_path'):
+                recovery.package_binding()
+        self.assertEqual(self.validate.call_count, 5)
+        self.assertEqual(recovery._cached_manifest_entries.cache_info().currsize, 1)
+
+
 class QueueRecoveryTests(RecoveryFixture, unittest.TestCase):
     def setUp(self): self.initialize()
 

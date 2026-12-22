@@ -74,6 +74,16 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 22. Dezember — Wiederholte Paketprüfung nach der Wiederherstellung
+
+[GCR-2026-341](../../governance/change-requests/GCR-2026-341-v2.1-recovery-manifest.md)
+betrifft die Ausführung längerer Nachweisaufträge nach einem Paketwechsel.
+Der Worker liest das Manifest bei jeder Prüfung. Nur bei identischen Bytes
+verwendet er die bereits geprüfte Dateiliste erneut. Die Kontrollen der
+installierten Dateien und des geladenen Codes bleiben aktiv. Die Freigabe
+des Pakets und die tatsächliche Herkunft der Nachweise für O16 und O17
+bleiben getrennt zu prüfen.
+
 ## 22. Dezember — Erfolgreichen Erzeugerjob vor der Signaturanfrage prüfen
 
 [GCR-2026-340](../../governance/change-requests/GCR-2026-340-v2.1-producer-job-success.md)
