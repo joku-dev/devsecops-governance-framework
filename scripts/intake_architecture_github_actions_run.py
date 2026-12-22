@@ -10,6 +10,7 @@ from urllib.parse import quote
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -22,7 +23,7 @@ from lib.evidence_trust import (
     load_freshness_policy,
     verify_trust_capture,
 )
-from lib.json_io import load_json
+from lib.architecture_evidence import architecture_summary, read_architecture_bundle
 from lib.result_ledger import apply_replay_assessment, load_snapshot_payloads, write_snapshot_append_only
 from lib.safe_archive import safe_extract_zip
 from lib.secure_http import download_https, get_json_https
@@ -90,16 +91,6 @@ def branch_protection(api_url: str, repository_id: str, branch: str, token: str 
     return protected, {"status": "protected" if protected else "unprotected"}
 
 
-def find_json(extract_dir: Path, filename: str) -> Path:
-    preferred = extract_dir / filename
-    if preferred.is_file():
-        return preferred
-    matches = sorted(extract_dir.rglob(filename))
-    if not matches:
-        raise FileNotFoundError(f"{filename} not found in architecture governance artifact")
-    return matches[0]
-
-
 def download_artifact_with_gh(repository_id: str, run_id: str, artifact_name: str, destination: Path, token: str | None) -> bool:
     if not shutil.which("gh"):
         return False
@@ -162,8 +153,16 @@ def write_snapshot(
     trust: dict,
     notes: str,
 ) -> Path:
-    summary = report.get("summary", {})
-    finding_count = summary.get("finding_count", 0)
+    summary = architecture_summary(release_input, report)
+    # A pull request may test a merge commit distinct from the source head.
+    if run.get("event") in {"push", "workflow_dispatch"}:
+        commit = report["target"].get("commit")
+        head = run.get("head_sha")
+        if (not isinstance(commit, str) or not re.fullmatch(r"[a-f0-9]{7,40}", commit)
+                or not isinstance(head, str) or not re.fullmatch(r"[a-f0-9]{40}", head)
+                or not head.startswith(commit)):
+            raise ValueError("Architecture target differs from the direct GitHub run")
+    finding_count = summary["finding_count"]
     overall_status = "pass" if run.get("conclusion") == "success" and finding_count == 0 else "findings"
     generated_at = run.get("updated_at") or run.get("created_at")
     branch = run.get("head_branch", "unknown")
@@ -188,7 +187,7 @@ def write_snapshot(
             "branch_protection_lookup": branch_protection_lookup,
             "commit_id": run.get("head_sha", "unknown"),
         },
-        "target": report.get("target", {}),
+        "target": report["target"],
         "checks": {
             "architecture_runtime_governance": conclusion_to_status(run.get("conclusion")),
         },
@@ -196,7 +195,7 @@ def write_snapshot(
         "artifact_metadata": artifact_metadata,
         "trust": trust,
         "architecture_summary": summary,
-        "gates": report.get("gates", []),
+        "gates": report["gates"],
         "overall_status": overall_status,
         "notes": notes,
     }
@@ -252,10 +251,9 @@ def main() -> int:
                 raise
         if archive.exists():
             safe_extract_zip(archive, extract_dir)
-        report_path = find_json(extract_dir, "architecture-governance-report.json")
-        release_input_path = find_json(extract_dir, "architecture-release-input.json")
-        report = load_json(report_path)
-        release_input = load_json(release_input_path)
+        bundle = read_architecture_bundle(extract_dir)
+        report_path, release_input_path = bundle.report_path, bundle.release_path
+        report, release_input = bundle.report, bundle.release
         subjects = [
             digest_subject(
                 "architecture_governance_report",
@@ -332,6 +330,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except RuntimeError as error:
+    except (RuntimeError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         raise SystemExit(1)

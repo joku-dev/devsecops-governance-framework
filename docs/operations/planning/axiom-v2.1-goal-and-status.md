@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 22. Dezember — Architekturberichte vor der Aufnahme abgleichen
+
+[GCR-2026-345](../../governance/change-requests/GCR-2026-345-v2.1-architecture-intake.md)
+verbindet die Vorprüfung von CI-Artefakten (EP-125), die lokale Aufnahme
+(EP-075) und die GitHub-Aufnahme (EP-074) mit derselben Prüfung der vier
+Architekturgates. Die Aufnahme weist widersprüchliche Summen zurück. Befunde
+bleiben auch bei erfolgreicher Pipeline sichtbar. Direkte GitHub-Läufe prüfen
+die Zielrevision. Beim PR bleiben Quellstand und möglicher Test-Merge getrennt.
+Historische Ergebnisse, Report-only und die offenen Vertrauensnachweise bleiben
+unverändert.
+
 ## 22. Dezember — Eindeutige Anforderungskennungen in der Dokumentenprüfung
 
 Bei EP-032 und EP-126 zählte DCR-001 im Stand `e7d14466` alle 46 expliziten

@@ -254,6 +254,9 @@ class EvidenceTrustCaptureTests(unittest.TestCase):
                     "architecture_release_input_sha256": "b" * 64,
                     "artifact_archive_sha256": "c" * 64,
                 }
+                demo = ROOT / "generated/demo"
+                report = json.loads((demo / "ha-cpswms-architecture-governance-report.json").read_bytes())
+                release = json.loads((demo / "ha-cpswms-architecture-release-input.json").read_bytes())
                 output = architecture_intake.write_snapshot(
                     repository_id="owner/repo",
                     architecture_baseline_ref="architecture-baseline-l1-v0.1.0",
@@ -262,13 +265,13 @@ class EvidenceTrustCaptureTests(unittest.TestCase):
                         "conclusion": "success",
                         "updated_at": "2026-07-15T14:00:00Z",
                         "head_branch": "main",
-                        "head_sha": "abc123",
+                        "head_sha": report["target"]["commit"].ljust(40, "0"),
                         "html_url": "https://example.com/runs/42",
                         "name": "Architecture Runtime Governance",
                         "event": "push",
                     },
-                    report={"summary": {"finding_count": 0}},
-                    release_input={"architecture": {}},
+                    report=report,
+                    release_input=release,
                     branch_protected=None,
                     branch_protection_lookup={"status": "unavailable", "http_status": 403},
                     artifact_metadata=artifact_metadata,

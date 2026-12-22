@@ -553,6 +553,11 @@
           "kind": "shared_service",
           "path": "scripts/lib/native_manual_joined_result.py",
           "symbol": "build_record"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/architecture_evidence.py",
+          "symbol": "architecture_summary"
         }
       ]
     },
@@ -9971,6 +9976,48 @@
       "path": "tests/test_document_consistency_review_model.py",
       "symbol": "DocumentConsistencyReviewModelTests.test_explicit_target_resolves_and_repeated_definition_still_fails",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-7dc710ccc83a5eb0",
+      "kind": "test_definition",
+      "path": "tests/test_architecture_evidence.py",
+      "symbol": "ArchitectureEvidenceTests.test_findings_survive_successful_pipeline_and_nested_zip_intake",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-2a2b7f84551d1e38",
+      "kind": "test_definition",
+      "path": "tests/test_architecture_evidence.py",
+      "symbol": "ArchitectureEvidenceTests.test_four_clean_gates_and_pull_request_checkout_keep_their_context",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-04ec0cc9d25a5c07",
+      "kind": "test_definition",
+      "path": "tests/test_architecture_evidence.py",
+      "symbol": "ArchitectureEvidenceTests.test_missing_inconsistent_or_noninteger_counts_cannot_publish",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-c79b16c2005ff8bb",
+      "kind": "test_definition",
+      "path": "tests/test_architecture_evidence.py",
+      "symbol": "ArchitectureEvidenceTests.test_empty_mixed_or_contradictory_evidence_cannot_publish",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-812655ab23914af4",
+      "kind": "test_definition",
+      "path": "tests/test_architecture_evidence.py",
+      "symbol": "ArchitectureEvidenceTests.test_multiple_candidates_and_repeated_json_keys_are_rejected",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-66e4f607739d1769",
+      "kind": "test_definition",
+      "path": "tests/test_architecture_evidence.py",
+      "symbol": "ArchitectureEvidenceTests.test_direct_github_run_cannot_substitute_another_checkout",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -14009,7 +14056,9 @@
       ],
       "positive_evidence_ids": [
         "TEST-d73fab4999b40af6",
-        "TEST-cd0361128158d7ba"
+        "TEST-cd0361128158d7ba",
+        "TEST-7dc710ccc83a5eb0",
+        "TEST-2a2b7f84551d1e38"
       ],
       "negative_evidence_ids": [
         "TEST-ef7e1762b1e3855a",
@@ -14033,17 +14082,21 @@
         "TEST-a05f021573164143",
         "TEST-e184a5152eb2a0ee",
         "TEST-948ee1e7432a8c43",
-        "TEST-c1d26fffe6a85ce0"
+        "TEST-c1d26fffe6a85ce0",
+        "TEST-04ec0cc9d25a5c07",
+        "TEST-c79b16c2005ff8bb",
+        "TEST-812655ab23914af4",
+        "TEST-66e4f607739d1769"
       ],
       "gap_ids": [
         "GAP-results"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "025454ae942a5cfe6f9d5c46668008cf1ee864ceb365c75f69f22c041a20f67b",
+        "binding_revision": 2,
+        "sha256": "30d4858714fc38fe3c68b5e9fa67f5419310b57b7141e84da33c90a3ddecc8ba",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-345. Validate unique architecture inputs, target equality, gate outcomes and exact summary counts before accepting evidence. Bind direct GitHub checkouts to the run revision.",
         "semantic_qualification": "pending"
       }
     },
@@ -14056,7 +14109,9 @@
       ],
       "positive_evidence_ids": [
         "TEST-d73fab4999b40af6",
-        "TEST-cd0361128158d7ba"
+        "TEST-cd0361128158d7ba",
+        "TEST-7dc710ccc83a5eb0",
+        "TEST-2a2b7f84551d1e38"
       ],
       "negative_evidence_ids": [
         "TEST-ef7e1762b1e3855a",
@@ -14080,17 +14135,20 @@
         "TEST-a05f021573164143",
         "TEST-e184a5152eb2a0ee",
         "TEST-948ee1e7432a8c43",
-        "TEST-c1d26fffe6a85ce0"
+        "TEST-c1d26fffe6a85ce0",
+        "TEST-04ec0cc9d25a5c07",
+        "TEST-c79b16c2005ff8bb",
+        "TEST-812655ab23914af4"
       ],
       "gap_ids": [
         "GAP-results"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "3b596af31683cdbf53cae878e3bb02ada911b32564d76cbb568091863f573435",
+        "binding_revision": 2,
+        "sha256": "95424f9cb4cc3a1cef6328892b41f884efc2e81696422ebc4af97245b7069a7e",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-345. Validate unique architecture inputs, target equality, gate outcomes and exact summary counts before accepting evidence.",
         "semantic_qualification": "pending"
       }
     },
@@ -15811,7 +15869,8 @@
       ],
       "positive_evidence_ids": [
         "TEST-d73fab4999b40af6",
-        "TEST-cd0361128158d7ba"
+        "TEST-cd0361128158d7ba",
+        "TEST-7dc710ccc83a5eb0"
       ],
       "negative_evidence_ids": [
         "TEST-ef7e1762b1e3855a",
@@ -15835,17 +15894,20 @@
         "TEST-a05f021573164143",
         "TEST-e184a5152eb2a0ee",
         "TEST-948ee1e7432a8c43",
-        "TEST-c1d26fffe6a85ce0"
+        "TEST-c1d26fffe6a85ce0",
+        "TEST-04ec0cc9d25a5c07",
+        "TEST-c79b16c2005ff8bb",
+        "TEST-812655ab23914af4"
       ],
       "gap_ids": [
         "GAP-results"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "f99222f71f70f3ab412a2cbd1ed217fcb133812f3c368ab923d33a4445b9e81e",
+        "binding_revision": 2,
+        "sha256": "a63bd4df2a7b713712b4203b173e56f1d4063c42e7cce62bf45b9e4fa3f4b261",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-345. Validate unique architecture inputs, target equality, gate outcomes and exact summary counts before accepting evidence.",
         "semantic_qualification": "pending"
       }
     },

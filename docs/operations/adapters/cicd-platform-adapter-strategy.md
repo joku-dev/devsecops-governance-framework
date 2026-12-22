@@ -341,6 +341,20 @@ Normalized result snapshot
   status/architecture-results/...
 ```
 
+### Architecture evidence checks
+
+For `--type architecture`, supply exactly one `architecture-release-input.json`
+and one `architecture-governance-report.json`. They may be nested. Keep the
+collector and report from the same run together. The release input must match
+the current schema and the report target must agree with the input target.
+Each of the four gates must occur once. Its status and the four summary counts
+must agree with the finding lists. JSON keys must be unique.
+
+GitHub push and manual dispatch runs also require a matching target commit.
+A PR can use a distinct merge checkout. A successful pipeline with findings
+still records `findings`. On a consistency error, re-export the matching pair
+and run the validator again. Existing snapshots remain unchanged.
+
 ### Bamboo Intake
 
 The Bamboo intake should:
