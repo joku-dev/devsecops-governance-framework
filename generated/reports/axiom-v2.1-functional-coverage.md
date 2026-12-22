@@ -14,7 +14,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | operating_workflows | 16 | 16 | 0 | 0 |
 
 Current source bindings checked: **172**. Historical byte/mode equality: **124**. Intentional changes with qualification pending: **48**.
-The mappings reference **1205 distinct test definitions**. Execution and results require separate evidence.
+The mappings reference **1208 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -58,7 +58,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-02` | `Änderungen an Vorgaben vorbereiten` | SVC-requirements-dcr, SVC-source-reports | partial | 32/67 | GAP-requirements-dcr, GAP-source-reports |
 | `FP-03` | `Herkunft und Zusammenhänge nachweisen` | SVC-source-reports, SVC-models-reports | partial | 4/3 | GAP-source-reports, GAP-models-reports |
 | `FP-04` | `DevSecOps-Kontrollen modellieren` | SVC-models-reports, SVC-controls | partial | 16/26 | GAP-models-reports, GAP-controls |
-| `FP-05` | `DevSecOps-Kontrollen auswerten` | SVC-controls, SVC-measured-typed | partial | 26/28 | GAP-controls, GAP-measured-typed |
+| `FP-05` | `DevSecOps-Kontrollen auswerten` | SVC-controls, SVC-measured-typed | partial | 27/30 | GAP-controls, GAP-measured-typed |
 | `FP-06` | `OPA-Prüfregeln ausführen` | SVC-opa-validation | partial | 3/2 | GAP-opa-validation |
 | `FP-07` | `Architektur-Governance modellieren` | SVC-models-reports, SVC-architecture | partial | 9/13 | GAP-models-reports, GAP-architecture |
 | `FP-08` | `Architektur-Bereitschaft bewerten` | SVC-architecture | partial | 4/2 | GAP-architecture |
@@ -161,10 +161,10 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-078` | `scripts/intake_governance_lifecycle_action.py` | SVC-lifecycle | partial | 2/2 | GAP-lifecycle |
 | `EP-079` | `scripts/intake_governance_lifecycle_observation.py` | SVC-lifecycle | partial | 2/2 | GAP-lifecycle |
 | `EP-080` | `scripts/intake_governance_result.py` | SVC-results | partial | 2/22 | GAP-results |
-| `EP-081` | `scripts/intake_ha_container_trust.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
+| `EP-081` | `scripts/intake_ha_container_trust.py` | SVC-measured-typed | partial | 18/25 | GAP-measured-typed |
 | `EP-082` | `scripts/intake_lifecycle_pilot_action.py` | SVC-lifecycle | partial | 1/2 | GAP-lifecycle |
 | `EP-083` | `scripts/intake_lifecycle_pilot_run.py` | SVC-lifecycle | partial | 2/2 | GAP-lifecycle |
-| `EP-084` | `scripts/intake_measured_l1.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
+| `EP-084` | `scripts/intake_measured_l1.py` | SVC-measured-typed | partial | 18/25 | GAP-measured-typed |
 | `EP-085` | `scripts/intake_measured_security.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
 | `EP-086` | `scripts/intake_portable_evidence.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
 | `EP-087` | `scripts/intake_staging_deployment_evidence.py` | SVC-measured-typed | partial | 17/23 | GAP-measured-typed |
@@ -1487,6 +1487,9 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-73abdf3697b392dc`: `tests/test_mainline_result_context.py:MainlineContextTests.test_ambiguous_or_mismatched_selection_cannot_gain_official_status` — execution not claimed.
 - `TEST-4e2c3109077608d8`: `tests/test_mainline_result_context.py:MainlineContextTests.test_same_run_number_does_not_replace_selected_link_or_context` — execution not claimed.
 - `TEST-9189d089b8140824`: `services/control-center-api/tests/test_public_api.py:PublicBundleTests.test_tracked_fallback_is_not_official_even_if_history_claims_main_push` — execution not claimed.
+- `TEST-61442a966b3f12fd`: `tests/axiom_runtime/test_axiom_runtime_measured_assurance.py:MeasuredAssuranceTests.test_scan_window_includes_boundary_and_retains_precise_oldest_image` — execution not claimed.
+- `TEST-7fdd819b0d1ae8e6`: `tests/axiom_runtime/test_axiom_runtime_measured_assurance.py:MeasuredAssuranceTests.test_scan_invalid_manifest_time_cannot_borrow_freshness` — execution not claimed.
+- `TEST-46193f1ee583fa33`: `tests/axiom_runtime/test_axiom_runtime_measured_assurance.py:MeasuredAssuranceTests.test_scan_future_or_expired_manifest_fails_even_with_missing_peer` — execution not claimed.
 
 ## Open mapping questions
 

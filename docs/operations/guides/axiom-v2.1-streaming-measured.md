@@ -187,6 +187,17 @@ roles; `container_verified` requires exactly 105, including five actual image
 TARs. This explicit profile scope is separate from the provider-neutral runtime
 and other shared domain-evaluation profiles.
 
+For DSCB-L1-REQ-009 the service checks `context.observed_at` on all five
+image manifests. DSCB-L1-REQ-010 also checks the source dependency audit.
+Supply a full date and time with seconds and a UTC designator (`Z`) or
+numeric offset. The inclusive window is 24 hours before verification
+through the verification instant. A future or expired time yields `fail`.
+Otherwise a missing or invalid time yields `not_evaluated`. The complete
+container profile rejects invalid or missing image times at admission.
+The displayed time identifies the earliest failing scan, is absent for
+unknown freshness, or names the oldest passing scan. A later action
+requires a separate check of all six times against the run and current time.
+
 Prepare a small JSON request containing `profile`, `scope`,
 `run_facts_job_id`, `source_job_id` and `originals`. The latter maps each exact
 role to its storage-profile/ID reference. The traceability role must be the exact

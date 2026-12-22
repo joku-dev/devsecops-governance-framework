@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "6933b01c7a5d6bd94812719dab6f9193a8bd899408c8b3d2ee9600246241792f",
+  "coverage_canonical_sha256": "ec3fadec2ccdc5c0772dc8fdb069b3a57e213cab4e687ce1e39fd82d1edc7aba",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -8442,6 +8442,27 @@
       "kind": "test_definition",
       "path": "services/control-center-api/tests/test_public_api.py",
       "symbol": "PublicBundleTests.test_tracked_fallback_is_not_official_even_if_history_claims_main_push"
+    },
+    {
+      "evidence_id": "TEST-61442a966b3f12fd",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_assurance.py",
+      "symbol": "MeasuredAssuranceTests.test_scan_window_includes_boundary_and_retains_precise_oldest_image"
+    },
+    {
+      "evidence_id": "TEST-7fdd819b0d1ae8e6",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_assurance.py",
+      "symbol": "MeasuredAssuranceTests.test_scan_invalid_manifest_time_cannot_borrow_freshness"
+    },
+    {
+      "evidence_id": "TEST-46193f1ee583fa33",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_assurance.py",
+      "symbol": "MeasuredAssuranceTests.test_scan_future_or_expired_manifest_fails_even_with_missing_peer"
     }
   ],
   "functional_acceptance": false,
@@ -10507,7 +10528,9 @@
         "TEST-01d802977770d3ac",
         "TEST-fd3711151d451d90",
         "TEST-929be9a1324f2161",
-        "TEST-c917a9f3edcd0e76"
+        "TEST-c917a9f3edcd0e76",
+        "TEST-7fdd819b0d1ae8e6",
+        "TEST-46193f1ee583fa33"
       ],
       "original_json_pointer": "/areas/4",
       "positive_evidence_ids": [
@@ -10536,7 +10559,8 @@
         "TEST-39cba3e14d4cb8ce",
         "TEST-1d597bb51db6e84e",
         "TEST-c917a9f3edcd0e76",
-        "TEST-d63954d8518195dc"
+        "TEST-d63954d8518195dc",
+        "TEST-61442a966b3f12fd"
       ],
       "service_ids": [
         "SVC-controls",
@@ -15172,7 +15196,9 @@
         "TEST-64e72748370b3c8d",
         "TEST-01d802977770d3ac",
         "TEST-fd3711151d451d90",
-        "TEST-929be9a1324f2161"
+        "TEST-929be9a1324f2161",
+        "TEST-7fdd819b0d1ae8e6",
+        "TEST-46193f1ee583fa33"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/80",
@@ -15195,7 +15221,8 @@
         "TEST-97d265b214fac5ba",
         "TEST-84ae0cd691b488fc",
         "TEST-39cba3e14d4cb8ce",
-        "TEST-1d597bb51db6e84e"
+        "TEST-1d597bb51db6e84e",
+        "TEST-61442a966b3f12fd"
       ],
       "service_ids": [
         "SVC-measured-typed"
@@ -15312,7 +15339,9 @@
         "TEST-64e72748370b3c8d",
         "TEST-01d802977770d3ac",
         "TEST-fd3711151d451d90",
-        "TEST-929be9a1324f2161"
+        "TEST-929be9a1324f2161",
+        "TEST-7fdd819b0d1ae8e6",
+        "TEST-46193f1ee583fa33"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/83",
@@ -15335,7 +15364,8 @@
         "TEST-97d265b214fac5ba",
         "TEST-84ae0cd691b488fc",
         "TEST-39cba3e14d4cb8ce",
-        "TEST-1d597bb51db6e84e"
+        "TEST-1d597bb51db6e84e",
+        "TEST-61442a966b3f12fd"
       ],
       "service_ids": [
         "SVC-measured-typed"
@@ -20040,7 +20070,7 @@
     "partial": 202,
     "pending": 8,
     "subjects": 210,
-    "test_definitions_referenced": 1205,
+    "test_definitions_referenced": 1208,
     "test_execution_claims": 0
   }
 }

@@ -10,7 +10,6 @@ import ast
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import datetime
 import hashlib
 import importlib
 import json
@@ -421,6 +420,31 @@ def _derive_level(rows):
     return level
 
 
+def _scan_time(value):
+    # fromisoformat alone accepts incomplete clocks and normalizes invalid offsets.
+    if isinstance(value, str) and re.fullmatch(
+            r'[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}'
+            r'(?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])', value):
+        if evidence_trust._parse_timestamp(value) is not None:
+            return value
+    return None
+
+
+def _scan_freshness(policy, times, verified_at):
+    """Report the limiting check. A known failure outranks an unknown clock."""
+    checks = [evidence_trust.evaluate_freshness(policy, produced_at=_scan_time(value), evaluated_at=verified_at)
+              for value in times or [None]]
+
+    def priority(check):
+        value = check['produced_at']
+        rank = {'fail': 0, 'not_evaluated': 1, 'pass': 2}[check['result']]
+        if value is None:
+            return (rank,)
+        return rank, evidence_trust._parse_timestamp(value), evidence_trust._submicrosecond_digits(value)
+
+    return min(checks, key=priority)
+
+
 def _native_present_factory(context, verified_at, typed):
     verified = _checks(context)
     def present(mapping, control, measured, matching_typed, at):
@@ -438,14 +462,15 @@ def _native_present_factory(context, verified_at, typed):
             matching_typed = None
         if kind == 'artifact' and image_subject_verified:
             subject = True  # This complete row refers only to verified images.
-        times = []
         # Production time is a producer manifest claim, never capture/now.
-        for ref in control['evidence_refs']:
-            group = ref.split('/', 1)[0]
-            value = context.get('_manifest_times', {}).get(group)
-            if evidence_trust._parse_timestamp(value) is not None: times.append(value)
-        produced = min(times, key=lambda value: datetime.fromisoformat(value.replace('Z', '+00:00'))) if times else None
-        fresh = evidence_trust.evaluate_freshness(policy, produced_at=produced, evaluated_at=verified_at, subject_bound=subject)
+        times = [context['_manifest_times'].get(ref.split('/', 1)[0]) for ref in control['evidence_refs']]
+        if policy['id'] == 'freshness-vulnerability-scan-24h':
+            fresh = _scan_freshness(policy, times, verified_at)
+        else:
+            valid = [value for value in times if evidence_trust._parse_timestamp(value) is not None]
+            produced = min(valid, key=evidence_trust._parse_timestamp, default=None)
+            fresh = evidence_trust.evaluate_freshness(policy, produced_at=produced, evaluated_at=verified_at,
+                                                       subject_bound=subject)
         if policy['evaluation_mode'] == 'release_candidate_bound':
             fresh.update(result='not_evaluated', reason='Exact release candidate approval is not established.')
         proofs = [verified[name]['result'] for name in ('producer_run_resolved', 'commit_matches_run', 'artifact_belongs_to_run')]
@@ -472,7 +497,7 @@ def _native_present_factory(context, verified_at, typed):
     return present
 
 
-def _typed_results(domain, context, verified_at):
+def _typed_results(domain, context, verified_at, image_times):
     checks = _checks(context)
     output = {}
     for kind in ('sbom', 'vulnerability_scan'):
@@ -482,8 +507,11 @@ def _typed_results(domain, context, verified_at):
                 row.update(result='pass', evidence_refs=list(context['roles']), reason='Actual immutable original identities and bytes were verified.')
         policy_id = 'freshness-sbom-subject-bound' if kind == 'sbom' else 'freshness-vulnerability-scan-24h'
         policy = evidence_trust.load_freshness_policy(assurance.POLICY_PATH, policy_id)
-        fresh = evidence_trust.evaluate_freshness(policy, produced_at=domain['produced_at'], evaluated_at=verified_at,
-                                                   subject_bound=True if kind == 'sbom' else None)
+        if kind == 'vulnerability_scan':
+            fresh = _scan_freshness(policy, image_times, verified_at)
+        else:
+            fresh = evidence_trust.evaluate_freshness(policy, produced_at=domain['produced_at'],
+                                                       evaluated_at=verified_at, subject_bound=True)
         rows = [fresh if row['id'] == 'freshness_evaluated' else row for row in rows]
         level = _derive_level(rows)
         observation = deepcopy(domain['observations'][kind])
@@ -491,7 +519,7 @@ def _typed_results(domain, context, verified_at):
         output[kind] = {'evidence_type': kind, 'repository_id': measured_security.REPOSITORY,
             'pipeline': {'pipeline_run_id': str(context['run']['id']), 'run_attempt': context['run']['run_attempt']},
             'repository': {'commit_id': context['run']['head_sha']}, 'observations': observation,
-            'subjects': domain['subjects'][kind], 'produced_at': domain['produced_at'],
+            'subjects': domain['subjects'][kind], 'produced_at': fresh['produced_at'],
             'baseline_resolution': domain['baseline_resolution'],
             'trust': {'model_id': evidence_trust.MODEL_ID, 'effective_level': level, 'checks': rows,
                       'producer_provenance': 'unverified'}, 'verified_at': verified_at}
@@ -525,16 +553,19 @@ def assess_measured(inputs_by_role, context, *, expected_binding=None, verified_
         bundles = {group: ({name: raw[group + '/' + name] for name in ('manifest.json', *names)}, frozen['artifacts'][group])
                    for group, names in measured_l1.FILES.items()}
         measured = measured_l1.normalize(frozen['run'], raw['report/l1-coverage.json'], frozen['report_artifact'], bundles, trace)
+        times = {group: _json(raw[group + '/manifest.json'])['context'].get('observed_at') for group in measured_l1.FILES}
         typed = None
         if frozen['scope'] == 'container_verified':
+            image_times = [times['image-' + service] for service in measured_security.SERVICES]
+            if any(_scan_time(value) is None for value in image_times):
+                raise RuntimeFault('measured_evidence_invalid', 409)
             paths = {service: _OriginalDirectory('image-' + service, inputs_by_role, facts, cancelled)
                      for service in measured_security.SERVICES}
             container_bundles = {service: bundles['image-' + service] for service in measured_security.SERVICES}
             domain = containers.verify_domain_bundle(frozen['run'], _json(raw['report/l1-coverage.json']),
                 _json(raw['report/typed-evidence-manifest.json']), container_bundles, paths, verified_at,
                 coverage_artifact=frozen['report_artifact'], baseline_run=frozen['baseline_run'], cancelled=cancelled)
-            typed = _typed_results(domain, frozen, verified_at)
-        times = {group: _json(raw[group + '/manifest.json'])['context'].get('observed_at') for group in measured_l1.FILES}
+            typed = _typed_results(domain, frozen, verified_at, image_times)
         factory_context = {**frozen, '_manifest_times': times}
         core = assurance.build_assurance_core(measured, list(typed.values()) if typed else [], verified_at=verified_at,
             present_item_factory=_native_present_factory(factory_context, verified_at, typed))

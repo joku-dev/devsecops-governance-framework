@@ -175,6 +175,89 @@ class MeasuredAssuranceTests(unittest.TestCase):
         self.assertNotIn('typed_result_pointer', rows['DSCB-L1-REQ-010']['evidence'][0])
         self.assertEqual('missing', rows['DSCB-L1-REQ-013']['coverage'])
 
+    def scan_result(self, full, **clocks):
+        # Synthetic producer claims, sealed as originals before preparation.
+        inputs, context, _ = fixture(full=full)
+        for group in ['source', *('image-' + name for name in service.measured_security.SERVICES)]:
+            role = group + '/manifest.json'
+            manifest = json.loads(inputs[role].content)
+            value = clocks.get(group, '2026-09-16T10:01:00Z')
+            if value is None:
+                manifest['context'].pop('observed_at', None)
+            else:
+                manifest['context']['observed_at'] = value
+            data = encoded(manifest)
+            facts = context['roles'][role]
+            facts.update(content_digest={'algorithm': 'sha512', 'value': hashlib.sha512(data).hexdigest()},
+                         sha256=hashlib.sha256(data).hexdigest(), size_bytes=len(data))
+            inputs[role] = service.OriginalInput(facts, content=data)
+        result = self.assess(inputs, context)
+        rows = {row['control_id'][-3:]: row for row in result['control_assurance']['controls']}
+        self.assertEqual('findings', rows['010']['assessment'])
+        self.assertNotIn('typed_result_pointer', rows['010']['evidence'][0])
+        self.assertEqual('report-only', result['enforcement'])
+        for flag in ('blocking_authorized', 'official_compliance_result', 'production_approval',
+                     'risk_acceptance', 'governance_acceptance'):
+            self.assertFalse(result[flag])
+        if full:
+            self.assertEqual('pass', rows['006']['freshness']['result'])
+            typed = result['container_evidence']['typed']['vulnerability_scan']
+            check = next(c for c in typed['trust']['checks'] if c['id'] == 'freshness_evaluated')
+            for key in ('result', 'produced_at'):
+                self.assertEqual(check[key], rows['009']['freshness'][key])
+        return rows['009']['freshness'], rows['010']['freshness'], result, context
+
+    def test_scan_window_includes_boundary_and_retains_precise_oldest_image(self):
+        from lib.axiom_runtime.assurance_join_jobs import _base_rows
+
+        oldest = '2026-09-15T12:06:00.0000001+02:00'
+        clocks = {'image-' + name: '2026-09-15T10:06:00.0000009Z' for name in service.measured_security.SERVICES}
+        clocks['image-' + list(service.measured_security.SERVICES)[-1]] = oldest
+        for full in (False, True):
+            images, mixed, result, context = self.scan_result(full, source='2026-09-15T10:06:00Z', **clocks)
+            self.assertEqual(('pass', oldest), (images['result'], images['produced_at']))
+            self.assertEqual(('pass', '2026-09-15T10:06:00Z'), (mixed['result'], mixed['produced_at']))
+            if full:
+                role = 'image-query-api/vulnerabilities.json'
+                for digit, expected in (('1', 'pass'), ('2', 'fail')):
+                    joined = _base_rows('assess_measured', role, {'measured_result': result}, context,
+                                        context['roles'][role], 'not_evaluated', AT[:-1] + '.000000' + digit + 'Z')
+                    self.assertEqual(expected, joined['freshness_evaluated'])
+
+    def test_scan_invalid_manifest_time_cannot_borrow_freshness(self):
+        for full in (False, True):
+            for group in ('source', 'image-query-api'):
+                for value in (None, 'invalid', 123, '2026-09-16T10:00:00', '2026-09-16T10:00:00+00:60'):
+                    with self.subTest(full=full, group=group, value=value):
+                        if full and group != 'source':
+                            with self.assertRaises(RuntimeFault) as raised:
+                                self.scan_result(full, **{group: value})
+                            self.assertEqual('measured_evidence_invalid', raised.exception.code)
+                            continue
+                        images, mixed, _, _ = self.scan_result(full, **{group: value})
+                        self.assertEqual('pass' if group == 'source' else 'not_evaluated', images['result'])
+                        self.assertEqual('not_evaluated', mixed['result'])
+                        self.assertIsNone(mixed['produced_at'])
+
+    def test_scan_future_or_expired_manifest_fails_even_with_missing_peer(self):
+        from lib.axiom_runtime.assurance_join_jobs import _base_rows
+
+        for full in (False, True):
+            for value in ('2026-09-16T10:06:00.0000001Z', '2026-09-15T10:05:59.9999999Z'):
+                for group in ('source', 'image-query-api'):
+                    with self.subTest(full=full, group=group, value=value):
+                        clocks = {group: value}
+                        if group != 'source':
+                            clocks['source'] = None
+                        images, mixed, result, context = self.scan_result(full, **clocks)
+                        self.assertEqual(('fail', value), (mixed['result'], mixed['produced_at']))
+                        self.assertEqual('pass' if group == 'source' else 'fail', images['result'])
+                        if full and group != 'source':
+                            role = 'image-query-api/vulnerabilities.json'
+                            joined = _base_rows('assess_measured', role, {'measured_result': result}, context,
+                                                context['roles'][role], 'not_evaluated', '2026-09-16T10:07:00Z')
+                            self.assertEqual('fail', joined['freshness_evaluated'])
+
     def test_full105_fractional_expiry_reaches_typed_control_and_join(self):
         from lib.axiom_runtime.assurance_join_jobs import _base_rows
 

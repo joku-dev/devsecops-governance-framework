@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 22. Dezember — Zeitangaben aller erforderlichen Scans prüfen
+
+[GCR-347](../../governance/change-requests/GCR-2026-347-v2.1-scan-freshness.md)
+prüft in beiden Messprofilen die fünf Image-Scans für DSCB-L1-REQ-009 und
+zusätzlich die Abhängigkeitsprüfung für DSCB-L1-REQ-010. Ein einzelner
+abgelaufener oder zukünftiger Scan führt zum Befund bei der Aktualität.
+Fehlende Zeitangaben können keinen Erfolg begründen. Die technische
+Bewertung und der Report-only-Modus bleiben erhalten. Die synthetischen
+Grenzfälle ersetzen keine Abnahme am realen Consumer. O16, O17 und O19
+bleiben offen.
+
 ## 22. Dezember — Offizielle Ergebnisse im Control Center
 
 [GCR-346](../../governance/change-requests/GCR-2026-346-v2.1-mainline-result-context.md)
