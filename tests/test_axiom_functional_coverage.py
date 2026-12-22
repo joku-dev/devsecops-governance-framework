@@ -417,6 +417,47 @@ class FunctionalCoverageTests(unittest.TestCase):
         with self.assertRaisesRegex(coverage.CoverageError, 'duplicate_test_definition'):
             coverage.build_report(self.root)
 
+    def test_operating_workflows_retain_direct_positive_and_negative_evidence(self):
+        definitions = {test['evidence_id']: test['symbol'] for test in self.current['evidence']}
+        workflows = {row['subject_id']: row for row in self.current['mappings']}
+        # Match the behavior being exercised. Backup alone cannot show recovery
+        # after a failed activation, and a signed build cannot show RC handoff.
+        cases = {
+            'repeat-install': (
+                'test_signed_build_verify_extract_modes_and_idempotence',
+                'test_installed_extra_missing_modified_and_mode_changes_rejected'),
+            'start-stop-restart': (
+                'test_application_close_releases_only_after_evidence_and_store_close',
+                'test_replaced_lease_prevents_actual_store_transaction'),
+            'paused-shadow-collect': (
+                'test_shadow_requires_full_window_new_mainline_and_exact_committed_content',
+                'test_feature_push_or_unknown_native_default_branch_cannot_fulfil_mainline_shadow'),
+            'publication-reconcile': (
+                'test_lost_reply_reconciles_existing_open_change_without_writing',
+                'test_terminal_native_changes_are_not_reopened'),
+            'failed-activation-recover': (
+                'test_process_exit_after_fresh_restore_before_r_transition_adopts_actual_s1',
+                'test_wrong_preview_and_stale_file_refuse_before_owned_alias_reconciliation'),
+            'compatible-state-cutover': (
+                'test_actual_signed_pair_fresh_restore_admit_reprepare_and_real_handler',
+                'test_repeat_wrong_source_release_refused_without_new_gate'),
+            'credential-isolation-rotation': (
+                'test_real_mldsa65_round_trip_and_key_rotation',
+                'test_worker_cannot_receive_api_private_key'),
+            'rollback': (
+                'test_legacy_restore_keeps_original_database_and_later_evidence_separate',
+                'test_abort_retains_blocked_unknown_profile_and_never_promises_a_rollback'),
+            'release-candidate-publish': (
+                'test_actual_signed_bytes_independent_git_roots_and_same_run_survive_transfer',
+                'test_received_packet_cannot_supply_trust_or_borrow_another_run'),
+        }
+        for operation, pair in cases.items():
+            row = workflows['OP-' + operation]
+            for side, expected in zip(('positive', 'negative'), pair):
+                with self.subTest(operation=operation, side=side):
+                    actual = {definitions[key].split('.')[-1] for key in row[side + '_evidence_ids']}
+                    self.assertIn(expected, actual)
+
     def test_manual_intake_distinguishes_capture_refusal_from_restore_refusal(self):
         evidence = {item['evidence_id']: item['symbol'] for item in self.current['evidence']}
         subjects = {row['subject_id']: row for row in self.current['mappings']}
