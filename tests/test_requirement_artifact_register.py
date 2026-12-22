@@ -56,6 +56,21 @@ class RequirementArtifactRegisterTests(unittest.TestCase):
     def test_accepts_exact_active_authorized_revision_and_hash(self):
         self.assertEqual(self.validate(entry(self.digest)), [])
 
+    def test_decision_target_binding_keeps_legacy_and_historical_revisions_valid(self):
+        requirements = {'GRQ-000001':{'active_revision':2,'revisions':[{'revision':1},{'revision':2}]}}
+        for bound in (False, True):
+            decision = {'disposition':'approve','classification':'change','target_requirement_id':'GRQ-000001'}
+            if bound: decision['target_requirement_revision'] = 1
+            errors = []
+            validator.validate_decision_target(decision,requirements,'SYNTHETIC',errors)
+            self.assertEqual(errors,[])
+        for change in ({'target_requirement_revision':3},{'target_requirement_revision':True},
+                       {'target_requirement_revision':1,'disposition':'reject'},
+                       {'target_requirement_revision':1,'target_requirement_id':'GRQ-999999'}):
+            errors = []
+            validator.validate_decision_target({**decision,**change},requirements,'SYNTHETIC',errors)
+            self.assertEqual(len(errors),1)
+
     def test_rejects_unknown_or_inactive_revision(self):
         errors = self.validate(entry(self.digest, requirement_ref="GRQ-000001@rev2"))
         self.assertTrue(any("unknown or inactive" in item for item in errors))

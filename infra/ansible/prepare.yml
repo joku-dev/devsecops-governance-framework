@@ -43,15 +43,74 @@
       - '{{ vm_venv }}/bin/python'
       - -c
       - |
-        import os,pathlib,subprocess,sys
+        import fcntl,json,os,pathlib,re,stat,subprocess,sys
         path=pathlib.Path(sys.prefix)/'validation.log'
-        fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
-        with os.fdopen(fd,'wb') as log:
-          result=subprocess.run(['./scripts/validate_all.sh'],stdout=log,stderr=subprocess.STDOUT)
+        profile='axiom-private-validation-failure-v1'
+        def unavailable(category):
+          print(json.dumps({'profile':profile,'validation_exit':None,'wrapper_exit':2,
+                            'observed_categories':[category],'observed_unittest':None}))
+          raise SystemExit(2)
+        try:
+          fd=os.open(path,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC,0o600)
+          info=os.fstat(fd)
+        except OSError:
+          unavailable('private_validation_log_invalid')
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid()
+            or stat.S_IMODE(info.st_mode)!=0o600 or info.st_nlink!=1):
+          os.close(fd);unavailable('private_validation_log_invalid')
+        try:
+          fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+          os.close(fd);unavailable('private_validation_log_busy')
+        except OSError:
+          os.close(fd);unavailable('private_validation_log_invalid')
+        with os.fdopen(fd,'rb+') as log:
+          log.truncate(0)
+          try:
+            result=subprocess.run(['./scripts/validate_all.sh'],stdout=log,stderr=subprocess.STDOUT)
+          except OSError:
+            unavailable('validation_launch_failed')
+          if result.returncode:
+            # Inspect the same private descriptor, never return raw log lines.
+            log.flush();size=os.fstat(log.fileno()).st_size
+            try:
+              named=path.lstat()
+              retained=((named.st_dev,named.st_ino)==(info.st_dev,info.st_ino) and named.st_nlink==1
+                        and named.st_uid==os.geteuid() and stat.S_IMODE(named.st_mode)==0o600)
+            except OSError:
+              retained=False
+            log.seek(max(0,size-65536));raw=log.read(65536)
+            if size>65536:raw=raw.partition(b'\n')[2]
+            lines=set(raw.splitlines())
+            markers={
+              b'- Blocking mode alignment requires review before repository validation can pass':'blocking_mode_review_required',
+              b'- Blocking mode alignment contains unsafe blocking registrations':'unsafe_blocking_registration'}
+            categories=sorted(value for literal,value in markers.items() if literal in lines)
+            summary=None
+            pattern=rb'(?m)^Ran ([0-9]{1,6}) tests? in [0-9]{1,6}(?:\.[0-9]{1,6})?s\r?\n\r?\n(OK|FAILED)(?: \(([^\r\n()]{1,120})\))?\r?$'
+            for match in re.finditer(pattern,raw):
+              summary=None
+              values={'tests':int(match[1]),'status':match[2].decode('ascii'),
+                      'failures':0,'errors':0,'skipped':0,'expected_failures':0,'unexpected_successes':0}
+              fields=match[3].split(b', ') if match[3] else []
+              allowed={b'failures':'failures',b'errors':'errors',b'skipped':'skipped',
+                       b'expected failures':'expected_failures',b'unexpected successes':'unexpected_successes'}
+              seen=set()
+              for field in fields:
+                key,sep,count=field.partition(b'=')
+                if key not in allowed or key in seen or not re.fullmatch(rb'[0-9]{1,6}',count):break
+                seen.add(key);values[allowed[key]]=int(count)
+              else:
+                if all(value<=100000 for value in values.values() if type(value) is int):summary=values
+            print(json.dumps({'profile':profile,'validation_exit':result.returncode,
+                              'private_log_status':'retained' if retained else 'path_changed',
+                              'log_bytes':size,'tail_truncated':size>65536,
+                              'observed_categories':categories,'observed_unittest':summary}))
         raise SystemExit(result.returncode)
     chdir: '{{ vm_candidate }}'
   environment:
     VALIDATION_VENV: '{{ vm_venv }}'
+    AXIOM_TEST_INDEPENDENT_CASES: "{{ '1' if (vm_disposable_test_workers | default(false)) is sameas true and ansible_connection == 'local' else '0' }}"
   become_user: '{{ vm_user }}'
   changed_when: false
 - name: Prepare the candidate service unit

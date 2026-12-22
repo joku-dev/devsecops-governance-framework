@@ -1,0 +1,80 @@
+{
+  "schema_version": "axiom-source-owner-component-qualification/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-217",
+  "observed_at": "2026-12-12T16:00:14.796191+00:00",
+  "source_base_commit": "a286fd12a0af3bb641e0302cf2dc6211e6c471df",
+  "working_candidate": true,
+  "candidate_source_sha256": {
+    "scripts/lib/requirement_owner.py": "3a87e0cb05d7a19dcaeb25f675f68de96fa0608ec7cf9ba9500dc6002c2d9fe2",
+    "scripts/manage_requirement_lifecycle.py": "830a5a22534b72c5b31c734824a7a8b66fee61a3223d1fcdd64b6798b2f0d7c8",
+    "scripts/validate_requirement_lifecycle.py": "63dd51546454a67b2012890e2d86be7e80df015aa8d91274b8a55c6b51cee075",
+    "tests/test_requirement_owner.py": "1703325b25f99ec409c86d308bb145ae88b47ab9c5c89c35a87459b81648a66b",
+    "tests/test_requirement_lifecycle_operator.py": "05f47c008c357e877750b84404b3ff9e0731cf6a1f911ce8b38925658b0208e3",
+    "config/requirement-owner-authority.json": "cdd331bdc97333df81a211ba07f53a706fd41bafffa2bbc245b62960fdfe5d83",
+    "model/requirements/owner-authorities/00000001.json": "96fb2dc069bb0d3ded5b85b55dc2539964e2b53dd7003a08007b1035fd4f978a",
+    "schemas/requirement-owner-config.schema.json": "d8a3eda2ffc9fa3eb7e38b86dc7b3834a9e2f1951ca76cd38b807810bd65f2e0",
+    "schemas/requirement-owner-authority.schema.json": "84f1a40a8871db47b98a0c3c023caceaa26ebfe65b6c9ed6fff929db0b19ca68",
+    "schemas/requirement-owner-approval.schema.json": "d48c1ef39355c99119cf778cd35e729d4a93efa6fd0306336d6b7610185f37fd",
+    ".github/workflows/requirement-lifecycle.yml": "fb8d597e625ffdf4124d111c1819130de2ede001ab074eab8966dbc5a01d9b9a"
+  },
+  "targeted": {
+    "tests": 57,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 12.273,
+    "log_sha256": "a86289b7177c1f996c13f0aa9215e868cc0552d841d7e142d5205214b67824ff"
+  },
+  "actual_real_source_unsigned_previews": {
+    "cases": 6,
+    "all_exit0": true,
+    "existing_source_model_bytes_unchanged": true,
+    "owner_signatures": 0,
+    "normative_decisions_applied": 0,
+    "log_sha256": "0301205189f2352c8d02b26a989fa8e139add57d6dc83d0f166992f513458897"
+  },
+  "cryptographic_execution": "actual OpenSSH SSHSIG subprocesses; OpenSSH_10.5p1 on local macOS; SYNTHETIC keys only",
+  "namespace": "axiom-requirement-owner-v1",
+  "real_owner_namespace_signatures_created": 0,
+  "actual_CLI_tests": true,
+  "synthetic_fixture": true,
+  "real_model_calls": 0,
+  "owner_assignment": {
+    "login": "joku-dev",
+    "subject_id": "github-user:81616324",
+    "groups": [
+      "governance-owners",
+      "devsecops-owners",
+      "platform-owners",
+      "architecture-owners"
+    ],
+    "verified_registered_signing_key_id": 984596,
+    "fingerprint": "SHA256:UamOE5DsJHZP8qHiN+XYBKLswHBes1pBvVmDY1nuliY",
+    "individual_source_approval_granted": false
+  },
+  "outcome_id": "AX21-O08",
+  "criterion_completion_credit": false,
+  "real_repository_source_decisions_or_policy_changed": false,
+  "human_acceptance": false,
+  "whole_Goal_complete": false,
+  "original_measurement_skill_validation": "not_run_unavailable",
+  "limits": [
+    "Owner verification covers connected formal CLI; direct trusted Git/OS editing remains governed by existing reviewed authoring boundary.",
+    "Pinned authority rotation invalidates pending plans; no automatic live GitHub revocation feed.",
+    "Historical receipt verification is not current action authorization.",
+    "Key possession is not independent proof of human comprehension or signature time; concrete owner review remains required.",
+    "No current signed installed-package or real target/IdP qualification inferred.",
+    "Whole owner-to-derived-policy/effective-assessment journey and overall Goal acceptance remain open."
+  ],
+  "descriptive_definitions": 462,
+  "inventory_subjects": 210,
+  "accepted_subjects": 0,
+  "prior_mandatory_failure": {
+    "retained": true,
+    "tests": 1315,
+    "failures": 15,
+    "errors": 2,
+    "reason": "First run used pre-correction fixtures missing approval schema; focused corrected fixture and date constraints pass. New complete validation follows on frozen corrected candidate."
+  }
+}

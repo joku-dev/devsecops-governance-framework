@@ -348,13 +348,21 @@ class ResultLedgerTests(unittest.TestCase):
         }
         matching_snapshot = {
             "repository_id": "owner/repo",
-            "generated_at": "2026-07-17T12:05:00Z",
+            "generated_at": "2026-07-16T12:05:00Z",
             "overall_status": "fail",
             "_source_file": "status/results/owner__repo/result.json",
-            "trust": {"capture": {"source": {
-                "run_id": "42",
-                "artifact_name": "governance-control-evaluation",
-            }}},
+            "trust": {
+                "verified_at": "2026-07-17T12:05:00Z",
+                "capture": {
+                    "status": "collected",
+                    "evidence_type": "governance_result",
+                    "source": {
+                        "repository_id": "owner/repo",
+                        "run_id": "42",
+                        "artifact_name": "governance-control-evaluation",
+                    },
+                },
+            },
         }
         resolved = viewer.project_collection_attempt_lifecycle([attempt], [matching_snapshot])[0]
         self.assertEqual(resolved["lifecycle"]["state"], "resolved")
@@ -367,6 +375,100 @@ class ResultLedgerTests(unittest.TestCase):
         matching_snapshot["trust"]["capture"]["source"]["artifact_name"] = "different-artifact"
         open_attempt = viewer.project_collection_attempt_lifecycle([attempt], [matching_snapshot])[0]
         self.assertEqual(open_attempt["lifecycle"]["state"], "open")
+
+    def test_collection_resolution_requires_later_success_of_same_evidence_type(self):
+        source = {"repository_id": "owner/repo", "run_id": "42", "artifact_name": "l1-control-coverage"}
+        attempt = {"repository_id": "owner/repo", "source": source, "evidence_type": "vulnerability_scan",
+                   "attempted_at": "2026-07-17T12:00:00Z", "errors": [{"retryable": True}]}
+
+        def snapshot(verified_at, kind="vulnerability_scan", status="collected", **changes):
+            return {"repository_id": "owner/repo", "evidence_type": kind, "generated_at": "2026-07-19T12:05:00Z",
+                    "trust": {"verified_at": verified_at,
+                              "capture": {"status": status, "evidence_type": kind, "source": {**source, **changes}}}}
+
+        later = "2026-07-17T12:01:00Z"
+        for candidate in (
+            snapshot("2026-07-17T11:59:59Z"), snapshot("2026-07-17T14:00:00+02:00"),
+            snapshot("2026-07-17T12:01:00"), snapshot("invalid"), snapshot(None),
+            snapshot(later, kind="sbom"), snapshot(later, status="partial"), snapshot(later, status="failed"),
+            snapshot(later, repository_id="another/repo"), snapshot(later, run_id="43"),
+            dict(snapshot(later), evidence_type="sbom"),
+        ):
+            with self.subTest(candidate=candidate):
+                result, = viewer.project_collection_attempt_lifecycle([attempt], [candidate])
+                self.assertEqual(result["lifecycle"], {"state": "open", "retryable": True,
+                                                       "resolved_at": None, "resolution_source": None})
+
+        first = dict(snapshot("2026-07-17T14:00:01+02:00"), _source_file="first.json")
+        second = dict(snapshot(later), _source_file="second.json")
+        for candidates in ([first, second], [second, first]):
+            attempts = [attempt, dict(attempt, attempted_at="2026-07-17T12:00:02Z"),
+                        dict(attempt, attempted_at="bad"), dict(attempt, attempted_at=None)]
+            result = viewer.project_collection_attempt_lifecycle(attempts, candidates)
+            self.assertEqual([x["lifecycle"]["resolution_source"] for x in result],
+                             ["first.json", "second.json", None, None])
+            self.assertEqual(result[0]["lifecycle"]["resolved_at"], "2026-07-17T14:00:01+02:00")
+            self.assertTrue(all("lifecycle" not in item for item in attempts))
+
+    def test_identical_retry_resolves_only_with_bound_success_and_original_snapshot(self):
+        from datetime import datetime, timezone
+        from record_intake_event import build_event
+
+        health = load_script("generate_intake_health")
+        attempt = {
+            "repository_id": "owner/repo", "status": "failed", "evidence_type": "vulnerability_scan",
+            "source": {"run_id": "42", "artifact_name": "l1-control-coverage"},
+            "collector": {"id": "central-vulnerability-scan-collector"},
+            "attempted_at": "2026-07-17T12:15:00Z", "errors": [{"retryable": True}],
+        }
+        event = build_event(
+            repository_id="owner/repo", downstream_run_id="42", evidence_type="vulnerability_scan",
+            collector_id=attempt["collector"]["id"], collector_version="0.1.0", artifact_name="l1-control-coverage",
+            intake_type="typed_evidence", status="success", started_at="2026-07-17T12:20:00Z",
+            completed_at="2026-07-17T12:21:00Z", intake_repository_id="owner/governance",
+            intake_workflow_name="SYNTHETIC", intake_run_id="99", intake_run_attempt=1, trigger_event="workflow_dispatch",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            original = {"repository_id": "owner/repo", "trust": trust_record(artifact="l1-control-coverage")}
+            original["trust"]["capture"].update(status="collected", evidence_type="vulnerability_scan")
+            path = root / "snapshot.json"
+            write_snapshot_append_only(path, original, conflict_root=root / "conflicts")
+            retry = json.loads(path.read_text())
+            retry["trust"]["verified_at"] = "2026-07-17T12:20:30Z"
+            retained = write_snapshot_append_only(root / "retry.json", retry, conflict_root=root / "conflicts")
+            self.assertEqual(retained, path)
+            self.assertEqual(json.loads(path.read_text()), original)
+            write_intake_event_append_only(root / "event.json", event, conflict_root=root / "conflicts")
+            event = dict(json.loads((root / "event.json").read_text()), _source_file="event.json")
+        original["_source_file"] = "snapshot.json"
+
+        def project(events, snapshots=None, **options):
+            result, = viewer.project_collection_attempt_lifecycle(
+                [attempt], [original] if snapshots is None else snapshots, events=events, **options
+            )
+            return result["lifecycle"]
+
+        self.assertEqual(project([])["state"], "open")
+        self.assertEqual(project([event], snapshots=[])["state"], "open")
+        for changed in (
+            dict(status="failed"), dict(status="partial"), dict(collector={"id": "other"}),
+            dict(evidence_type="sbom"), dict(repository_id="owner/other"),
+            dict(source={"run_id": "43", "artifact_name": "l1-control-coverage"}),
+            dict(started_at=attempt["attempted_at"]), dict(completed_at="2026-07-17T12:16:00Z"),
+            dict(errors=[{"code": "conflict"}]),
+        ):
+            self.assertEqual(project([{**event, **changed}])["state"], "open", changed)
+        for disputed in ("event.json", "snapshot.json"):
+            self.assertEqual(project([event], conflicts=[{"target_path": disputed}])["state"], "open")
+        self.assertEqual(project([event])["resolution_source"], "event.json")
+        self.assertEqual(project([event])["resolved_at"], event["completed_at"])
+        for hour, expected in ((12, 0), (13, 1)):
+            payload = health.build_payload(
+                events=[event], attempts=[attempt], snapshots=[original], intake_conflict_count=0, indexes={},
+                as_of=datetime(2026, 7, 17, hour, 19, tzinfo=timezone.utc),
+            )
+            self.assertEqual(payload["summary"]["collection_attempts"]["resolved"], expected)
 
     def test_non_retryable_collection_attempt_is_permanent(self):
         attempt = {

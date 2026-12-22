@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from copy import deepcopy
 from pathlib import Path
 import importlib.util
 import json
@@ -75,6 +76,55 @@ class PortfolioOnboardingStatusTests(unittest.TestCase):
         self.assertNotEqual(stale["generated_at"], current["generated_at"])
         self.assertTrue(stale["repositories"][0]["stale_or_missing"])
         self.assertEqual(stale["repositories"][0]["latest_devsecops"]["freshness"]["status"], "stale")
+
+    def assess(self):
+        values = (self.registry, self.devsecops, self.architecture)
+        before = deepcopy(values)
+        result = portfolio.build_payload(*values, datetime(2026, 7, 2, tzinfo=timezone.utc))
+        self.assertEqual(values, before)
+        return result["repositories"][0]
+
+    def test_future_timestamp_does_not_claim_current_evidence(self):
+        self.devsecops["repositories"][0]["latest_result"]["generated_at"] = "2026-07-03T00:00:00Z"
+        row = self.assess()
+        self.assertEqual(row["latest_devsecops"]["freshness"], {"status": "future", "stale_after": None})
+        self.assertTrue(row["stale_or_missing"])
+        self.assertEqual(row["adoption_state"], "pilot")
+
+    def test_invalid_or_naive_timestamp_has_bounded_noncurrent_diagnostic(self):
+        for stamp in ("SYN_PRIVATE_TIMESTAMP", "2026-07-01T00:00:00", " ", False, 8, [], {}):
+            with self.subTest(stamp=stamp):
+                self.devsecops["repositories"][0]["latest_result"]["generated_at"] = stamp
+                row = self.assess()
+                self.assertEqual(row["latest_devsecops"]["freshness"], {"status": "invalid", "stale_after": None})
+                self.assertIsNone(row["latest_devsecops"]["generated_at"])
+                self.assertTrue(row["stale_or_missing"])
+                self.assertNotIn("SYN_PRIVATE_TIMESTAMP", json.dumps(row))
+
+    def test_missing_or_unrecognized_mode_is_not_promoted_to_active(self):
+        for mode in (None, "", " ", "SYN_UNSUPPORTED_MODE", False, [], {}):
+            with self.subTest(mode=mode):
+                self.registry["integrations"][0]["governance_mode"] = mode
+                row = self.assess()
+                self.assertEqual(row["adoption_state"], "unknown")
+                self.assertEqual(row["governance_mode"], "unknown")
+                self.assertIn("Resolve", row["next_action"])
+                self.assertNotIn("SYN_UNSUPPORTED_MODE", json.dumps(row))
+        self.registry["integrations"][0].pop("governance_mode")
+        self.assertEqual(self.assess()["adoption_state"], "unknown")
+
+    def test_utc_boundary_and_optional_architecture_keep_existing_scope(self):
+        now = datetime(2026, 7, 31, tzinfo=timezone.utc)
+        self.assertEqual(portfolio.freshness("2026-07-01T00:00:00Z", now)["status"], "current")
+        self.assertEqual(portfolio.freshness("2026-07-31T02:00:00+02:00", now)["status"], "current")
+        self.assertEqual(portfolio.freshness(None, now)["status"], "missing")
+        self.architecture["repositories"] = [{"repository_id": "owner/repo", "latest_result": {
+            "status": "pass", "generated_at": "2020-01-01T00:00:00Z",
+            "architecture_baseline_ref": "architecture-baseline-l1-v0.1.0",
+        }}]
+        row = self.assess()
+        self.assertEqual(row["latest_architecture"]["freshness"]["status"], "stale")
+        self.assertFalse(row["stale_or_missing"])
 
     def test_generated_projection_matches_registry_and_summary(self):
         registry = yaml.safe_load(

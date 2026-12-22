@@ -3,6 +3,9 @@ from copy import deepcopy
 import json
 import os
 from pathlib import Path
+import runpy
+import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -30,6 +33,32 @@ class ServiceTests(unittest.TestCase):
         self.config={'schema_version':1,'mode':'paused','registry':str(ROOT/'config/portable-consumer-profiles.json'),
             'credentials_directory':'systemd','request_budget':300,'node_id':'a'*32}
         self.path=self.root/'operator.json';atomic_json(self.path,self.config)
+
+    @unittest.skipUnless(Environment is not None, 'fixture requires Jinja2')
+    def test_public_git_fixture_keeps_parent_private_without_walking_git_metadata(self):
+        fixture=runpy.run_path(str(ROOT/'tests/integration/run_portable_consumer_intake.py'))
+        source=self.root/'repository'
+        source.mkdir()
+        source.chmod(0o755)
+        previous=os.umask(0o077)
+        try:
+            git_env={'PATH':os.environ['PATH'],'GIT_CONFIG_GLOBAL':os.devnull,'GIT_CONFIG_NOSYSTEM':'1'}
+            with patch.dict(os.environ,git_env,clear=True):
+                with patch.object(Path,'rglob',side_effect=AssertionError('transient Git metadata')):
+                    fixture['init_public_fixture'](source)
+                self.assertEqual(subprocess.check_output(
+                    ['git','-C',str(source),'rev-list','--count','HEAD'],text=True).strip(),'1')
+            private=self.root/'synthetic-credential'
+            private.write_text('synthetic')
+            self.assertEqual(stat.S_IMODE(private.stat().st_mode),0o600)
+        finally:
+            os.umask(previous)
+        metadata=source/'.git'
+        for path in (metadata,*metadata.rglob('*')):
+            with self.subTest(path=path.relative_to(source)):
+                mode=stat.S_IMODE(path.stat().st_mode)
+                self.assertEqual(mode & 0o007,0o005 if path.is_dir() else 0o004)
+                self.assertFalse(mode & 0o022)
 
     def test_private_configuration_and_service_credential_directory(self):
         with patch.dict(os.environ,{'CREDENTIALS_DIRECTORY':str(self.root/'service-credentials')}):

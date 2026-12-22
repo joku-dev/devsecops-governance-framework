@@ -6,11 +6,13 @@ from __future__ import annotations
 from pathlib import Path
 import json
 import subprocess
+import sys
 
 import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
 MODEL = ROOT / "model"
 
 POLICY_QUERIES = {
@@ -72,6 +74,23 @@ def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
 
 
 def evaluate_policies(input_path: Path) -> dict[str, dict]:
+    from lib.requirement_publication import Publication
+    reader = Publication(ROOT, read_only=True)
+    reader.path(reader.state / 'lock')
+    if reader.state.exists():
+        try:
+            with reader:
+                reader.require_clean()
+                return _evaluate_policies(input_path)
+        except BlockingIOError as exc:
+            raise ValueError('policy authoring writer is active; retry a quiescent workspace') from exc
+    result = _evaluate_policies(input_path)
+    if reader.state.exists():
+        raise ValueError('policy authoring state appeared during assessment; retry a quiescent workspace')
+    return result
+
+
+def _evaluate_policies(input_path: Path) -> dict[str, dict]:
     results = {}
     for policy_id, query in POLICY_QUERIES.items():
         result = run(

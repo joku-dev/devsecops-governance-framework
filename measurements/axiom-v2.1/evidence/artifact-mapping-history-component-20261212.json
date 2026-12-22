@@ -1,0 +1,57 @@
+{
+  "schema_version": "axiom-artifact-mapping-history-component/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-218",
+  "observed_at": "2026-12-12T16:19:52.455945+00:00",
+  "source_base_commit": "91796a37b1bb9c5c59a5ae1052f774a6c3e99c38",
+  "working_candidate": true,
+  "candidate_source_sha256": {
+    "scripts/validate_requirement_lifecycle.py": "8250264c770e9cec875eec869d700d59f6894780fc2fa9d77b73b4730618e374",
+    "schemas/requirement-artifact-register.schema.json": "6fe171e3c7d3f94d76629b25fb762e07b8d573ed2abf9d00d44d94e54d310765",
+    "tests/test_requirement_lifecycle_operator.py": "e544653554d679bd4d66ca0205fec84444d4350d2b7c8abfb475dac6a5ebeb66",
+    ".github/workflows/requirement-lifecycle.yml": "c6cea27748b72c6b270d2150641fc824dc763f1b5956d92197d8dd2012d41702",
+    "scripts/lib/requirement_artifacts.py": "129c596c431b1d135c9291377aebf6312b875882b3828f8c0e214b54a0e5a89c",
+    "tests/test_requirement_artifact_history.py": "596dffb857a0568f2656099632b8d33120de0fc18a1f53b9a23a5d3dcc52dfbb",
+    "docs/governance/change-requests/GCR-2026-218-v2.1-artifact-mapping-history.md": "c0fe783a0da962145b6ed87e3f98daf332205cdfdd9ed6568f102ac5087aa103"
+  },
+  "targeted": {
+    "tests": 63,
+    "seconds": 11.295,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "log_sha256": "c79d45bb7aaab8913056f93b7f211ee604689b6717ee908640e7d31edc1feadb"
+  },
+  "initial_pre_change_regression": {
+    "tests": 6,
+    "failures_including_subtests": 13,
+    "log_sha256": "2c9dd4528a0552914666d5ed548bb82ab7f678842c9543cf9bbddf84735cf6a0",
+    "scope": "Initial revision of synthetic regression family; further assertions added after this run."
+  },
+  "synthetic_fixture": true,
+  "actual_shared_validator": true,
+  "actual_source_owner_CLI_and_OPA_policy_effect_fixture": true,
+  "historical_mapping_and_revision_preserved_in_effect_fixture": true,
+  "policy_derivation_in_fixture": "Explicit separate fixture authoring; not an authenticated derivation action",
+  "real_owner_namespace_signatures_created": 0,
+  "real_source_register_catalog_policy_mapping_decisions_changed": false,
+  "historical_policy_digest_is_not_current_content_verification": true,
+  "current_mappings_and_pending_reviews_require_current_revision_and_hash": true,
+  "historical_approvals_require_exact_recorded_mapping": true,
+  "whole_O08_complete": false,
+  "criterion_completion_credit": false,
+  "whole_Goal_complete": false,
+  "human_acceptance": false,
+  "original_measurement_skill_validation": "not_run_unavailable",
+  "model_usage": "Current IDE/Collaboration model Usage unknown; not inferred from dispatch or test counts",
+  "descriptive_definitions": 468,
+  "inventory_subjects": 210,
+  "accepted_subjects": 0,
+  "limits": [
+    "Supersedes is declared authoring data, not authenticated owner authorization.",
+    "Concrete authenticated derivation/action and whole owner-to-effective-assessment qualification remain open.",
+    "Historical policy paths must still exist; deleted-policy reconstruction is not added.",
+    "Decided non-approved assessments are historical advisory records and confer no current authority.",
+    "No current installed-package/real target/IdP/producer/release/wholeGoal qualification inferred."
+  ]
+}

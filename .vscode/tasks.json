@@ -1,0 +1,48 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "AXIOM V2.1 · Messbaseline 1.1: Messung initialisieren",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "scripts/axiom_measurements.py",
+        "--core",
+        "init",
+        "--boundary",
+        "measurements/axiom-v2.1/capture-boundary.json"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "AXIOM V2.1 · Messbaseline 1.1: Messstand lokal und Kernprodukt",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "scripts/axiom_measurements.py",
+        "--core",
+        "checkpoint"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "AXIOM V2.1 · Messbaseline 1.1: Messinfrastruktur prüfen (synthetisch)",
+      "type": "process",
+      "command": "python3",
+      "args": [
+        "scripts/qualify_axiom_measurements.py",
+        "--core"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from datetime import datetime, timezone
 import json
 import os
@@ -68,6 +69,25 @@ def workflow_files() -> list[Path]:
     return sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
 
 
+# This writer is reviewed as one workflow and its isolated entrypoint. Treat
+# changes to either file as unreviewed until their full effect is assessed.
+DOCUMENTATION_WORKFLOW = ".github/workflows/documentation-refresh.yml"
+DOCUMENTATION_WRITER = {
+    DOCUMENTATION_WORKFLOW: "42379d6944bffdcd1c099c2407628ae50b505e4d013cd4f9d9da8b13643e74e6",
+    "scripts/publish_documentation_refresh.py": "75f34a829cee102dd5dde75a2b3b483f8fbf9cc5dec1cc254c3ed47fd417c980",
+}
+
+
+def reviewed_documentation_writer() -> bool:
+    for name, digest in DOCUMENTATION_WRITER.items():
+        path = ROOT / name
+        if not path.is_file() or path.resolve() != ROOT.resolve() / name:
+            return False
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            return False
+    return True
+
+
 def scan_workflows() -> dict:
     unpinned = []
     write_workflows = []
@@ -79,7 +99,10 @@ def scan_workflows() -> dict:
         if re.search(r"(?m)^permissions:\s*$", content):
             explicit_permissions.append(relative)
         if re.search(r"(?m)^\s*contents:\s*write\s*$", content):
-            reviewed_writer = any(pattern.search(content) for pattern in REVIEWED_PUBLISHER_COMMANDS)
+            if relative == DOCUMENTATION_WORKFLOW:
+                reviewed_writer = reviewed_documentation_writer()
+            else:
+                reviewed_writer = any(pattern.search(content) for pattern in REVIEWED_PUBLISHER_COMMANDS)
             if reviewed_writer and "git push" not in content:
                 review_workflows.append(relative)
             else:

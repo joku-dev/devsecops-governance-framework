@@ -20,6 +20,7 @@ Document Number: `TBD`
 | 1.0 | Initial Version | 2024-12-10 |
 
 Purpose: Defines mandatory organizational intent, scope, accountability, and foundational principles for DevSecOps in the Software Defined Defence context.
+
 # DevSecOps Policy - Software Defined Defence (SDD)
 
 ## Purpose
@@ -144,6 +145,7 @@ The detailed execution of these outcomes is specified in the Directive and imple
 ## Structured Mapping
 
 This policy is represented in `model/documents/governance-documents.yaml` and traced to controls in `model/traceability/document-to-control.yaml`.
+
 ## Entry Into Force
 
 Upon approval

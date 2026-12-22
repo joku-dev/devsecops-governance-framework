@@ -1,0 +1,36 @@
+{
+  "schema_version": "axiom-pdf-path-filter-component/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-220",
+  "source_base_commit": "30c8d7e152e74cc054bd606b07c711baaf71d1d6",
+  "observed_at": "2026-12-12T17:50:15.388285+00:00",
+  "outcome_id": "AX21-O29",
+  "criterion_ids": [
+    "AX21-O29-C1",
+    "AX21-O29-C2"
+  ],
+  "source_sha256": {
+    "doc-as-code/filters/pdf-inline-paths.lua": "0b7ad869da995a11bfbf9706ad0e446d5e9d59032ec85a54ff749bbbed184340",
+    "doc-as-code/tests/check_pdf_inline_paths.py": "2fa1d8d161341321fb68636a2f186292348d4ea998a4f387be54a16e686e44e4",
+    "doc-as-code/scripts/build_publication.py": "4107189c688f80b9dddaa7a262f672aa5da5727d6b962d22e8fd8df0a8f2ca4e",
+    "doc-as-code/action.yml": "92835e34c185c64d693719773b2ac433155803c1bb4f9cf4ba24c160a13e40a1"
+  },
+  "real_pandoc_version": "3.12",
+  "local_platform": "macOS arm64",
+  "official_macOS_archive_sha256": "f148ca09c9f36594db527a9fc988ad736290ce428f79594c50208cd1ec58b3c0",
+  "targeted_tests": 4,
+  "failures": 0,
+  "skips": 0,
+  "targeted_log_sha256": "2e62ec8f831a26af4002826becc63c923dd3f50655ec71b738517e99b7f85899",
+  "fixtures_synthetic": true,
+  "tests_use_real_pandoc_and_lua": true,
+  "first_probe_failed": "Pandoc AttributeList is not a Lua table; replaced next() with supported length check and reran all four tests.",
+  "PDF_visual_qualification_of_changed_generator": "pending actual hosted XeLaTeX build and all-page inspection",
+  "Word_visual_qualification": false,
+  "original_measurement_skill_validation": "not_run_unavailable",
+  "model_usage": "Current IDE/Collaboration model Usage unknown; not inferred from subprocesses.",
+  "criterion_completion_credit": false,
+  "whole_O29_complete": false,
+  "whole_Goal_complete": false,
+  "human_acceptance": false
+}

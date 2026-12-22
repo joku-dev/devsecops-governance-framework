@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 import json
 
+from lib.replay_projection import latest_projections, replay_domains
 from lib.result_ledger import (
     apply_replay_assessment,
     replay_context,
@@ -86,9 +87,7 @@ def latest_source_files(indexes: list[dict]) -> set[str]:
     return {
         latest["source_file"]
         for index in indexes
-        for repository in index.get("repositories", [])
-        for latest in [repository.get("latest_result", {})]
-        if latest.get("source_file")
+        for latest in latest_projections(index)
     }
 
 
@@ -231,7 +230,11 @@ def build_report(*, rows: list[dict], official_latest: set[str]) -> dict:
             "artifact_name": context.get("artifact_name"),
             "artifact_digest_available": bool(context.get("artifact_digest")),
             "source_file": row["source_file"],
-            "official_latest": row["source_file"] in official_latest,
+            "official_latest": (
+                row["source_file"] in official_latest
+                and repository.get("branch") == "main"
+                and pipeline.get("event") == "push"
+            ),
             "recorded_result": recorded.get("result", "not_evaluated"),
             "recalculated_result": recalculated.get("result", "not_evaluated"),
             "classification": classification,
@@ -270,7 +273,8 @@ def build_report(*, rows: list[dict], official_latest: set[str]) -> dict:
     }
 
 
-def render_markdown(report: dict) -> str:
+def render_markdown(report: dict, typed_index: dict) -> str:
+    domains = replay_domains(typed_index)
     summary = report["summary"]
     lines = [
         "# Replay Triage Report", "", f"Generated from latest stored snapshot time: `{report['generated_at']}`", "",
@@ -287,7 +291,7 @@ def render_markdown(report: dict) -> str:
     for item in report["assessments"]:
         if item["official_latest"]:
             lines.append(
-                f"| `{item['domain']}` | `{item['repository_id']}` | `{item['run_id']}` | "
+                f"| `{domains.get(item['source_file'], item['domain'])}` | `{item['repository_id']}` | `{item['run_id']}` | "
                 f"`{item['recorded_result']}` | `{item['recalculated_result']}` | "
                 f"`{item['classification']}` | `{item['recommended_action']}` |"
             )
@@ -299,19 +303,17 @@ def render_markdown(report: dict) -> str:
 
 def main() -> int:
     rows = load_rows(SNAPSHOT_ROOTS)
-    indexes = [
-        json.loads((ROOT / path).read_text(encoding="utf-8"))
-        for path in (
-            "status/repository-results-index.json",
-            "status/architecture-results-index.json",
-            "status/typed-evidence-results-index.json",
-        )
-    ]
+
+    def read_index(name: str) -> dict:
+        return json.loads((ROOT / "status" / f"{name}-results-index.json").read_text(encoding="utf-8"))
+
+    typed_index = read_index("typed-evidence")
+    indexes = [read_index("repository"), read_index("architecture"), typed_index]
     report = build_report(rows=rows, official_latest=latest_source_files(indexes))
     output_json = ROOT / "generated" / "reports" / "replay-triage.json"
     output_md = ROOT / "generated" / "reports" / "replay-triage.md"
     output_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    output_md.write_text(render_markdown(report), encoding="utf-8")
+    output_md.write_text(render_markdown(report, typed_index), encoding="utf-8")
     print(
         f"Wrote Replay Triage: {report['summary']['assessments']} assessments, "
         f"{report['summary']['official_latest_findings']} official latest findings"

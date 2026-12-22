@@ -8,7 +8,18 @@ on:
       - "model/requirements/requirement-authority-ledger.yaml"
       - "model/requirements/lifecycle-cases/**"
       - "status/document-consistency-public-projection.json"
+      - "model/governance/document-consistency/rollout-decision-v2.json"
+      - "model/requirements/requirement-to-artifact-register.yaml"
+      - "schemas/document-consistency-public-projection.schema.json"
+      - "scripts/lib/document_consistency_view.py"
+      - "scripts/generate_document_consistency_review_model.py"
+      - "scripts/lib/explicit_requirements.py"
       - "scripts/lib/source_document_text.py"
+      - "scripts/generate_architecture_source_replacement_assessment.py"
+      - "scripts/generate_source_lineage_report.py"
+      - "tests/test_source_document_process_status.py"
+      - "requirements-validation.txt"
+      - ".github/workflows/source-document-intake.yml"
       - "scripts/generate_source_document_*.py"
       - "scripts/validate_document_consistency_review.py"
       - "tests/test_source_document_text.py"
@@ -37,8 +48,8 @@ jobs:
           python -m pip install -r requirements-validation.txt
           python -m pip install --require-hashes -r requirements-source-document-intake.lock
 
-      - name: Test document extraction
-        run: python -m unittest tests/test_source_document_text.py
+      - name: Test extraction and review freshness
+        run: python -m unittest tests/test_source_document_text.py tests/test_source_document_process_status.py
 
       - name: Generate intake process projection
         run: |

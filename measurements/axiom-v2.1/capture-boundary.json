@@ -1,0 +1,24 @@
+{
+  "inventory_id": "AX21-local-capture-v1",
+  "version": 1,
+  "window_start": "at_first_initialization",
+  "window_end": null,
+  "display_timezone": "Europe/Berlin",
+  "period_days": 7,
+  "inventory_completeness": "partial",
+  "expected_launch_ids": [],
+  "entry_points": {
+    "explicit_codex_cli_wrapper": "automatic launch/received turn metadata/terminal/local+full snapshot",
+    "optional_role_review_runner": "automatic private metadata; central store only when AXIOM_MEASUREMENT_STORE is set",
+    "explicit_capture_import": "manual ordered single-capture import; caller retains capture_id",
+    "criterion_receipts_and_work_events": "explicit inspected JSON records"
+  },
+  "exclusions": [
+    "This existing IDE/chat session and collaboration tool model calls are not automatically observed",
+    "Web/other IDE/model API invocations bypassing the wrapper/runner",
+    "Usage the client did not emit on failed or cancelled turns",
+    "Actual leaf calls hidden inside Codex turns",
+    "Historical AXIOM work/usage before this new capture window"
+  ],
+  "privacy": "allowlisted metadata only; existing private review streams are not copied into the measurement store"
+}

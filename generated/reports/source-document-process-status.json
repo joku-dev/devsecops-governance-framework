@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-11-08T14:17:55Z",
+  "generated_at": "2026-12-20T21:33:00Z",
   "report_type": "source_document_process_status",
   "source_of_truth": {
     "register": "model/documents/source-document-register.yaml",
@@ -92,7 +92,7 @@
     {
       "id": "consistency_review",
       "title": "Quellen auf Widersprüche und Konsistenz prüfen",
-      "status": "partial",
+      "status": "blocked",
       "counts": {
         "review_scope_sources": 10,
         "proposed_or_unresolved_findings": 3,
@@ -116,7 +116,7 @@
       "status": "blocked",
       "counts": {
         "authorized_sources": 9,
-        "blocking_reasons": 6
+        "blocking_reasons": 7
       },
       "next_action": "requirement identifier origin remains unverified for explicit identifiers"
     },
@@ -147,7 +147,7 @@
   "consistency_review": {
     "review_id": "dcr-codex-once-2026-10-09",
     "status": "partial",
-    "freshness": "current",
+    "freshness": "stale",
     "scope_source_count": 10,
     "scope_source_ids_available": false,
     "semantic_review_status": "partial",
@@ -264,6 +264,7 @@
       "requirement identifier origin remains unverified for explicit identifiers",
       "approved-source requirement lifecycle decisions remain open",
       "approved sources are missing requirement lifecycle cases",
+      "Document Consistency Review projection is not current",
       "Document Consistency Review scope does not expose an exact approved-source set",
       "semantic consistency review is not exhaustive for the approved source set",
       "proposed or unresolved consistency findings remain"

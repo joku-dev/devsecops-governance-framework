@@ -11,6 +11,7 @@ import json
 
 import yaml
 
+from lib.replay_projection import replay_domains
 from lib.viewer_app import build as build_viewer_app
 from lib.collection_attempts import project_collection_attempt_lifecycle
 from lib.measured_security import load_snapshots
@@ -728,7 +729,8 @@ def build_intake_health_section(health: dict) -> str:
     )
 
 
-def build_replay_triage_section(report: dict) -> str:
+def build_replay_triage_section(report: dict, typed_index: dict) -> str:
+    domains = replay_domains(typed_index)
     if not report:
         return ""
     summary = report.get("summary", {})
@@ -740,7 +742,7 @@ def build_replay_triage_section(report: dict) -> str:
         classification = assessment.get("classification", "not_evaluated")
         action = assessment.get("recommended_action", "none")
         rows.append([
-            escape(assessment.get("domain", "unknown")),
+            escape(domains.get(assessment.get("source_file"), assessment.get("domain", "unknown"))),
             f"<code>{escape(assessment.get('repository_id', 'unknown'))}</code>",
             f"<code>{escape(assessment.get('run_id', 'unknown'))}</code>",
             badge(recorded, "danger" if recorded == "fail" else "ok" if recorded == "pass" else "plain"),
@@ -1770,9 +1772,15 @@ def main() -> int:
             snapshot = load_json(path)
             snapshot["_source_file"] = str(path.relative_to(ROOT))
             successful_collection_snapshots.append(snapshot)
+    intake_events = [
+        {**load_json(path), "_source_file": path.relative_to(ROOT).as_posix()}
+        for path in sorted((ROOT / "status" / "intake-events").rglob("*.json"))
+    ]
     collection_attempts = project_collection_attempt_lifecycle(
         collection_attempts,
         successful_collection_snapshots,
+        events=intake_events,
+        conflicts=intake_conflicts,
     )
     control_report_path = ROOT / "generated" / "control-evaluation-report.json"
     control_report = load_json(control_report_path) if control_report_path.exists() else None
@@ -2134,7 +2142,7 @@ def main() -> int:
         else ""
     )
     typed_evidence_trust_html = build_evidence_trust_section(typed_evidence_index, results_index, architecture_index)
-    replay_triage_html = build_replay_triage_section(replay_triage)
+    replay_triage_html = build_replay_triage_section(replay_triage, typed_evidence_index)
     governance_graph_html = build_governance_graph_section(governance_graph)
     graph_script = governance_graph_script() if governance_graph_html else ""
     intake_conflicts_html = build_intake_conflicts_section(intake_conflicts)

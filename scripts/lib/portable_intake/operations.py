@@ -225,29 +225,37 @@ def application_fingerprints(root):
     return result
 
 
-def require_compatible(installed,candidate):
+def require_compatible(installed,candidate,*,installed_context=None):
+    if installed_context is not None:
+        from lib.axiom_runtime.package_source_identity import VerifiedInstalledSourceContext
+        if not isinstance(installed_context, VerifiedInstalledSourceContext) or Path(installed).resolve() != installed_context.root:
+            raise AccessFailure('installed_source_context_invalid')
+        return installed_context.require_compatible(candidate)
     if application_fingerprints(installed)!=application_fingerprints(candidate):
         raise AccessFailure('application_update_required')
 
 
 class GitWorkspace:
     """Private disposable checkout, bounded explicit status paths and immutable commits."""
-    def __init__(self,root,remote,token='',username='',*,publisher_token=None):
+    def __init__(self,root,remote,token='',username='',*,publisher_token=None,data_only=False):
         require_https(remote)
         parsed=urlsplit(remote)
         if parsed.query or parsed.fragment or any(ord(c)<32 for c in username):raise ValueError('unsafe_git_remote')
         self.root,self.remote,self.token,self.username=Path(root).resolve(),remote,token,username
+        self.data_only=data_only
         self.publisher_token=publisher_token
         self.prepared=False
 
     def git(self,*arguments,stamp=None,trim=True,publishing=False):
-        env={**os.environ,'GIT_TERMINAL_PROMPT':'0','GIT_CONFIG_COUNT':'4',
+        inherited={key:value for key,value in os.environ.items() if not self.data_only or not key.startswith('GIT_')}
+        env={**inherited,'GIT_TERMINAL_PROMPT':'0','GIT_CONFIG_COUNT':'4',
              'GIT_ASKPASS':'/bin/false','SSH_ASKPASS':'/bin/false',
              'GIT_CONFIG_GLOBAL':'/dev/null','GIT_CONFIG_NOSYSTEM':'1',
              'GIT_CONFIG_KEY_0':'credential.helper','GIT_CONFIG_VALUE_0':'',
              'GIT_CONFIG_KEY_1':'credential.useHttpPath','GIT_CONFIG_VALUE_1':'true',
              'GIT_CONFIG_KEY_2':'http.followRedirects','GIT_CONFIG_VALUE_2':'false',
              'GIT_CONFIG_KEY_3':'core.hooksPath','GIT_CONFIG_VALUE_3':'/dev/null'}
+        if self.data_only: env['GIT_NO_REPLACE_OBJECTS']='1'
         env.pop('GIT_CONFIG_PARAMETERS',None)
         env.pop('GIT_CONFIG',None)
         env.pop('GIT_TEMPLATE_DIR',None)

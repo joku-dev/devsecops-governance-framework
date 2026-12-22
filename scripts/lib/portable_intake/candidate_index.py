@@ -67,3 +67,23 @@ def build_index(root,*,limit=50000,byte_limit=128*1024**2):
         'blocks_merge':None,'native_verification_performed':False,'candidate_count':count,
         'repositories':{key:sorted(rows,key=lambda r:(timestamp(r['candidate']['generated_at']),r['path'])) for key,rows in sorted(histories.items())},
         'latest_candidate_by_context':dict(sorted(latest.items()))}
+
+
+def project_native_manual(records, *, repository_id, next_cursor=None):
+    """Separate retained manual history; never latest_main/status/results."""
+    from lib import native_manual_result as core
+    return core.validate_history({'schema_version': 1, 'profile': core.HISTORY_PROFILE,
+        'repository_id': repository_id, 'entries': list(records), 'next_cursor': next_cursor,
+        'scope': 'retained_manual_candidates', 'history_completeness': 'not_established',
+        'official_latest': False, 'governance_acceptance': False,
+        'blocking_authorized': False, 'freshness_renewed': False})
+
+
+def project_native_manual_domain(records, *, repository_id, next_cursor=None):
+    """Versioned working/architecture history, separate from released16/latest."""
+    from lib import native_manual_domain_result as core
+    return core.validate_history({'schema_version': 1, 'profile': core.HISTORY_PROFILE,
+        'repository_id': repository_id, 'entries': list(records), 'next_cursor': next_cursor,
+        'scope': 'retained_manual_candidates', 'history_completeness': 'not_established',
+        'official_latest': False, 'governance_acceptance': False,
+        'blocking_authorized': False, 'freshness_renewed': False})

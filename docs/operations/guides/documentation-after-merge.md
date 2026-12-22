@@ -9,9 +9,15 @@ und einen Auditbericht. Die Änderungen werden nie direkt nach `main` geschriebe
 
 ## Ablauf
 
-1. Ein PR wird nach `main` gemergt. Der Workflow prüft, ob Implementierung in
-   Skripten, Workflows, Modellen, Policies, Schemas, Architektur, Anwendungen,
-   Pipeline-Baselines oder Agent-Konfiguration geändert wurde.
+1. Nach dem Merge in `main` prüft der Workflow die geänderten Pfade.
+   Neben Skripten, Workflows, Modellen, Policies, Schemas, Architektur,
+   Anwendungen, Pipeline-Baselines, Beispielen, dem Adoption Package und
+   Agent-Konfigurationen berücksichtigt er auch `services/`, `infra/` und
+   `config/`. In diesen drei Verzeichnissen sind `.md`- und `.rst`-Dateien,
+   Unterverzeichnisse namens `tests` und `.gitignore` ausgenommen. Im
+   Repository-Stamm lösen auch `requirements-*.lock` und `requirements-*.txt`
+   den Abgleich aus. Bei Verschiebungen zählt der frühere Pfad ebenso wie
+   der neue. So bleibt das Entfernen einer Implementierung sichtbar.
 2. Für solche PRs übernimmt der Generator die nummerierte PR-Zusammenfassung
    und die geänderten Pfade. Bei rein dokumentarischen Änderungen endet der
    Lauf ohne Folge-PR; dadurch entsteht keine Rekursion.
@@ -25,6 +31,52 @@ und einen Auditbericht. Die Änderungen werden nie direkt nach `main` geschriebe
    auf README, Katalog, Navigation und betroffene Betriebs- oder Governance-
    Dokumente. Erst ein menschlich freigegebener Merge veröffentlicht die
    Dokumentationsänderungen auf `main`.
+
+## Vergleichsbereich kontrollieren
+
+Bei einem Merge-Commit verwendet der Workflow dessen ersten Elterncommit.
+Bei linearer Historie verwendet er die im GitHub-Ereignis gemeldete Basis.
+Ein Squash kann aus einem Commit bestehen. Bei mehreren Commits muss die
+Anzahl zum PR passen. Der Workflow vergleicht auch die Anzahl der geänderten
+Dateien. So bleibt eine frühere Codeänderung sichtbar, wenn der letzte
+Commit eines Rebase nur die Dokumentation aktualisiert.
+
+Fehlen Angaben oder widersprechen sie der Git-Historie, stoppt die Automatik.
+Auch abweichend erkannte Umbenennungen können dazu führen. Prüfe dann den
+tatsächlichen Stand von `main` unmittelbar vor dem Merge und die letzte
+integrierte Revision. Starte `Documentation Refresh` manuell mit diesen
+Werten als `base_sha` und `merge_sha` und den Daten des zusammengeführten PR.
+Kontrolliere die betroffenen Pfade im Auditbericht vor der Freigabe.
+
+## Entwurf prüfen und einen Lauf wiederholen
+
+Der letzte Schritt verwendet `scripts/publish_documentation_refresh.py`.
+Der Publisher berechnet den erwarteten Git-Baum aus dem ausgecheckten
+`main` und den vier vorgesehenen Dokumenten. Er vergleicht den Baum mit
+der Antwort von GitHub und legt ausschließlich einen neuen Branch unter
+`automation/docs-refresh-pr-` an. Ein vorhandener Branch wird nie aktualisiert.
+
+Ein erneuter Lauf kann die fünf Prüfungen für denselben offenen Entwurf
+anfordern. Repository, Ziel, Ausgangscommit, Quellbranch, Commit und Inhalt
+müssen passen. Vor jedem Prüfauftrag liest der Publisher Entwurf und Branch
+erneut. Die Anforderung und das Lesen sind separate GitHub-Operationen.
+Jeder Prüflauf muss deshalb seinen tatsächlichen Quellstand ausweisen.
+
+Bei einem Branch ohne offenen Entwurf, einem zwischenzeitlichen Wechsel
+von `main` oder einem bereits redaktionell geänderten Entwurf stoppt der
+Publisher. Prüfe den vorhandenen Branch und den PR in GitHub. Bewahre
+redaktionelle Änderungen. Fordere die Prüfungen im bearbeiteten PR für
+dessen neuen Stand an. Die Automatik löscht keinen Branch und erteilt
+keine Freigabe.
+
+## Wenn ein Abschnitt nicht aktualisiert werden kann
+
+Der Generator prüft vor dem Schreiben die Markierungen in README,
+Funktionskatalog und technischem Inventar. Fehlen beide Markierungen,
+hängt er den Abschnitt an. Bei einer einzelnen, vertauschten oder
+mehrfach vorhandenen Markierung bricht er ab. Den betroffenen Abschnitt
+im Dokument prüfen, genau ein zusammengehöriges Paar herstellen und den
+Abgleich mit demselben Git-Bereich wiederholen.
 
 ## Grenzen
 

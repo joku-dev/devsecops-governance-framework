@@ -48,3 +48,48 @@ Contexts are branch, pull request or manual. Even a branch called `main` is not 
 The private collector now binds native default-branch metadata and capture-file SHA256 to each task's bundle/verifier context. A shadow comparison requires this private proof, the exact committed candidate bytes and the full 24-hour/new-run window. Feature-branch pushes, missing metadata, altered captures and old verifier records cannot supply acceptance. Existing immutable receipts/public candidate envelopes retain their format and historical Trust. The verifier change starts a new shadow window; it does not renew prior acceptance.
 
 The Workbench projection exposes retained legacy queue counts and a reconciliation notice alongside the portable queue. Old batches/PR mappings remain retained and require their original reconciliation path; visibility does not transfer publication ownership. The Ubuntu harness exercises a stopped-writer legacy migration, same-revision engine change, actual portable systemd restart, retained raw/queue/meta/batch IDs, installed-version schema2 backup, incompatible downgrade halt before stopping Workbench, and explicit compatible legacy restore. It runs only on a marked disposable Ubuntu host. Actual Proxmox rollout, 24-hour shadow, owner handoff and publisher activation remain separate operating steps.
+
+## Native review observation
+
+AXIOM V2.1 supports a read-only check of a same-repository GitHub pull request
+through the configured SCM integration. Use the existing trusted local operator
+environment. The selected subject must have the operator grant on the active
+repository. The private integration token needs read access to repository
+metadata and pull requests. The configured target branch applies. Supply the
+expected source branch, head commit and base commit independently.
+
+Save a private regular JSON file with mode 0600 and at most 4 KiB. This
+synthetic example illustrates the four mandatory fields.
+
+```json
+{
+  "change_id": 42,
+  "source_branch": "work",
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "base_revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}
+```
+
+From the installed release, run the following command using the runtime Python.
+Keep the output private because it contains native actor and repository IDs.
+
+```sh
+python3 scripts/axiom_runtime.py observe-scm-reviews \
+  --config "$AXIOM_RUNTIME_CONFIG" --subject "$OPERATOR_SUBJECT" \
+  --repository-id "$REPOSITORY_ID" --request-file "$ABSOLUTE_REQUEST_FILE"
+```
+
+The adapter reads the PR before and after each of two review listings.
+It requires matching repository, PR, branch, revision, draft and state fields
+and identical ordered review projections. A full tenth page fails closed.
+Each observation retains the reported commit, including a missing or stale
+commit. The latest event per actor contributes to the participant count only
+for an exact head and an APPROVED state. This count can include automation.
+Comments, logins, email addresses and tokens are excluded from the projection.
+
+The result is a point-in-time candidate. Two reads cannot guarantee atomicity.
+A merged or closed PR describes history. Never use the participant count to
+infer an independent human decision, CODEOWNERS satisfaction, consent, merge
+permission or operating acceptance. The command rechecks local grants before
+printing and performs no provider writes. On drift, re-establish both expected
+revisions before retrying. GitLab remains outside this native observation.

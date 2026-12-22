@@ -1,0 +1,113 @@
+{
+  "schema_version": "axiom-source-activation-component-qualification/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-214",
+  "observed_at": "2026-12-12T13:53:40.181377+00:00",
+  "source_base_commit": "6645d6fc12a8e9539c6b1656ea53a9c9cdd05c0d",
+  "working_candidate": true,
+  "candidate_source_sha256": {
+    "scripts/lib/requirement_lifecycle.py": "4aade8c3b83320a0a166f9ccf89865703c2ceb18a0e778f3807848ba026e6319",
+    "scripts/manage_requirement_lifecycle.py": "facbe2ce7eabfab3df4d31c6605f127d30b8cfddd9de89d510e610f194a0f3b0",
+    "scripts/validate_requirement_lifecycle.py": "4fa420a2bfeac454d32c595aaa48bfaeace1d6470e11b16bf5b164f4d7f923ea",
+    "schemas/requirement-lifecycle-case.schema.json": "b90069f4d18736c7a98396065321e8d752a12e84bcb01540e903923f6abe1b66",
+    "tests/test_requirement_lifecycle.py": "17b038ec89033fc79107a85f7fe3bc3b0635e14f240fd7436fbb142ea6c6d7fe",
+    "tests/test_requirement_artifact_register.py": "df0a7bc0fe4da76373ddab8f2bc313c76dbd292ea1d57c4a04047b268bb8a25c",
+    "tests/test_requirement_lifecycle_operator.py": "e075ba2928952356f749f3de5411544f957dd89774ff558104c5c2eaf2ce4c14"
+  },
+  "scope": "existing governed authoring operator and shared lifecycle service; no new runtime engine or source adoption",
+  "targeted": {
+    "tests": 33,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 1.803,
+    "log_sha256": "f64a05357c4603ed31fc0330860c828ccc57194a2aba2953baadd810b83fa9a1"
+  },
+  "existing_runtime_source_case_regressions": {
+    "tests": 15,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 4.444,
+    "log_sha256": "171af9500d791eb51239b5c8382c9cc90a25f248a85b8ee0b28851d1a5ce9357"
+  },
+  "prior_red": {
+    "cases": 16,
+    "failures": 2,
+    "errors": 1,
+    "log_sha256": "7893f5bd60f12bccfe107783653784c506be33e51cf9c83cb59b2abdbf420b59",
+    "errors_note": "New optional target binding unsupported before implementation; separate pre-existing batch/extension regressions failed."
+  },
+  "controlled_effect": {
+    "synthetic_fixture": true,
+    "actual_CLI_processes": true,
+    "actual_OPA_and_shared_control_evaluator": true,
+    "assessment_before": "pass",
+    "assessment_after_explicit_fixture_derivation": "fail",
+    "immutable_prior_revision_preserved": true,
+    "separate_fixture_artifact_mapping_validated": true,
+    "real_model_calls": 0,
+    "human_source_or_derivation_decision": false,
+    "independent_owner_authentication_verified": false
+  },
+  "guards": [
+    "exact source bytes before decide/activate/complete",
+    "current approved unambiguous register source",
+    "same registered source owner and path",
+    "same imported ledger version/digest/owner/path and nonretired authority mode",
+    "controlled native source path and binding",
+    "existing decision references and no symlink/traversal",
+    "optional canonical target revision on new CLI decisions",
+    "entire in-memory activation batch refuses without partial mutation",
+    "refused completion does not persist ledger refresh"
+  ],
+  "legacy_history": "Existing decision bytes unchanged; omitted target bindings are not retrospectively fabricated. Historical exact target references need not still be active.",
+  "outcome_id": "AX21-O08",
+  "criterion_ids": [
+    "AX21-O08-C1",
+    "AX21-O08-C2"
+  ],
+  "criterion_completion_credit": false,
+  "open_boundaries": [
+    "Independent trusted human owner/role authentication remains at controlled Git/OS/review boundary; CLI metadata is not identity proof.",
+    "Complete owner-to-effective-policy qualification and negative authorization cases remain open.",
+    "Staged in-memory atomicity does not establish atomic durable multi-file publication or recovery.",
+    "Existing unbound decision records preserve their legacy contract; no new verification is inferred.",
+    "No current signed installed package qualification for this changed shared source; native21ee result retains its exact scope."
+  ],
+  "real_repository_source_decisions_or_policy_changed": false,
+  "whole_Goal_complete": false,
+  "human_acceptance": false,
+  "production_release": false,
+  "original_measurement_skill_validation": "not_run_unavailable",
+  "existing_authenticated_source_case_API_regressions": {
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 1.195,
+    "log_sha256": "fe25ced50aece0ec28f76821db0d70a23806681a4d9c333d133efed85db894b8",
+    "scope": "existing advisory runtime source-case interface, not formal Owner authorization"
+  },
+  "descriptive_inventory": {
+    "selected_test_definitions": 438,
+    "inventory_subjects": 210,
+    "partial": 180,
+    "pending": 30,
+    "accepted": 0,
+    "current_source_bindings": 172,
+    "updated_source_bindings": [
+      "EP-088",
+      "EP-133"
+    ],
+    "semantic_qualification": "pending",
+    "definitions_are_not_executions_or_completion": true,
+    "config_sha256": "5298e35c227dbb51ccc16e6e74e9349dc6ff86efb8a0dadf76ab290c4c2f2e95"
+  },
+  "prior_red_exact_active_lineage": {
+    "tests": 1,
+    "failures": 1,
+    "log_sha256": "d00fe5422fd91744f616159b8157a4bdee86ff6722ecc8811ae193d6431cc496",
+    "finding": "Change/supersede relation used latest stored revision instead of exact selected active revision; corrected before commit."
+  }
+}

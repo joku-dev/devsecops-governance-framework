@@ -25,3 +25,36 @@ python3 doc-as-code/scripts/build_publication.py --validate-only
 ```bash
 python3 doc-as-code/scripts/build_publication.py
 ```
+
+## Prüfung in der CI
+
+Vorschau und Pages verwenden den Build aus der jeweiligen Git-Arbeitskopie.
+Für Pull Requests ist das der ausgecheckte Testmerge. Die CI prüft das
+Pandoc-Archiv anhand des festgelegten Hashs. Ein lokaler Export ohne diesen
+Nachweis genügt für die redaktionelle Arbeit. Die Übergabe an die CI setzt
+den Nachweis voraus.
+
+Nach dem Build liegen genau sechs Dateien unter `build/doc-as-code/`.
+Die Prüfung vergleicht den Commit, die Git-Inhalte, das Manifest, die
+Werkzeugeingaben, das Stylesheet, die Prüfsummen der Exporte und den aus den
+Quellen neu berechneten Anforderungsindex.
+
+```bash
+python3 doc-as-code/scripts/stage_publication.py preview
+```
+
+Erst danach ergänzt der PR-Job die Änderungsübersicht. Für die lokale Prüfung
+der Website mit dem gleichen CI-Build dient ein frisch erzeugtes
+MkDocs-Verzeichnis.
+
+```bash
+mkdocs build --strict
+python3 doc-as-code/scripts/stage_publication.py site
+```
+
+Der zweite Befehl legt sechs Dateien unter `site/downloads/doc-as-code/` ab
+und ergänzt fünf Links auf der Pilotseite. Das Stylesheet wird von der
+HTML-Datei geladen. Bei vorhandenen Downloads oder einer bereits ergänzten
+Seite bricht die Übergabe ab. Die Prüfung umfasst weder die visuelle Freigabe
+noch eine unabhängige Bestätigung des Renderers. Nur der getrennte Pages-Job
+kann die Website veröffentlichen.

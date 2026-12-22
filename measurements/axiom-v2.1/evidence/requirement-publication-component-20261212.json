@@ -1,0 +1,78 @@
+{
+  "schema_version": "axiom-requirement-publication-component-qualification/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-215",
+  "observed_at": "2026-12-12T14:34:51.703902+00:00",
+  "source_base_commit": "b003e015bf0d7ae59789a80fd9c2b2340d61c7ab",
+  "working_candidate": true,
+  "candidate_source_sha256": {
+    "scripts/lib/requirement_publication.py": "ab36a64f4865525b946fedf54a98d283a609995e32ab87a0bdc89633a78bcf27",
+    "scripts/manage_requirement_lifecycle.py": "efe295915ab0a233a208a1a71e6da0b780f7d46f04a9b6ea622289a12519b9c4",
+    "scripts/validate_requirement_lifecycle.py": "22a41d98dab24d70228f12a9809bb94a2d9353b466bddcec74e1b9f657802c1f",
+    "tests/test_requirement_publication.py": "943a0ef66d4a595de1b59e18c2b235326ac1289d5cad6d850da59c18358129fb",
+    "tests/test_requirement_lifecycle_operator.py": "f360539b530cd9fe1d68f7682180844f8e6f842f93ca438bcc16e7b099e9c81d",
+    ".github/workflows/requirement-lifecycle.yml": "c5b4b54711a82e4a5c7e57c75240483dd3818dbcab543e5064ac825f85ffb693"
+  },
+  "targeted": {
+    "tests": 43,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 2.534,
+    "log_sha256": "0cc5abf842fbb4b423d03a2b5117b961da895dc3f1258ada0b690a34cb8cc2d8"
+  },
+  "actual_SIGKILL_children": 9,
+  "synthetic_fixture": true,
+  "real_model_calls": 0,
+  "cases": [
+    "prepared before first replacement",
+    "after every replacement including create and delete",
+    "durable committed marker",
+    "interrupted rollback and repeated recovery",
+    "actual CLI activation, refusal, recovery and reexecution",
+    "late immutable projection refusal before writes",
+    "foreign edit conflict refusal without recovery writes",
+    "input drift, path/symlink/out-of-scope refusal",
+    "actual concurrent-process writer exclusion"
+  ],
+  "readonly_export": {
+    "actual_exit": 0,
+    "all_files_0444": true,
+    "all_directories_0555": true,
+    "source_sha256": {
+      "scripts/manage_requirement_lifecycle.py": "efe295915ab0a233a208a1a71e6da0b780f7d46f04a9b6ea622289a12519b9c4",
+      "scripts/validate_requirement_lifecycle.py": "8b8f468a2d8052391a131262b9054ca5b2994d7bd0c62cdc87e4e1d6ff6d4919",
+      "scripts/lib/requirement_publication.py": "4fd62473cc1124bb2dff1b1a2d739f7f9516d21fcf4a0a32df1ae03b5728a90c"
+    },
+    "private_authoring_state_created": false,
+    "native_installed_package_qualification": false
+  },
+  "limits": [
+    "cooperative local POSIX authoring and validator only; no instantaneous multi-file visibility for other readers",
+    "process crash testing is not universal power-loss or filesystem qualification",
+    "same OS identity is a trusted boundary, not a hostile writer protection claim",
+    "independent trusted owner authorization and complete O08 acceptance remain open",
+    "no current signed installed package qualification inferred"
+  ],
+  "outcome_id": "AX21-O08",
+  "criterion_completion_credit": false,
+  "real_repository_source_decisions_or_policy_changed": false,
+  "human_acceptance": false,
+  "whole_Goal_complete": false,
+  "original_measurement_skill_validation": "not_run_unavailable",
+  "preceding_inventory_hosted_recheck": {
+    "head": "b003e015bf0d7ae59789a80fd9c2b2340d61c7ab",
+    "run_id": 48985156630,
+    "job_id": 150666808369,
+    "conclusion": "success",
+    "applies_to_new_publication_candidate": false
+  },
+  "descriptive_definitions": 448,
+  "inventory_subjects": 210,
+  "accepted_subjects": 0,
+  "current_existing_state_readonly_audit": {
+    "actual_exit": 0,
+    "write_open_flags_forbidden_by_audit": true,
+    "log_sha256": "5ff8d4525241d4e0e5b2b6bdbf30fa828ba5a38c9d0da949a81872ef2d019eae"
+  }
+}

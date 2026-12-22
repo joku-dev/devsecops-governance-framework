@@ -484,6 +484,72 @@ class WorkbenchTests(unittest.TestCase):
             for server in servers:server.shutdown();server.server_close()
             for thread in threads:thread.join(timeout=5)
 
+    def launch_workbench(self, *args):
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            # Exercise the actual launcher without bootstrapping or using a local operator key.
+            interpreter = Path(directory) / 'bin' / 'python'
+            interpreter.parent.mkdir()
+            interpreter.write_text('#!/bin/sh\nexec "$TEST_PYTHON" "$@"\n')
+            interpreter.chmod(0o700)
+            return subprocess.run(['bash', str(ROOT/'scripts/start_governance_workbench.sh'), *args],
+                                  cwd=directory, text=True, capture_output=True, timeout=15,
+                                  env={'PATH': os.environ['PATH'], 'VALIDATION_VENV': directory, 'TEST_PYTHON': sys.executable,
+                                       'PYTHONDONTWRITEBYTECODE': '1', 'AXIOM_WORKBENCH_KEY': 'short'})
+
+    def test_launcher_resolves_workbench_from_another_directory(self):
+        result = self.launch_workbench('--help')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('--consumer-projection', result.stdout)
+        self.assertIn('--enable-pr', result.stdout)
+
+    def test_launcher_refuses_short_key_before_starting(self):
+        result = self.launch_workbench('--port', '0')
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('AXIOM_WORKBENCH_KEY', result.stderr)
+
+    def test_expired_session_refuses_private_operations_and_relogin_preserves_saved_draft(self):
+        from http.cookiejar import CookieJar
+        from urllib.error import HTTPError
+        from urllib.request import build_opener, HTTPCookieProcessor, Request
+
+        draft = self.upload()
+        key = 'synthetic-workbench-session-test'
+        server = wb.make_server(self.app, key, port=0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, timeout=5)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        origin = f'http://127.0.0.1:{server.server_address[1]}'
+        browser = build_opener(HTTPCookieProcessor(CookieJar()))
+
+        def request(path, data=None, csrf=None):
+            headers = {'Origin': origin, 'Content-Type': 'application/json'}
+            if csrf:
+                headers['X-CSRF-Token'] = csrf
+            payload = None if data is None else json.dumps(data).encode()
+            with browser.open(Request(origin + path, data=payload, headers=headers), timeout=5) as response:
+                return json.loads(response.read())
+
+        request('/api/login', {'key': key})
+        token = request('/api/state')['csrf']
+        path = '/api/drafts/' + draft['draft_id']
+        original = request(path)
+        # Simulate the server clock passing the established session deadline.
+        session, = server.sessions.values()
+        session['expires'] = 0
+        for route, data in [('/api/state', None), (path, None), (path + '/packet', None),
+                            (path + '/notes', {'subject': 'source'}), ('/api/logout', {})]:
+            with self.subTest(route=route), self.assertRaises(HTTPError) as failure:
+                request(route, data, token)
+            with failure.exception as response:
+                self.assertEqual(response.code, 401)
+                self.assertNotIn(draft['draft_id'].encode(), response.read())
+        request('/api/login', {'key': key})
+        self.assertNotEqual(request('/api/state')['csrf'], token)
+        self.assertEqual(request(path), original)
+
     def test_http_login_csrf_host_and_private_data(self):
         server=wb.make_server(self.app,'test-key-long-enough-for-session',port=0)
         thread=threading.Thread(target=server.serve_forever,daemon=True)

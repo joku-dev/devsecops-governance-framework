@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import timedelta
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,44 @@ from lib.governance_lifecycle.adapter import json_bytes
 from lib.governance_lifecycle.contracts import ContractError,timestamp
 from lib.governance_lifecycle.personal_probe import statement_body,collect_bound
 from lib.governance_lifecycle import consumer_acceptance as op
+
+
+class ConsumerGuardHistoryTests(unittest.TestCase):
+    """Synthetic immutable base tree. No GitHub identity or authorization is simulated here."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        self.accepted = [self.root / op.MODEL / "profile.json",
+                         self.root / op.CAPTURES / "00000001.json",
+                         self.root / "governance/consumer-lifecycle/observations/transactions/one.json",
+                         self.root / "governance/consumer-lifecycle/actions/transactions/one.json"]
+        for path in self.accepted:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'{"synthetic":true}\n')
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        self.base = subprocess.check_output(["git", "write-tree"], cwd=self.root, text=True).strip()
+
+    def test_guard_preserves_the_base_prefix_when_a_candidate_is_added(self):
+        candidate = self.accepted[-1].with_name("two.json")
+        candidate.write_bytes(b'{"synthetic":true}\n')
+        self.assertEqual(op.check_prefix(self.root, self.base), len(self.accepted))
+
+    def test_guard_refuses_replaced_or_deleted_history_before_provider_lookup(self):
+        for path in self.accepted:
+            original = path.read_bytes()
+            for change in ("rewrite", "delete"):
+                with self.subTest(path=path.name, change=change), patch.object(op, "verify_provider") as provider:
+                    if change == "rewrite":
+                        path.write_bytes(b'{}\n')
+                    else:
+                        path.unlink()
+                    with self.assertRaisesRegex(ContractError, "rewritten|Missing"):
+                        op.validate_publication(self.root, self.base)
+                    provider.assert_not_called()
+                    path.write_bytes(original)
 
 
 class ConsumerAcceptanceTests(unittest.TestCase):

@@ -2,6 +2,11 @@
 """Exercise partial/overlapping coverage, recurrence, withdrawal, expiry and fresh consent."""
 import argparse
 from pathlib import Path
+import sys
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from generate_governance_lifecycle_index import DEFAULT_PROFILE
 from generate_governance_lifecycle_exceptions import generate
@@ -9,6 +14,7 @@ from lib.governance_lifecycle.adapter import strict_json
 from lib.governance_lifecycle.contracts import require
 from lib.governance_lifecycle.kernel import project
 from lib.governance_lifecycle.store import append_action, append_exception, append_observation, load_transactions
+from lib.governance_lifecycle.demo_paths import check_demo_paths
 from lib.governance_lifecycle.synthetic import synthetic_packet
 from lib.governance_lifecycle.synthetic_actions import decision_packet, remediation_packet
 from lib.governance_lifecycle.synthetic_exceptions import exception_packet
@@ -17,9 +23,8 @@ EXCEPTION_AS_OF = "2026-09-14T00:10:00Z"
 
 
 def run_exception_demo(ledger, output, report):
+    check_demo_paths(ledger, output, report)
     require(not load_transactions(ledger), "Exception demo requires an empty ledger")
-    for path in (output, report):
-        require(not path.resolve().is_relative_to(ledger.resolve()), "Output must be outside immutable history")
     profile = strict_json(DEFAULT_PROFILE.read_bytes())
     observations = []
     def observe(at, run, revision):

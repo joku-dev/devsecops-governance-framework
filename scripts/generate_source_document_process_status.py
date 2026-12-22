@@ -17,14 +17,15 @@ from pathlib import Path
 
 import yaml
 
+from lib.document_consistency_view import PUBLIC_SNAPSHOT, project_public
+
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTER = ROOT / "model/documents/source-document-register.yaml"
-INTAKE_STATUS = ROOT / "generated/reports/source-document-intake-status.json"
 REQUIREMENT_DELTA = ROOT / "generated/reports/source-document-requirement-delta.json"
 AUTHORITY_LEDGER = ROOT / "model/requirements/requirement-authority-ledger.yaml"
 LIFECYCLE_CASES = ROOT / "model/requirements/lifecycle-cases"
-DCR_PROJECTION = ROOT / "status/document-consistency-public-projection.json"
+DCR_PROJECTION = ROOT / PUBLIC_SNAPSHOT
 DCR_ROLLOUT = ROOT / "model/governance/document-consistency/rollout-decision-v2.json"
 ARTIFACT_REGISTER = ROOT / "model/requirements/requirement-to-artifact-register.yaml"
 OUT_JSON = ROOT / "generated/reports/source-document-process-status.json"
@@ -107,9 +108,10 @@ def requirement_lifecycle_summary(approved_source_ids: set[str]) -> dict:
 def build_report() -> dict:
     register = load_yaml(REGISTER)
     documents = register.get("documents", [])
-    intake = load_json(INTAKE_STATUS)
     delta = load_json(REQUIREMENT_DELTA)
-    dcr = load_json(DCR_PROJECTION)
+    # The saved freshness describes the original review. Recheck the register
+    # and tracked sources. A missing snapshot must not load a pilot example.
+    dcr = project_public(ROOT) if DCR_PROJECTION.is_file() else {}
     rollout = load_json(DCR_ROLLOUT)
     artifact_register = load_yaml(ARTIFACT_REGISTER)
     approved = [item for item in documents if item.get("status") == "approved"]

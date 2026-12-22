@@ -1,0 +1,427 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "axiom-producer-context-statement.schema.json",
+  "title": "Versioned producer-context statement; no operational authority or independent time grant",
+  "type": "object",
+  "properties": {
+    "profile": {
+      "const": "axiom-producer-context-statement-v1"
+    },
+    "algorithm": {
+      "const": "ed25519"
+    },
+    "statement": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+        },
+        "key_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "repository": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+            },
+            "instance": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+            },
+            "native_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+            }
+          },
+          "required": [
+            "provider",
+            "instance",
+            "native_id",
+            "path"
+          ],
+          "additionalProperties": false
+        },
+        "ci": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+            },
+            "instance": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+            },
+            "workflow_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+            },
+            "run_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+            },
+            "job_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+            },
+            "attempt": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "attempt_semantics": {
+              "enum": [
+                "specific_run_attempt",
+                "current_pipeline_snapshot"
+              ]
+            }
+          },
+          "required": [
+            "provider",
+            "instance",
+            "workflow_id",
+            "run_id",
+            "job_id",
+            "attempt",
+            "attempt_semantics"
+          ],
+          "additionalProperties": false
+        },
+        "source_revision": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "tested_checkout": {
+          "type": "object",
+          "properties": {
+            "commit": {
+              "type": "string",
+              "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+            },
+            "kind": {
+              "enum": [
+                "git_commit",
+                "git_merge_commit"
+              ]
+            }
+          },
+          "required": [
+            "commit",
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        "artifact": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "sha256"
+          ],
+          "additionalProperties": false
+        },
+        "assertion_role": {
+          "enum": [
+            "scan_execution",
+            "sbom_execution",
+            "build_execution"
+          ]
+        },
+        "subjects": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 18,
+          "items": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "enum": [
+                  "dependency_audit_report",
+                  "dependency_audit_execution",
+                  "vulnerability_scan_report",
+                  "sbom_document",
+                  "evaluated_artifact"
+                ]
+              },
+              "subject_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "service": {
+                "enum": [
+                  null,
+                  "ha-sync",
+                  "query-api",
+                  "semantic-enrichment",
+                  "world-model-chat",
+                  "neo4j"
+                ]
+              }
+            },
+            "required": [
+              "role",
+              "subject_id",
+              "sha256",
+              "service"
+            ],
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "issuer",
+        "key_id",
+        "issued_at",
+        "repository",
+        "ci",
+        "source_revision",
+        "tested_checkout",
+        "artifact",
+        "assertion_role",
+        "subjects"
+      ],
+      "additionalProperties": false
+    },
+    "signature": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]{86}==$"
+    }
+  },
+  "required": [
+    "profile",
+    "algorithm",
+    "statement",
+    "signature"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "authority": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "axiom-producer-context-authority-v1"
+        },
+        "roots": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "properties": {
+              "issuer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+              },
+              "key_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+              },
+              "algorithm": {
+                "const": "ed25519"
+              },
+              "public_key_pem": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "revoked"
+                ]
+              },
+              "valid_from": {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 64
+              },
+              "valid_until": {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 64
+              },
+              "scopes": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 32,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "scm_provider": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                    },
+                    "scm_instance": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1024,
+                      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                    },
+                    "native_repository_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                    },
+                    "repository_path": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                    },
+                    "ci_provider": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                    },
+                    "ci_instance": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1024,
+                      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                    },
+                    "workflow_ids": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 64,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                      },
+                      "uniqueItems": true
+                    },
+                    "assertion_roles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 3,
+                      "items": {
+                        "enum": [
+                          "scan_execution",
+                          "sbom_execution",
+                          "build_execution"
+                        ]
+                      },
+                      "uniqueItems": true
+                    },
+                    "subject_roles": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 5,
+                      "items": {
+                        "enum": [
+                          "dependency_audit_report",
+                          "dependency_audit_execution",
+                          "vulnerability_scan_report",
+                          "sbom_document",
+                          "evaluated_artifact"
+                        ]
+                      },
+                      "uniqueItems": true
+                    }
+                  },
+                  "required": [
+                    "scm_provider",
+                    "scm_instance",
+                    "native_repository_id",
+                    "repository_path",
+                    "ci_provider",
+                    "ci_instance",
+                    "workflow_ids",
+                    "assertion_roles",
+                    "subject_roles"
+                  ],
+                  "additionalProperties": false
+                },
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "issuer",
+              "key_id",
+              "algorithm",
+              "public_key_pem",
+              "status",
+              "valid_from",
+              "valid_until",
+              "scopes"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "profile",
+        "roots"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

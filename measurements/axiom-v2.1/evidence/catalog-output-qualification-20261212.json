@@ -1,0 +1,106 @@
+{
+  "observed_at": "2026-12-12T18:01:57.722036+00:00",
+  "source_head": "4bf58c2851175a81f0d0d8961d7569631701248d",
+  "tested_merge": "99cd005f992dac0db4e7fcefba8ae418c721f636",
+  "tree": "a40e100011e0783d50917d1ebec17c7b1ce59ccd",
+  "tree_equals_head_verified_by_commit_API": true,
+  "run": 49006833655,
+  "job": 150736306393,
+  "artifact": 16630357915,
+  "zip_sha256": "3bd2b5d4bd35aa38501b89b541915b075acbaec78bf30f08abfd3213de4d0445",
+  "PDF_sha256": "dee53362fdb80b6af0f2e857e5cf44258bc75bc66a668872b8669c717fa34ed9",
+  "all_4_products_and55sources_and_manifest_hashes_verified": true,
+  "filter_hash_verified": true,
+  "real_pinned_Pandoc_and_XeLaTeX_build": true,
+  "actual_Linux_lifecycle_tests": 73,
+  "actual_Linux_filter_tests": 4,
+  "actual_Linux_skips": 0,
+  "all_PDF_pages_inspected": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "page3_overflow_fixed": true,
+  "new_visual_layout_findings": [],
+  "all54_requirement_bodies_retained": true,
+  "text_readback_method": "Whitespace normalized; only actual PDF line-end discretionary hyphen may be absent from source, or represent its existing literal hyphen. No arbitrary source character dropped.",
+  "DOCX_body_styles_relationships_equal_old_inspected_artifact": true,
+  "DOCX_difference_only_core_created_modified": true,
+  "Word_flawless_qualification": false,
+  "source_owner_review_still_needed": [
+    "GRQ-000043",
+    "GRQ-000046"
+  ],
+  "criterion_completion_credit": false,
+  "human_acceptance": false,
+  "whole_O29_complete": false,
+  "whole_Goal_complete": false,
+  "schema_version": "axiom-catalog-output-qualification/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "outcome_id": "AX21-O29",
+  "criterion_ids": [
+    "AX21-O29-C1",
+    "AX21-O29-C2"
+  ],
+  "source_scope": "Actual published catalog from source4bf58c28, exact tested tree; whole required output matrix remains open.",
+  "job_url": "https://github.com/joku-dev/devsecops-governance-framework/actions/runs/49006833655/job/150736306393",
+  "hosted_raw_log_sha256": "1ca1e7ced1cae7b2522441d13696ef35dded15ceb1859b89d254c054fc74dbf4",
+  "local_mandatory": {
+    "tests": 1331,
+    "skips": 0,
+    "unit_seconds": 220.196,
+    "validate_all_seconds": 226.271,
+    "bootstrap_exit": 0,
+    "validate_all_exit": 0
+  },
+  "root_review": {
+    "role_lenses": 2,
+    "independent_agents": 0,
+    "human_approval": false
+  },
+  "original_measurement_skill_validation": "not_run_unavailable",
+  "model_usage": "Current IDE/Collaboration model Usage and historical active effort remain unknown.",
+  "Word_visual_findings": [
+    {
+      "page": 1,
+      "finding": "Table of Contents heading is rendered without populated entries in bundled LibreOffice. Actual Word application field refresh is not established."
+    },
+    {
+      "pages": [
+        1,
+        2
+      ],
+      "finding": "Small metadata tables split across page boundaries; readable, keep-together improvement remains open."
+    }
+  ],
+  "Word_visual_pages_inspected": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+  ],
+  "Word_runtime_resolution": "Loader unavailable; genuine installed Codex runtime bundle manifest and absolute bundled Python/LibreOffice/Poppler used, no user desktop or substitute dependencies."
+}

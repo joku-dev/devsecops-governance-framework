@@ -211,13 +211,13 @@ def reconcile(queue,batch,scm):
     return True
 
 
-def publish(queue,profiles,routing,node_id,scm,*,installed,workspace_factory,base,target,at):
+def publish(queue,profiles,routing,node_id,scm,*,installed,workspace_factory,base,target,at,installed_context=None):
     """Caller holds worker.lock. Explicit invocation is not a routing/credential bypass."""
     batch=active_batch(queue)
     if batch and batch['state']=='accepted_pending_sync':
         with tempfile.TemporaryDirectory(prefix='sync-',dir=queue.store.root) as scratch:
             workspace=workspace_factory(Path(scratch)/'checkout');workspace.prepare(base)
-            require_compatible(installed,workspace.root)
+            require_compatible(installed,workspace.root,installed_context=installed_context)
             files=json.loads(batch['manifest'])['files']
             if any(not (workspace.root/path).is_file() or (workspace.root/path).is_symlink()
                    or safe_path(workspace.root,path).read_text()!=content for path,content in files.items()):
@@ -234,7 +234,7 @@ def publish(queue,profiles,routing,node_id,scm,*,installed,workspace_factory,bas
     with tempfile.TemporaryDirectory(prefix='proposal-',dir=queue.store.root) as scratch:
         workspace=workspace_factory(Path(scratch)/'checkout')
         workspace.prepare(batch['base'] if batch else base)
-        require_compatible(installed,workspace.root)
+        require_compatible(installed,workspace.root,installed_context=installed_context)
         if batch and batch['state']=='accepted_pending_sync':
             # Reconcile against current central HEAD, never rebuild against another base.
             raise AccessFailure('portable_accepted_sync_required')

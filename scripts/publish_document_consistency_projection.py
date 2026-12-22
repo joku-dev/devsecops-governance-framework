@@ -23,10 +23,17 @@ def load_json(path: Path) -> dict:
     return value
 
 
-def validate_decisions(report: dict, manifest: dict, manifest_path: Path, paths: list[Path]) -> None:
-    schema = load_json(ROOT / "schemas/document-consistency-human-decision.schema.json")
+def validate_decisions(report: dict, manifest: dict, manifest_path: Path | bytes,
+                       paths: list[Path], *, root: Path = ROOT) -> None:
+    """Bind all decisions to the exact manifest bytes used for projection."""
+    manifest_bytes = manifest_path if isinstance(manifest_path, bytes) else manifest_path.read_bytes()
+    if not isinstance(manifest, dict) or json.loads(manifest_bytes) != manifest:
+        raise ValueError("manifest bytes do not match supplied manifest")
+    schema = load_json(root / "schemas/document-consistency-human-decision.schema.json")
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
-    manifest_hash = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    manifest_hash = hashlib.sha256(manifest_bytes).hexdigest()
+    if len({item["finding_id"] for item in report["findings"]}) != len(report["findings"]):
+        raise ValueError("duplicate report finding")
     if not paths:
         raise ValueError("no human decision artifacts supplied")
     found = set()
@@ -60,9 +67,10 @@ def main() -> int:
     parser.add_argument("--comparison-count", type=int, required=True, help="Number of targeted comparisons; no exhaustive denominator")
     args = parser.parse_args()
     report = load_json(args.report)
-    manifest = load_json(args.manifest)
-    validate_decisions(report, manifest, args.manifest, args.decision)
-    snapshot = build_redacted_snapshot(ROOT, report, manifest, args.manifest.read_bytes(), args.comparison_count)
+    manifest_bytes = args.manifest.read_bytes()
+    manifest = json.loads(manifest_bytes)
+    validate_decisions(report, manifest, manifest_bytes, args.decision)
+    snapshot = build_redacted_snapshot(ROOT, report, manifest, manifest_bytes, args.comparison_count)
     target = ROOT / PUBLIC_SNAPSHOT
     target.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote redacted projection: {target.relative_to(ROOT)}")

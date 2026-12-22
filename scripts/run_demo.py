@@ -7,23 +7,11 @@ from pathlib import Path
 import json
 import subprocess
 
-from control_evaluation import generate_control_evaluation_report, render_control_evaluation_markdown
+from control_evaluation import POLICY_QUERIES, generate_control_evaluation_report, render_control_evaluation_markdown
+from lib.demo_scenarios import scenario_summary
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "generated" / "demo"
-
-POLICY_QUERIES = {
-    "branch_protection": "data.devsecops.branch_protection.deny",
-    "sbom": "data.devsecops.sbom.deny",
-    "vulnerability_gate": "data.devsecops.vulnerability_gate.deny",
-    "artifact_integrity": "data.devsecops.artifact_integrity.deny",
-    "access_control": "data.devsecops.access_control.deny",
-    "dependency_source_control": "data.devsecops.dependency_source_control.deny",
-    "iac": "data.devsecops.iac.deny",
-    "artifact_signing": "data.devsecops.artifact_signing.deny",
-    "pipeline_security_gates": "data.devsecops.pipeline_security_gates.deny",
-    "waiver_validity": "data.devsecops.waiver_validity.deny",
-}
 
 
 def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
@@ -36,45 +24,9 @@ def ensure_success(cmd: list[str]) -> None:
         raise SystemExit(result.stdout + result.stderr)
 
 
-def evaluate_policy(input_path: Path, query: str) -> list[str]:
-    result = run(
-        [
-            "opa",
-            "eval",
-            "-f",
-            "json",
-            "-d",
-            str(ROOT / "policies" / "opa"),
-            "-i",
-            str(input_path),
-            query,
-        ]
-    )
-    if result.returncode != 0:
-        raise SystemExit(result.stdout + result.stderr)
-    payload = json.loads(result.stdout)
-    return payload["result"][0]["expressions"][0]["value"]
-
-
 def render_scenario(name: str, input_path: Path) -> dict:
-    policy_results = {}
-    for policy_name, query in POLICY_QUERIES.items():
-        denies = evaluate_policy(input_path, query)
-        policy_results[policy_name] = {
-            "pass": len(denies) == 0,
-            "deny_messages": denies,
-        }
-
-    failing = [name for name, data in policy_results.items() if not data["pass"]]
-    control_report = generate_control_evaluation_report(input_path)
-    return {
-        "scenario": name,
-        "input_file": str(input_path.relative_to(ROOT)),
-        "pass": len(failing) == 0,
-        "failing_policies": failing,
-        "policy_results": policy_results,
-        "control_evaluations": control_report,
-    }
+    report = generate_control_evaluation_report(input_path)
+    return scenario_summary(name, str(input_path.relative_to(ROOT)), report, POLICY_QUERIES)
 
 
 def write_markdown(summary: dict, path: Path) -> None:
@@ -122,9 +74,10 @@ def main() -> int:
         "green": ROOT / "demo" / "inputs" / "release-candidate-green.json",
         "red": ROOT / "demo" / "inputs" / "release-candidate-red.json",
     }
-    run_results = []
-    for scenario_name, input_path in scenarios.items():
-        summary = render_scenario(scenario_name, input_path)
+    # Complete both assessments before replacing either scenario's reports.
+    run_results = [render_scenario(name, path) for name, path in scenarios.items()]
+    for summary in run_results:
+        scenario_name = summary["scenario"]
         json_path = OUTPUT / f"{scenario_name}-summary.json"
         md_path = OUTPUT / f"{scenario_name}-summary.md"
         control_json_path = OUTPUT / f"{scenario_name}-control-evaluation.json"
@@ -133,7 +86,6 @@ def main() -> int:
         write_markdown(summary, md_path)
         control_json_path.write_text(json.dumps(summary["control_evaluations"], indent=2) + "\n", encoding="utf-8")
         control_md_path.write_text(render_control_evaluation_markdown(summary["control_evaluations"]), encoding="utf-8")
-        run_results.append(summary)
 
     overview_lines = [
         "# Governance Demo Run",

@@ -63,6 +63,13 @@ not an individual's review performance. Governance and scheduled jobs still in
 progress appear as attention until completion; the report identifies when the
 2-hour execution/queue threshold is exceeded.
 
+For the 36-hour self-security check, inspect the latest scheduled
+[refresh on main](https://github.com/joku-dev/devsecops-governance-framework/actions/workflows/refresh-governance-repository-security.yml).
+The [PR and push assessment](https://github.com/joku-dev/devsecops-governance-framework/actions/workflows/governance-repository-security.yml)
+runs separately. If the scheduled refresh fails during validation, inspect that
+step even when the assessment artifact uploaded successfully. Security findings
+remain visible independently of the workflow conclusion.
+
 A manual success does not satisfy a missed scheduled heartbeat. A new intake or
 index generation does not refresh an old source evaluation. The report reads
 `latest_result` without changing selection: branch/manual fallbacks remain

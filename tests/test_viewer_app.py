@@ -36,6 +36,23 @@ class ViewerAppTests(unittest.TestCase):
         self.arch = json.loads((ROOT / 'status/architecture-results-index.json').read_text())
         self.scans = load_snapshots(ROOT / 'status/measured-security-results')
 
+    def test_default_and_empty_native_candidate_projection_are_byte_equivalent(self):
+        normal = project(self.dev, self.arch, self.scans)
+        explicit = project(self.dev, self.arch, self.scans, native_candidates=())
+        self.assertEqual(json.dumps(normal, sort_keys=True), json.dumps(explicit, sort_keys=True))
+        self.assertNotIn('native_result_candidates', normal)
+
+    def test_recorded_native_candidates_are_additive_without_official_selection_or_input_mutation(self):
+        from test_native_result_view import candidate
+        value = candidate(); before = deepcopy((self.dev, self.arch, self.scans, value))
+        baseline = project(self.dev, self.arch, self.scans)
+        output = project(self.dev, self.arch, self.scans, native_candidates=(value, deepcopy(value)))
+        self.assertEqual(output.pop('native_result_candidates'), [value])
+        self.assertEqual(output, baseline)
+        self.assertEqual(before, (self.dev, self.arch, self.scans, value))
+        broken = deepcopy(value); broken['official_latest'] = True
+        with self.assertRaises(ValueError): project(self.dev, self.arch, self.scans, native_candidates=(broken,))
+
     def test_official_latest_is_not_inferred_from_history(self):
         official = deepcopy(self.dev['repositories'][0]['latest_result'])
         self.dev['repositories'][0]['history'].append({'status':'pass','generated_at':'2099-01-01T00:00:00Z','pipeline_event':'pull_request'})

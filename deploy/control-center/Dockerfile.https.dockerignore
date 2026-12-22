@@ -1,0 +1,5 @@
+**
+!deploy/
+!deploy/control-center/
+!deploy/control-center/Caddyfile.internal
+!deploy/control-center/internal-https-entrypoint.sh
