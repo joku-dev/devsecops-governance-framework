@@ -74,6 +74,14 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 22. Dezember — Erfolgreichen Erzeugerjob vor der Signaturanfrage prüfen
+
+[GCR-2026-340](../../governance/change-requests/GCR-2026-340-v2.1-producer-job-success.md)
+ergänzt die Prüfung für O16 und O17. Vor dem Signieren muss GitHub für den
+ausgewählten Job im angeforderten Versuch durchgängig Erfolg melden.
+Fehlgeschlagene Jobs bleiben zur Diagnose lesbar. Die unabhängige Bestätigung
+von Checkout und Upload sowie die Freigabe des Signaturdienstes bleiben offen.
+
 ## 22. Dezember — Produzentennachweise beim Paketwechsel
 
 [GCR-2026-339](../../governance/change-requests/GCR-2026-339-v2.1-producer-proof-update.md)

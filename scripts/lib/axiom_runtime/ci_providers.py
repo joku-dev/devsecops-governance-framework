@@ -7,6 +7,7 @@ drop credentials and retain bounded reads and TLS verification.
 """
 from __future__ import annotations
 
+from copy import copy
 from functools import partial
 import re
 from urllib.parse import quote, urlsplit
@@ -93,6 +94,13 @@ class GitHubActionsAdapter:
     def __init__(self, transport, artifact_transport=None):
         self.transport = transport
         self.artifact_transport = artifact_transport or HTTPSArtifactTransport()
+        self._required_job = None
+
+    def for_successful_job(self, job):
+        """Keep the signing precondition off the shared adapter and stored CI records."""
+        scoped = copy(self)
+        scoped._required_job = job
+        return scoped
 
     def inspect(self, profile, selector, *, cancelled):
         _native_id(selector['run_id'])
@@ -144,7 +152,13 @@ class GitHubActionsAdapter:
                         or ('run_attempt' in row and (type(row['run_attempt']) is not int
                                                      or row['run_attempt'] != selector['attempt']))):
                     raise RuntimeFault('ci_job_binding_mismatch', 409)
-                jobs.append(CIJob(_native_id(row['id']), row['name'], row['status']))
+                job = CIJob(_native_id(row['id']), row['name'], row['status'])
+                if self._required_job is not None and job.id == self._required_job.id:
+                    if job != self._required_job or job.status != 'completed' or row.get('conclusion') != 'success':
+                        raise RuntimeFault('ci_job_success_unconfirmed', 409)
+                jobs.append(job)
+            if self._required_job is not None and jobs.count(self._required_job) != 1:
+                raise RuntimeFault('ci_job_success_unconfirmed', 409)
             for row in client.pages(route + '/actions/runs/' + selector['run_id'] + '/artifacts', field='artifacts'):
                 run = row['workflow_run']
                 if (_native_id(run['id']) != selector['run_id'] or _native_id(run['repository_id']) != profile['native_id']

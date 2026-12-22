@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from . import producer_context as producer
 from .archive_streaming import CHUNK_BYTES, verify_archive
 from .assurance_proofs import DEPENDENCY_MEMBERS
+from .ci_artifacts import CIJob
 from .contracts import JobCancelled, RuntimeFault
 
 
@@ -75,7 +76,10 @@ def _observed(registry, upload, size, cancelled):
     repo = dict(provider='github', instance='https://github.com',
                 native_id=upload.repository_id, path=upload.repository_path)
     selector = dict(run_id=upload.run_id, attempt=upload.attempt, revision=upload.source_revision)
-    facts = registry.profile_facts(repo, selector, cancelled=cancelled)
+    job_name = ('Source tests and SAST' if upload.artifact_name == 'l1-source'
+                else 'Image evidence (' + upload.artifact_name.removeprefix('l1-image-') + ')')
+    expected_job = CIJob(upload.job_id, job_name, 'completed')
+    facts = registry.profile_facts(repo, selector, cancelled=cancelled, required_successful_job=expected_job)
     ci, run = facts.get('ci', {}), facts.get('run', {})
     head_repo = run.get('head_repository') or {}
     workflow = '.github/workflows/l1-measured-evidence.yml'
@@ -89,8 +93,6 @@ def _observed(registry, upload, size, cancelled):
             or str(head_repo.get('id')) != repo['native_id']
             or head_repo.get('full_name') != repo['path']):
         raise RuntimeFault('producer_upload_run_mismatch')
-    job_name = ('Source tests and SAST' if upload.artifact_name == 'l1-source'
-                else 'Image evidence (' + upload.artifact_name.removeprefix('l1-image-') + ')')
     if not any(j['id'] == upload.job_id and j['name'] == job_name and j['status'] == 'completed'
                for j in facts['jobs']):
         raise RuntimeFault('producer_upload_job_mismatch')

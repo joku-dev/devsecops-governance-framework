@@ -95,7 +95,8 @@ installed package's `scripts` directory on the trusted Python import path.
    scope on each request. It receives bytes and returns a raw signature.
 3. For each of the six subject uploads call the adapter as shown below.
    Collect the returned files in a fresh private directory. Publish all 17
-   files once in a **separate artifact of the same run**. Stop on any error
+   files once in a **separate artifact of the same run**. Choose a name outside
+   the report workflow's `l1-*` download pattern. Stop on any error
    and reconcile partial signer activity before retrying. No upload is automatic.
 
 ```python
@@ -118,11 +119,17 @@ files = attest_upload(
 Use decimal strings for IDs and an integer for the attempt. Digests are lowercase
 SHA-256 hex without a prefix. For `l1-source` supply the two dependency filenames
 below. For each `l1-image-<service>` supply `image.tar`, `sbom.cyclonedx.json`
-and `vulnerabilities.json`. The current profile checks the completed job names
-`Source tests and SAST` and `Image evidence (<service>)`.
+and `vulnerabilities.json`. The adapter requires the selected job ID exactly once
+on each catalog read, with the expected name (`Source tests and SAST` or
+`Image evidence (<service>)`), status `completed` and conclusion `success`.
+An upload can exist even when a job failed. Missing or inconsistent success
+evidence stops the request before signing. An adapter without this capability
+cannot issue statements. Ordinary evidence collection remains available for
+diagnosing failed jobs.
+
 The adapter verifies the bounded ZIP, matching provider metadata, exact subject
-set and returned signatures. It cannot itself observe the checkout, establish
-independent signing time, attest job success or authorize the producer.
+set and returned signatures. The provider result alone cannot authenticate
+which job uploaded the ZIP, the checkout, signing time or producer authority.
 
 After completion, use the normal capture jobs for the run, SCM source and both
 archives. Select each subject and its corresponding

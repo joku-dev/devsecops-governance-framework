@@ -162,9 +162,15 @@ class CIRegistry:
                 'artifacts': [asdict(artifact) for artifact in result.artifacts],
                 'provenance': 'provider_observed', 'governance_assessment': False, 'blocking_authorized': False}
 
-    def profile_facts(self, repository, selector, *, cancelled=lambda: False):
+    def profile_facts(self, repository, selector, *, cancelled=lambda: False, required_successful_job=None):
         selector = validate_selector(selector)
         repository_id, profile, adapter = self._composition(repository)
+        if required_successful_job is not None:
+            # Scope the check to all reads of this request, including the final catalog.
+            bind = getattr(adapter, 'for_successful_job', None)
+            if not callable(bind):
+                raise RuntimeFault('ci_job_success_unsupported', 503)
+            adapter = bind(required_successful_job)
         method = getattr(adapter, 'profile_facts', None)
         if not callable(method):
             raise RuntimeFault('ci_profile_facts_unsupported', 503)

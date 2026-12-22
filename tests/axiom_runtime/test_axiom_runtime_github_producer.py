@@ -33,6 +33,7 @@ class GitHubProducerTests(unittest.TestCase):
         token.write_text('SYNTHETIC-token')
         token.chmod(0o600)
         repo = dict(provider='github', instance='https://github.com', native_id='9', path='team/app')
+        self.repo = repo
         self.repo_id = repository_identity(repo)[0]
         self.registry = CIRegistry({self.repo_id: {**repo, 'provider': 'github-actions', 'token_file': str(token)}},
                                    adapters={'github-actions': GitHubActionsAdapter(self)})
@@ -40,7 +41,8 @@ class GitHubProducerTests(unittest.TestCase):
                         event='push', head_branch='main', path='.github/workflows/l1-measured-evidence.yml',
                         repository=dict(id=9, full_name='team/app'), head_repository=dict(id=9, full_name='team/app'))
         self.job = dict(id=112, run_id=45, run_attempt=2, head_sha='a'*40,
-                        name='Source tests and SAST', status='completed')
+                        name='Source tests and SAST', status='completed', conclusion='success')
+        self.jobs = [self.job]
         self.key = Ed25519PrivateKey.generate()
         self.sign = Mock(side_effect=self.key.sign)
         self.files = {'dependency-sbom-application.cyclonedx.json': b'application',
@@ -67,7 +69,7 @@ class GitHubProducerTests(unittest.TestCase):
         root = 'https://api.github.com/repos/team/app'
         self.assertTrue(url.startswith(root))
         return {'': self.run['repository'], '/actions/runs/45/attempts/2': self.run,
-                '/actions/runs/45/attempts/2/jobs?per_page=100&page=1': {'jobs': [self.job]},
+                '/actions/runs/45/attempts/2/jobs?per_page=100&page=1': {'jobs': self.jobs},
                 '/actions/runs/45/artifacts?per_page=100&page=1': {'artifacts': [self.artifact]}}[url[len(root):]]
 
     def issue(self, upload=None, **options):
@@ -100,6 +102,55 @@ class GitHubProducerTests(unittest.TestCase):
             self.prepare('l1-image-' + service)
             self.check_files(service)
         self.assertEqual(self.sign.call_count, 17)
+
+    def test_only_selected_successful_job_can_request_signatures(self):
+        self.jobs.append(dict(self.job, id=113))
+        for conclusion in ('failure', 'timed_out', 'cancelled', 'skipped', 'neutral', 'unknown',
+                           'SUCCESS', None, True, ['success']):
+            with self.subTest(conclusion=conclusion):
+                self.job['conclusion'] = conclusion
+                with self.assertRaisesRegex(RuntimeFault, 'ci_job_success_unconfirmed'):
+                    self.issue()
+        del self.job['conclusion']
+        with self.assertRaisesRegex(RuntimeFault, 'ci_job_success_unconfirmed'):
+            self.issue()
+        self.sign.assert_not_called()
+        self.jobs[1]['conclusion'] = 'failure'
+        self.job['conclusion'] = 'success'
+        self.check_files(None)
+
+    def test_duplicate_origin_and_unsupported_adapter_stop_before_signing(self):
+        self.jobs.append(dict(self.job))
+        with self.assertRaisesRegex(RuntimeFault, 'ci_job_success_unconfirmed'):
+            self.issue()
+        self.jobs.pop()
+        self.registry.adapters['github-actions'] = object()
+        with self.assertRaisesRegex(RuntimeFault, 'ci_job_success_unsupported'):
+            self.issue()
+        self.sign.assert_not_called()
+
+    def test_success_must_hold_at_each_catalog_read_and_is_scoped_to_issuance(self):
+        request = self.request
+        for position in range(3):
+            reads = []
+            def changed(method, url, **kwargs):
+                response = request(method, url, **kwargs)
+                if 'jobs' in response:
+                    if len(reads) == position:
+                        response = {'jobs': [dict(self.job, conclusion='failure')]}
+                    reads.append(url)
+                return response
+            with self.subTest(position=position):
+                self.request = changed
+                with self.assertRaisesRegex(RuntimeFault, 'ci_job_success_unconfirmed'):
+                    self.issue()
+                self.assertEqual(len(reads), position + 1)
+        self.sign.assert_not_called()
+        self.request = request
+        self.job['conclusion'] = 'failure'
+        facts = self.registry.profile_facts(self.repo, dict(run_id='45', attempt=2, revision='a'*40))
+        self.assertEqual(facts['jobs'], [dict(id='112', name=self.job['name'], status='completed')])
+        self.assertFalse(facts['blocking_authorized'])
 
     def test_run_and_upload_contradictions_stop_before_signing(self):
         for row, key, wrong in ((self.run, 'event', 'pull_request'), (self.run, 'head_branch', 'other'),
