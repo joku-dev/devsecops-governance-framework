@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "c018a1d745e4c28beb88ccc04d76a94e2768fe9cd5f335dd6487eae741e0a408",
+  "coverage_canonical_sha256": "6933b01c7a5d6bd94812719dab6f9193a8bd899408c8b3d2ee9600246241792f",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -8407,6 +8407,41 @@
       "kind": "test_definition",
       "path": "tests/test_architecture_evidence.py",
       "symbol": "ArchitectureEvidenceTests.test_direct_github_run_cannot_substitute_another_checkout"
+    },
+    {
+      "evidence_id": "TEST-7f37aef59265e459",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_mainline_result_context.py",
+      "symbol": "MainlineContextTests.test_only_push_to_main_counts_and_survives_later_diagnostics"
+    },
+    {
+      "evidence_id": "TEST-25b0221e70e2bf62",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_mainline_result_context.py",
+      "symbol": "MainlineContextTests.test_fallback_stays_in_history_without_official_projection"
+    },
+    {
+      "evidence_id": "TEST-73abdf3697b392dc",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_mainline_result_context.py",
+      "symbol": "MainlineContextTests.test_ambiguous_or_mismatched_selection_cannot_gain_official_status"
+    },
+    {
+      "evidence_id": "TEST-4e2c3109077608d8",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_mainline_result_context.py",
+      "symbol": "MainlineContextTests.test_same_run_number_does_not_replace_selected_link_or_context"
+    },
+    {
+      "evidence_id": "TEST-9189d089b8140824",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "services/control-center-api/tests/test_public_api.py",
+      "symbol": "PublicBundleTests.test_tracked_fallback_is_not_official_even_if_history_claims_main_push"
     }
   ],
   "functional_acceptance": false,
@@ -10002,6 +10037,11 @@
           "kind": "shared_service",
           "path": "scripts/lib/collection_attempts.py",
           "symbol": "project_collection_attempt_lifecycle"
+        },
+        {
+          "kind": "shared_service",
+          "path": "scripts/lib/viewer_app.py",
+          "symbol": "official_result"
         }
       ],
       "service_id": "SVC-viewer"
@@ -11566,7 +11606,10 @@
         "TEST-702b5fd51563c07f",
         "TEST-34d88b2a2b0c323d",
         "TEST-02b90aed89632dd0",
-        "TEST-12a3177eca564c19"
+        "TEST-12a3177eca564c19",
+        "TEST-25b0221e70e2bf62",
+        "TEST-73abdf3697b392dc",
+        "TEST-9189d089b8140824"
       ],
       "original_json_pointer": "/areas/16",
       "positive_evidence_ids": [
@@ -11603,7 +11646,8 @@
         "TEST-702b5fd51563c07f",
         "TEST-5bfd0b473dee81f8",
         "TEST-b206a53800b5628e",
-        "TEST-3f116d259ea5854d"
+        "TEST-3f116d259ea5854d",
+        "TEST-7f37aef59265e459"
       ],
       "service_ids": [
         "SVC-viewer",
@@ -12682,19 +12726,19 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "573091039aa75af931dc3637900a2fcae8c58e3750adf31d7f7bc4913d5abc98",
+      "current_sha256": "cee46bffd9aa4dff4999e4f153dd665a05a55708cb1a58a067840a0e509c8db5",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-346. Reserve mainline counts for pushes to main.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "573091039aa75af931dc3637900a2fcae8c58e3750adf31d7f7bc4913d5abc98"
+        "sha256": "cee46bffd9aa4dff4999e4f153dd665a05a55708cb1a58a067840a0e509c8db5"
       },
       "gap_ids": [
         "GAP-results"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-ef7e1762b1e3855a",
@@ -12718,7 +12762,8 @@
         "TEST-a05f021573164143",
         "TEST-e184a5152eb2a0ee",
         "TEST-948ee1e7432a8c43",
-        "TEST-c1d26fffe6a85ce0"
+        "TEST-c1d26fffe6a85ce0",
+        "TEST-25b0221e70e2bf62"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/21",
@@ -12726,7 +12771,8 @@
       "original_sha256": "573091039aa75af931dc3637900a2fcae8c58e3750adf31d7f7bc4913d5abc98",
       "positive_evidence_ids": [
         "TEST-d73fab4999b40af6",
-        "TEST-cd0361128158d7ba"
+        "TEST-cd0361128158d7ba",
+        "TEST-7f37aef59265e459"
       ],
       "service_ids": [
         "SVC-results"
@@ -14213,19 +14259,19 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "aa01a77b51cf2fa9aadc5c7fe7fd7be5602591aeee91166ddbba1b029384164e",
+      "current_sha256": "a4529ccaa1e10dce03143c93ee316b6d3aa118884f9c41064bc01e55b2ecf7bc",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-346. Reserve mainline counts for pushes to main.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "aa01a77b51cf2fa9aadc5c7fe7fd7be5602591aeee91166ddbba1b029384164e"
+        "sha256": "a4529ccaa1e10dce03143c93ee316b6d3aa118884f9c41064bc01e55b2ecf7bc"
       },
       "gap_ids": [
         "GAP-results"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-ef7e1762b1e3855a",
@@ -14249,7 +14295,8 @@
         "TEST-a05f021573164143",
         "TEST-e184a5152eb2a0ee",
         "TEST-948ee1e7432a8c43",
-        "TEST-c1d26fffe6a85ce0"
+        "TEST-c1d26fffe6a85ce0",
+        "TEST-25b0221e70e2bf62"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/61",
@@ -14257,7 +14304,8 @@
       "original_sha256": "aa01a77b51cf2fa9aadc5c7fe7fd7be5602591aeee91166ddbba1b029384164e",
       "positive_evidence_ids": [
         "TEST-d73fab4999b40af6",
-        "TEST-cd0361128158d7ba"
+        "TEST-cd0361128158d7ba",
+        "TEST-7f37aef59265e459"
       ],
       "service_ids": [
         "SVC-results"
@@ -14439,14 +14487,14 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "f47927bd69463f6066748c8c224572b7c42bb43ccd11fdf4e189887b6d585393",
+      "current_sha256": "6363eba3c84716e49973d57d8719cf6b9d141055aeab01aab408772ea956878c",
       "current_source_binding": {
-        "binding_revision": 3,
-        "change_note": "GCR-2026-342 labels scan and SBOM rows separately in the official replay view.",
+        "binding_revision": 4,
+        "change_note": "GCR-2026-346. Display only uniquely bound main pushes as official. Keep tracked results and history separate.",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "f47927bd69463f6066748c8c224572b7c42bb43ccd11fdf4e189887b6d585393"
+        "sha256": "6363eba3c84716e49973d57d8719cf6b9d141055aeab01aab408772ea956878c"
       },
       "gap_ids": [
         "GAP-viewer"
@@ -14468,7 +14516,10 @@
         "TEST-dbba376fe96206e0",
         "TEST-8322c2321fd8a6a4",
         "TEST-bf774d9266001820",
-        "TEST-1a8fae61db3748d5"
+        "TEST-1a8fae61db3748d5",
+        "TEST-25b0221e70e2bf62",
+        "TEST-73abdf3697b392dc",
+        "TEST-4e2c3109077608d8"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/67",
@@ -14484,7 +14535,8 @@
         "TEST-b6e872de77c897ea",
         "TEST-175f9f989893de69",
         "TEST-cd0361128158d7ba",
-        "TEST-eed7e747d2d92397"
+        "TEST-eed7e747d2d92397",
+        "TEST-7f37aef59265e459"
       ],
       "service_ids": [
         "SVC-viewer"
@@ -19983,12 +20035,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 126,
-    "intentional_source_changes_qualification_pending": 46,
+    "historical_byte_and_mode_equal": 124,
+    "intentional_source_changes_qualification_pending": 48,
     "partial": 202,
     "pending": 8,
     "subjects": 210,
-    "test_definitions_referenced": 1200,
+    "test_definitions_referenced": 1205,
     "test_execution_claims": 0
   }
 }

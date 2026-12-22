@@ -193,6 +193,25 @@ class PublicBundleTests(unittest.TestCase):
         actual.pop("source")
         self.assertEqual(actual, expected)
 
+    def test_tracked_fallback_is_not_official_even_if_history_claims_main_push(self):
+        for domain, relative in INDEXES.items():
+            path = self.root / relative
+            index = read(path)
+            row = next(item for item in index["repositories"] if item["repository_id"] == REPOSITORY)
+            latest = row["latest_result"]
+            source = self.root / latest["source_file"]
+            snapshot = read(source)
+            snapshot["pipeline"]["event"] = "workflow_dispatch"
+            if "pipeline_event" in latest:
+                latest["pipeline_event"] = "workflow_dispatch"
+            write(source, snapshot)
+            write(path, index)
+            response = request(self.app(), REPO_URL)
+            self.assertEqual(response.status_code, 200)
+            result = response.json()["repository"]
+            self.assertIsNone(result["official_results"][domain])
+            self.assertIsNotNone(result["measured_l1"])
+
     def test_broken_binding_fails_readiness_instead_of_green_fallback(self):
         path = self.measured_path()
         record = read(path)

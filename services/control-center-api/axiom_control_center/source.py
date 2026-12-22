@@ -193,8 +193,8 @@ def snapshot_path(directory: str, record: dict) -> str:
             f"run-{run['id']}-attempt-{run['attempt']}.json")
 
 
-def validate_official_source(sources: PublicSources, domain: str, row: dict) -> None:
-    """Check the index's selected record; never choose a replacement from history."""
+def validate_official_source(sources: PublicSources, domain: str, row: dict) -> bool:
+    """Validate the selected source and report whether it is an official main push."""
     latest = row["latest_result"]
     relative = latest["source_file"]
     directory = "status/results" if domain == "devsecops" else "status/architecture-results"
@@ -241,6 +241,7 @@ def validate_official_source(sources: PublicSources, domain: str, row: dict) -> 
     # attestation, collection, replay assessment or freshness re-evaluation.
     if latest["trust"] != project_trust(snapshot):
         raise SourceError("Official stored Trust projection differs from its source")
+    return viewer_app.is_main_push(optional["branch"], optional["pipeline_event"])
 
 
 class PublicSnapshot:
@@ -258,7 +259,10 @@ class PublicSnapshot:
                 if not REPOSITORY_ID.fullmatch(repository_id) or repository_id in seen:
                     raise SourceError("Duplicate or invalid repository in public index")
                 seen.add(repository_id)
-                validate_official_source(sources, domain, row)
+                # A fallback is valid tracked data. Its source must still pass
+                # all integrity checks, even when history mislabels the event.
+                if not validate_official_source(sources, domain, row):
+                    row["latest_result"] = None
             indexes[domain] = data
         sources.schema("measured")
         sources.schema("assurance")

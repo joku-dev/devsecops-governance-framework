@@ -319,8 +319,17 @@ class MeasuredL1Tests(unittest.TestCase):
     def test_viewer_preserves_baseline_and_selects_measurements_by_source_time_attempt(self):
         first=self.normalized();later=deepcopy(first);later['run']['id']='43';later['run']['created_at']='2026-09-16T11:00:00Z'
         first['run']['created_at']='2026-09-16T12:00:00+02:00'
-        official={'status':'pass','commit_id':'a'*40,'trust':{'replay':'fail'}}
-        index={'repositories':[{'repository_id':REPOSITORY,'latest_result':official}]}
+        official = {
+            'status': 'pass', 'commit_id': 'a' * 40, 'trust': {'replay': 'fail'},
+            'pipeline_run_id': '42', 'generated_at': '2026-09-16T10:00:00Z',
+            'source_file': 'status/results/' + REPOSITORY.replace('/', '__') + '/run-42.json',
+        }
+        row = {'repository_id': REPOSITORY, 'latest_result': official}
+        index = {'repositories': [row]}
+        unbound = project(index, {'repositories': []}, [], [later, first])['repositories'][0]
+        self.assertIsNone(unbound['devsecops'])
+        self.assertEqual(later, unbound['l1_assessment'])
+        row['history'] = [dict(official, branch='main', pipeline_event='push')]
         data=project(index,{'repositories':[]},[],[later,first]);row=data['repositories'][0]
         self.assertEqual(official,row['devsecops']);self.assertEqual(later,row['l1_assessment'])
         self.assertEqual('fail',row['devsecops']['trust']['replay'])

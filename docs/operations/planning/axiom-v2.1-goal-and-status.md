@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 22. Dezember — Offizielle Ergebnisse im Control Center
+
+[GCR-346](../../governance/change-requests/GCR-2026-346-v2.1-mainline-result-context.md)
+bindet die offizielle Anzeige für DevSecOps und Architektur an den vom Index
+gewählten Push auf `main`. PR-, Branch- und manuelle Läufe bleiben als Verlauf
+erhalten. Ohne belegten Push bleibt die jeweilige offizielle Anzeige leer.
+Die API prüft zusätzlich die Quelldatei. Mehrdeutige Zuordnungen begründen
+keinen offiziellen Stand. Die beiden Indexstatistiken zählen PRs auch auf
+einem Branch namens `main` zur Branch-Kategorie. Historie, Baselines,
+Report-only und menschliche Abnahmen bleiben unverändert.
+
 ## 22. Dezember — Architekturberichte vor der Aufnahme abgleichen
 
 [GCR-2026-345](../../governance/change-requests/GCR-2026-345-v2.1-architecture-intake.md)

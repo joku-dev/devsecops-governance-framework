@@ -12,6 +12,11 @@ FastAPI read API. It reads existing public versioned AXIOM records and provides 
 repository → official result or measured control → evidence journey.
 
 Official DevSecOps and architecture results retain their own runs and baselines.
+Only an index selection tied to a push on `main` can appear in
+`official_results`. The API verifies the selected source and the viewer checks
+the matching history entry. When only a branch, pull request or manual run
+is available, that domain stays empty. The static viewer retains the tracked
+result and history. No alternative result is selected from history.
 Measured L1 controls and their matching assurance are a separate view. Source
 timestamps are historical; API load time does not refresh them. The first slice
 does not include the consolidated staging overlay.
