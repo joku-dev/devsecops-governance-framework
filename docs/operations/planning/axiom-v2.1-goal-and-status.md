@@ -9,6 +9,8 @@ Liefer- und Zielbeschreibungen Vorrang. V2.1 soll als eigenständig nutzbares
 Governance-Produkt auf macOS und Linux laufen. Die Freigabe für eine konkrete
 Unternehmensumgebung erfolgt gesondert.
 
+Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#prioritäten-für-kernprodukt-und-control-center).
+
 ### Abnahme von V2.1
 
 - **Reale Referenzintegration.** O30 und O31 erfordern GitHub und GitHub Actions
@@ -73,6 +75,58 @@ Referenz-IDs. Im Kernprofil sind 31 Outcomes und 63 technische Kriterien
 erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
+
+## Prioritäten für Kernprodukt und Control Center
+
+**Beschluss vom 22. Dezember 2026.** Nach Wiederaufnahme des Goals gilt für
+die verbleibende Entwicklungszeit von V2.1 die **80/20-Aufteilung**.
+Das Control Center wird die zentrale Arbeitsoberfläche. Der Evidence Viewer
+bleibt als eigenständig nutzbare, statische Nachweisansicht erhalten.
+
+| Anteil | Vorrangige Arbeit |
+| --- | --- |
+| **80 % Kernprodukt** | Quellenentscheidungen bis zur wirksamen Bewertung (O08), Herkunft und Trust (O16), Replay und Attestierung (O17), Maßnahmen bis zum Abschluss und zur Wiederöffnung (O19) sowie reale GitHub-Integration mit Review (O30) abschließen. Betrieb, CI und Abnahmen absichern. |
+| **20 % Control Center** | Die zugehörigen Bedienwege parallel im Browser vervollständigen (O20). Vorhandene Ansichten weiterverwenden und an denselben gespeicherten Ergebnissen wie die API prüfen. |
+
+### Themen aus dem Evidence Viewer
+
+| Priorität | Thema | Ziel für die Bedienung |
+| --- | --- | --- |
+| Hoch · V2.1 | Durchgängige Navigation | Von der Quelle über die Anforderung und die wirksame Policy zum konkreten Prüfergebnis und dessen Nachweis gelangen (O08, O15). |
+| Hoch · V2.1 | Fehlende Nachweise und Zuordnungen | An der betroffenen Stelle erkennen, welcher Beleg oder welche bestätigte Verbindung fehlt. Offene Schritte bleiben sichtbar (O15). |
+| Hoch · V2.1 | Herkunft, Trust und Verifikation | Produzent, Revision und Lauf nachvollziehen. Technisches Ergebnis, Vertrauensstatus, Replay und Attestierung getrennt anzeigen, einschließlich ungeprüfter Zustände (O16, O17). |
+| Hoch · V2.1 | Maßnahmen, Ausnahmen und Verantwortlichkeiten | Vom Befund zur zuständigen Rolle, Maßnahme oder Ausnahme navigieren und Frist, Zustimmung, Ausführung, Abschluss und Wiederöffnung anhand der Belege unterscheiden (O19). |
+| Mittel · nach den Pflichtwegen | Historische Prüfergebnisse vergleichen | Unterschiede zwischen zwei Läufen samt Revision, Baseline und Grenzen der Vergleichbarkeit anzeigen (O14). |
+| Mittel · nach den Pflichtwegen | Governance-Kennzahlen und Management-Dashboard | Kennzahlen mit Bezugsmenge und Datenstand zeigen und bis zum zugrunde liegenden Ergebnis aufschlüsseln (O13). |
+| Später · ab V2.2 | Interaktiver Governance-Graph | Bestätigte Beziehungen interaktiv erkunden und offene Verbindungen kennzeichnen. |
+| Später · ab V2.2 | Erweiterte Analysen und Visualisierungen | Zusätzliche Auswertungen und Ansichten anhand der Erfahrungen aus der fachlichen Erprobung auswählen. |
+
+Für die vier hoch priorisierten Bedienwege auf dem Mac im Browser jeweils
+einen belegten Fall und einen Gegenfall mit fehlendem oder ungültigem Nachweis
+prüfen. Die Anzeige muss die Berechtigungen für das jeweilige Repository und
+den Report-only-Modus wahren. Die Erprobung dient auch dazu, die Reihenfolge
+der beiden mittleren Themen festzulegen.
+
+Die vollständige Übernahme des Evidence Viewers ist keine Voraussetzung
+für die V2.1-Abnahme. Die zusätzlichen Vergleichs- und Dashboard-Ansichten
+sind optional. Bestehende Pflichten für Historie und Berichte gelten weiter.
+Die Aufteilung steuert die Planung. Messbaseline 1.1, Kriterien, Gewichtung
+und Freigabebedingungen bleiben unverändert.
+
+## 22. Dezember — Einzelbelege im Control Center
+
+Bei gespeicherten Messberichten und ihrer manuellen Historie zeigt das
+Control Center für jede der 16 Kontrollen die Abdeckung, die vorhandenen
+Pflichtbelege und die offenen Prüfumfänge. Ein vorhandener Beleg kann zu
+einer Kontrolle mit Nachweislücke gehören. In den Details stehen je Beleg
+der damalige Vertrauensstand und die Prüfungen von Integrität, Herkunft,
+Replay, Verwahrung, Attestierung und Frische.
+
+Beide Ansichten prüfen die Zuordnung zwischen technischer Bewertung und
+Nachweisbewertung anhand der Control-ID. Ein Widerspruch verhindert die
+Anzeige des betroffenen Berichts. Die Ansicht bleibt im Report-only-Modus.
+Sie erneuert weder den Trust noch die Frische. Die unabhängigen Nachweise
+für O16 und O17 bleiben erforderlich.
 
 ## 22. Dezember — Zeitgrenzen für die Maßnahmenvorschau
 

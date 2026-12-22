@@ -1,3 +1,4 @@
+import { MeasuredEvidenceDetails } from './MeasuredEvidenceDetails.tsx';
 import { useEffect, useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
 import { runtimeApi, RuntimeApiError } from './runtime-api.ts';
@@ -52,7 +53,7 @@ export function NativeResultView({ job, session, scope }: {
       {value.advice && value.advice.length > 0 && <ul aria-label="Gespeicherte Architekturhinweise">{value.advice.map((row, index) => <li key={index}>{row.evidence_type} · {row.coarse_type} · {row.severity}</li>)}</ul>}
       {value.requirements && <table><caption>Anforderungsinventar</caption><thead><tr><th>Anforderung</th><th>Bewertungsumfang</th></tr></thead><tbody>{value.requirements.map(row => <tr key={row.requirement_id}><td>{row.requirement_id}</td><td>{label(row.status)}</td></tr>)}</tbody></table>}
       {value.technical && <table><caption>Alle 16 technischen Controlbewertungen</caption><thead><tr><th>Control</th><th>Bewertung</th></tr></thead><tbody>{value.technical.map(row => <tr key={row.control_id}><td>{row.control_id}</td><td>{label(row.assessment)}</td></tr>)}</tbody></table>}
-      {value.assurance && <table><caption>Alle 16 gespeicherten Assurancebewertungen</caption><thead><tr><th>Control</th><th>Bewertung</th><th>Vertrauensstand</th><th>Integrität</th><th>Herkunft</th><th>Replay</th><th>Verwahrung</th><th>Attestation</th></tr></thead><tbody>{value.assurance.map(row => <tr key={row.control_id}><td>{row.control_id}</td><td>{label(row.assessment)}</td><td>{label(row.recorded_effective_level)}</td><td>{label(row.content_integrity)}</td><td>{label(row.provenance)}</td><td>{label(row.replay)}</td><td>{label(row.custody)}</td><td>{label(row.attestation)}</td></tr>)}</tbody></table>}
+      {value.assurance && <table><caption>Alle 16 gespeicherten Assurancebewertungen</caption><thead><tr><th>Control</th><th>Bewertung</th><th>Abdeckung und Belege</th><th>Vertrauensstand</th><th>Integrität</th><th>Herkunft</th><th>Replay</th><th>Verwahrung</th><th>Attestation</th></tr></thead><tbody>{value.assurance.map(row => <tr key={row.control_id}><td>{row.control_id}</td><td>{label(row.assessment)}</td><td><MeasuredEvidenceDetails control={row} /></td><td>{label(row.recorded_effective_level)}</td><td>{label(row.content_integrity)}</td><td>{label(row.provenance)}</td><td>{label(row.replay)}</td><td>{label(row.custody)}</td><td>{label(row.attestation)}</td></tr>)}</tbody></table>}
       <p>Geprüft sind gespeicherte Parent-/Berichtsbindungen und abgeleitete Berichtsbytes. Große ursprüngliche Nachweise werden durch diese Ansicht nicht erneut gehasht. Vertrauensstand und Aktualität werden nicht erneuert; Replayaufnahme und vollständige Historie sind hier nicht nachgewiesen.</p>
     </div>}
   </section>;

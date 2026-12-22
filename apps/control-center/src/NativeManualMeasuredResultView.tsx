@@ -1,3 +1,4 @@
+import { MeasuredEvidenceDetails, resultLabels, levelLabels } from './MeasuredEvidenceDetails.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
 import { runtimeApi, RuntimeApiError } from './runtime-api.ts';
@@ -7,9 +8,6 @@ import type { SessionScope } from './session.ts';
 
 type Props = { repository: string; session: RuntimeSession; scope?: SessionScope };
 const assessmentLabels = { measured: 'Gemessen', partial: 'Teilweise belegt', findings: 'Befunde', gap: 'Nachweislücke' };
-const resultLabels = { pass: 'Bestanden', fail: 'Nicht bestanden', not_evaluated: 'Nicht bewertet' };
-const coverageLabels = { complete: 'Vollständig', partial: 'Teilweise', missing: 'Fehlend' };
-const levelLabels = { unverified: 'Ungeprüft', integrity_verified: 'Integrität geprüft', provenance_verified: 'Herkunft geprüft', attested: 'Attestiert' };
 export function NativeManualMeasuredResultView(props: Props) {
   return <Panel key={JSON.stringify([props.repository, props.session.subject, props.session.service_identity, props.session.csrf])} {...props} />;
 }
@@ -56,7 +54,7 @@ function Panel({ repository, session, scope }: Props) {
         <details><summary>Alle 16 technischen Ergebnisse und 16 Nachweisbewertungen</summary>
           <table aria-label="Aufgezeichnete technische Messbewertungen"><thead><tr><th>Kontrolle</th><th>Technisches Ergebnis</th></tr></thead><tbody>{p.technical.map(control => <tr key={control.control_id}><td>{control.control_id}</td><td>{assessmentLabels[control.assessment]}</td></tr>)}</tbody></table>
           <table aria-label="Aufgezeichnete Nachweisbewertungen"><thead><tr><th>Kontrolle</th><th>Abdeckung</th><th>Integrität</th><th>Herkunft</th><th>Replay</th><th>Verwahrung</th><th>Attestierung</th><th>Aufgezeichnetes Niveau</th><th>Aufgezeichnete Frische</th></tr></thead><tbody>{p.assurance.map(control => <tr key={control.control_id}>
-            <td>{control.control_id}</td><td>{coverageLabels[control.coverage]}</td><td>{resultLabels[control.content_integrity]}</td><td>{resultLabels[control.provenance]}</td><td>{resultLabels[control.replay]}</td><td>{resultLabels[control.custody]}</td><td>{resultLabels[control.attestation]}</td><td>{levelLabels[control.recorded_effective_level]}</td><td>{resultLabels[control.freshness.result]} · {control.freshness.recorded_evaluated_at}{control.freshness.age_seconds !== undefined && control.freshness.age_seconds !== null ? ` · damaliges Alter ${control.freshness.age_seconds} s` : ''}</td>
+            <td>{control.control_id}</td><td><MeasuredEvidenceDetails control={control} /></td><td>{resultLabels[control.content_integrity]}</td><td>{resultLabels[control.provenance]}</td><td>{resultLabels[control.replay]}</td><td>{resultLabels[control.custody]}</td><td>{resultLabels[control.attestation]}</td><td>{levelLabels[control.recorded_effective_level]}</td><td>{resultLabels[control.freshness.result]} · {control.freshness.recorded_evaluated_at}{control.freshness.age_seconds !== undefined && control.freshness.age_seconds !== null ? ` · damaliges Alter ${control.freshness.age_seconds} s` : ''}</td>
           </tr>)}</tbody></table>
           <p>Aufgezeichnete Originalbezüge: {p.coverage.measured_original_count} Messoriginale, {p.coverage.staging_original_count} Staging-Originale und {p.coverage.compose_original_count} Compose-Original. {p.scope_unknown_count} unbekannte Prüfumfänge bleiben unbekannt.</p>
           <p>Aufnahmeauftrag <code>{row.intake_job_id}</code> · Bewertungsauftrag <code>{row.source_parent_job_id}</code></p>

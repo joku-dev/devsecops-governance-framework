@@ -1,5 +1,5 @@
 import type { NativeManualEntry } from './native-manual-result-types.ts';
-import { nativeCanonicalJson, nativeSha512 } from './runtime-types.ts';
+import { nativeCanonicalJson, nativeSha512 } from './native-report-bytes.ts';
 
 export const nativeManualMeasuredProfile = 'native-manual-measured-l1-intake-v1';
 export const nativeManualMeasuredHistoryBytes = 5 * 1024 * 1024;
@@ -82,7 +82,7 @@ function ratings(v: Record<string, unknown>) {
   if (facets.some(k => !member(v[k], ['pass', 'fail', 'not_evaluated'])) || !member(v.recorded_effective_level, levels)) invalid();
   freshness(v.freshness);
 }
-async function projection(value: unknown, repository: string) {
+export async function validateRecordedMeasuredProjection(value: unknown, repository: string) {
   const p = object(value);
   exact(p, 'schema_version record_type export_profile export_id projection source_kind source_profile source_scope repository parent_result_digest assessment_content_digest native_result_digest recorded_assessed_at recorded_context context_authority baseline_ref baseline_binding_digest coverage technical assurance summary scope_unknown_count enforcement governance_acceptance blocking_authorized official_compliance_result production_approval risk_acceptance producer_authority freshness_renewed');
   if (p.schema_version !== 1 || p.record_type !== 'axiom-native-assessment-candidate' || p.export_profile !== 'ha-cpswms-l1-native-report-v1'
@@ -122,12 +122,16 @@ async function projection(value: unknown, repository: string) {
         || !member(row.decision_context, ['mainline', 'release', 'runtime'])
         || !member(row.subject_binding, ['commit', 'repository_state', 'artifact', 'release_candidate', 'pipeline_run', 'runtime_environment']) || !count(row.missing_scope_count)) invalid();
     seen.add(String(row.control_id)); ratings(row);
-    const ordinals = new Set<number>();
+    let ordinal = 0, missing = 0;
     for (const item of rows(row.evidence, 32, 1)) {
       const e = object(item); exact(e, 'ordinal status required content_integrity provenance replay custody attestation recorded_effective_level freshness');
-      if (!count(e.ordinal) || e.ordinal < 1 || ordinals.has(e.ordinal) || !member(e.status, ['present', 'missing']) || e.required !== true) invalid();
-      ordinals.add(e.ordinal); ratings(e);
+      if (e.ordinal !== ++ordinal || !member(e.status, ['present', 'missing']) || e.required !== true) invalid();
+      if (e.status === 'missing') missing++;
+      ratings(e);
     }
+    // A recorded gap can still have present supporting evidence. Scope and item counts are distinct.
+    if ((row.coverage === 'complete') !== (missing === 0)
+        || (row.coverage === 'complete') !== (row.missing_scope_count === 0)) invalid();
     totals.technical[String(row.assessment)]++; totals.coverage[String(row.coverage)]++; totals.recorded_effective_levels[String(row.recorded_effective_level)]++;
   }
   const summary = object(p.summary); exact(summary, 'technical coverage recorded_effective_levels');
@@ -154,7 +158,7 @@ export async function validateNativeManualMeasuredHistory(value: unknown, reposi
     else if (e.conflict_reference !== null) invalid();
     const record = String(object(e.record_reference).id) + ':' + (e.conflict_reference === null ? '' : String(object(e.conflict_reference).id));
     if (records.has(record)) invalid(); records.add(record);
-    await projection(e.recorded_projection, repository);
+    await validateRecordedMeasuredProjection(e.recorded_projection, repository);
     const p = object(e.recorded_projection), c = object(e.commitments);
     exact(c, 'semantic_digest report_result_digest parent_result_digest native_result_digest assessment_content_digest projection_sha512 input_binding_digest model_source_digest');
     for (const k of Object.keys(c).filter(k => k !== 'assessment_content_digest')) if (!hash(c[k])) invalid();

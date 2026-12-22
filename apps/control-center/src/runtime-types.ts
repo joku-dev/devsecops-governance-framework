@@ -1,3 +1,8 @@
+import { nativeCanonicalJson, nativeSha512 } from './native-report-bytes.ts';
+import { validateRecordedMeasuredProjection } from './native-manual-measured-result-types.ts';
+import type { RecordedMeasuredProjection } from './native-manual-measured-result-types.ts';
+export { nativeCanonicalJson, nativeSha512 };
+
 export type RuntimeSession = {
   subject: string;
   service_identity: boolean;
@@ -216,8 +221,7 @@ export type NativeResultProjection = {
   advice?: { severity: string; evidence_type: string; coarse_type: string }[];
   requirements?: { requirement_id: string; status: string }[];
   technical?: { control_id: string; assessment: string }[];
-  assurance?: { control_id: string; assessment: string; recorded_effective_level: string;
-    content_integrity: string; provenance: string; replay: string; custody: string; attestation: string }[];
+  assurance?: RecordedMeasuredProjection['assurance'];
 };
 
 export type NativeResultCandidate = {
@@ -239,35 +243,6 @@ export type NativeResultCandidate = {
   blocking_authorized: false;
   freshness_renewed: false;
 };
-
-export function nativeCanonicalJson(value: unknown): string {
-  const invalid = (): never => { throw new Error('Die gespeicherten Berichtsbytes sind nicht eindeutig gebunden.'); };
-  const compare = (left: string, right: string) => {
-    const a = Array.from(left), b = Array.from(right);
-    for (let i = 0; i < Math.min(a.length, b.length); i++) {
-      const difference = a[i].codePointAt(0)! - b[i].codePointAt(0)!;
-      if (difference) return difference;
-    }
-    return a.length - b.length;
-  };
-  const ordered = (entry: unknown, depth = 0): unknown => {
-    if (depth > 64) return invalid();
-    if (entry === null || typeof entry === 'string' || typeof entry === 'boolean') return entry;
-    if (typeof entry === 'number') return Number.isSafeInteger(entry) ? entry : invalid();
-    if (Array.isArray(entry)) return entry.map(item => ordered(item, depth + 1));
-    if (entry && typeof entry === 'object') return Object.fromEntries(Object.keys(entry).sort(compare)
-      .map(key => [key, ordered((entry as Record<string, unknown>)[key], depth + 1)]));
-    return invalid();
-  };
-  const raw = JSON.stringify(ordered(value));
-  if (new TextEncoder().encode(raw).byteLength > 2 * 1024 * 1024) return invalid();
-  return raw;
-}
-
-export async function nativeSha512(raw: Uint8Array<ArrayBuffer>): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-512', raw));
-  return [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
-}
 
 export async function validateNativeResult(input: unknown, job: RuntimeJob): Promise<NativeResultCandidate> {
   const invalid = (): never => { throw new Error('Die Ergebnisansicht ist nicht vollständig an diesen Bericht gebunden.'); };
@@ -331,7 +306,8 @@ export async function validateNativeResult(input: unknown, job: RuntimeJob): Pro
       && values.includes(String(row.status ?? row.assessment)))
     && new Set(items.map(row => row[key])).size === size;
   if (value.export_profile === domainReportProfile) {
-    if (!revision(value.revision) || value.context_authority !== 'declared_input' || value.source_evidence_trust !== 'unverified'
+    if ('assurance' in value || 'technical' in value || 'recorded_context' in value
+        || !revision(value.revision) || value.context_authority !== 'declared_input' || value.source_evidence_trust !== 'unverified'
         || !['released-l1', 'repository-model'].includes(String(value.source_profile))) return invalid();
     if (value.domain === 'devsecops') {
       if (!rows(value.controls, 'control_id', ['pass', 'fail', 'not_tested', 'not_applicable'], value.source_profile === 'released-l1' ? 16 : 46)) return invalid();
@@ -344,14 +320,8 @@ export async function validateNativeResult(input: unknown, job: RuntimeJob): Pro
           || !rows(value.requirements, 'requirement_id', ['not_individually_assessed'], value.source_profile === 'released-l1' ? 4 : 11)) return invalid();
     } else return invalid();
   } else if (value.export_profile === nativeReportProfile) {
-    const context = value.recorded_context;
-    if (value.context_authority !== 'recorded_assessment' || !object(context) || typeof context.id !== 'string'
-        || !Number.isInteger(context.attempt) || !revision(context.commit) || context.branch !== 'main' || context.event !== 'push'
-        || !rows(value.technical, 'control_id', ['measured', 'partial', 'findings', 'gap'], 16)
-        || !rows(value.assurance, 'control_id', ['measured', 'partial', 'findings', 'gap'], 16)
-        || !Array.isArray(value.assurance) || value.assurance.some(row => !object(row)
-          || !['unverified', 'integrity_verified', 'provenance_verified', 'attested'].includes(String(row.recorded_effective_level))
-          || ['content_integrity', 'provenance', 'replay', 'custody', 'attestation'].some(key => !['pass', 'fail', 'not_evaluated'].includes(String(row[key]))))) return invalid();
+    // Check the relationship between control sets independently of the byte commitments.
+    await validateRecordedMeasuredProjection(value, job.repository_id);
   } else return invalid();
   return candidate as unknown as NativeResultCandidate;
 }

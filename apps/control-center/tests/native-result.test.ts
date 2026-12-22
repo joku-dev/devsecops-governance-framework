@@ -1,61 +1,31 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHash } from 'node:crypto';
-
-function canonical(value: unknown): string {
-  const ordered = (entry: unknown): unknown => Array.isArray(entry) ? entry.map(ordered)
-    : entry && typeof entry === 'object' ? Object.fromEntries(Object.entries(entry).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, item]) => [key, ordered(item)])) : entry;
-  return JSON.stringify(ordered(value));
-}
-const sha512 = (raw: string) => createHash('sha512').update(raw, 'utf8').digest('hex');
 import { runtimeApi, RuntimeApiError } from '../src/runtime-api.ts';
-import { domainReportProfile, nativeReportProfile, validateNativeResult } from '../src/runtime-types.ts';
-import type { RuntimeJob } from '../src/runtime-types.ts';
+import { validateNativeResult } from '../src/runtime-types.ts';
+import { fixture } from './native-result-fixture.ts';
 
-// Deliberate transport/DOM fixtures. Real assessment/report/receipt joins are
-// qualified independently by Python API/runtime tests, not these JSON values.
-function fixture(kind = 'devsecops', working = false) {
-  const parent = 'job_' + 'b'.repeat(32), id = 'job_' + 'a'.repeat(32), at = '2026-12-11T01:00:00Z';
-  const flags = { governance_acceptance: false, blocking_authorized: false, official_compliance_result: false,
-    production_approval: false, risk_acceptance: false, producer_authority: false, freshness_renewed: false };
-  const repository = { provider: 'github', instance: 'https://github.com', native_id: '42', path: 'team/project' };
-  const control = (i: number) => 'DSCB-L1-REQ-' + String(i + 1).padStart(3, '0');
-  const common = { export_id: 'a'.repeat(128), parent_result_digest: 'b'.repeat(128), repository, ...flags };
-  const projection = kind === 'measured' ? { ...common, export_profile: nativeReportProfile,
-    source_profile: 'ha-cpswms-l1-measured-v2', context_authority: 'recorded_assessment',
-    recorded_context: { id: '123', attempt: 2, commit: 'c'.repeat(40), branch: 'main', event: 'push' },
-    technical: Array.from({ length: 16 }, (_, i) => ({ control_id: control(i), assessment: i ? 'partial' : 'findings' })),
-    assurance: Array.from({ length: 16 }, (_, i) => ({ control_id: control(i), assessment: i ? 'partial' : 'findings',
-      recorded_effective_level: 'unverified', content_integrity: 'pass', provenance: 'not_evaluated',
-      replay: 'not_evaluated', custody: 'pass', attestation: 'not_evaluated' })) }
-    : { ...common, export_profile: domainReportProfile, source_profile: working ? 'repository-model' : 'released-l1',
-      domain: kind, revision: 'c'.repeat(40), context_authority: 'declared_input', source_evidence_trust: 'unverified',
-      ...(kind === 'devsecops' ? { controls: Array.from({ length: working ? 46 : 16 }, (_, i) => ({ control_id: control(i), status: i ? 'not_tested' : 'fail' })) }
-        : { gates: Array.from({ length: 4 }, (_, i) => ({ id: 'gate-' + i, status: i ? 'pass' : 'findings', finding_count: i ? 0 : 1, remediation_ids: i ? [] : ['FIX-01'] })),
-          advice: [{ severity: 'info', evidence_type: 'runtime_signal', coarse_type: 'runtime' }],
-          requirements: Array.from({ length: working ? 11 : 4 }, (_, i) => ({ requirement_id: 'ARCH-' + i, status: 'not_individually_assessed' })) }) };
-  const raw = canonical(projection) + '\n';
-  const member = { name: 'assessment.json', path: 'axiom-candidates/report/assessment.json',
-    size_bytes: Buffer.byteLength(raw), sha256: createHash('sha256').update(raw).digest('hex'),
-    content_digest: { algorithm: 'sha512', value: sha512(raw) } };
-  const markdown = '# Recorded synthetic candidate\n';
-  const textMember = { name: 'report.md', path: 'axiom-candidates/report/report.md',
-    size_bytes: Buffer.byteLength(markdown), sha256: createHash('sha256').update(markdown).digest('hex'),
-    content_digest: { algorithm: 'sha512', value: sha512(markdown) } };
-  const job = { id, repository_id: 'repo-one', kind: 'prepare_proposal', state: 'succeeded', actor: 'actor',
-    plan_digest: 'd'.repeat(128), created_at: at, updated_at: at, error: null, cancellation_requested: false,
-    result: { evaluation_job_id: parent, parent_result_digest: common.parent_result_digest,
-      plan: { files: [{ path: member.path, content_base64: Buffer.from(raw).toString('base64'), size: member.size_bytes, sha512: member.content_digest.value },
-        { path: textMember.path, content_base64: Buffer.from(markdown).toString('base64'), size: textMember.size_bytes, sha512: textMember.content_digest.value }] },
-      native_export: { profile: projection.export_profile, export_id: projection.export_id, public_manifest: [member, textMember],
-        binding: { publication: { repository }, parent: { job_id: parent } } } } } as RuntimeJob;
-  const candidate = { schema_version: 1, profile: 'axiom-native-result-view-v1', classification: 'recorded_native_candidate',
-    repository_id: job.repository_id, report_job_id: job.id, parent_job_id: parent, report_recorded_at: at,
-    report_result_digest: sha512(canonical(job.result)), projection_sha512: sha512(raw), recorded_projection: projection,
-    verification_scope: 'retained_parent_and_report_bytes', replay_admission: 'not_performed', history_completeness: 'not_established',
-    official_latest: false, governance_acceptance: false, blocking_authorized: false, freshness_renewed: false };
-  return { job, candidate, model: { version: 1, repositories: [], native_result_candidates: [candidate] } };
-}
+test('synthetic measured reports require matching technical and assurance rows even with matching bytes', async () => {
+  const good = fixture('measured', false, p => p.assurance.reverse());
+  assert.deepEqual(await validateNativeResult(good.model, good.job), good.candidate);
+  const changes: ((p: Record<string, any>) => void)[] = [
+    p => { p.technical[0].assessment = 'findings'; },
+    p => { p.assurance[0].control_id = p.technical[0].control_id = 'DSCB-L1-REQ-017'; },
+    p => { p.assurance[0].evidence[1].ordinal = 1; },
+    p => { p.assurance[0].evidence[1].status = 'unknown'; },
+    p => { p.assurance[0].evidence[0].provenance = 'present'; },
+    p => { p.assurance[0].missing_scope_count = -1; },
+    p => { p.assurance[0].missing_scope_count = 0; },
+    p => { p.assurance[0].evidence[1].status = 'present'; },
+    p => { p.assurance[1].evidence[0].status = 'missing'; },
+    p => { p.assurance[0].evidence[1].ordinal = 3; },
+    p => { p.summary.coverage.complete++; },
+    p => { p.repository.native_id = '99'; },
+  ];
+  for (const change of changes) {
+    const { model, job } = fixture('measured', false, change);
+    await assert.rejects(() => validateNativeResult(model, job));
+  }
+});
 
 test('native result binds one complete candidate to exact selected report/repo/parent and recorded scope', async () => {
   for (const [kind, working] of [['devsecops', false], ['devsecops', true], ['architecture', false], ['architecture', true], ['measured', false]] as const) {
@@ -130,8 +100,8 @@ test('actual RuntimeView consumes all recorded rows and clears stale session-bou
       const { job, model } = fixture(kind, working); let reads = 0;
       globalThis.fetch = async (input, init) => {
         assert.equal(init?.credentials, 'same-origin'); assert.equal(init?.cache, 'no-store'); const url = String(input);
-        if (url.endsWith('/session')) return Response.json({ subject: 'reader', service_identity: false, csrf: 'csrf', repository_roles: { 'repo-one': ['viewer'] } });
-        if (url.endsWith('/repositories')) return Response.json({ repositories: [{ id: 'repo-one', path: 'team/project' }] });
+        if (url.endsWith('/session')) return Response.json({ subject: 'reader', service_identity: false, csrf: 'csrf', repository_roles: { [job.repository_id]: ['viewer'] } });
+        if (url.endsWith('/repositories')) return Response.json({ repositories: [{ id: job.repository_id, path: model.native_result_candidates[0].recorded_projection.repository.path }] });
         if (url.endsWith('/jobs')) return Response.json({ jobs: [job] });
         if (url.endsWith('/evidence')) return Response.json({ evidence: [] });
         if (url.endsWith('/native-result')) { reads++; return Response.json(model); }
@@ -146,13 +116,20 @@ test('actual RuntimeView consumes all recorded rows and clears stale session-bou
       assert.match(text, /Report-only/); assert.match(text, /nicht erneut gehasht/);
       if (kind === 'devsecops') { assert.match(text, /Nicht erfüllt/); assert.match(text, new RegExp('DSCB-L1-REQ-' + String(rowCount).padStart(3, '0'))); assert.match(text, /CI-Lauf, Branch, Ereignis.*nicht erfasst/); }
       if (kind === 'architecture') { assert.match(text, /FIX-01/); assert.match(text, /Nicht einzeln bewertet/); }
-      if (kind === 'measured') { assert.match(text, /Versuch 2/); assert.match(text, /Nicht verifiziert/); }
+      if (kind === 'measured') { assert.match(text, /Versuch 2/); assert.match(text, /Nicht verifiziert/);
+        const first = dom.window.document.querySelector('summary[aria-label^="Belege für DSCB-L1-REQ-001"]');
+        assert.equal(first?.textContent, 'Teilweise · Pflichtbelege 1/2');
+        assert.equal(first?.parentElement?.querySelector('ul'), null);
+        await act!(async () => { (first as HTMLElement).click(); });
+        await waitFor(() => Boolean(first?.parentElement?.querySelector('ul')));
+        assert.match(first?.parentElement?.textContent || '', /Pflichtbeleg 2 · Fehlt/);
+      }
       await act!(async () => root!.unmount()); root = undefined;
     }
     const { job, model } = fixture(); let resolvePending: (response: Response) => void = () => {};
     globalThis.fetch = () => new Promise(resolve => { resolvePending = resolve; });
     root = createRoot(dom.window.document.getElementById('root'));
-    const session = { subject: 'old-reader', service_identity: false, csrf: 'csrf', repository_roles: { 'repo-one': ['viewer'] } };
+    const session = { subject: 'old-reader', service_identity: false, csrf: 'csrf', repository_roles: { [job.repository_id]: ['viewer'] } };
     await act!(async () => root!.render(React.createElement(NativeResultView, { job, session })));
     await act!(async () => { button('Bewertung ansehen')!.click(); });
     await act!(async () => root!.render(React.createElement(NativeResultView, { job, session: { ...session, subject: 'new-reader' } })));

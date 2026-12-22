@@ -38,3 +38,41 @@ test('one HTTPS login reaches the durable worker and logout closes both workspac
   expect(errors).toEqual([]);
   await second.close();
 });
+
+test('synthetic recorded evidence shows missing items and refuses inconsistent control ratings', async ({ page }) => {
+  const { fixture } = await import('../native-result-fixture.ts');
+  const valid = fixture('measured');
+  const invalid = fixture('measured', false, p => { p.technical[0].assessment = 'findings'; });
+  let current = valid;
+  const repo = valid.job.repository_id;
+  // Exercise the real HTTPS login and UI with synthetic, read-only report responses.
+  await page.route('**/api/runtime/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname.slice('/api/runtime/v1'.length);
+    if (path === '/session') {
+      const session = await route.fetch();
+      if (!session.ok()) return route.fulfill({ response: session });
+      return route.fulfill({ response: session, json: { ...await session.json(), repository_roles: { [repo]: ['viewer'] } } });
+    }
+    if (path === '/repositories') return route.fulfill({ json: { repositories: [{ id: repo, path: 'joku-dev/ha-CPsWMS' }] } });
+    if (path === '/repositories/' + repo + '/jobs') return route.fulfill({ json: { jobs: [current.job] } });
+    if (path === '/repositories/' + repo + '/evidence') return route.fulfill({ json: { evidence: [] } });
+    if (path === '/jobs/' + current.job.id + '/native-result') return route.fulfill({ json: current.model });
+    return route.continue();
+  });
+  await page.goto('/#runtime');
+  await page.getByRole('button', { name: 'Mit Organisationskonto anmelden' }).click();
+  await page.getByRole('button', { name: 'Reader', exact: true }).click();
+  const report = page.getByRole('region', { name: 'Gespeicherte Bewertung ansehen' });
+  await report.getByRole('button', { name: 'Bewertung ansehen' }).click();
+  const gap = report.locator('details').filter({ hasText: 'Teilweise · Pflichtbelege 1/2' });
+  await gap.locator('summary').click();
+  await expect(gap.getByText('Pflichtbeleg 1 · Vorhanden')).toBeVisible();
+  await expect(gap.getByText('Pflichtbeleg 2 · Fehlt')).toBeVisible();
+  await expect(gap.getByText('Offene Prüfumfänge im Bericht · 1')).toBeVisible();
+  await expect(gap.getByText('Nicht bewertet', { exact: true }).first()).toBeVisible();
+  current = invalid;
+  await page.reload();
+  await report.getByRole('button', { name: 'Bewertung ansehen' }).click();
+  await expect(report.getByText(/konnte für diese Sitzung nicht/)).toBeVisible();
+  await expect(report.locator('table')).toHaveCount(0);
+});
