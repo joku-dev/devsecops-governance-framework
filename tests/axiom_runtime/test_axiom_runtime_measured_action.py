@@ -250,6 +250,52 @@ class MeasuredActionTests(unittest.TestCase):
             with self.subTest(suffix=suffix), self.assertRaises(RuntimeFault):
                 action._current_source(self.app, self.repo, self.verified[0], self.verified[2], lambda: False)
 
+    def test_preview_includes_both_run_boundaries_with_equivalent_offsets(self):
+        draft = deepcopy(self.verified[0])
+        draft['run'].update(created_at='2026-09-16T10:00:00.0000001Z', updated_at='2026-09-16T10:01:00Z')
+        times = dict.fromkeys(draft['evidence'], '2026-09-16T12:00:00.00000010+02:00')
+        times['source/dependency-audit.json'] = '2026-09-16T05:01:00-05:00'
+        result = review_request(draft, times, observed_at='2026-09-17T10:00:00.0000001Z',
+                                provider_digest='a' * 128)
+        self.assertEqual('pass', result['scan_freshness'])
+        self.assertEqual(times, result['request']['body']['manifest_times'])
+        self.assertEqual('absent', result['request']['consent'])
+        self.assertFalse(result['request']['action_authorized'])
+
+    def test_preview_rejects_malformed_and_out_of_run_clocks_before_provider_access(self):
+        draft, job, facts = deepcopy(self.verified)
+        draft['run'].update(created_at='2026-09-16T10:00:00.0000001Z', updated_at='2026-09-16T10:01:00Z')
+        observed = '2026-09-16T10:05:00Z'
+        for ref in ('source/dependency-audit.json', 'image-query-api/vulnerabilities.json'):
+            manifest = job['payload']['originals'][ref.split('/')[0] + '/manifest.json']
+            for value in ('2026-09-16T10:01Z', '2026-09-16T11:00:30+00:60', '2026-09-16T10:00:00Z',
+                          '2026-09-16T12:01:00.0000001+02:00'):
+                def read_clock(app, repo, role, check):
+                    return {'context': {'observed_at': value if role == manifest else '2026-09-16T10:00:30Z'}}
+
+                with self.subTest(ref=ref, value=value), \
+                        patch.object(case, '_verified_case', return_value=(draft, job, facts)), \
+                        patch.object(action.measured_jobs, '_read_fact', read_clock), \
+                        patch.object(action, '_now', return_value=observed), \
+                        patch.object(action, '_current_source', return_value='a' * 128) as provider:
+                    with self.assertRaises(RuntimeFault) as raised:
+                        self.prepare()
+                    self.assertEqual('measured_action_input_invalid', raised.exception.code)
+                    provider.assert_not_called()
+        self.assertEqual([], self.calls)
+
+    def test_preview_rejects_ambiguous_run_and_observation_clocks(self):
+        draft = deepcopy(self.verified[0])
+        times = dict.fromkeys(draft['evidence'], '2026-09-16T10:00:30Z')
+        for start, end, at in (
+                ('2026-09-16T10:00Z', '2026-09-16T10:01:00Z', '2026-09-16T10:02:00Z'),
+                ('2026-09-16T10:00:00Z', '2026-09-16T11:01:00+00:60', '2026-09-16T10:02:00Z'),
+                ('2026-09-16T10:00:00Z', '2026-09-16T10:01:00Z', '2026-09-16T10:02Z'),
+                ('2026-09-16T10:00:00Z', '2026-09-16T10:01:00.0000001Z', '2026-09-16T10:01:00Z')):
+            draft['run'].update(created_at=start, updated_at=end)
+            with self.subTest(start=start, end=end, at=at), self.assertRaisesRegex(ValueError, 'Invalid scan timeline'):
+                review_request(draft, times, observed_at=at, provider_digest='a' * 128)
+
     def test_every_manifest_clock_must_be_current(self):
         draft = self.verified[0]
         times = dict.fromkeys(draft['evidence'], self.instant(-60))

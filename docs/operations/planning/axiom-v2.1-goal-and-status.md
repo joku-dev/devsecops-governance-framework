@@ -74,6 +74,16 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 22. Dezember — Zeitgrenzen für die Maßnahmenvorschau
+
+[GCR-348](../../governance/change-requests/GCR-2026-348-v2.1-scan-preview-clock.md)
+vereinheitlicht die Zeitprüfung von Bewertung und Maßnahmenvorschau für
+DSCB-L1-REQ-010. Die Vorschau prüft zusätzlich, ob alle sechs Zeiten
+innerhalb des zugehörigen Laufs liegen. Auch Bruchteile einer Mikrosekunde
+zählen. Ungültige Zeitangaben stoppen die lokale Vorbereitung vor dem
+Provider-Zugriff. Die Vorschau erteilt keine Zustimmung. Der reale Fall
+für O19 bleibt offen und im Report-only-Modus.
+
 ## 22. Dezember — Zeitangaben aller erforderlichen Scans prüfen
 
 [GCR-347](../../governance/change-requests/GCR-2026-347-v2.1-scan-freshness.md)

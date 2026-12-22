@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "ec3fadec2ccdc5c0772dc8fdb069b3a57e213cab4e687ce1e39fd82d1edc7aba",
+  "coverage_canonical_sha256": "e3de1795d44ddbaf57f94f0b26d389622ec6c1ab217d382236a08430be932094",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -8463,6 +8463,27 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_measured_assurance.py",
       "symbol": "MeasuredAssuranceTests.test_scan_future_or_expired_manifest_fails_even_with_missing_peer"
+    },
+    {
+      "evidence_id": "TEST-0c53d7fb684249e0",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_preview_includes_both_run_boundaries_with_equivalent_offsets"
+    },
+    {
+      "evidence_id": "TEST-e5e524c34e46369d",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_preview_rejects_malformed_and_out_of_run_clocks_before_provider_access"
+    },
+    {
+      "evidence_id": "TEST-72989ee012375996",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_preview_rejects_ambiguous_run_and_observation_clocks"
     }
   ],
   "functional_acceptance": false,
@@ -11834,7 +11855,9 @@
         "TEST-217bf419400e34dd",
         "TEST-ad4707ebc7fefbbd",
         "TEST-5985100d7487b872",
-        "TEST-2f089611869f6633"
+        "TEST-2f089611869f6633",
+        "TEST-e5e524c34e46369d",
+        "TEST-72989ee012375996"
       ],
       "original_json_pointer": "/areas/20",
       "positive_evidence_ids": [
@@ -11842,7 +11865,8 @@
         "TEST-f6ad55a4c08431da",
         "TEST-b2d2a924efcef426",
         "TEST-c5dfe67a22731735",
-        "TEST-fb1ad6d87de54fe8"
+        "TEST-fb1ad6d87de54fe8",
+        "TEST-0c53d7fb684249e0"
       ],
       "service_ids": [
         "SVC-lifecycle"
@@ -16026,7 +16050,9 @@
         "TEST-520991bc131a897f",
         "TEST-17367ffab4de1e19",
         "TEST-4baf778cc867ed7c",
-        "TEST-475c38da29b3b196"
+        "TEST-475c38da29b3b196",
+        "TEST-e5e524c34e46369d",
+        "TEST-72989ee012375996"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/96",
@@ -16037,7 +16063,8 @@
         "TEST-1ae2fc8d8ef05b7b",
         "TEST-bc00296ce1c772dc",
         "TEST-e3e4be0b80942db3",
-        "TEST-d09d96acbd054d49"
+        "TEST-d09d96acbd054d49",
+        "TEST-0c53d7fb684249e0"
       ],
       "service_ids": [
         "SVC-lifecycle"
@@ -20070,7 +20097,7 @@
     "partial": 202,
     "pending": 8,
     "subjects": 210,
-    "test_definitions_referenced": 1208,
+    "test_definitions_referenced": 1211,
     "test_execution_claims": 0
   }
 }

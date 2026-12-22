@@ -17,12 +17,14 @@ def check_scan(draft, produced, *, observed_at):
         control_evidence_assurance.POLICY_PATH, 'freshness-vulnerability-scan-24h')
     require(policy['evaluation_mode'] == 'max_age' and policy['maximum_age_seconds'] == 86400
             and draft['historical_freshness']['policy_id'] == policy['id'], 'Unexpected scan policy')
-    parse = evidence_trust._parse_timestamp
-    start, end = (parse(draft['run'][k]) for k in ('created_at', 'updated_at'))
-    require(start and end and start <= end <= parse(observed_at), 'Invalid scan timeline')
+    start, end = (evidence_trust.scan_time_key(draft['run'][k]) for k in ('created_at', 'updated_at'))
+    observed = evidence_trust.scan_time_key(observed_at)
+    require(start and end and observed and start <= end <= observed, 'Invalid scan timeline')
     for value in produced.values():
+        instant = evidence_trust.scan_time_key(value)
+        require(instant and start <= instant <= end, 'Scan is not current')
         check = evidence_trust.evaluate_freshness(policy, produced_at=value, evaluated_at=observed_at)
-        require(check['result'] == 'pass' and start <= parse(value) <= end, 'Scan is not current')
+        require(check['result'] == 'pass', 'Scan is not current')
     return canonical_digest(policy), policy['policy_status']
 
 

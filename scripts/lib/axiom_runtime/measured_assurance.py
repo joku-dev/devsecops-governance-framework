@@ -420,29 +420,17 @@ def _derive_level(rows):
     return level
 
 
-def _scan_time(value):
-    # fromisoformat alone accepts incomplete clocks and normalizes invalid offsets.
-    if isinstance(value, str) and re.fullmatch(
-            r'[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}'
-            r'(?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])', value):
-        if evidence_trust._parse_timestamp(value) is not None:
-            return value
-    return None
-
-
 def _scan_freshness(policy, times, verified_at):
     """Report the limiting check. A known failure outranks an unknown clock."""
-    checks = [evidence_trust.evaluate_freshness(policy, produced_at=_scan_time(value), evaluated_at=verified_at)
-              for value in times or [None]]
+    rank = {'fail': 0, 'not_evaluated': 1, 'pass': 2}
 
-    def priority(check):
-        value = check['produced_at']
-        rank = {'fail': 0, 'not_evaluated': 1, 'pass': 2}[check['result']]
-        if value is None:
-            return (rank,)
-        return rank, evidence_trust._parse_timestamp(value), evidence_trust._submicrosecond_digits(value)
+    def evaluate(value):
+        instant = evidence_trust.scan_time_key(value)
+        check = evidence_trust.evaluate_freshness(policy, produced_at=value if instant else None,
+                                                   evaluated_at=verified_at)
+        return (rank[check['result']], instant or ()), check
 
-    return min(checks, key=priority)
+    return min(map(evaluate, times or [None]), key=lambda item: item[0])[1]
 
 
 def _native_present_factory(context, verified_at, typed):
@@ -557,7 +545,7 @@ def assess_measured(inputs_by_role, context, *, expected_binding=None, verified_
         typed = None
         if frozen['scope'] == 'container_verified':
             image_times = [times['image-' + service] for service in measured_security.SERVICES]
-            if any(_scan_time(value) is None for value in image_times):
+            if any(evidence_trust.scan_time_key(value) is None for value in image_times):
                 raise RuntimeFault('measured_evidence_invalid', 409)
             paths = {service: _OriginalDirectory('image-' + service, inputs_by_role, facts, cancelled)
                      for service in measured_security.SERVICES}

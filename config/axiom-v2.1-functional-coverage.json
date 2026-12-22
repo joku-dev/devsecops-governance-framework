@@ -10079,6 +10079,27 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_measured_assurance.py",
       "symbol": "MeasuredAssuranceTests.test_scan_future_or_expired_manifest_fails_even_with_missing_peer",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-0c53d7fb684249e0",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_preview_includes_both_run_boundaries_with_equivalent_offsets",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-e5e524c34e46369d",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_preview_rejects_malformed_and_out_of_run_clocks_before_provider_access",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-72989ee012375996",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
+      "symbol": "MeasuredActionTests.test_preview_rejects_ambiguous_run_and_observation_clocks",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -11765,13 +11786,16 @@
         "TEST-f6ad55a4c08431da",
         "TEST-b2d2a924efcef426",
         "TEST-c5dfe67a22731735",
-        "TEST-fb1ad6d87de54fe8"
+        "TEST-fb1ad6d87de54fe8",
+        "TEST-0c53d7fb684249e0"
       ],
       "negative_evidence_ids": [
         "TEST-217bf419400e34dd",
         "TEST-ad4707ebc7fefbbd",
         "TEST-5985100d7487b872",
-        "TEST-2f089611869f6633"
+        "TEST-2f089611869f6633",
+        "TEST-e5e524c34e46369d",
+        "TEST-72989ee012375996"
       ],
       "gap_ids": [
         "GAP-lifecycle"
@@ -15170,7 +15194,8 @@
         "TEST-1ae2fc8d8ef05b7b",
         "TEST-bc00296ce1c772dc",
         "TEST-e3e4be0b80942db3",
-        "TEST-d09d96acbd054d49"
+        "TEST-d09d96acbd054d49",
+        "TEST-0c53d7fb684249e0"
       ],
       "negative_evidence_ids": [
         "TEST-9483f7f6a0103fd6",
@@ -15178,7 +15203,9 @@
         "TEST-520991bc131a897f",
         "TEST-17367ffab4de1e19",
         "TEST-4baf778cc867ed7c",
-        "TEST-475c38da29b3b196"
+        "TEST-475c38da29b3b196",
+        "TEST-e5e524c34e46369d",
+        "TEST-72989ee012375996"
       ],
       "gap_ids": [
         "GAP-lifecycle"

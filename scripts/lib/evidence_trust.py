@@ -194,6 +194,18 @@ def _submicrosecond_digits(value: str) -> str:
     return match.group(1).rstrip("0") if match else ""
 
 
+def scan_time_key(value: str | None) -> tuple[datetime, str] | None:
+    """Compare measured scan and run times without dropping fractional digits."""
+    # fromisoformat alone accepts incomplete clocks and normalizes invalid offsets.
+    if isinstance(value, str) and re.fullmatch(
+            r'[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}'
+            r'(?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])', value):
+        parsed = _parse_timestamp(value)
+        if parsed is not None:
+            return parsed, _submicrosecond_digits(value)
+    return None
+
+
 def evaluate_freshness(
     policy: dict,
     *,

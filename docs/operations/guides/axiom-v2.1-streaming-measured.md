@@ -197,6 +197,11 @@ container profile rejects invalid or missing image times at admission.
 The displayed time identifies the earliest failing scan, is absent for
 unknown freshness, or names the oldest passing scan. A later action
 requires a separate check of all six times against the run and current time.
+The review preview requires the same timestamp format for run start, run
+end and observation. Each manifest time must fall between run start and
+end, inclusive. The run must have ended by the time of the check. Fractional
+digits beyond microseconds count at each boundary. An invalid time stops
+preparation before provider access. A valid preview grants no consent.
 
 Prepare a small JSON request containing `profile`, `scope`,
 `run_facts_job_id`, `source_job_id` and `originals`. The latter maps each exact
