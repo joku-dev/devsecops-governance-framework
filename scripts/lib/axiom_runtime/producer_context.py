@@ -21,6 +21,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from jsonschema import Draft202012Validator, FormatChecker
 
 from .contracts import JobCancelled, RuntimeFault
+from .assurance_links import AUDIT_MEMBERS
 
 PROFILE = 'axiom-producer-context-statement-v1'
 RECORD_PROFILE = 'axiom-producer-context-verification-v1'
@@ -32,6 +33,7 @@ SERVICES = ('ha-sync', 'query-api', 'semantic-enrichment', 'world-model-chat', '
 ROLE_MEMBERS = {'vulnerability_scan_report': ('scan_execution', 'vulnerabilities.json'),
                 'sbom_document': ('sbom_execution', 'sbom.cyclonedx.json'),
                 'evaluated_artifact': ('build_execution', 'image.tar')}
+SUBJECTS = {**ROLE_MEMBERS, **{kind: ('scan_execution', member) for kind, member in AUDIT_MEMBERS.items()}}
 CHECK_IDS = ('signature_valid', 'context_matches', 'subject_matches', 'job_association',
              'tested_checkout_consistent', 'authority_known', 'authority_scope',
              'authority_valid_at_capture_and_verification', 'independent_capture_time',
@@ -237,9 +239,12 @@ def _context(value):
     _hex(value.artifact_sha256, 64); _hex(value.binding_sha512, 128); _time(value.captured_at)
     seen = set()
     for subject in value.subjects:
-        if type(subject) is not SubjectBinding or subject.role not in ROLE_MEMBERS:
+        if type(subject) is not SubjectBinding or subject.role not in SUBJECTS:
             _fail('subject_invalid', 400)
-        role, member = ROLE_MEMBERS[subject.role]
+        role, member = SUBJECTS[subject.role]
+        if subject.role in AUDIT_MEMBERS and (subject.service is not None or value.artifact_name != 'l1-source'
+                                              or len(value.subjects) != 1):
+            _fail('subject_invalid', 400)
         if subject.service is None:
             identifier = subject.role
         elif subject.service in SERVICES:

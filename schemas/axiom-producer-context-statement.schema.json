@@ -189,6 +189,8 @@
             "properties": {
               "role": {
                 "enum": [
+                  "dependency_audit_report",
+                  "dependency_audit_execution",
                   "vulnerability_scan_report",
                   "sbom_document",
                   "evaluated_artifact"
@@ -372,9 +374,11 @@
                     "subject_roles": {
                       "type": "array",
                       "minItems": 1,
-                      "maxItems": 3,
+                      "maxItems": 5,
                       "items": {
                         "enum": [
+                          "dependency_audit_report",
+                          "dependency_audit_execution",
                           "vulnerability_scan_report",
                           "sbom_document",
                           "evaluated_artifact"

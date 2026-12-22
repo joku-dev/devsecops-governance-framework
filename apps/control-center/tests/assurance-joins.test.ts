@@ -366,6 +366,28 @@ function syntheticCatalog() {
   };
 }
 
+test('audit kinds require the complete extended catalog and a producer proof without service', async () => withDom(async ({ React, act, root, document, select, load }) => {
+  const { validateAssuranceContracts } = await load('/src/runtime-types.ts');
+  const { AssuranceOperationForm } = await load('/src/RuntimeView.tsx');
+  const catalog = syntheticCatalog();
+  validateAssuranceContracts(catalog, repo);
+  catalog.subject_kinds.push('dependency_audit_report');
+  assert.throws(() => validateAssuranceContracts(catalog, repo));
+  catalog.subject_kinds.push('dependency_audit_execution');
+  const contracts = validateAssuranceContracts(catalog, repo);
+  await act(async () => root.render(React.createElement(AssuranceOperationForm, { repository: repo, contracts, family: null,
+    canOperate: true, guard: async (promise: Promise<any>) => promise, onSubmit: async () => assert.fail() })));
+  const auditOption = () => document.querySelector('option[value="dependency_audit_report"]');
+  assert.equal(auditOption(), null);
+  await select('Prüfprofil', 'native-producer-context-proof-v1');
+  assert.ok(auditOption());
+  await select('Subject-Art', 'dependency_audit_report');
+  assert.equal(document.querySelector('option[value="query-api"]'), null);
+  await select('Prüfprofil', 'native-container-subject-proof-v1');
+  assert.equal(auditOption(), null);
+  assert.ok(document.querySelector('option[value="query-api"]'));
+}));
+
 // Component-only API doubles: no server assessment or authority is simulated as evidence.
 async function syntheticFormBackend(load: any, roles: string[], operation: (fixtures: any) => Promise<void>) {
   const { runtimeApi } = await load('/src/runtime-api.ts');

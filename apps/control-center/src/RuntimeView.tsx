@@ -360,7 +360,7 @@ export function AssuranceOperationForm({ repository, contracts, family, canOpera
   onSubmit: (kind: RuntimeJobKind, payload: Record<string, unknown>, key: string) => Promise<void>;
 }) {
   const [proofProfile, setProofProfile] = useState(contracts.proof_profiles[0] || '');
-  const [subjectKind, setSubjectKind] = useState(contracts.subject_kinds[0] || '');
+  const [subjectKind, setSubjectKind] = useState(contracts.subject_kinds.find(value => value === 'vulnerability_scan_report') || contracts.subject_kinds[0] || '');
   const [service, setService] = useState('');
   const [run, setRun] = useState<AssuranceReference | null>(null);
   const [source, setSource] = useState<AssuranceReference | null>(null);
@@ -376,6 +376,13 @@ export function AssuranceOperationForm({ repository, contracts, family, canOpera
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const disabled = !canOperate || submitting;
   const proofMode = family === null;
+  const auditSubject = (kind: string) => kind === 'dependency_audit_report' || kind === 'dependency_audit_execution';
+  const allowedSubjects = (profile: string) => contracts.subject_kinds.filter(kind =>
+    profile === 'native-producer-context-proof-v1' || !auditSubject(kind));
+  const auditReport = producers['source/dependency-audit.json'];
+  const auditExecution = producers['source/dependency-audit.execution.json'];
+  const incompleteAudit = !proofMode && (!!auditReport !== !!auditExecution ||
+    (!!auditReport && auditReport.job_id === auditExecution?.job_id));
   const consolidated = family?.kind === 'assess_consolidated';
   const originalRoles = proofMode ? ['attestation', 'subject'] : family.original_roles;
   const chooseOriginal = (role: string, value: AssuranceOriginal | null) => setOriginals(previous => ({ ...previous, [role]: value }));
@@ -385,7 +392,7 @@ export function AssuranceOperationForm({ repository, contracts, family, canOpera
       loadOne={(id, signal) => guard(runtimeApi.assuranceReference(repository, id, kind, signal), signal)} />;
   const effectiveOriginal = (role: string) => role === 'repository/quality/traceability.json' && family?.kind === 'assess_measured'
     ? originalFromSource(source) : originals[role] || null;
-  const complete = originalRoles.every(role => effectiveOriginal(role)) && (consolidated ? !!parent : !!run && !!source && !!commitFromSource(source))
+  const complete = !incompleteAudit && originalRoles.every(role => effectiveOriginal(role)) && (consolidated ? !!parent : !!run && !!source && !!commitFromSource(source))
     && (proofMode ? !!proofProfile && !!subjectKind && (proofProfile !== 'native-container-subject-proof-v1' || !!service) : !!history);
   return <form className="runtime-form" aria-label={proofMode ? 'Signatur- oder Producer-Kontext prüfen' : 'Verknüpfte Bewertung anlegen'} onSubmit={event => {
     event.preventDefault(); if (disabled || pending.current || !complete) return;
@@ -424,10 +431,14 @@ export function AssuranceOperationForm({ repository, contracts, family, canOpera
   }}>
     <h3>{proofMode ? 'Signatur- oder Producer-Kontext prüfen' : family.kind === 'verify_evidence' ? 'Einzelbelege verknüpft bewerten' : family.kind === 'assess_measured' ? 'Messbewertung verknüpft erstellen' : 'Staging-Nachweise konsolidieren'}</h3>
     {proofMode && <>
-      <label className="runtime-field">Prüfprofil<select value={proofProfile} disabled={disabled} onChange={event => { setProofProfile(event.target.value); setService(''); }}>
+      <label className="runtime-field">Prüfprofil<select value={proofProfile} disabled={disabled} onChange={event => { setProofProfile(event.target.value); setService('');
+        if (!allowedSubjects(event.target.value).includes(subjectKind)) setSubjectKind('vulnerability_scan_report'); }}>
         {contracts.proof_profiles.map(profile => <option key={profile} value={profile}>{profile === 'native-producer-context-proof-v1' ? 'Producer-Kontext' : profile === 'native-container-subject-proof-v1' ? 'Container-Signatur und Subject' : 'Legacy-Signatur und Subject'}</option>)}</select></label>
-      <label className="runtime-field">Subject-Art<select value={subjectKind} disabled={disabled} onChange={event => setSubjectKind(event.target.value)}>{contracts.subject_kinds.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-      {proofProfile !== 'native-legacy-subject-proof-v1' && <label className="runtime-field">Service{proofProfile === 'native-container-subject-proof-v1' ? ' (erforderlich)' : ' (falls zutreffend)'}<select value={service} disabled={disabled} onChange={event => setService(event.target.value)}>
+      <label className="runtime-field">Subject-Art<select value={subjectKind} disabled={disabled} onChange={event => {
+        setSubjectKind(event.target.value);
+        if (auditSubject(event.target.value)) setService('');
+      }}>{allowedSubjects(proofProfile).map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+      {proofProfile !== 'native-legacy-subject-proof-v1' && !auditSubject(subjectKind) && <label className="runtime-field">Service{proofProfile === 'native-container-subject-proof-v1' ? ' (erforderlich)' : ' (falls zutreffend)'}<select value={service} disabled={disabled} onChange={event => setService(event.target.value)}>
         <option value="">Kein Service ausgewählt</option>{contracts.services.map(value => <option key={value} value={value}>{value}</option>)}</select></label>}
       <p>Ein Signaturbeleg und ein Producer-Kontext sind getrennte Nachweise. Fehlende oder ungeeignete Autorität bleibt ungeklärt; diese Prüfung erteilt keine Governance-Freigabe.</p>
     </>}
@@ -450,6 +461,7 @@ export function AssuranceOperationForm({ repository, contracts, family, canOpera
       <p>Die gewählte History-Grenze muss bei Vorbereitung und Ausführung noch gelten. Fehlende optionale Prüfbezüge bleiben „nicht bewertet“; technische Ergebnisse und Trust bleiben getrennt.</p>
       {family.proof_roles.map(role => <details key={`proof:${role}`}><summary>Signaturbeleg für {role} (optional)</summary>
         {picker(`Signaturbeleg: ${role}`, 'verify_assurance_proof', proofs[role] || null, entry => setProofs(previous => ({ ...previous, [role]: entry })), ['native-legacy-subject-proof-v1', 'native-container-subject-proof-v1'])}</details>)}
+      {incompleteAudit && <p role="alert">Für den Abhängigkeitsaudit zwei getrennte Producer-Nachweise für Bericht und Ausführung aus demselben Job und Archiv wählen.</p>}
       {family.producer_context_roles.map(role => <details key={`producer:${role}`}><summary>Producer-Kontext für {role} (optional)</summary>
         {picker(`Producer-Kontext: ${role}`, 'verify_assurance_proof', producers[role] || null, entry => setProducers(previous => ({ ...previous, [role]: entry })), ['native-producer-context-proof-v1'])}</details>)}
     </>}

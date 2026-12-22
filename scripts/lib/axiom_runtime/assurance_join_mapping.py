@@ -229,7 +229,7 @@ def compose_role(role, *, proofs, replay, model, supporting=None):
     model = _model(model)
     if type(role) is not ResolvedRole: _fail('role_invalid')
     _text(role.role); _text(role.subject_id); _hex(role.subject_sha256, 64); _ref(role.original_reference)
-    if role.subject_role not in ('vulnerability_scan_report', 'sbom_document', 'evaluated_artifact', 'document_only'):
+    if role.subject_role != 'document_only' and role.subject_role not in producer.SUBJECTS:
         _fail('role_invalid')
     if role.context_reference is not None: _ref(role.context_reference)
     if role.raw_v1_subject_id is not None:

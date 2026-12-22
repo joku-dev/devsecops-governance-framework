@@ -103,6 +103,58 @@ class GitHubProducerTests(unittest.TestCase):
             self.check_files(service)
         self.assertEqual(self.sign.call_count, 17)
 
+    def audit_execution(self, code=1):
+        command = ['python', '-m', 'pip_audit', '--require-hashes', '--disable-pip', '--progress-spinner', 'off',
+                   '--format', 'json', '--output', '/output/dependency-audit.json', '-r', '/quality/application-requirements.lock']
+        return json.dumps(dict(execution_ok=True, exit_code=code, command=command)).encode()
+
+    def test_optional_audit_signs_both_outputs_and_never_just_one(self):
+        pair = {'dependency-audit.json': 'dependency_audit_report',
+                'dependency-audit.execution.json': 'dependency_audit_execution'}
+        self.files.update({'dependency-audit.json': b'{"dependencies":[{"name":"demo","version":"1","vulns":[{"id":"SYNTHETIC"}]}]}',
+                           'dependency-audit.execution.json': self.audit_execution()})
+        self.prepare('l1-source')
+        for member in pair:
+            changed = dict(self.args['produced_sha256'])
+            changed.pop(member)
+            with self.assertRaisesRegex(RuntimeFault, 'subject_set_invalid'):
+                self.issue(produced_sha256=changed)
+            changed[member] = '0'*64
+            with self.assertRaisesRegex(RuntimeFault, 'subject_mismatch'):
+                self.issue(produced_sha256=changed)
+        self.sign.assert_not_called()
+        files = self.issue()
+        self.assertEqual(len(files), 4)
+        for member, kind in pair.items():
+            body = json.loads(files['l1-source-' + member + '.proof.json'])
+            self.key.public_key().verify(base64.b64decode(body['signature']), producer.signing_bytes(body))
+            claim = body['statement']
+            self.assertEqual(claim['subjects'], [dict(role=kind, service=None, subject_id=kind, sha256=sha(self.files[member]))])
+            self.assertEqual(claim['assertion_role'], 'scan_execution')
+            self.assertEqual(claim['artifact']['sha256'], sha(self.data))
+            self.assertEqual(claim['ci']['job_id'], '112')
+        legacy = self.issue(produced_sha256={k: sha(v) for k, v in self.files.items() if k not in pair})
+        self.assertEqual(len(legacy), 2)
+
+    def test_reject_inconsistent_audit_and_failed_execution_before_any_signature(self):
+        self.files['dependency-audit.json'] = b'{"dependencies":[{"name":"demo","version":"1","vulns":[]}]}'
+        for body in (self.audit_execution(True), self.audit_execution(2), self.audit_execution(1),
+                     self.audit_execution(0).replace(b'true', b'false'),
+                     self.audit_execution(0).replace(b'python', b'other'),
+                     self.audit_execution(0).replace(b'pip_audit', b'other'),
+                     self.audit_execution(0).replace(b'application-requirements.lock', b'ci.lock'),
+                     self.audit_execution(0).replace(b'dependency-audit.json', b'other.json')):
+            self.files['dependency-audit.execution.json'] = body
+            self.prepare('l1-source')
+            with self.assertRaisesRegex(RuntimeFault, 'audit_'):
+                self.issue()
+        self.files['dependency-audit.execution.json'] = self.audit_execution(0)
+        self.files['dependency-audit.json'] = b'{"dependencies":[{"name":"skipped","skip_reason":"no version"}]}'
+        self.prepare('l1-source')
+        with self.assertRaisesRegex(RuntimeFault, 'audit_report_invalid'):
+            self.issue()
+        self.sign.assert_not_called()
+
     def test_only_selected_successful_job_can_request_signatures(self):
         self.jobs.append(dict(self.job, id=113))
         for conclusion in ('failure', 'timed_out', 'cancelled', 'skipped', 'neutral', 'unknown',

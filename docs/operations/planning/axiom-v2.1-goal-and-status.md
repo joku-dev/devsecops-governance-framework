@@ -74,6 +74,17 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 22. Dezember — Abhängigkeitsaudit für den Scanbefund 010
+
+[GCR-2026-343](../../governance/change-requests/GCR-2026-343-v2.1-dependency-audit.md)
+ergänzt getrennte Produzentennachweise für Auditbericht und Ausführung.
+Die verknüpfte Bewertung prüft beide gemeinsam. Die fünf Image-Scans bleiben
+erforderlich. Die reale Abnahme von O16, O17 und O19 setzt weiterhin einen
+konsistenten Consumer-Lauf, eine unabhängig bestätigte Herkunft und die
+jeweils zuständige Entscheidung voraus. Der Modus bleibt Report-only.
+Die Veröffentlichung über [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+ist getrennt vom lokalen Entwicklungsstand.
+
 ## 22. Dezember — Replay-Prüfung je Nachweistyp
 
 [GCR-2026-342](../../governance/change-requests/GCR-2026-342-v2.1-typed-replay.md)

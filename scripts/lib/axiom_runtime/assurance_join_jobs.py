@@ -16,6 +16,7 @@ import re
 import yaml
 
 from . import assurance_links as public, assurance_history as history
+from .assurance_links import AUDIT_ROLES
 from .contracts import JobCancelled, RuntimeFault, canonical_json, digest
 
 PROFILES = {'verify_evidence': public.STANDALONE, 'assess_measured': public.MEASURED, 'assess_consolidated': public.CONSOLIDATED}
@@ -71,6 +72,10 @@ def _request(kind, payload, *, prepared=False):
         for role, identifier in value.items():
             if type(identifier) is not str or not re.fullmatch('job_[a-f0-9]{32}', identifier): _fail('proof_selector_invalid', 400)
             if name == 'producer_context_jobs' and public.role_semantics(role)[0] == 'document_only': _fail('producer_role_unsupported', 400)
+    selected = set(AUDIT_ROLES).intersection(payload['producer_context_jobs'])
+    if selected and (len(selected) != 2 or selected.intersection(payload['proof_jobs'])
+                     or len({payload['producer_context_jobs'][role] for role in selected}) != 2):
+        _fail('audit_pair_required', 400)
     selectors = {key: payload[key] for key in JOIN_FIELDS}
     if len(canonical_json(selectors).encode()) > MAX_SELECTOR_BYTES: _fail('selector_byte_limit', 413)
     for key in ('history_capture_job_id', 'run_facts_job_id', 'source_job_id'):
@@ -115,6 +120,26 @@ class _Proofs:
     current_resource: bytes
 
 
+def _audit_pair(payload, documents):
+    """The report and its execution must describe one physical upload, also on replay."""
+    for prefix in ('', 'measured:'):
+        selected = payload['producer_context_jobs']
+        names = [prefix + role for role in AUDIT_ROLES]
+        if not any(name in selected for name in names):
+            continue
+        origins = set()
+        for name in names:
+            doc = documents.get(selected.get(name))
+            if doc is None or doc['input']['role']['subject_kind'] != public.role_semantics(name.removeprefix(prefix))[0]:
+                _fail('audit_pair_invalid')
+            verification = doc['verification']
+            context = verification['expected_context']
+            origins.add((verification.get('signed_ci_job_id'), context['artifact_id'],
+                         context['artifact_name'], context['artifact_sha256']))
+        if len(origins) != 1 or not next(iter(origins))[0]:
+            _fail('audit_origin_mismatch')
+
+
 def _resolve_proofs(application, repo, payload, role_facts, cancelled, *, evaluated_at):
     from . import assurance_proofs as proof, producer_context as producer
     from .assurance_join_mapping import ResolvedProof, BoundCheck
@@ -122,6 +147,7 @@ def _resolve_proofs(application, repo, payload, role_facts, cancelled, *, evalua
         ({'reference': None, 'resource_sha512': None, 'raw_utf8': None}, None))
     result = {}; frozen = {}; bindings = {}; parents = {}
     archives_by_run = {}
+    audit_documents = {}
     for map_name in ('proof_jobs', 'producer_context_jobs'):
         for role, job_id in sorted(payload[map_name].items()):
             _check(application, cancelled)
@@ -165,6 +191,9 @@ def _resolve_proofs(application, repo, payload, role_facts, cancelled, *, evalua
             bindings[value['id']] = canonical_json({'proof_id': value['id'], 'proof_job_id': job_id, 'proof_digest': digest(value),
                 'document_sha512': document_hash, 'parent_result_digest': digest(parent['result']), 'parent_plan_digest': parent['plan_digest']}).encode()
             parents[job_id] = digest(parent['result'])
+            if role.removeprefix('measured:') in AUDIT_ROLES:
+                audit_documents[job_id] = value
+    _audit_pair(payload, audit_documents)
     for run_job, archives in archives_by_run.items():
         from . import measured_jobs as custody, provider_fact_jobs
         _check(application, cancelled)
@@ -175,7 +204,7 @@ def _resolve_proofs(application, repo, payload, role_facts, cancelled, *, evalua
         canonical_json(selected).encode()), parents
 
 
-def _base_load(application, kind, repo, base, cancelled):
+def _base_load(application, kind, repo, base, cancelled, *, audit=False):
     module = _family(kind)
     if kind == 'verify_evidence':
         inputs, context, binding = module._load(application, repo, base, cancelled)
@@ -198,7 +227,7 @@ def _base_load(application, kind, repo, base, cancelled):
         domain = prepare_consolidation(inputs, parent, context, small_byte_budget=module._budget(application), cancelled=cancelled)
         facts = deepcopy(context['roles'])
     for role, value in facts.items():
-        subject_role, subject_id, service = public.role_semantics(role)
+        subject_role, subject_id, service = public.role_semantics(role, audit=audit)
         value.update(subject_role=subject_role, subject_id=subject_id, service=service)
     return inputs, parent, context, binding, domain, facts
 
@@ -237,7 +266,7 @@ def _inherited_material(application, repo, payload, view, cancelled):
         if binding != parent['payload']['input_binding']: _fail('inherited_parent_input_changed')
         facts = deepcopy(context['roles']); base_result = result
         for role, value in facts.items():
-            semantic, identifier, service = public.role_semantics(role)
+            semantic, identifier, service = public.role_semantics(role, audit=False)
             value.update(subject_role=semantic, subject_id=identifier, service=service)
         selectors = {'proof_jobs': {}, 'producer_context_jobs': {}}
     return {'parent_job_id': parent['id'], 'parent_result_digest': digest(parent['result']),
@@ -257,7 +286,8 @@ def _effective_selectors(payload, inherited):
 def _material(application, kind, repo, payload, *, actor=None, cancelled=lambda: False):
     base, roles = _request(kind, payload)
     if application.jobs.store.schema_version != 4: _fail('schema4_required', 503)
-    inputs, parent, context, binding, domain, facts = _base_load(application, kind, repo, base, cancelled)
+    audit = AUDIT_ROLES[0] in payload['producer_context_jobs']
+    inputs, parent, context, binding, domain, facts = _base_load(application, kind, repo, base, cancelled, audit=audit)
     fact_bindings = None
     if kind == 'verify_evidence': observed, fact_bindings = _standalone_facts(application, repo, payload, context, cancelled)
     elif kind == 'assess_measured': observed = context['confidence']['run']['observed_facts']
@@ -645,6 +675,18 @@ def _technical_core(kind, material, payload, cancelled):
             verified_at=material['at'], cancelled=cancelled)
     if kind == 'assess_measured':
         from .measured_assurance import assess_measured
+        if AUDIT_ROLES[0] in payload['producer_context_jobs']:
+            from .assurance_proofs import audit_result, MAX_AUDIT
+            outcomes = []
+            for role in AUDIT_ROLES:
+                with material['inputs'][role].open_reader() as stream:
+                    raw = stream.read(MAX_AUDIT + 1)
+                facts = material['facts'][role]
+                if hashlib.sha256(raw).hexdigest() != facts['sha256']:
+                    _fail('audit_original_mismatch')
+                outcomes.append(audit_result(facts['subject_role'], raw))
+            if outcomes[0] != outcomes[1]:
+                _fail('audit_result_mismatch')
         return assess_measured(material['inputs'], material['context'], expected_binding=payload['domain_binding'],
             verified_at=material['at'], small_byte_budget=material['budget'], cancelled=cancelled)
     from .consolidated_assurance import assess_consolidation
@@ -700,6 +742,15 @@ def _control_rows(kind, base, roles, model):
                 item.update(effective_level='unverified', provenance='not_evaluated', replay='not_evaluated', custody='not_evaluated', attestation='not_evaluated')
                 return item
             names.append(name)
+        # Keep the six measured references intact. An opted-in audit also
+        # depends on the independently verified execution for every Trust check.
+        for prefix in ('', 'measured:'):
+            report, execution = (prefix + role for role in AUDIT_ROLES)
+            if report in names and roles[report].context_reference is not None:
+                if execution not in roles or roles[execution].context_reference is None:
+                    _fail('audit_pair_required')
+                if execution not in names:
+                    names.append(execution)
         subset = tuple(roles[name] for name in names)
         joined = mapping.compose_evidence(subset, required_roles=tuple(names), model=model)
         checks = {row.id: row.result for row in joined.checks}
@@ -901,6 +952,7 @@ def _historical_proofs(application, job, private, check):
     required = {(role, name) for name in ('proof_jobs', 'producer_context_jobs') for role in payload[name]}
     if seen != required or {row['proof_id'] for values in private['proofs'].values() for row in values} != set(documents):
         _fail('historical_proof_inventory_invalid', 503)
+    _audit_pair(payload, {doc['publication']['job_id']: doc for doc in documents.values()})
     return result
 
 

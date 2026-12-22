@@ -68,6 +68,8 @@
           "properties": {
             "subject_kind": {
               "enum": [
+                "dependency_audit_report",
+                "dependency_audit_execution",
                 "vulnerability_scan_report",
                 "sbom_document",
                 "evaluated_artifact"

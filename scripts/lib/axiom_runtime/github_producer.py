@@ -11,13 +11,14 @@ import base64
 import json
 import re
 import tempfile
+import zipfile
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from . import producer_context as producer
 from .archive_streaming import CHUNK_BYTES, verify_archive
-from .assurance_proofs import DEPENDENCY_MEMBERS
+from .assurance_proofs import DEPENDENCY_MEMBERS, MAX_AUDIT, audit_result
 from .ci_artifacts import CIJob
 from .contracts import JobCancelled, RuntimeFault
 
@@ -52,7 +53,7 @@ def _members(name):
     return service, {member: kind for kind, (_, member) in producer.ROLE_MEMBERS.items()}
 
 
-def _archive(stream, expected, limits, cancelled):
+def _archive(stream, expected, limits, cancelled, *, audit):
     # Hash and inspect one private snapshot, including non-subject members.
     limits.validate()
     with tempfile.TemporaryFile() as copy:
@@ -69,6 +70,18 @@ def _archive(stream, expected, limits, cancelled):
         verified = verify_archive(copy, limits=limits, cancelled=cancelled)
         if verified['archive_sha256'] != 'sha256:' + expected:
             raise RuntimeFault('producer_upload_digest_mismatch')
+        if audit:
+            with zipfile.ZipFile(copy) as archive:
+                results = []
+                for kind, member in producer.AUDIT_MEMBERS.items():
+                    _check(cancelled)
+                    if member not in archive.namelist():
+                        raise RuntimeFault('producer_upload_subject_mismatch')
+                    if archive.getinfo(member).file_size > MAX_AUDIT:
+                        raise RuntimeFault('producer_upload_audit_byte_limit', 413)
+                    results.append(audit_result(kind, archive.read(member)))
+                if results[0] != results[1]:
+                    raise RuntimeFault('producer_upload_audit_result_mismatch')
         return verified
 
 
@@ -126,9 +139,12 @@ def attest_upload(registry, upload, stream, *, produced_sha256, limits, issuer, 
         raise RuntimeFault('producer_upload_input_invalid')
     service, members = _members(upload.artifact_name)
     expected = produced_sha256.copy()
+    audit = service is None and any(member in expected for member in producer.AUDIT_MEMBERS.values())
+    if audit:
+        members.update({member: kind for kind, member in producer.AUDIT_MEMBERS.items()})
     if expected.keys() != members.keys():
         raise RuntimeFault('producer_upload_subject_set_invalid')
-    verified = _archive(stream, upload.archive_sha256, limits, cancelled)
+    verified = _archive(stream, upload.archive_sha256, limits, cancelled, audit=audit)
     actual = {m['name']: m['sha256'] for m in verified['members'] if m['name'] in members}
     if expected != actual or any(v['size_bytes'] == 0 for v in verified['members'] if v['name'] in members):
         raise RuntimeFault('producer_upload_subject_mismatch')
@@ -142,7 +158,7 @@ def attest_upload(registry, upload, stream, *, produced_sha256, limits, issuer, 
                          tested_checkout=dict(commit=upload.tested_revision, kind='git_commit'),
                          artifact=dict(id=upload.artifact_id, name=upload.artifact_name, sha256=upload.archive_sha256),
                          subjects=[dict(role=kind, subject_id=subject_id, sha256=actual[member], service=service)],
-                         assertion_role=producer.ROLE_MEMBERS[kind][0])
+                         assertion_role=producer.SUBJECTS[kind][0])
         envelope = dict(profile=producer.PROFILE, algorithm='ed25519', statement=statement)
         name = upload.artifact_name + '-' + member + '.proof.json'
         requests[name] = envelope, producer.signing_bytes(envelope)

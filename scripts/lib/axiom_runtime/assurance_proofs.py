@@ -19,6 +19,7 @@ import sys
 import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 
+from .assurance_links import AUDIT_MEMBERS
 from lib.evidence_attestation import assess_attestation
 from lib.requirement_publication import Publication
 from .contracts import JobCancelled, RuntimeFault, canonical_json, digest, repository_identity
@@ -46,10 +47,11 @@ ATTESTATION_SCHEMA = 'schemas/evidence-attestation.schema.json'
 REGISTRY_SCHEMA = 'schemas/evidence-trust-root-registry.schema.json'
 SCHEMA = 'schemas/axiom-native-assurance-proof.schema.json'
 SERVICES = ('ha-sync', 'query-api', 'semantic-enrichment', 'world-model-chat', 'neo4j')
-KINDS = ('vulnerability_scan_report', 'sbom_document', 'evaluated_artifact')
+KINDS = ('vulnerability_scan_report', 'sbom_document', 'evaluated_artifact', *AUDIT_MEMBERS)
 PUBLIC_FIELDS = frozenset(('profile', 'subject_kind', 'run_facts_job_id', 'source_job_id', 'attestation', 'subject'))
 PREPARED_FIELDS = frozenset(('input_binding', 'domain_binding'))
 MAX_ATTESTATION = 64 * 1024
+MAX_AUDIT = 16 * 1024**2
 MAX_SUBJECT = 256 * 1024**2
 MAX_SOURCE = 4 * 1024**2
 MAX_DOCUMENT = 4 * 1024**2
@@ -257,6 +259,7 @@ def _request(payload, *, prepared=False):
         fields |= {'claim_profile'}
     if (set(payload) != fields or payload.get('profile') not in (LEGACY, CONTAINER, PRODUCER)
             or payload.get('subject_kind') not in KINDS
+            or payload['subject_kind'] in AUDIT_MEMBERS and (payload['profile'] != PRODUCER or 'service' in payload)
             or 'service' in payload and payload.get('service') not in SERVICES
             or 'claim_profile' in payload and payload['claim_profile'] not in CLAIM_PROFILES):
         _fail('request_invalid', 400)
@@ -268,6 +271,8 @@ def _request(payload, *, prepared=False):
 
 def _subject_limit(application, request):
     """Only a validated service image can use the streamed image budget."""
+    if request['subject_kind'] in AUDIT_MEMBERS:
+        return MAX_AUDIT
     if (request['profile'] in (CONTAINER, PRODUCER)
             and request.get('service') in SERVICES
             and request['subject_kind'] == 'evaluated_artifact'
@@ -310,6 +315,12 @@ def _member(receipt):
 
 def _role(payload, member):
     kind = payload['subject_kind']
+    if kind in AUDIT_MEMBERS:
+        if payload['profile'] != PRODUCER or 'service' in payload or member != AUDIT_MEMBERS[kind]:
+            _fail('semantic_member_mismatch')
+        return {'subject_kind': kind, 'signed_subject_id': kind,
+                'evidence_type': 'vulnerability_scan' if kind == 'dependency_audit_report' else 'artifact',
+                'member': member, 'service': None, 'profile': PRODUCER}
     evidence_type = {'vulnerability_scan_report': 'vulnerability_scan', 'sbom_document': 'sbom', 'evaluated_artifact': 'artifact'}[kind]
     if payload['profile'] == CONTAINER or payload['profile'] == PRODUCER and payload.get('service') is not None:
         expected = {'vulnerability_scan_report': 'vulnerabilities.json', 'sbom_document': 'sbom.cyclonedx.json', 'evaluated_artifact': 'image.tar'}[kind]
@@ -378,6 +389,8 @@ def _load(application, repo, payload, cancelled, *, historical=False):
             or subject['custody']['archive_sha256'] != attestation['custody']['archive_sha256'])):
         _fail('attestation_capture_mismatch')
     role = _role(payload, subject['custody']['member'])
+    if role['subject_kind'] in AUDIT_MEMBERS and subject['custody']['artifact']['name'] != 'l1-source':
+        _fail('semantic_artifact_mismatch')
     if payload.get('service') is not None and subject['custody']['artifact']['name'] != 'l1-image-' + payload['service']:
         _fail('semantic_artifact_mismatch')
     stable = {'repository_id': repo, 'run': run_binding, 'source': source_binding, 'parents': parents,
@@ -404,7 +417,61 @@ def _time(value):
     except (ValueError, OverflowError): return None
 
 
+def _audit_command(command):
+    """Match the measured pip-audit operation, independent of the runner path."""
+    if (type(command) is not list or any(type(arg) is not str or not arg or '\0' in arg for arg in command)
+            or len(command) < 3 or not re.fullmatch(r'python(?:3(?:[.]\d+)?)?', Path(command[0]).name)
+            or command[1:3] != ['-m', 'pip_audit']):
+        return False
+    flags = {'--require-hashes', '--disable-pip'}
+    options = {'--format': 'json', '--output': 'dependency-audit.json', '-r': 'application-requirements.lock'}
+    arguments = iter(command[3:])
+    spinner = False
+    for option in arguments:
+        if option in flags:
+            flags.remove(option)
+        elif option == '--progress-spinner' and not spinner:
+            if next(arguments, None) != 'off':
+                return False
+            spinner = True
+        elif option in options:
+            argument = next(arguments, '')
+            if (argument if option == '--format' else Path(argument).name) != options.pop(option):
+                return False
+        else:
+            return False
+    return not flags and not options
+
+
+def audit_result(kind, raw):
+    """Return whether this independently captured pip-audit output reports findings."""
+    if len(raw) > MAX_AUDIT:
+        _fail('audit_byte_limit', 413)
+    value = _json(raw)
+    if type(value) is not dict:
+        _fail('audit_type_invalid', 400)
+    if kind == 'dependency_audit_execution':
+        code = value.get('exit_code')
+        if (type(code) is not int or code not in (0, 1) or value.get('execution_ok') is not True
+                or not _audit_command(value.get('command'))):
+            _fail('audit_execution_invalid', 400)
+        return code == 1
+    rows = value.get('dependencies')
+    if kind != 'dependency_audit_report' or type(rows) is not list or not rows:
+        _fail('audit_report_invalid', 400)
+    def named(row, key):
+        return type(row) is dict and type(row.get(key)) is str and bool(row[key].strip())
+    for row in rows:
+        if (not named(row, 'name') or not named(row, 'version') or type(row.get('vulns')) is not list
+                or any(not named(finding, 'id') for finding in row['vulns'])):
+            _fail('audit_report_invalid', 400)
+    return any(row['vulns'] for row in rows)
+
+
 def _body_admission(payload, raw, snapshot):
+    if payload['subject_kind'] in AUDIT_MEMBERS:
+        audit_result(payload['subject_kind'], raw)
+        return
     if payload['subject_kind'] == 'evaluated_artifact': return
     value = _json(raw)
     if type(value) is not dict: _fail('subject_type_invalid', 400)
@@ -544,7 +611,7 @@ def _producer_context(payload, stable, observed, subject_sha256):
         checkout_kind='git_commit', artifact_id=acquired['artifact']['id'], artifact_name=acquired['artifact']['name'],
         artifact_sha256=acquired['archive_sha256'].removeprefix('sha256:'),
         subjects=(producer.SubjectBinding(role['subject_kind'], role['signed_subject_id'], subject_sha256, role['service']),),
-        assertion_role=producer.ROLE_MEMBERS[role['subject_kind']][0], captured_at=observed['captured_at'],
+        assertion_role=producer.SUBJECTS[role['subject_kind']][0], captured_at=observed['captured_at'],
         context_reference=payload['attestation']['profile'] + ':' + payload['attestation']['id'],
         subject_reference=payload['subject']['profile'] + ':' + payload['subject']['id'], binding_sha512=digest(stable))
     return producer._context(context)

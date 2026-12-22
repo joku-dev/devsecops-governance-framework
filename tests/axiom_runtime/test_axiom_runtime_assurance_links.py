@@ -61,7 +61,10 @@ class AssuranceReferenceTests(unittest.TestCase):
         self.assertEqual([len(row['original_roles']) for row in value['families']], [2, 94, 105, 14])
         self.assertTrue(all(row['proof_roles'] == row['original_roles'] for row in value['families']))
         self.assertEqual(value['families'][3]['producer_context_roles'], [])
-        self.assertEqual(len(value['families'][2]['producer_context_roles']), 17)
+        for family, count in zip(value['families'][1:3], (14, 19)):
+            self.assertEqual(len(family['producer_context_roles']), count)
+            for name in ('dependency-audit.json', 'dependency-audit.execution.json'):
+                self.assertIn('source/' + name, family['producer_context_roles'])
         self.assertNotIn(self.folder.name, json.dumps(value))
         self.assertNotIn('foreign/private', json.dumps(value))
 

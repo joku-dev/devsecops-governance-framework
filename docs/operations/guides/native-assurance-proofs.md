@@ -95,7 +95,8 @@ installed package's `scripts` directory on the trusted Python import path.
    scope on each request. It receives bytes and returns a raw signature.
 3. For each of the six subject uploads call the adapter as shown below.
    Collect the returned files in a fresh private directory. Publish all 17
-   files once in a **separate artifact of the same run**. Choose a name outside
+   files (19 with the optional audit pair below) once in a **separate artifact
+   of the same run**. Choose a name outside
    the report workflow's `l1-*` download pattern. Stop on any error
    and reconcile partial signer activity before retrying. No upload is automatic.
 
@@ -117,8 +118,8 @@ files = attest_upload(
 ```
 
 Use decimal strings for IDs and an integer for the attempt. Digests are lowercase
-SHA-256 hex without a prefix. For `l1-source` supply the two dependency filenames
-below. For each `l1-image-<service>` supply `image.tar`, `sbom.cyclonedx.json`
+SHA-256 hex without a prefix. For `l1-source` supply both dependency SBOM filenames. To include the
+audit, add both audit filenames and their digests. For each `l1-image-<service>` supply `image.tar`, `sbom.cyclonedx.json`
 and `vulnerabilities.json`. The adapter requires the selected job ID exactly once
 on each catalog read, with the expected name (`Source tests and SAST` or
 `Image evidence (<service>)`), status `completed` and conclusion `success`.
@@ -136,6 +137,39 @@ archives. Select each subject and its corresponding
 `<artifact>-<member>.proof.json` in a producer proof request. The runtime
 checks its own separately configured authority and original references.
 Technical signature validity alone grants no Trust upgrade or blocking authority.
+
+### Dependency audit for DSCB-L1-REQ-010
+
+[GCR-2026-343](../../governance/change-requests/GCR-2026-343-v2.1-dependency-audit.md)
+adds two optional source subjects. Upgrade the verifier and Control Center
+together before enabling this producer extension. Existing two-SBOM uploads
+continue to work. A separately managed issuer scope must explicitly allow
+`scan_execution` and both subject kinds for this workflow and repository.
+
+| Member of `l1-source` | Subject kind and signed ID |
+|---|---|
+| `dependency-audit.json` | `dependency_audit_report` |
+| `dependency-audit.execution.json` | `dependency_audit_execution` |
+
+Supply all four source digests in `produced_sha256`. Each audit file is
+limited to 16 MiB. The report must contain a nonempty dependency list with
+names, versions and vulnerability lists. Each finding needs an ID. The
+execution record must declare `execution_ok: true`, the Python module
+`pip_audit`, hash checking with pip disabled, JSON output to
+`dependency-audit.json` and input `application-requirements.lock`.
+The optional progress spinner may be disabled. Exit 0 requires no findings.
+Exit 1 requires findings. The command records the declared operation. It
+cannot independently establish tool identity, actual execution or complete
+inventory coverage.
+
+Create two producer proof jobs without a service. In the measured assessment
+select both jobs under `producer_context_jobs` using the respective
+`source/<member>` keys. The two subjects share the physical job and archive
+and occupy distinct replay slots. The technical report keeps all six scan
+references. When the audit pair is selected, the Trust calculation for 010
+also requires its execution proof. A failed signature remains visible even
+when the report signature passes. No approval or freshness follows from this
+pair. A missing pair leaves both inputs in their previous document-only roles.
 
 ### Dependency SBOM replay
 

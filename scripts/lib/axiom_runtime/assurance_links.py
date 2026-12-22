@@ -11,6 +11,11 @@ import re
 
 from .contracts import RuntimeFault, canonical_json, digest
 
+# Source-only roles never enter the service image subject set.
+AUDIT_MEMBERS = {'dependency_audit_report': 'dependency-audit.json',
+                 'dependency_audit_execution': 'dependency-audit.execution.json'}
+AUDIT_ROLES = tuple('source/' + member for member in AUDIT_MEMBERS.values())
+
 STANDALONE = 'native-typed-assurance-joined-v2'
 MEASURED = 'ha-cpswms-l1-measured-joined-v3'
 CONSOLIDATED = 'ha-cpswms-l1-staging-consolidated-joined-v2'
@@ -35,8 +40,11 @@ def _bounded(value, maximum=MAX_PAGE):
     return value
 
 
-def role_semantics(role):
+def role_semantics(role, *, audit=True):
     """The producer's finite role cannot be inferred from arbitrary suffixes."""
+    for kind, member in AUDIT_MEMBERS.items():
+        if audit and role == 'source/' + member:
+            return (kind, kind, None)
     if role == 'scan': return ('vulnerability_scan_report', 'vulnerability_scan_report', None)
     if role == 'subject': return ('evaluated_artifact', 'evaluated_artifact', None)
     if role in ('source/dependency-sbom-application.cyclonedx.json', 'source/dependency-sbom-ci.cyclonedx.json'):

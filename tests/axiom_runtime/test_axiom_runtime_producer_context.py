@@ -121,6 +121,20 @@ class ProducerContextTests(unittest.TestCase):
                         subjects=(port.SubjectBinding(kind, identifier, hashlib.sha256(self.subject).hexdigest(), service),))
                     self.assertTrue(self.verify(self.signed(self.envelope(context)), context).admissible)
 
+    def test_audit_has_no_implicit_authority_from_image_or_sbom_scopes(self):
+        for kind in port.AUDIT_MEMBERS:
+            binding = port.SubjectBinding(kind, kind, hashlib.sha256(self.subject).hexdigest(), None)
+            context = replace(self.context, artifact_name='l1-source', assertion_role='scan_execution', subjects=(binding,))
+            raw = self.signed(self.envelope(context))
+            self.assertFalse(self.verify(raw, context).admissible)
+            resource = deepcopy(self.resource)
+            resource['roots'][0]['scopes'][0]['subject_roles'].append(kind)
+            self.assertTrue(self.verify(raw, context, self.authority(resource)).admissible)
+            for wrong in (replace(context, artifact_name='l1-other'),
+                          replace(context, subjects=(replace(binding, service='query-api'),))):
+                with self.assertRaisesRegex(RuntimeFault, 'subject_invalid'):
+                    self.verify(raw, wrong)
+
     def test_unknown_provider_association_uses_authorized_signed_assertion_and_actual_job_inventory(self):
         context = replace(self.context, artifact_job_id=None, provider_tested_revision=None)
         record = self.verify(context=context)
