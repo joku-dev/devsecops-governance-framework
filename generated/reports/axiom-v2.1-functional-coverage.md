@@ -13,7 +13,7 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | ci_workflows | 37 | 37 | 0 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **132**. Intentional changes with qualification pending: **40**.
+Current source bindings checked: **172**. Historical byte/mode equality: **131**. Intentional changes with qualification pending: **41**.
 The mappings reference **1165 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.

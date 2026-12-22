@@ -13346,11 +13346,11 @@
         "GAP-trust-replay"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "967e30ccf3a95928d36e5ecdc684dd03d289ca517ea333bf79cb6479d4f37ac9",
+        "binding_revision": 2,
+        "sha256": "02f6e84f40a8a42bbf228ae194041a2ff32180a2c789c464d574f4dc59c8795c",
         "git_mode": "100755",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-342 follows each indexed evidence type and checks snapshot mainline context for replay triage.",
         "semantic_qualification": "pending"
       }
     },
@@ -13572,11 +13572,11 @@
         "GAP-viewer"
       ],
       "current_source_binding": {
-        "binding_revision": 2,
-        "sha256": "7aa6e1b0a1311fad18763e4fa07fd92721fa3a034fc4081d6eacb9be1e2b6819",
+        "binding_revision": 3,
+        "sha256": "f47927bd69463f6066748c8c224572b7c42bb43ccd11fdf4e189887b6d585393",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
-        "change_note": "GCR-2026-318 binds collection recovery to a later verified snapshot or a successful identical retry with retained evidence.",
+        "change_note": "GCR-2026-342 labels scan and SBOM rows separately in the official replay view.",
         "semantic_qualification": "pending"
       }
     },

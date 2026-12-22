@@ -74,6 +74,15 @@ erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
 
+## 22. Dezember — Replay-Prüfung je Nachweistyp
+
+[GCR-2026-342](../../governance/change-requests/GCR-2026-342-v2.1-typed-replay.md)
+berücksichtigt bei EP-061 und EP-068 den Scan und die Softwarestückliste
+eines Laufs getrennt. Bericht und Viewer weisen nur die ausgewählten
+Nachweise aus einem Push auf `main` als aktuell aus. Die Auswertung des
+gespeicherten Verlaufs bleibt im Report-only-Modus. Die Abnahme von O16
+und O17 sowie die Freigabe zur Veröffentlichung bleiben offen.
+
 ## 22. Dezember — Wiederholte Paketprüfung nach der Wiederherstellung
 
 [GCR-2026-341](../../governance/change-requests/GCR-2026-341-v2.1-recovery-manifest.md)

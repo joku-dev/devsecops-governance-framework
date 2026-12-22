@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "710de9d1506b259572ccec820e74fa8f87de76cbf2723b659e91c3867897b78c",
+  "coverage_canonical_sha256": "5bb46adbddcff6f6882b453da493edf2a26a84d26d4935c3d56e6f56528b774f",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -13888,19 +13888,19 @@
     {
       "accepted": false,
       "current_git_mode": "100755",
-      "current_sha256": "967e30ccf3a95928d36e5ecdc684dd03d289ca517ea333bf79cb6479d4f37ac9",
+      "current_sha256": "02f6e84f40a8a42bbf228ae194041a2ff32180a2c789c464d574f4dc59c8795c",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-342 follows each indexed evidence type and checks snapshot mainline context for replay triage.",
         "git_mode": "100755",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "967e30ccf3a95928d36e5ecdc684dd03d289ca517ea333bf79cb6479d4f37ac9"
+        "sha256": "02f6e84f40a8a42bbf228ae194041a2ff32180a2c789c464d574f4dc59c8795c"
       },
       "gap_ids": [
         "GAP-trust-replay"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-93d83e23206532ce",
@@ -14148,14 +14148,14 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "7aa6e1b0a1311fad18763e4fa07fd92721fa3a034fc4081d6eacb9be1e2b6819",
+      "current_sha256": "f47927bd69463f6066748c8c224572b7c42bb43ccd11fdf4e189887b6d585393",
       "current_source_binding": {
-        "binding_revision": 2,
-        "change_note": "GCR-2026-318 binds collection recovery to a later verified snapshot or a successful identical retry with retained evidence.",
+        "binding_revision": 3,
+        "change_note": "GCR-2026-342 labels scan and SBOM rows separately in the official replay view.",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "7aa6e1b0a1311fad18763e4fa07fd92721fa3a034fc4081d6eacb9be1e2b6819"
+        "sha256": "f47927bd69463f6066748c8c224572b7c42bb43ccd11fdf4e189887b6d585393"
       },
       "gap_ids": [
         "GAP-viewer"
@@ -19685,8 +19685,8 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 132,
-    "intentional_source_changes_qualification_pending": 40,
+    "historical_byte_and_mode_equal": 131,
+    "intentional_source_changes_qualification_pending": 41,
     "partial": 202,
     "pending": 8,
     "subjects": 210,
