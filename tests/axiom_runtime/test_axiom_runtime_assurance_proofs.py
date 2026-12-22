@@ -349,9 +349,21 @@ def child_main(case):
         return (target,selected_context) if schema2 else target
 
     def positive_roles():
+        shared_kinds = ('vulnerability_scan_report', 'sbom_document', 'evaluated_artifact')
+        audit_kinds = ('dependency_audit_report', 'dependency_audit_execution')
+        assert set(proof.KINDS) == set(shared_kinds + audit_kinds)
         for container in (False, True):
             request, wire = captured(container=container)
-            for kind in proof.KINDS:
+            # Audit subjects require the producer profile and a source upload.
+            for kind in audit_kinds:
+                payload = {**request(), 'subject_kind': kind}
+                try:
+                    app.prepare_submission(proof.KIND, repo, payload, actor=actor)
+                except RuntimeFault as error:
+                    assert (error.code, error.status) == ('assurance_proof_request_invalid', 400)
+                else:
+                    raise AssertionError((payload['profile'], kind))
+            for kind in shared_kinds:
                 job = run(proof.KIND, request(kind)); result = job['result']
                 assert result['legacy_signature_status'] == 'pass', result
                 assert result['replay']['outcome'] == 'new', result
