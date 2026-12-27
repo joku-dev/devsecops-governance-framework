@@ -1,3 +1,4 @@
+import { validateMeasuredCase, type ScanSelection } from './measured-case.ts';
 import { validateUpdatePage, validateUpdateStatus, validateReplacement } from './package-update-types.ts';
 import type { UpdateSelection } from './package-update-types.ts';
 import { validateNativeManualHistory } from './native-manual-result-types.ts';
@@ -194,6 +195,8 @@ function mutation(csrf: string, body?: unknown, idempotencyKey?: string): Reques
 }
 
 export const runtimeApi = {
+  lineageReceipt: (repository: string, reference: string, signal?: AbortSignal) =>
+    referenceJson(`/repositories/${encodeURIComponent(repository)}/evidence/${encodeURIComponent(reference)}`, 128 * 1024, signal),
   githubReviews: async (repository: string, signal?: AbortSignal) => validateGitHubReviews(
     await referenceJson(`/repositories/${encodeURIComponent(repository)}/github-reviews`, 16 * 1024, signal), repository),
   assuranceContracts: async (repository: string, signal?: AbortSignal) => validateAssuranceContracts(await referenceJson(`/repositories/${encodeURIComponent(repository)}/assurance-contracts`, 128 * 1024, signal), repository),
@@ -235,6 +238,8 @@ export const runtimeApi = {
   reportArtifact,
   nativeResult,
   sourceCase,
+  measuredCase: async (target: ScanSelection, signal?: AbortSignal) => validateMeasuredCase(
+    await referenceJson(`/jobs/${encodeURIComponent(target.job)}/measured-case`, 4096, signal), target),
   proposalReferences: async (repository: string, cursor: string | null = null, signal?: AbortSignal) => {
     const query = '?limit=20' + (cursor === null ? '' : '&cursor=' + encodeURIComponent(cursor));
     return validateProposalReferencePage(await referenceJson(`/repositories/${encodeURIComponent(repository)}/proposal-references` + query, 128 * 1024, signal), repository);

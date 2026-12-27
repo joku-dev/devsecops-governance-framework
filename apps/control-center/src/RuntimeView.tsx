@@ -1,3 +1,4 @@
+import { MeasuredCaseView } from './MeasuredCaseView.tsx';
 import { PackageUpdateView } from './PackageUpdateView.tsx';
 import { NativeManualResultView } from './NativeManualResultView.tsx';
 import { nativeManualProfile } from './native-manual-result-types.ts';
@@ -16,13 +17,8 @@ import type { ProposalReview, RuntimeJob, RuntimeJobKind, RuntimeRepository, Run
 import { validateHistoryCaptureResult, validateLinkedAssurance, joinedStandaloneProfile, joinedMeasuredProfile, joinedConsolidatedProfile, joinedReportProfile, joinedManualProfile } from './runtime-types.ts';
 import type { AssuranceContracts, AssuranceReferenceKind, AssuranceReference, AssuranceReferencePage, AssuranceMemberPage, LinkedAssurance, NativeManualJoinedHistory } from './runtime-types.ts';
 import { NativeResultView } from './NativeResultView.tsx';
-import { assessmentLineage } from './assessment-lineage.ts';
+import { AssessmentLineage } from './AssessmentLineage.tsx';
 import './runtime.scss';
-
-function AssessmentLineage({ job, repository }: { job: RuntimeJob; repository: string }) {
-  const summary = assessmentLineage(job, repository);
-  return summary && <section aria-label="Quellenzuordnung"><p>{summary}</p></section>;
-}
 
 function message(error: unknown): string {
   if (error instanceof RuntimeApiError) {
@@ -917,7 +913,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
         <AssuranceWorkspace key={`assurance:${selected}:${session.subject}:${session.service_identity}:${session.csrf}`} repository={selected} session={session} scope={scope} onQueued={() => setRefresh(value => value + 1)} />
         <section><h3>Letzte Aufträge</h3>{!jobs.length && <p role="status">Keine Aufträge erfasst.</p>}
           <div className="runtime-job-list">{jobs.map(job => <article key={job.id} className="runtime-job"><div><strong>{runtimeJobLabels[job.kind as RuntimeJobKind] || job.kind}</strong><p role="status">{jobStateLabel(job.state)}</p>{job.recovery && <p role="status">{recoveryStateLabel(job.recovery)}</p>}<code>{job.id}</code></div>
-            <AssessmentLineage job={job} repository={selected} />
+            <AssessmentLineage job={job} repository={selected} session={session} scope={scope} />
             {job.error && <p>Fehlercode: <code>{job.error}</code></p>}
             <div className="runtime-actions">
               <Button kind="ghost" size="sm" disabled={busy} onClick={() => action(async () => setEvents((await runtimeApi.events(job.id)).events))}>Verlauf öffnen</Button>
@@ -925,6 +921,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
               {canReview && job.kind === 'apply_proposal' && ['queued', 'running'].includes(job.state) && <Button kind="danger--ghost" size="sm" disabled={busy} onClick={() => action(() => runtimeApi.revoke(job.id, session.csrf))}>Freigabe widerrufen</Button>}
             </div>
             {job.kind === 'apply_proposal' && <ProposalPlanReview job={job} session={session} canReview={canReview && canReviewRecoveredJob(job)} busy={busy} onApprove={digest => { void action(() => runtimeApi.approve(job.id, digest, session.csrf)); }} />}
+            {canOperate && job.kind === 'assess_measured' && <MeasuredCaseView job={job} repository={selectedRepo} session={session} scope={scope} />}
             {job.kind === 'record_source_review' && job.state === 'succeeded' && <SourceCaseView job={job} session={session} scope={scope} />}
             {job.kind === 'compare_sources' && job.state === 'succeeded' && <SourceComparisonReview key={job.id} job={job} canReview={canReview} busy={busy} onSubmit={(payload, key) => action(async () => { await runtimeApi.submit('record_source_review', selected, payload, session.csrf, key); })} />}
             {hasNativeReport(job) && <section aria-label="Geschützte Bewertungsberichte"><NativeResultView job={job} session={session} scope={scope} /><p>Vollständige interne Bewertung. Die öffentlichen Vorschlagsdateien enthalten eine begrenzte Projektion.</p>

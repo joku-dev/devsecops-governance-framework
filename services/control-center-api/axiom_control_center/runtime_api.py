@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import time
+import threading
 import difflib
 import hashlib
 import re
@@ -218,6 +219,7 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
                        review_sources=None) -> APIRouter:
     """The caller explicitly composes trusted stores, providers and identity policy."""
     router = APIRouter(prefix=PREFIX, tags=["AXIOM runtime"])
+    measured_case_slot = threading.BoundedSemaphore(1)
 
     def failure(exc):
         # Core faults carry stable public codes. Native error text and input data
@@ -510,6 +512,39 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
         if row.get("result") is None:
             raise HTTPException(409, detail={"code": "job_result_unavailable"})
         return {"job_id": job_id, "repository_id": row["repository_id"], "state": row["state"], "result": row["result"]}
+
+    @router.get("/jobs/{job_id}/measured-case")
+    def measured_case(job_id: str, request: Request):
+        # On-demand local closure verification. Never invoke the live action preflight.
+        user = principal(request)
+        row = get_job(job_id, user, "operator")
+        if user.service:
+            raise HTTPException(403, detail={"code": "measured_case_session_required"})
+        if row.get("kind") != "assess_measured" or row.get("state") != "succeeded":
+            raise HTTPException(409, detail={"code": "measured_case_job_ineligible"})
+        if application is None:
+            raise HTTPException(503, detail={"code": "runtime_application_unavailable"})
+        if not measured_case_slot.acquire(blocking=False):
+            raise HTTPException(429, detail={"code": "measured_case_read_busy"}, headers={"Retry-After": "5"})
+        try:
+            from lib.axiom_runtime.measured_case import prepare_case
+            from .measured_case_view import project
+            if application.operator_configuration()["oidc"]["issuer"] != user.issuer:
+                raise HTTPException(403, detail={"code": "measured_case_identity_mismatch"})
+            value = prepare_case(application, row["repository_id"], job_id, subject=user.subject)
+            current = principal(request)
+            rebound = get_job(job_id, current, "operator")
+            if (current.actor != user.actor or current.service or rebound != row
+                    or application.operator_configuration()["oidc"]["issuer"] != current.issuer):
+                raise HTTPException(409, detail={"code": "measured_case_access_changed"})
+            result = project(value, row)
+            return JSONResponse(result, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+        except HTTPException:
+            raise
+        except Exception as exc:
+            failure(exc)
+        finally:
+            measured_case_slot.release()
 
     @router.get("/jobs/{job_id}/source-case")
     def source_case(job_id: str, request: Request):

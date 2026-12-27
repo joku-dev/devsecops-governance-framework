@@ -272,6 +272,17 @@ python3 -B scripts/axiom_runtime.py prepare-measured-case \
   --repository-id "$REPOSITORY_ID" --job-id "$MEASURED_JOB_ID"
 ```
 
+In the Control Center, an interactive repository operator can inspect
+`DSCB-L1-REQ-010` on a successful `assess_measured` job for this target.
+Opening the panel calls `GET /api/runtime/v1/jobs/{job_id}/measured-case`.
+The API reuses the local case verification, checks access again before
+returning and limits concurrent verification to one per router. The summary
+binds the assessment digest, revision, run and attempt to the selection.
+It exposes the count of verified references and historical freshness.
+It carries no scan payload, personal consent or authority to act. A missing
+or inconsistent response leaves the details unavailable. Use the CLI for
+joined cases.
+
 The operator checks configured grants before opening the runtime and again
 during the read. The subject selects a local grant. It cannot provide personal
 consent. The command checks the retained facts for a successful main push,

@@ -136,6 +136,22 @@ sind optional. Bestehende Pflichten für Historie und Berichte gelten weiter.
 Die Aufteilung steuert die Planung. Messbaseline 1.1, Kriterien, Gewichtung
 und Freigabebedingungen bleiben unverändert.
 
+## 27. Dezember — Quellen und Scanbefunde im Control Center
+
+Bei gespeicherten Bewertungen zeigt das Control Center für jedes Prüfergebnis
+die belegten Verbindungen zur Policy, Anforderungsrevision und Quelle (O15).
+Die Ansicht prüft den einzelnen Nachweis zum Auftrag. Sie kennzeichnet
+fehlende Zuordnungen und ältere unsignierte Einträge getrennt.
+
+Für den gemessenen Befund `DSCB-L1-REQ-010` in `joku-dev/ha-CPsWMS` können
+Operatoren bei einem passenden `assess_measured`-Auftrag die Anzahl der
+geprüften Scanverweise und das damalige Ergebnis der Frischeprüfung einsehen
+(O19, O20).
+Die API prüft dazu die gespeicherten Originale erneut. Die Anzeige lässt
+Zuständigkeit, Frist und Maßnahmenstatus ohne verknüpfte Belege offen.
+Aktuelle Frische, Produzentenherkunft, Zustimmung, Ausführung, Abschluss und
+Wiederöffnung sind für die reale Abnahme weiterhin gesondert nachzuweisen.
+
 ## 22. Dezember — Einzelbelege im Control Center
 
 Bei gespeicherten Messberichten und ihrer manuellen Historie zeigt das

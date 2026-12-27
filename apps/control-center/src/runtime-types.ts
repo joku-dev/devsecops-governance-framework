@@ -22,6 +22,7 @@ export type RuntimeRepository = {
 };
 
 export type RuntimeJob = {
+  payload?: Record<string, unknown>;
   id: string;
   repository_id: string;
   kind: string;
