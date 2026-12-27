@@ -6,6 +6,7 @@ import { nativeManualMeasuredProfile, nativeManualMeasuredHistoryBytes, validate
 import { validateProposalReferencePage, validateProposalReferenceJob } from './proposal-reference-types.ts';
 import type { ProposalReference } from './proposal-reference-types.ts';
 import { validateSourceCase } from './source-case-types.ts';
+import { validateGitHubReviews } from './github-review-types.ts';
 import type { RuntimeJob, RuntimeJobKind, RuntimeRepository, RuntimeSession, RuntimeReportArtifact } from './runtime-types.ts';
 import { validateNativeResult, validateProposalReview, validateAssuranceContracts, validateAssuranceReferencePage, validateAssuranceReference, validateAssuranceMemberPage, validateNativeManualJoinedHistory, joinedManualProfile } from './runtime-types.ts';
 import type { AssuranceReferenceKind } from './runtime-types.ts';
@@ -193,6 +194,8 @@ function mutation(csrf: string, body?: unknown, idempotencyKey?: string): Reques
 }
 
 export const runtimeApi = {
+  githubReviews: async (repository: string, signal?: AbortSignal) => validateGitHubReviews(
+    await referenceJson(`/repositories/${encodeURIComponent(repository)}/github-reviews`, 16 * 1024, signal), repository),
   assuranceContracts: async (repository: string, signal?: AbortSignal) => validateAssuranceContracts(await referenceJson(`/repositories/${encodeURIComponent(repository)}/assurance-contracts`, 128 * 1024, signal), repository),
   assuranceReferences: async (repository: string, kind: AssuranceReferenceKind, cursor: string | null = null, signal?: AbortSignal) => {
     const query = new URLSearchParams({ kind, limit: '20' }); if (cursor !== null) query.set('cursor', cursor);

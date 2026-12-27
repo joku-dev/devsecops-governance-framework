@@ -93,3 +93,70 @@ infer an independent human decision, CODEOWNERS satisfaction, consent, merge
 permission or operating acceptance. The command rechecks local grants before
 printing and performs no provider writes. On drift, re-establish both expected
 revisions before retrying. GitLab remains outside this native observation.
+
+## Read-only GitHub App in the V2.1 Control Center
+
+The optional reader serves a short-lived summary for a **public GitHub.com**
+repository already registered in the runtime. In **Runtime und Aufträge**,
+select the repository to see **GitHub-Reviews**. The protected API and the
+Control Center use the same snapshot. This view does not change policy,
+official results, approval state or the repository's mutation adapter.
+
+Use a private app owned by the repository owner. Disable webhooks and user
+authorization. Install only on the intended repository with **Metadata**
+and **Pull requests** set to read-only and no additional permissions.
+Keep the PEM outside the checkout, web root and package in a private
+directory, with owner-only access. The reader needs access to the key.
+The browser and web API never need its contents. Use a separate private
+cache directory (mode 0700, owned by the local runtime user) outside
+the package, public assets, evidence and recovery stores.
+
+In the private runtime configuration, add a top-level mapping like the
+following **synthetic example**. Use the actual opaque runtime repository
+ID from the authenticated repository list and the two numeric GitHub IDs.
+Keep existing repository and OIDC grants intact. Do not populate
+`integrations` or `ci_integrations` for this reader.
+
+```json
+{
+  "github_review_sources": {
+    "<runtime_repository_id>": {
+      "app_id": 101,
+      "installation_id": 202,
+      "target_branch": "main",
+      "private_key_file": "/private/example/keys/app.pem",
+      "cache_dir": "/private/example/review-cache"
+    }
+  }
+}
+```
+
+In the trusted operator environment run this once, then add
+`--watch-reviews` for a supervised polling process. The selected subject
+must have the operator grant on this repository. The command neither starts
+a job worker nor uses a browser session.
+
+```sh
+python3 scripts/axiom_runtime.py refresh-github-reviews \
+  --config "$AXIOM_RUNTIME_CONFIG" --subject "$OPERATOR_SUBJECT" \
+  --repository-id "$REPOSITORY_ID"
+```
+
+Each cycle verifies the app and installation, requests a fresh scoped token,
+checks the single visible repository and reads up to five recently updated
+open PRs targeting the configured branch. Forks, deleted sources or overflow
+make the selection partial. Two review captures and the before/after PR
+selection must agree. The reader revokes the token before publishing the
+local summary. The only non-GET operations are token creation and revocation.
+On a failed refresh after taking the writer lock the reader discards the
+cached snapshot. A watcher waits ten minutes between cycles and reloads
+configuration and grants. Allow in-flight requests and revocation to finish
+on shutdown. An invalid initial configuration prevents startup.
+
+The endpoint `GET /api/runtime/v1/repositories/{repository_id}/github-reviews`
+requires current viewer access. It only reads local data, hides unconfigured
+repositories and rejects missing, malformed, mismatched or older-than-13-minute
+summaries. The browser checks the snapshot every 30 seconds while visible.
+No review text, actor identity or secret is exposed. Counts of review events
+and participants approving the displayed commit are separate. Participants
+may include bots. The independent review and delivery gates remain open.

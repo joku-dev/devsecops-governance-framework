@@ -132,6 +132,7 @@ class RuntimeRepositoryModel(BaseModel):
     native_id: str
     path: str | None = None
     display_name: str | None = None
+    github_reviews: Literal[True] | None = None
 
 
 class RepositoryResponse(BaseModel):
@@ -213,7 +214,8 @@ class PackageUpdateReprepare(BaseModel):
     selection: list[PackageUpdateSelection] | None = Field(default=None, max_length=128)
 
 
-def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabilities=None, source_case_context=None) -> APIRouter:
+def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabilities=None, source_case_context=None,
+                       review_sources=None) -> APIRouter:
     """The caller explicitly composes trusted stores, providers and identity policy."""
     router = APIRouter(prefix=PREFIX, tags=["AXIOM runtime"])
 
@@ -262,10 +264,14 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
         allowed(user, job["repository_id"], role)
         return job
 
-    def public_repository(row):
+    def public_repository(row, sources):
         # Native credentials, integration paths and server configuration are not
         # part of this presentation contract.
-        return {key: row[key] for key in ("id", "provider", "instance", "native_id", "path", "display_name") if key in row}
+        result = {key: row[key] for key in ("id", "provider", "instance", "native_id", "path", "display_name") if key in row}
+        source = sources.get(row["id"])
+        if source is not None and source.path == row.get("path"):
+            result["github_reviews"] = True
+        return result
 
     def package_update_operator(request, *, write=False):
         user = principal(request, write=write)
@@ -343,23 +349,38 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
         return {"mode": "runtime", "capabilities": declared or {}, "service_identity": user.service,
                 "repository_roles": {key: sorted(value) for key, value in user.repository_roles.items()}}
 
-    @router.get("/repositories", response_model=RepositoryListResponse)
+    @router.get("/repositories", response_model=RepositoryListResponse, response_model_exclude_unset=True)
     def repositories(request: Request):
         user = principal(request)
         try:
             rows = jobs.repositories()
-            return {"repositories": [public_repository(row) for row in rows if user.permits(row.get("id", row.get("repository_id", "")))]}
+            sources = review_sources() if review_sources else {}
+            return {"repositories": [public_repository(row, sources) for row in rows if user.permits(row.get("id", row.get("repository_id", "")))]}
         except Exception as exc:
             failure(exc)
 
-    @router.get("/repositories/{repository_id}", response_model=RepositoryResponse)
+    @router.get("/repositories/{repository_id}", response_model=RepositoryResponse, response_model_exclude_unset=True)
     def repository(repository_id: str, request: Request):
         user = principal(request)
         allowed(user, repository_id)
         try:
-            return {"repository": public_repository(jobs.repository(repository_id))}
+            return {"repository": public_repository(jobs.repository(repository_id), review_sources() if review_sources else {})}
         except Exception as exc:
             failure(exc)
+
+    @router.get("/repositories/{repository_id}/github-reviews")
+    def github_reviews(repository_id: str, request: Request):
+        # A browser request only reads a private, bounded snapshot. It cannot
+        # request a token, select a provider URL or cause an external call.
+        allowed(principal(request), repository_id)
+        try:
+            row = jobs.repository(repository_id)
+            source = review_sources().get(repository_id) if review_sources else None
+            if source is not None and source.path == row.get("path"):
+                return JSONResponse(source.read(), headers={"Cache-Control": "no-store"})
+        except Exception as exc:
+            failure(exc)
+        raise HTTPException(404, detail={"code": "github_reviews_not_configured"})
 
     @router.post("/jobs", status_code=202, response_model=JobResponse,
                  openapi_extra={"parameters": [{"in": "header", "name": "Idempotency-Key", "required": True,

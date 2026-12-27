@@ -11,3 +11,16 @@
 .runtime-login { display: inline-block; padding: .75rem; }
 .runtime-workspace table:not(.cds--data-table) { border-collapse: collapse; margin: .75rem 0; }
 .runtime-workspace table:not(.cds--data-table) th, .runtime-workspace table:not(.cds--data-table) td { padding: .375rem .75rem; text-align: left; vertical-align: top; }
+
+.github-reviews { border-top: 3px solid #007d79; }
+.github-reviews time { color: #525252; font-size: .875rem; }
+.github-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  padding-top: .75rem;
+  border-top: 1px solid #e0e0e0;
+  font-size: .875rem;
+}

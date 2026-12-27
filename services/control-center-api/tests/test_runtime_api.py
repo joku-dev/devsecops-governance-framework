@@ -108,6 +108,38 @@ class RuntimeApiTests(unittest.TestCase):
                          headers={"Idempotency-Key": key},
                          body={"kind": kind, "repository_id": self.repo, "payload": payload or {"evidence_id": "evidence-1"}})
 
+    def test_github_reviews_require_current_grant_and_configured_repository(self):
+        from datetime import datetime, timezone
+        from lib.axiom_runtime.review_snapshots import ReviewSource
+        source = ReviewSource(self.repo, 'team/repo', Path(self.directory.name), {'app_id': 123})
+        sources = {self.repo: source}
+        self.app = FastAPI()
+        self.app.include_router(create_runtime_api(self.jobs, self.verifier, review_sources=lambda: sources))
+        path = '/repositories/' + self.repo + '/github-reviews'
+        self.assertEqual(request(self.app, path).status_code, 401)
+        self.assertEqual(self.call(path, subject='unknown').status_code, 404)
+        self.assertEqual(self.call(path, subject='reader').status_code, 503)
+        snapshot = dict(repository_id=self.repo, checked_at=datetime.now(timezone.utc).isoformat(),
+                        partial=False, rows=[])
+        source.write(source.snapshot(), snapshot)
+        with patch('lib.axiom_runtime.github_review_reader.read_github_reviews') as call_provider:
+            response = self.call(path, subject='reader')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers['Cache-Control'], 'no-store')
+            self.assertEqual(response.json(), snapshot)
+            self.assertEqual(self.call(path, method='POST').status_code, 405)
+            rows = self.call('/repositories', subject='reader').json()['repositories']
+            self.assertTrue(rows[0]['github_reviews'])
+            self.assertNotIn('app_id', str(rows))
+            self.assertNotIn(self.directory.name, str(rows))
+            self.assertEqual(self.call('/repositories/' + self.other + '/github-reviews').status_code, 404)
+            self.policy.grants.pop('reader')
+            self.assertEqual(self.call(path, subject='reader').status_code, 404)
+            sources.clear()
+            self.assertEqual(self.call(path).status_code, 404)
+            self.assertNotIn('github_reviews', self.call('/repositories/' + self.repo).json()['repository'])
+            call_provider.assert_not_called()
+
     def test_ci_submission_uses_real_preparation_and_repository_operator_acl(self):
         from lib.axiom_runtime.application import RuntimeApplication
         app = FastAPI()

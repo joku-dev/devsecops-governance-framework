@@ -12,6 +12,7 @@ export type RuntimeSession = {
 
 export type RuntimeRepository = {
   id?: string;
+  github_reviews?: boolean;
   repository_id?: string;
   provider?: string;
   instance?: string;

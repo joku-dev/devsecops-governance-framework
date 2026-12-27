@@ -55,6 +55,9 @@ def load_config(path):
         if len(base64.b64decode(browser.get('session_key_base64', ''), validate=True)) != 32:
             raise ValueError('session_aes256_key_required')
     config['_config_path'] = str(path.absolute())
+    if 'github_review_sources' in config:
+        from .review_snapshots import configured_sources
+        configured_sources(config)
     return config
 
 
@@ -214,7 +217,13 @@ def create_api(config, application, *, oidc_transport_factory=None):
         identity = Identity(auth, transport_factory=oidc_transport_factory,
                             store=DurableIdentityStore(sessions, profile=identity_profile), session_guard=check_identity_profile)
         browser = SharedIdentityBrowser(identity, policy)
+    def review_sources():
+        from .review_snapshots import configured_sources
+        current = load_config(config['_config_path']) if config.get('_config_path') else config
+        return configured_sources(current)
+
     router = create_runtime_api(application.jobs, verifier, application=application, browser=browser,
+                                review_sources=review_sources,
                                 capabilities={'platform': os.uname().sysname,
                                               'mutation_adapter': bool(config.get('integrations')),
                                               'ci_observation_adapter': bool(config.get('ci_integrations'))})

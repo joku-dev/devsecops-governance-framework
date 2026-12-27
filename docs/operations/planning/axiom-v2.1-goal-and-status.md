@@ -11,6 +11,27 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### Wiederaufnahme am 27. Dezember 2026
+
+Die Entwicklung auf `feat/axiom-v2.1` ist wieder aktiv. Ausgangspunkt dieses
+Schritts ist `f0f5eb6d`. GitHub bleibt auf Lesezugriffe beschränkt. Eine
+Veröffentlichung erfordert eine eigene Zustimmung.
+
+Der [optionale GitHub-Leser](../guides/provider-assurance-candidates.md#read-only-github-app-in-the-v21-control-center)
+verbindet die doppelte Reviewprüfung mit der geschützten Repository-Ansicht
+im Control Center (O30 und O20). Der externe Abruf erfolgt durch einen
+separaten Operatorprozess. Der Browser erhält nur den geprüften lokalen
+Stand. Die Abnahme des vollständigen O30-Ablaufs einschließlich Entwurf,
+unabhängigem Review und Rücklesen bleibt offen. Der frühere Mac-Pilot
+und die Produktintegration haben getrennte Nachweise.
+
+O31 war im letzten formalen Messstand für das Kernprofil technisch
+nachgewiesen. Die Anwendbarkeit bleibt revisionsbezogen zu prüfen.
+Offen sind insbesondere die wirksame Quellenentscheidung (O08),
+Produzentennachweise und Replay (O16/O17) und der reale Maßnahmenfall
+(O19). Die [Messanleitung](../agents/axiom-v2.1-measurement.md) beschreibt
+die Trennung von technischem Umfang, Freigaben und Messgrenzen.
+
 ### Abnahme von V2.1
 
 - **Reale Referenzintegration.** O30 und O31 erfordern GitHub und GitHub Actions

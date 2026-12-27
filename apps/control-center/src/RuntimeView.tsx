@@ -5,6 +5,7 @@ import { nativeManualDomainProfile } from './native-manual-domain-result-types.t
 import { nativeManualMeasuredProfile } from './native-manual-measured-result-types.ts';
 import { NativeManualMeasuredResultView } from './NativeManualMeasuredResultView.tsx';
 import { ProposalReferencesView } from './ProposalReferencesView.tsx';
+import { GitHubReviews } from './GitHubReviews.tsx';
 import { SourceCaseView } from './SourceCaseView.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
@@ -752,6 +753,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
   const [refresh, setRefresh] = useState(0);
   const requestKey = useRef({ signature: '', key: '' });
   const roles = session?.repository_roles[selected] || [];
+  const selectedRepo = repositories.find(repo => repositoryIdentity(repo) === selected);
   const canOperate = roles.includes('operator');
   const canReview = roles.includes('reviewer') && !session?.service_identity;
 
@@ -858,6 +860,10 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
       <label className="runtime-field">Repository<select value={selected} disabled={busy} onChange={event => setSelected(event.target.value)}><option value="">Repository auswählen</option>{repositories.map(repo => <option key={repositoryIdentity(repo)} value={repositoryIdentity(repo)}>{repo.display_name || repo.path || repositoryIdentity(repo)} · {repo.provider}</option>)}</select></label>
       {!repositories.length && <p role="status">Für diese Identität sind keine Repositories freigegeben.</p>}
       {selected && <>
+        {selectedRepo?.github_reviews === true && selectedRepo.provider === 'github'
+          && selectedRepo.instance === 'https://github.com' && roles.some(role => ['viewer', 'operator', 'reviewer'].includes(role))
+          && <GitHubReviews key={JSON.stringify([selected, session.subject, session.service_identity, session.csrf])}
+            repository={selected} path={selectedRepo.path} scope={scope} />}
         {canOperate && <form className="runtime-form" onSubmit={submit}>
           <h3>Auftrag vorbereiten</h3>
           <label className="runtime-field">Vorgang<select value={kind} onChange={event => { setKind(event.target.value as RuntimeJobKind); setReference(''); }}>{Object.entries(runtimeJobLabels).filter(([id]) => id !== 'record_source_review' && id !== 'verify_assurance_proof' && id !== 'capture_assurance_history').map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>

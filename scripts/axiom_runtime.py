@@ -63,11 +63,13 @@ def main(argv=None):
     update_actions = ('package-update-schema-preview', 'package-update-migrate-schema', 'package-update-plan', 'package-update-capture', 'package-update-verify-restore',
                       'package-update-activate', 'package-update-admit', 'package-update-status',
                       'package-update-reprepare', 'package-update-abort')
-    parser.add_argument('action', choices=('check-config', 'observe-scm-reviews', 'serve', 'worker', 'prepare-measured-case', 'prepare-measured-action', 'migrate-assurance-state', 'migrate-assurance-history-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
+    parser.add_argument('action', choices=('check-config', 'observe-scm-reviews', 'refresh-github-reviews', 'serve', 'worker', 'prepare-measured-case', 'prepare-measured-action', 'migrate-assurance-state', 'migrate-assurance-history-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
     parser.add_argument('--once', action='store_true')
+    parser.add_argument('--watch-reviews', action='store_true',
+                        help='Repeat refresh-github-reviews every ten minutes until stopped')
     parser.add_argument('--tls-cert-file', type=Path)
     parser.add_argument('--tls-key-file', type=Path)
     for flag in ('repository-id', 'run-id', 'revision', 'job-id', 'artifact-id', 'evidence-id',
@@ -91,6 +93,8 @@ def main(argv=None):
         parser.error('--compare-measured-job-id requires prepare-measured-action')
     if args.expected_request_digest is not None and args.action != 'prepare-measured-action':
         parser.error('--expected-request-digest requires prepare-measured-action')
+    if args.watch_reviews and (args.action != 'refresh-github-reviews' or args.once):
+        parser.error('--watch-reviews requires refresh-github-reviews without --once')
     if not args.config:
         parser.error('--config or AXIOM_RUNTIME_CONFIG is required')
     if not 1024 <= args.port <= 65535:
@@ -105,6 +109,29 @@ def main(argv=None):
             parser.error('server TLS requires both tls-cert-file and tls-key-file')
         from lib.axiom_runtime.native_tls import load_server_tls
         native_tls = load_server_tls(args.tls_cert_file, args.tls_key_file)
+    if args.action == 'refresh-github-reviews':
+        if not (args.subject and args.repository_id):
+            parser.error('refresh-github-reviews requires subject and repository-id')
+        from lib.axiom_runtime.review_snapshots import REFRESH_SECONDS, refresh
+        stopped = threading.Event()
+        if args.watch_reviews:
+            for sig in (signal.SIGINT, signal.SIGTERM):
+                signal.signal(sig, lambda *_: stopped.set())
+        while not stopped.is_set():
+            try:
+                if config is None:
+                    config = load_config(args.config)
+                result = refresh(config, args.repository_id, args.subject)
+                print(json.dumps(result), flush=True)
+            except (OSError, ValueError):
+                if not args.watch_reviews:
+                    raise
+                print('GitHub review refresh unavailable.', file=sys.stderr, flush=True)
+            if not args.watch_reviews or stopped.wait(REFRESH_SECONDS):
+                break
+            # Never reuse a previous grant when a configuration reload fails.
+            config = None
+        return 0
     if args.action == 'observe-scm-reviews':
         if not (args.subject and args.repository_id and args.request_file and Path(args.request_file).is_absolute()):
             parser.error('observe-scm-reviews requires subject, repository-id and an absolute request-file')
