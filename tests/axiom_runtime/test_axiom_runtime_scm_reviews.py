@@ -94,6 +94,25 @@ class ReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeFault, 'budget_exceeded'):
             self.observe()
 
+    def test_actor_type_must_be_stable_across_pages_and_reads(self):
+        # The same immutable ID must not split into multiple subjects.
+        self.reviews = [self.review(i) for i in range(1, 102)]
+        self.reviews[-1]['user']['type'] = 'Bot'
+        with self.assertRaisesRegex(RuntimeFault, 'scm_review_response_invalid'):
+            self.observe()
+        self.calls.clear()
+        self.reviews = [self.review(1)]
+        self.reviews[0]['user']['type'] = 'Organization'
+
+        def drift():
+            if len(self.calls) == 5:
+                # Both raw types normalize to application.
+                self.reviews[0]['user']['type'] = 'Mannequin'
+
+        self.hook = drift
+        with self.assertRaisesRegex(RuntimeFault, 'scm_review_.*drift'):
+            self.observe()
+
     def test_selectors_cannot_override_grants_endpoints_or_claim_reviews(self):
         for bad in (dict(change_id=True), dict(change_id=0), dict(source_branch='../bad'), dict(revision='main'),
                     dict(base_revision='0'*40), dict(api_base='https://example.invalid'), dict(approved=True)):

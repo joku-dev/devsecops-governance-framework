@@ -38,6 +38,7 @@ class _GitHubReviewReader:
         self.pull = self.route + '/pulls/' + str(selector['change_id'])
         self.change = None
         self.revisions = []
+        self.actor_types = {}
 
     def _repository(self, value):
         if (not _positive_id(value['id']) or str(value['id']) != self.profile['native_id']
@@ -78,6 +79,7 @@ class _GitHubReviewReader:
         rows = self.client.pages(path, limit=limit)
         seen = set()
         self.revisions = []
+        self.actor_types = {}
         for row in rows:
             actor = row['user']
             if (not _positive_id(row['id']) or row['id'] in seen or not _positive_id(actor['id'])
@@ -85,6 +87,10 @@ class _GitHubReviewReader:
                     or row['pull_request_url'] != self.base + self.pull
                     or row['state'] not in ('APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED', 'PENDING')
                     or row['commit_id'] is not None and not _revision(row['commit_id'])):
+                raise RuntimeFault('scm_review_response_invalid', 502)
+            # Subject normalization includes kind and collapses some native types.
+            # One immutable actor must never split into two review participants.
+            if self.actor_types.setdefault(actor['id'], actor['type']) != actor['type']:
                 raise RuntimeFault('scm_review_response_invalid', 502)
             seen.add(row['id'])
             self.revisions.append(row['commit_id'])
@@ -110,7 +116,8 @@ def observe(registry, repository, selector, *, cancelled):
 
     try:
         result = capture()
-        if result != capture():
+        first_types = reader.actor_types
+        if result != capture() or first_types != reader.actor_types:
             raise RuntimeFault('scm_review_observation_drift', 409)
         if cancelled():
             raise JobCancelled(cleanup_confirmed=True)
