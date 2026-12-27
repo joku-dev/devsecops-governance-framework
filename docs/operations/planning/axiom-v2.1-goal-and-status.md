@@ -9,7 +9,7 @@ Liefer- und Zielbeschreibungen Vorrang. V2.1 soll als eigenständig nutzbares
 Governance-Produkt auf macOS und Linux laufen. Die Freigabe für eine konkrete
 Unternehmensumgebung erfolgt gesondert.
 
-Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#prioritäten-für-kernprodukt-und-control-center).
+Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
 ### Abnahme von V2.1
 
@@ -75,6 +75,8 @@ Referenz-IDs. Im Kernprofil sind 31 Outcomes und 63 technische Kriterien
 erforderlich. Die Erfassung erfolgt getrennt und setzt eine erneute Prüfung
 der Anwendbarkeit voraus. Eine Verschiebung
 zählt weder als bestandene Prüfung noch als Fortschritt.
+
+<a id="planung-80-20"></a>
 
 ## Prioritäten für Kernprodukt und Control Center
 

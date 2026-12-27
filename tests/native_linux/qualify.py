@@ -304,6 +304,14 @@ def admit_native_archive(source: Path, archive: Path, expected_sha512: str,
         admitted = packaging._release_policy(compatibility.read_bytes() if compatibility.exists() else None)
         selected = {name for name in files if packaging._default_selected(name)
                     and (not name.startswith('releases/') or packaging._release_root(name, admitted))}
+        # Derive required review fixtures from commands in Git, independently
+        # of the signed manifest. Unrelated fixtures remain outside the package.
+        for command, fixtures in packaging.DOCUMENT_REVIEW_INPUTS.items():
+            if command in selected:
+                for name in fixtures:
+                    if name not in files or files[name][:2] != (0o100644, 'blob'):
+                        raise ValueError('native_candidate_document_review_input_invalid')
+                    selected.add(name)
         actual = {item['path']: item for item in manifest['files']}
         if {name for name in actual if not name.startswith('web/')} != selected:
             raise ValueError('native_candidate_complete_source_set_required')

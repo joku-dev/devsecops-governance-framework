@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('native_linux_candidate', ROOT/'tests/native_linux/qualify.py')
@@ -160,6 +161,54 @@ class NativeCandidateAdmission(unittest.TestCase):
         path.write_bytes(self.files['model/example.json'])
         with self.assertRaisesRegex(ValueError, 'complete_source_set_required'):
             self.admit(subset, built['archive_sha512'])
+
+    def test_document_review_inputs_are_required_only_for_their_commands(self):
+        from lib.axiom_runtime import packaging
+
+        # All fixtures exist in Git. Each command selects only its own inputs.
+        commands = packaging.DOCUMENT_REVIEW_INPUTS
+        for name in set().union(*commands.values()):
+            path = self.source/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'SYNTHETIC review fixture\n')
+            path.chmod(0o644)
+        self.git('add', '.')
+        self.commit('SYNTHETIC fixtures without commands')
+        extra = self.root/'extra.tar.gz'
+        unexpected = next(iter(commands.values()))[0]
+        built = self.build(extra, includes=(unexpected,))
+        with self.assertRaisesRegex(ValueError, 'complete_source_set_required'):
+            self.admit(extra, built['archive_sha512'])
+
+        for index, command in enumerate(commands):
+            with self.subTest(command=command):
+                (self.source/command).write_bytes(b'# SYNTHETIC review command\n')
+                self.git('add', command)
+                self.commit('SYNTHETIC review command')
+                archive = self.root/f'review-{index}.tar.gz'
+                built = self.build(archive)
+                self.admit(archive, built['archive_sha512'])
+
+        # A signed package built by an older selector still lacks required inputs.
+        subset = self.root/'missing-review.tar.gz'
+        with patch.object(packaging, 'DOCUMENT_REVIEW_INPUTS', {}):
+            built = self.build(subset)
+        with self.assertRaisesRegex(ValueError, 'complete_source_set_required'):
+            self.admit(subset, built['archive_sha512'])
+
+        for state in ('executable', 'missing'):
+            with self.subTest(state=state):
+                if state == 'executable':
+                    (self.source/unexpected).chmod(0o755)
+                    self.git('add', '--chmod=+x', unexpected)
+                else:
+                    self.git('rm', '-q', unexpected)
+                self.commit('SYNTHETIC invalid fixture ' + state)
+                archive = self.root/f'{state}.tar.gz'
+                with patch.object(packaging, 'DOCUMENT_REVIEW_INPUTS', {}):
+                    built = self.build(archive)
+                with self.assertRaisesRegex(ValueError, 'document_review_input_invalid'):
+                    self.admit(archive, built['archive_sha512'])
 
     def test_foreign_revision_and_dirty_controller_refuse(self):
         path = self.source/'model/example.json'; path.write_bytes(b'{"new":true}\n')
