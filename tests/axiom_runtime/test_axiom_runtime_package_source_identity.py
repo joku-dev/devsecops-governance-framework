@@ -3,6 +3,7 @@ from dataclasses import asdict
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -29,10 +30,16 @@ class InstalledSourceIdentityTests(unittest.TestCase):
     def test_exited_git_launcher_does_not_leave_its_pipe_holding_child_alive(self):
         with tempfile.TemporaryDirectory() as folder:
             base=Path(folder); pidfile=base/'own-child.pid'; launcher=base/'git-child-fixture'
-            launcher.write_text('#!'+sys.executable+'\nimport os,time\n'
+            # A shebang cannot quote an interpreter under e.g. Application Support.
+            # Exercise that path on every POSIX host. exec preserves the launcher PID.
+            python=base/'Python with spaces'
+            python.symlink_to(sys.executable)
+            program=('import os,time\n'
                 'if os.fork(): os._exit(0)\n'
                 + 'open('+repr(str(pidfile))+',"w").write(str(os.getpid()))\n'
-                + 'time.sleep(120)\n'); launcher.chmod(0o700)
+                + 'time.sleep(120)\n')
+            launcher.write_text('#!/bin/sh\nexec '+shlex.join([str(python),'-I','-c',program])+'\n')
+            launcher.chmod(0o700)
             # Trusted internal mechanics fixture only; this deliberately bypasses
             # package construction and claims no installed-source verification.
             context=object.__new__(VerifiedInstalledSourceContext)
