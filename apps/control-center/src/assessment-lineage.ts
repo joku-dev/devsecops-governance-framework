@@ -1,4 +1,5 @@
 import { nativeCanonicalJson, nativeSha512 } from './native-report-bytes.ts';
+import type { SourceCase } from './source-case-types.ts';
 import type { RuntimeJob } from './runtime-types.ts';
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -173,4 +174,30 @@ export async function readLineage(request: LineageRequest, response: unknown) {
     nativeCanonicalJson(manifest.complete_items) === JSON.stringify(complete) &&
     (complete.length === rows.length) === (request.completeness === 'complete'));
   return result;
+}
+
+type Registration = SourceCase['registrations'][number];
+export type RegisteredOriginal = Registration['matches'][number];
+
+// This is an identity comparison, independent of the GRQ similarity suggestions.
+export function registeredOriginal(row: Registration): RegisteredOriginal | null {
+  const [match] = row.matches;
+  if (row.state !== 'matched' || row.version_state !== 'equal' || row.matches.length !== 1 ||
+      match.status !== 'approved' || !bounded(row.source_id) || !bounded(row.version) ||
+      !matches(row.sha256, /^[a-f0-9]{64}$/) || match.registered_source_id !== row.source_id ||
+      match.version !== row.version || match.sha256 !== row.sha256) return null;
+  return match;
+}
+
+// Always validate the entire manifest with readLineage before narrowing it.
+// A signature on another source must not upgrade a legacy link in this view.
+export function forOriginal(rows: Awaited<ReturnType<typeof readLineage>>, original: RegisteredOriginal) {
+  return rows.flatMap(row => {
+    const links = row.links.flatMap(link => {
+      const sources = link.sources.filter(source => source.source === original.registered_source_id &&
+        source.version === original.version && source.sha256 === original.sha256);
+      return sources.length ? [{ ...link, sources }] : [];
+    });
+    return links.length ? [{ ...row, links, complete: links.some(link => link.status === 'signed_formal') }] : [];
+  });
 }

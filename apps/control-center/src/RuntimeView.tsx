@@ -928,7 +928,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
             </div>
             {job.kind === 'apply_proposal' && <ProposalPlanReview job={job} session={session} canReview={canReview && canReviewRecoveredJob(job)} busy={busy} onApprove={digest => { void action(() => runtimeApi.approve(job.id, digest, session.csrf)); }} />}
             {canOperate && job.kind === 'assess_measured' && <MeasuredCaseView job={job} repository={selectedRepo} session={session} scope={scope} />}
-            {job.kind === 'record_source_review' && job.state === 'succeeded' && <SourceCaseView job={job} session={session} scope={scope} />}
+            {job.kind === 'record_source_review' && job.state === 'succeeded' && job.repository_id === selected && <SourceCaseView job={job} jobs={jobs} session={session} scope={scope} />}
             {job.kind === 'compare_sources' && job.state === 'succeeded' && <SourceComparisonReview key={job.id} job={job} canReview={canReview} busy={busy} onSubmit={(payload, key) => action(async () => { await runtimeApi.submit('record_source_review', selected, payload, session.csrf, key); })} />}
             {hasNativeReport(job) && <section aria-label="Geschützte Bewertungsberichte"><NativeResultView job={job} session={session} scope={scope} /><p>Vollständige interne Bewertung. Die öffentlichen Vorschlagsdateien enthalten eine begrenzte Projektion.</p>
               <div className="runtime-actions"><Button kind="tertiary" size="sm" disabled={busy} onClick={() => void downloadReport(job, 'report.md')}>Vollständigen Bericht herunterladen</Button>

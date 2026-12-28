@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
-import { assessmentLineage, lineageRequest, linkStatus, readLineage } from './assessment-lineage.ts';
-import type { LineageRequest } from './assessment-lineage.ts';
+import { assessmentLineage, forOriginal, lineageRequest, linkStatus, readLineage } from './assessment-lineage.ts';
+import type { LineageRequest, RegisteredOriginal } from './assessment-lineage.ts';
 import { runtimeApi, RuntimeApiError } from './runtime-api.ts';
 import type { RuntimeJob, RuntimeSession } from './runtime-types.ts';
 import type { SessionScope } from './session.ts';
 
 type Rows = Awaited<ReturnType<typeof readLineage>>;
 
-function LineageDetails({ request, scope }: { request: LineageRequest; scope?: SessionScope }) {
+export function LineageDetails({ request, scope, original }: {
+  request: LineageRequest; scope?: SessionScope; original?: RegisteredOriginal;
+}) {
   const [rows, setRows] = useState<Rows | 'failed'>();
   const [selection, setSelection] = useState(0);
   // The parent remounts this view when any displayed binding changes.
@@ -32,11 +34,13 @@ function LineageDetails({ request, scope }: { request: LineageRequest; scope?: S
   if (!rows) return <p role="status">Die gespeicherte Zuordnung wird geprüft …</p>;
   if (rows === 'failed') return <InlineNotification kind="warning" hideCloseButton title="Zuordnung nicht verfügbar"
     subtitle="Die Nachweiskette konnte für diesen Auftrag nicht bestätigt werden." />;
-  const item = rows[selection];
+  const visible = original ? forOriginal(rows, original) : rows;
+  if (!visible.length) return <p role="status">Die gespeicherte Bewertung enthält keine Zuordnung zu diesem Original.</p>;
+  const item = visible[selection];
   return <div className="runtime-lineage">
     <label className="runtime-field">{request.domain === 'architecture' ? 'Anforderung' : 'Control'}
       <select value={selection} onChange={event => setSelection(Number(event.target.value))}>
-        {rows.map((row, index) => <option key={row.id} value={index}>{row.id} · {row.complete ? 'vollständig' : row.links.length ? 'unvollständig' : 'Zuordnung fehlt'}</option>)}
+        {visible.map((row, index) => <option key={row.id} value={index}>{row.id} · {row.complete ? 'vollständig' : row.links.length ? 'unvollständig' : 'Zuordnung fehlt'}</option>)}
       </select>
     </label>
     <p><strong>{item.id} · {item.result}</strong> · Report-only</p>

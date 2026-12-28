@@ -44,3 +44,35 @@ test('lineage rejects stale, misbound and modified manifests and rechecks IDs an
   receipt.metadata.lineage.edges[0].origins[0].locator = '§ 3';
   await assert.rejects(readLineage(request, response));
 });
+
+test('source review navigation uses only the exact registered original and the matching recorded edges', async () => {
+  const { registeredOriginal, forOriginal } = await import('../src/assessment-lineage.ts');
+  const match = { registered_source_id: 'SYNTHETIC-SOURCE', version: '1', status: 'approved', sha256: 'a'.repeat(64) };
+  const registration = { side: 'before' as const, source_id: match.registered_source_id, version: match.version,
+    sha256: match.sha256, state: 'matched', version_state: 'equal', matches: [match],
+    formal_grq_import_eligible: true, owner_decision_verified: false as const };
+  assert.deepEqual(registeredOriginal(registration), match);
+  for (const change of [
+    { source_id: 'ALIAS' }, { state: 'unknown' }, { state: 'ambiguous' }, { version_state: 'unspecified' },
+    { version: null }, { version: '2' }, { sha256: '0'.repeat(64) }, { matches: [] }, { matches: [match, match] },
+    { matches: [{ ...match, status: 'candidate' }] }, { matches: [{ ...match, registered_source_id: 'OTHER' }] },
+    { matches: [{ ...match, version: '2' }] }, { matches: [{ ...match, sha256: 'b'.repeat(64) }] },
+  ]) assert.equal(registeredOriginal({ ...registration, ...change }), null);
+  for (const architecture of [false, true]) {
+    const { job, repository, response } = lineageFixture(architecture);
+    const rows = await readLineage(lineageRequest(job, repository)!, response);
+    const [item] = rows, [link] = item.links, [origin] = link.sources;
+    const unrelated = { ...origin, source: 'OTHER' };
+    const mixed = { ...item, links: [
+      { ...link, id: 'RTA-000002', sources: [unrelated] },
+      { ...link, status: 'legacy_unsigned' as const, sources: [origin, unrelated] },
+    ] };
+    const filtered = forOriginal([mixed, rows[1]], match);
+    assert.deepEqual(filtered, [{ ...item, complete: false, links: [{ ...link, status: 'legacy_unsigned' }] }]);
+    assert.equal(filtered[0].result, architecture ? 'Nicht einzeln bewertet' : 'Nicht erfüllt');
+    assert.equal(mixed.links[1].sources.length, 2);
+    for (const change of [{ registered_source_id: 'ALIAS' }, { version: '2' }, { sha256: 'b'.repeat(64) }])
+      assert.deepEqual(forOriginal(rows, { ...match, ...change }), []);
+    assert.deepEqual(forOriginal([{ ...item, links: [{ ...link, sources: [{ ...origin, version: null }] }] }], match), []);
+  }
+});

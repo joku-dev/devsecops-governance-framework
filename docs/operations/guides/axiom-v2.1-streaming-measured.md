@@ -605,6 +605,20 @@ vollständig unterdrückt; Regelzustände und Anzahl der Hinweise bleiben erhalt
 Den vollständigen DCR-Bericht liefert weiterhin die bestehende geregelte
 Operatorstrecke. Die Repository-Leseberechtigung gilt auch hier.
 
+Unter **Prüfergebnisse zu den Originalen** für Vorher oder Nachher eine
+gespeicherte Bewertung auswählen. Die Auswahl umfasst die geladenen erfolgreichen
+Report-only-Bewertungen desselben Repositorys mit geprüftem Bezug zu einem
+Quellenmanifest. Erst die Auswahl lädt das einzelne Manifest. Der Browser prüft
+es vollständig und zeigt die passenden Anforderungen, Regeln, Entscheidungen
+und den Eingangsbeleg. Bei Architektur bleibt die Einzelbewertung offen.
+
+Der Einstieg erfordert eine eindeutige bestätigte Registrierung mit identischer
+Kennung, Version und SHA-256. Eine ähnliche Formulierung genügt nicht. Fehlende
+Registrierung, fehlender Treffer und ein nicht prüfbarer Nachweis werden getrennt
+angezeigt. Eine ältere Bewertung kann sich auf dasselbe Original beziehen.
+Daraus folgt keine Wirkung des Reviews auf die damalige Entscheidung.
+[Änderungsnachweis](../../governance/change-requests/GCR-2026-351-v2.1-source-results.md)
+
 Dies ist eine vorübergehende Analyse mit dem aktuellen Modell und aktuellen
 Extraktionsadapter. Ein erneuter Abruf kann nach Modelländerungen andere Hinweise
 liefern. Gespeicherte Originale und Reviewempfehlung bleiben gesonderte Nachweise.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
+import { lineageFixture } from './lineage-fixture.ts';
 import { runtimeApi, RuntimeApiError } from '../src/runtime-api.ts';
 import { validateSourceCase } from '../src/source-case-types.ts';
 import type { RuntimeJob } from '../src/runtime-types.ts';
@@ -124,6 +125,69 @@ test('actual RuntimeView renders source decisions and ten DCR rules then discard
     await act!(async () => root!.render(React.createElement(SourceCaseView, { job, session: { ...session, subject: 'new-reader' } })));
     await act!(async () => { resolvePending(Response.json(dto)); await new Promise(resolve => setTimeout(resolve, 20)); });
     assert.equal(dom.window.document.querySelector('tbody'), null); assert.equal(button('Quellenprüfung ansehen') !== undefined, true);
+
+    // Synthetic authenticated responses. Only the selected same-repository job may read a manifest.
+    const { job: assessment, response, repository, id } = lineageFixture();
+    const item = fixture();
+    item.job.repository_id = item.dto.graph.repository_id = repository;
+    const before = item.dto.registrations[0];
+    before.source_id = 'SYNTHETIC-SOURCE';
+    Object.assign(before, { state: 'matched', version_state: 'equal', formal_grq_import_eligible: true,
+      matches: [{ registered_source_id: before.source_id, version: before.version, sha256: before.sha256, status: 'approved' }] });
+    const recorded = item.job.result!.review as { before: { source: { source_id: string } } };
+    recorded.before.source.source_id = before.source_id;
+    item.dto.graph.review_result_digest = hash(canonical(item.job.result));
+    const viewer = { ...session, repository_roles: { [repository]: ['viewer'] } };
+    const other = { ...assessment, repository_id: 'foreign', id: 'job_' + '1'.repeat(32) };
+    const jobs = [assessment, other, { ...assessment, state: 'failed', id: 'job_' + '2'.repeat(32) }];
+    const render = (current = viewer, loaded = jobs) => act!(async () => root!.render(
+      React.createElement(SourceCaseView, { job: item.job, jobs: loaded, session: current })));
+    let manifests = 0;
+    let pendingSignal: AbortSignal | undefined;
+    globalThis.fetch = async (input, init) => {
+      if (String(input).endsWith('/source-case')) return Response.json(item.dto);
+      assert.equal(String(input), '/api/runtime/v1/repositories/' + repository + '/evidence/' + id);
+      manifests++;
+      if (manifests === 1) return Response.json(response);
+      pendingSignal = init?.signal ?? undefined;
+      return new Promise(resolve => { resolvePending = resolve; });
+    };
+    const area = () => dom.window.document.querySelector('section[aria-label="Prüfergebnisse · Vorher"]');
+    const choose = async (value: string) => {
+      const field = area()!.querySelector('select')!;
+      await act!(async () => { field.value = value; field.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
+    };
+    await render();
+    await act!(async () => { button('Quellenprüfung ansehen')!.click(); });
+    await waitFor(() => Boolean(area()));
+    assert.equal(dom.window.document.querySelector('section[aria-label="Prüfergebnisse · Nachher"]'), null);
+    assert.deepEqual([...area()!.querySelectorAll('option')].map(o => o.value), ['', assessment.id]);
+    assert.equal(manifests, 0);
+    await choose(assessment.id);
+    await waitFor(() => Boolean(area()?.textContent?.includes('GRQ-000001@rev3')));
+    assert.match(area()!.textContent!, /SYNTHETIC-001 · Nicht erfüllt/);
+    assert.doesNotMatch(area()!.textContent!, /SYNTHETIC-002/);
+    // A transiently absent, duplicate or replaced assessment must not resume a read
+    // just because a later job-list poll happens to contain the old ID again.
+    for (const invalid of [[], [assessment, { ...assessment }], [{ ...assessment, plan_digest: 'b'.repeat(128) }]]) {
+      const reads = manifests;
+      const previousSignal = pendingSignal;
+      await render(viewer, invalid);
+      if (previousSignal) assert.equal(previousSignal.aborted, true);
+      assert.doesNotMatch(dom.window.document.body.textContent!, /GRQ-000001@rev3/);
+      if (invalid.length !== 1) assert.equal(area(), null);
+      await render(viewer, jobs);
+      assert.equal(area()!.querySelector('select')!.value, '');
+      assert.equal(manifests, reads);
+      await choose(assessment.id);
+      assert.equal(manifests, reads + 1);
+    }
+    await render({ ...viewer });
+    assert.equal(pendingSignal?.aborted, true);
+    await act!(async () => { resolvePending(Response.json(response)); });
+    assert.equal(area(), null);
+    await render({ ...viewer, repository_roles: {} });
+    assert.equal(button('Quellenprüfung ansehen'), undefined);
   } finally {
     if (root && act) await act(async () => root!.unmount()); await vite?.close(); dom.window.close(); globalThis.fetch = oldFetch;
     for (const [key, descriptor] of descriptors) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key]; }

@@ -11,6 +11,24 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### 29. Dezember 2026 · Vom Quellenreview zum gespeicherten Prüfergebnis
+
+Auf `feat/axiom-v2.1` ergänzt [GCR-351](../../governance/change-requests/GCR-2026-351-v2.1-source-results.md)
+den Bedienweg für O20. Nach der Auswahl einer Bewertung zeigt das Control
+Center die Zuordnungen für genau die registrierte Kennung, Version und
+SHA-256 des Originals. Fehlt der Auftrag bei einer Aktualisierung, muss er
+erneut ausgewählt werden. Im lokalen Browserfall führte die registrierte
+Quelle zu acht Controls, darunter DSCB-L1-REQ-003. Für die nicht registrierte
+Änderung blieb die Auswahl gesperrt. Die Eingaben waren synthetisch.
+Die Verbindung belegt keine Aktivierung durch den Review.
+
+PR #450 steht zum Zeitpunkt dieser lokalen Arbeit auf `bf5c3851`.
+Die vier lokalen Ubuntu-Installationsprofile auf `87c5cd2a` decken O24 für
+dieses Paket ab. Beim ersten Versuch auf Ubuntu 26.04 ARM64 trat ein
+Dateisystemfehler auf. Der separate Wiederholungslauf bestand.
+Der verwaltete Paketwechsel O27 und die gehostete Prüfung des neuen
+Entwicklungsstands bleiben offen.
+
 ### 28. Dezember 2026 · Wiederanlauf eines nativen Ersatzauftrags
 
 Auf `feat/axiom-v2.1` zeigte der lokale Wechsel von `bf5c3851` auf

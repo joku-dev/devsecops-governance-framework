@@ -34,3 +34,11 @@
 
   summary { cursor: pointer; }
 }
+
+.source-results {
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+
+  select { min-width: 0; width: 100%; }
+  .runtime-lineage { margin-top: .5rem; }
+}
