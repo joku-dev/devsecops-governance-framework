@@ -28,6 +28,22 @@ A separate current operator admits new work. Failure after the frontier is
 published leaves services stopped with the retained state and B recovery path;
 there is no schema-only automatic downgrade to A.
 
+## Interrupted replacement receipt
+
+If the operator process exits between submitting the replacement and linking
+its receipt, retry the same reprepare request with the original idempotency
+key. The operator must still be authorized. A single complete, authenticated
+temporary receipt for that exact link can be published after the stored body
+and job are verified. No second job is needed. Inspect the replacement's
+terminal state and read back its result. A successful worker process exit
+alone does not establish that the job succeeded.
+
+For `package_update_replacement_temporary_invalid`, preserve the private state
+and investigate the receipt directory and update identity before recovery.
+Do not delete temporary files, launch an incompatible predecessor, or use a
+new key to bypass the refusal. Already published links do not authorize
+cleanup of an unrelated temporary file. See [GCR-350](../../governance/change-requests/GCR-2026-350-v2.1-replacement-link-recovery.md).
+
 ## Local operator interface
 
 The existing `scripts/axiom_runtime.py` command supports these actions:

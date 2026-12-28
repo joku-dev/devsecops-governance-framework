@@ -1,4 +1,5 @@
 """Actual child exits at immutable publication seams; never mocked successful IO."""
+import os
 import unittest
 import test_axiom_runtime_package_updates as fixture
 
@@ -96,7 +97,7 @@ updates.operate(config,'verify_restore',actor=actor,**data['fields'])
     'encryption_key_base64':self.backup_key,'trust_registry':str(self.trust)})
         result=self.verify_update();self.assertEqual(result['phase'],'restore_verified');self.assertFalse(result['admitted'])
 
-    def test_process_exit_after_replacement_submit_before_link_adopts_one_job(self):
+    def interrupted_replacement(self):
         self.admit_update()
         self.child('b',"""
 from lib.axiom_runtime import package_updates as updates
@@ -109,6 +110,81 @@ def link(source,destination,*args,**kwargs):
 os.link=link
 updates.operate(config,'reprepare',actor=actor,update_id=data['update_id'],old_job_id=data['old'],idempotency_key='fresh-b-input')
 """,expected=23,update_id=self.update_id,old=self.jobs['queued']['id'])
+        files = list((self.folder / 'source' / 'evidence' / 'receipts').glob('*/.*.tmp'))
+        self.assertEqual(len(files), 1)
+        return files[0]
+
+    def test_process_exit_after_replacement_submit_before_link_adopts_one_job(self):
+        temporary = self.interrupted_replacement()
+        previous = temporary.stat()
+        encrypted = temporary.read_bytes()
         answer=self.operation('reprepare',update_id=self.update_id,old_job_id=self.jobs['queued']['id'],idempotency_key='fresh-b-input')
         status=self.operation('status',update_id=self.update_id)
         self.assertEqual(status['work'][0]['new_job_id'],answer['new_job_id'])
+
+        self.assertFalse(temporary.exists())
+        linked = [f for f in temporary.parent.glob('*.receipt') if f.stat().st_ino == previous.st_ino]
+        self.assertEqual(len(linked), 1)
+        self.assertEqual(linked[0].read_bytes(), encrypted)
+        self.assertEqual(linked[0].stat().st_nlink, 1)
+        completed = self.child('b', """
+app = create_runtime(config)
+try:
+    claimed = app.jobs.run_one(app.handlers)
+    stored = app.jobs.get(data['replacement'])
+    content, _ = app.evidence.get(repo, stored['result']['id'])
+    answer = [claimed['id'], stored['state'], content == b'actual retained input',
+              app.jobs.run_one(app.handlers) is None]
+finally:
+    app.close()
+""", replacement=answer['new_job_id'])
+        self.assertEqual(completed, [answer['new_job_id'], 'succeeded', True, True])
+        again = self.operation('reprepare', update_id=self.update_id, old_job_id=self.jobs['queued']['id'],
+                               idempotency_key='fresh-b-input')
+        self.assertEqual(again['new_job_id'], answer['new_job_id'])
+
+    def test_unpublished_link_refuses_unsafe_ambiguous_or_unrelated_temporary(self):
+        temporary = self.interrupted_replacement()
+        raw = temporary.read_bytes()
+        other = temporary.with_name('.' + '1' * 32 + '.tmp')
+        def refuse():
+            before = {f.name: f.read_bytes() for f in temporary.parent.glob('*.receipt')}
+            outcome = self.child('b', """
+from lib.axiom_runtime import package_updates as updates
+try:
+    updates.operate(config,'reprepare',actor=actor,update_id=data['update_id'],old_job_id=data['old'],idempotency_key='fresh-b-input')
+except RuntimeFault as e:
+    answer=e.code
+else:
+    raise AssertionError('unsafe publication')
+""", update_id=self.update_id, old=self.jobs['queued']['id'])
+            self.assertEqual(outcome, 'package_update_replacement_temporary_invalid')
+            self.assertEqual(before, {f.name: f.read_bytes() for f in temporary.parent.glob('*.receipt')})
+        unrelated = next(temporary.parent.glob('*.receipt')).read_bytes()
+        for bad in (raw[:-1], raw[:-1] + bytes([raw[-1] ^ 1]), unrelated):
+            temporary.write_bytes(bad)
+            refuse()
+            self.assertEqual(temporary.read_bytes(), bad)
+        temporary.write_bytes(raw)
+        temporary.chmod(0o644)
+        refuse()
+        temporary.chmod(0o600)
+        other.write_bytes(raw)
+        other.chmod(0o600)
+        refuse()
+        self.assertEqual(temporary.read_bytes(), other.read_bytes())
+        other.unlink()
+        extra = self.folder / 'foreign-alias'
+        extra.hardlink_to(temporary)
+        refuse()
+        self.assertTrue(extra.samefile(temporary))
+        extra.unlink()
+        temporary.rename(extra)
+        temporary.symlink_to(extra)
+        refuse()
+        self.assertTrue(temporary.is_symlink())
+        self.assertEqual(extra.read_bytes(), raw)
+        temporary.unlink()
+        os.mkfifo(temporary, 0o600)
+        refuse()
+        self.assertTrue(temporary.is_fifo())

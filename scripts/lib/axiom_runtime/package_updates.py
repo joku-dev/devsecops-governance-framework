@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 
 from . import recovery
 from .contracts import RuntimeFault, digest, repository_identity, principal_key
@@ -194,11 +195,57 @@ def _receipt(app, repo, ref):
     return value
 
 
+def _resume_link_receipt(evidence, directory, name, aad, expected, *, body_verified):
+    """Recover only a complete pre-link write under both deterministic locks.
+
+    An interrupted replacement already has an authenticated intent, a submitted
+    job and its exact encrypted link body. The temporary filename proves nothing.
+    Never sweep partials, open a FIFO for blocking reads, or replace a final file.
+    """
+    from .evidence import EvidenceError
+    candidates = [n for n in os.listdir(directory) if n.endswith('.tmp')]
+    if not candidates:
+        return False
+    if (not body_verified or len(candidates) != 1
+            or not re.fullmatch(r'\.[a-f0-9]{32}\.tmp', candidates[0])):
+        fail('replacement_temporary_invalid', 503)
+    temporary = candidates[0]
+    try:
+        # Keep the authenticated inode open across the no-clobber publication.
+        info = os.stat(temporary, dir_fd=directory, follow_symlinks=False)
+        evidence._assert_private(info)
+        if stat.S_IMODE(info.st_mode) != 0o600 or info.st_size != len(expected) + 32:
+            fail('replacement_temporary_invalid', 503)
+        flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
+        with os.fdopen(os.open(temporary, flags, dir_fd=directory), 'rb') as stream:
+            def identity():
+                current = os.fstat(stream.fileno())
+                named = os.stat(temporary, dir_fd=directory, follow_symlinks=False)
+                if evidence._deterministic_stat(current) != evidence._deterministic_stat(named):
+                    fail('replacement_temporary_invalid', 503)
+                return evidence._deterministic_stat(current)
+            original = evidence._deterministic_stat(info)
+            if identity() != original:
+                fail('replacement_temporary_invalid', 503)
+            raw = stream.read(info.st_size + 1)
+            if len(raw) != info.st_size or evidence._decrypt(raw, aad) != expected or identity() != original:
+                fail('replacement_temporary_invalid', 503)
+            os.link(temporary, name, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
+            os.fsync(directory)
+            stream.seek(0)
+            if stream.read(info.st_size + 1) != raw:
+                fail('replacement_temporary_invalid', 503)
+            evidence._deterministic_unlink_alias(directory, (name, temporary, identity()))
+            return True
+    except (EvidenceError, OSError):
+        fail('replacement_temporary_invalid', 503)
+
+
 def _put(app, repo, update_id, slot, value):
     """Own deterministic AEAD slot, existing v1 AAD; no native namespace spoofing.
 
-    Only the final object's sole, fully authenticated same-inode atomic alias is
-    reconciled. Unknown/torn temporaries remain visible and block capture.
+    Reconcile fully authenticated aliases. Replacement links also resume their
+    single exact pre-link receipt. Unknown/torn temporaries remain visible.
     Managed writers are excluded by EX or the caller's short DB gate fence.
     """
     evidence=app.evidence;raw=_encoded(value);identifier=digest([PROFILE,repo,update_id,slot])[:32]
@@ -226,10 +273,15 @@ def _put(app, repo, update_id, slot, value):
             if oldblob is not None:
                 content=evidence._decrypt(oldblob,('AXIOM-BLOB-v1:sha512:'+receipt['content_digest']['value']).encode())
                 if content!=raw:fail('record_blob_conflict',503)
-                if blob_alias:evidence._deterministic_unlink_alias(blobs,blob_alias)
-            else:
+            encoded = canonical_bytes(receipt)
+            if (re.fullmatch(r'replacement:job_[a-f0-9]{32}:link', slot)
+                    and _resume_link_receipt(evidence, receipts, name, aad, encoded,
+                                             body_verified=oldblob is not None and not blob_alias)):
+                return _reference(receipt)
+            if blob_alias:evidence._deterministic_unlink_alias(blobs,blob_alias)
+            if oldblob is None:
                 evidence._atomic_write(blobs,blobname,evidence._encrypt(raw,('AXIOM-BLOB-v1:sha512:'+receipt['content_digest']['value']).encode()))
-            evidence._atomic_write(receipts,name,evidence._encrypt(canonical_bytes(receipt),aad))
+            evidence._atomic_write(receipts,name,evidence._encrypt(encoded,aad))
             return _reference(receipt)
     finally:os.close(blobs);os.close(receipts)
 

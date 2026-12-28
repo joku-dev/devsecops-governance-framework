@@ -11,6 +11,20 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### 28. Dezember 2026 · Wiederanlauf eines nativen Ersatzauftrags
+
+Auf `feat/axiom-v2.1` zeigte der lokale Wechsel von `bf5c3851` auf
+`e80e37e2` nach einem Prozessabbruch vor dem Verknüpfen der Quittung
+eine Lücke in O27. Der Ersatzauftrag war vorhanden, seine Verarbeitung
+scheiterte an der zurückgebliebenen temporären Datei.
+[GCR-350](../../governance/change-requests/GCR-2026-350-v2.1-replacement-link-recovery.md)
+begrenzt die Wiederaufnahme auf die authentifizierte Quittung des genau
+zugeordneten Ersatzauftrags. Die Prüfung umfasst den gespeicherten
+Auftragszustand und das erneut gelesene Ergebnis. Der frühere
+[GitHub-Lauf](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/52281071789/job/161681349613)
+belegt den damaligen verwalteten Dienstwechsel. Die gehostete Prüfung des
+neuen Pakets und die Übernahme in den Entwurf von PR #450 bleiben offen.
+
 ### 28. Dezember 2026 · Gemeinsame Prüfung der Produzentennachweise
 
 Der [Integrationsentwurf #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
