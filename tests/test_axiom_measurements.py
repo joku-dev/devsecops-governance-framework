@@ -108,6 +108,26 @@ class MeasurementTests(unittest.TestCase):
         changed = deepcopy(self.baseline); changed['outcomes'][0]['title']='different scope'
         with self.assertRaises(ValueError):self.store.initialize(changed, {})
 
+    def test_local_reverification_orders_nullable_attempts_by_observation(self):
+        older = (self.start + timedelta(days=1)).isoformat()
+        newer = (self.start + timedelta(days=2)).isoformat()
+        self.store.evidence(self.receipt(run_id=None, run_attempt=None, observed_at=older))
+        self.store.evidence(self.receipt(evidence_id='SYNTHETIC-new', run_id=None, run_attempt=None,
+                                         observed_at=newer, result='fail'))
+        self.store.evidence(self.receipt(evidence_id='SYNTHETIC-late', observed_at=older))
+        view = self.store.evidence_current('local', {'dirty': False, 'revision': SHA}, now())
+        self.assertEqual(view['AX21-O01-C1']['evidence_id'], 'SYNTHETIC-new')
+        self.assertEqual(len(self.store.records('evidence')), 3)
+
+    def test_unnumbered_observation_cannot_override_known_attempt_of_same_run(self):
+        self.store.evidence(self.receipt(run_id=10, run_attempt=None))
+        self.store.evidence(self.receipt(evidence_id='SYNTHETIC-numbered', run_id=10,
+                                         run_attempt=2, result='fail'))
+        self.store.evidence(self.receipt(evidence_id='SYNTHETIC-late', run_id=10,
+                                         run_attempt=None, observed_at=now()))
+        view = self.store.evidence_current('local', {'dirty': False, 'revision': SHA}, now())
+        self.assertEqual(view['AX21-O01-C1']['evidence_id'], 'SYNTHETIC-numbered')
+
     def test_evidence_latest_attempt_retains_fail_skip_and_rejects_profile_promotion(self):
         first=self.receipt(run_id=10,run_attempt=1,job_id=100)
         self.store.evidence(first)

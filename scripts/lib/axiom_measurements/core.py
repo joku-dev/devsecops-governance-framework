@@ -407,13 +407,18 @@ class Store:
         selected = {}
         for r in rows:
             key = r['criterion_id']
-            # Attempts of the same run retain history, but the latest attempt wins.
-            rank = (r.get('run_id', ''), r.get('run_attempt', 0))
             old = selected.get(key)
-            if old and r.get('run_id') != old.get('run_id') and instant(r['observed_at']) < instant(old['observed_at']):
-                continue
-            if old and r.get('run_id') == old.get('run_id') and rank[1] < old.get('run_attempt', 0):
-                continue
+            if old:
+                # Local checks have no CI run or attempt. Order them by observation,
+                # just as for separate runs. Only compare attempts within one run.
+                same_run = r.get('run_id') is not None and r['run_id'] == old.get('run_id')
+                attempt = r.get('run_attempt') or 0
+                previous = old.get('run_attempt') or 0
+                if same_run and attempt != previous:
+                    if attempt < previous:
+                        continue
+                elif instant(r['observed_at']) < instant(old['observed_at']):
+                    continue
             selected[key] = r
         return {k: {**v, 'applicable_now': not context['dirty'] and v['applies_to_sha'] == context['revision']}
                 for k, v in selected.items()}
