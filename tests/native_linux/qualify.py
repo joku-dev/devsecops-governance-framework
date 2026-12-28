@@ -31,6 +31,45 @@ sys.path[:0] = [str(ROOT/'scripts'), str(ROOT/'services/control-center-api'),
                 str(ROOT/'services/control-center-api/tests')]
 
 
+def checked_job(response, expected_status):
+    """Report only the status or envelope failure, never a response body or bearer."""
+    if response.status_code != expected_status:
+        raise AssertionError(f'native_job_expected_{expected_status}_got_{response.status_code}')
+    try:
+        body = response.json()
+    except ValueError:
+        raise AssertionError('native_job_invalid_json') from None
+    job = body.get('job') if isinstance(body, dict) else None
+    if not isinstance(job, dict) or not isinstance(job.get('id'), str) or not job['id']:
+        raise AssertionError('native_job_invalid_response')
+    return job
+
+
+def wait_for_restart(client, path, transport_error):
+    for _ in range(60):
+        try:
+            if client.get(path+'/health').status_code == 200:
+                return
+        except transport_error:
+            pass
+        time.sleep(1)
+    raise AssertionError('native_restart_health_timeout')
+
+
+def check_restarted_job(client, signing, origin, path, identifier, idempotency_key,
+                        payload, evidence_path, expected_evidence):
+    # Reapplying and staging the package can outlast the first access token.
+    # Preserve the principal and operation identity across the service restart.
+    headers = {'Authorization': 'Bearer '+signing.token(issuer=origin)}
+    job = checked_job(client.get(path+'/jobs/'+identifier, headers=headers), 200)
+    assert job['id'] == identifier and job.get('state') == 'succeeded', 'native_job_not_restored'
+    repeated = client.post(path+'/jobs', headers={**headers, 'Idempotency-Key': idempotency_key}, json=payload)
+    assert checked_job(repeated, 202)['id'] == identifier, 'native_job_identity_changed'
+    evidence = client.get(evidence_path, headers=headers)
+    assert evidence.status_code == 200, f'native_evidence_status_{evidence.status_code}'
+    assert evidence.json() == expected_evidence, 'native_evidence_changed'
+
+
 def credential_acls(uid, gid):
     """Linux POSIX ACL xattr v2. Each case has identical 0440 mode bits."""
     undefined = 0xffffffff
@@ -663,10 +702,10 @@ def main():
             assert client.post(path+'/jobs', headers=reader, json=payload).status_code == 403
             submit_headers = {**headers, 'Idempotency-Key': 'native-systemd-roundtrip'}
             response = client.post(path+'/jobs', headers=submit_headers, json=payload)
-            assert response.status_code == 202, response.text
-            identifier = response.json()['job']['id']
+            identifier = checked_job(response, 202)['id']
             for _ in range(90):
-                job = client.get(path+'/jobs/'+identifier, headers=headers).json()['job']
+                job = checked_job(client.get(path+'/jobs/'+identifier, headers=headers), 200)
+                assert job['id'] == identifier, 'native_job_identity_changed'
                 if job['state'] in ('succeeded', 'failed', 'cancelled'):
                     break
                 time.sleep(1)
@@ -676,7 +715,7 @@ def main():
             result_id = job['result']['id']
             evidence_path = path+'/repositories/'+repo_id+'/evidence/'+result_id
             evidence = client.get(evidence_path, headers=headers)
-            assert evidence.status_code == 200, evidence.text
+            assert evidence.status_code == 200, f'native_evidence_status_{evidence.status_code}'
             record['evidence'] = evidence.json()
             assert visits, 'real_https_jwks_not_loaded'
             record['checks']['authenticated-worker-evidence'] = {'passed': True}
@@ -700,17 +739,9 @@ def main():
                 assert fresh.get(path+'/health').status_code == 200
             record['checks']['staged-tls-keeps-active-material'] = {'passed': True}
             run(['systemctl', 'restart', *units], 'restart')
-            for _ in range(60):
-                try:
-                    if client.get(path+'/health').status_code == 200:
-                        break
-                except httpx.TransportError:
-                    pass
-                time.sleep(1)
-            assert client.get(path+'/jobs/'+identifier, headers=headers).json()['job']['state'] == 'succeeded'
-            repeated = client.post(path+'/jobs', headers=submit_headers, json=payload)
-            assert repeated.status_code == 202 and repeated.json()['job']['id'] == identifier
-            assert client.get(evidence_path, headers=headers).json() == evidence.json()
+            wait_for_restart(client, path, httpx.TransportError)
+            check_restarted_job(client, signing, origin, path, identifier, submit_headers['Idempotency-Key'],
+                                payload, evidence_path, record['evidence'])
             verify_installed(installed, registry, expected_release_id=package['release_id'])
             record['checks']['restart-durable-state-and-idempotency'] = {'passed': True}
             # A second base must never hijack this namespace's existing units.

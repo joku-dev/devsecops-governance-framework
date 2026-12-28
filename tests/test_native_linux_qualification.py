@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('native_linux_qualification', ROOT/'tests/native_linux/qualify.py')
@@ -14,6 +14,84 @@ spec.loader.exec_module(qualification)
 spec = importlib.util.spec_from_file_location('installed_acl', ROOT/'tests/native_linux/installed_acl.py')
 installed_acl = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installed_acl)
+
+
+class RestartAuthenticationTests(unittest.TestCase):
+    def setUp(self):
+        self.signing = Mock()
+        self.signing.token.side_effect = ['first', 'fresh']
+        self.signing.token(issuer='issuer')
+        self.client = Mock()
+        self.job = Mock(status_code=200)
+        self.job.json.return_value = {'job': {'id': 'one', 'state': 'succeeded'}}
+        self.repeated = self.client.post.return_value
+        self.repeated.status_code = 202
+        self.repeated.json.return_value = {'job': {'id': 'one'}}
+        self.evidence = Mock(status_code=200)
+        self.evidence.json.return_value = {'digest': 'original'}
+        self.client.get.side_effect = [self.job, self.evidence]
+
+    def verify(self):
+        qualification.check_restarted_job(self.client, self.signing, 'issuer', '/api', 'one', 'same',
+                                          {'kind': 'synthetic'}, '/evidence', {'digest': 'original'})
+
+    def test_fresh_token_for_same_principal_and_operation_after_restart(self):
+        self.verify()
+        headers = {'Authorization': 'Bearer fresh'}
+        self.assertEqual(self.signing.token.call_args_list, [call(issuer='issuer')]*2)
+        self.assertEqual(self.client.get.call_args_list, [
+            call('/api/jobs/one', headers=headers), call('/evidence', headers=headers)])
+        self.client.post.assert_called_once_with('/api/jobs', headers={**headers, 'Idempotency-Key': 'same'},
+                                                 json={'kind': 'synthetic'})
+
+    @patch.object(qualification.time, 'sleep')
+    def test_restart_requires_health_before_authorized_requests(self, sleep):
+        client = Mock()
+        client.get.side_effect = [OSError(), Mock(status_code=503), Mock(status_code=200)]
+        qualification.wait_for_restart(client, '/api', OSError)
+        self.assertEqual(client.get.call_args_list, [call('/api/health')]*3)
+        self.assertEqual(sleep.call_count, 2)
+        client.get.side_effect = None
+        client.get.return_value.status_code = 503
+        with self.assertRaisesRegex(AssertionError, 'native_restart_health_timeout'):
+            qualification.wait_for_restart(client, '/api', OSError)
+        self.assertEqual(client.get.call_count, 63)
+
+    def test_denial_is_terminal_without_reading_or_disclosing_body(self):
+        self.job.status_code = 401
+        self.job.json.side_effect = AssertionError('private body')
+        with self.assertRaisesRegex(AssertionError, '^native_job_expected_200_got_401$'):
+            self.verify()
+        self.job.json.assert_not_called()
+        self.client.post.assert_not_called()
+        self.assertEqual(self.client.get.call_count, 1)
+        self.assertEqual(self.signing.token.call_count, 2)
+
+    def test_malformed_success_cannot_replace_the_job(self):
+        for body in (None, [], {}, {'job': None}, {'job': {}}, {'job': {'id': ''}}, {'job': {'id': True}}):
+            with self.subTest(body=body), self.assertRaisesRegex(AssertionError, '^native_job_invalid_response$'):
+                self.job.json.return_value = body
+                qualification.checked_job(self.job, 200)
+        self.job.json.side_effect = ValueError('private body')
+        with self.assertRaisesRegex(AssertionError, '^native_job_invalid_json$'):
+            self.verify()
+        self.client.post.assert_not_called()
+
+    def test_changed_job_state_is_rejected_before_resubmission(self):
+        self.job.json.return_value['job']['state'] = 'failed'
+        with self.assertRaisesRegex(AssertionError, 'native_job_not_restored'):
+            self.verify()
+        self.client.post.assert_not_called()
+
+    def test_changed_identity_is_rejected_on_replay(self):
+        self.repeated.json.return_value['job']['id'] = 'other'
+        with self.assertRaisesRegex(AssertionError, 'native_job_identity_changed'):
+            self.verify()
+
+    def test_changed_evidence_is_rejected(self):
+        self.evidence.json.return_value = {'digest': 'altered'}
+        with self.assertRaisesRegex(AssertionError, 'native_evidence_changed'):
+            self.verify()
 
 
 class InstalledCredentialTests(unittest.TestCase):
