@@ -30,10 +30,17 @@ def publish(store, staging, reader, publisher, base):
         if pr['state'] != 'closed':
             return
         terminal = 'merged' if pr.get('merged_at') else 'not_accepted'
-        store.batch(active['id'], state=terminal)
+        # The next poll can only retry an active batch. Never retire it
+        # separately from the jobs that still depend on this observation.
         with store.db:
-            store.db.execute('UPDATE jobs SET state=? WHERE batch=?',
-                             ('accepted_pending_sync' if terminal == 'merged' else 'not_accepted', active['id']))
+            changed = store.db.execute("UPDATE batches SET state=? WHERE id=? AND state='open'",
+                                       (terminal, active['id']))
+            if changed.rowcount != 1:
+                raise AccessFailure('batch_state_changed')
+            jobs = store.db.execute("UPDATE jobs SET state=? WHERE batch=? AND state='batched'",
+                                    ('accepted_pending_sync' if terminal == 'merged' else 'not_accepted', active['id']))
+            if jobs.rowcount != len(json.loads(active['manifest'])):
+                raise AccessFailure('batch_manifest_mismatch')
         # Do not publish another batch until a subsequent accepted-main sync.
         return
     if active is None:
