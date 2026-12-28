@@ -93,29 +93,44 @@ installed package's `scripts` directory on the trusted Python import path.
    worker's disk and expansion budgets. Pin the Ed25519 public key independently.
    The signer must enforce the repository, workflow, job, issuer, key and role
    scope on each request. It receives bytes and returns a raw signature.
-3. For each of the six subject uploads call the adapter as shown below.
-   Collect the returned files in a fresh private directory. Publish all 17
-   files (19 with the optional audit pair below) once in a **separate artifact
-   of the same run**. Choose a name outside
-   the report workflow's `l1-*` download pattern. Stop on any error
-   and reconcile partial signer activity before retrying. No upload is automatic.
+3. For the [complete measured run](../../governance/change-requests/GCR-2026-349-v2.1-producer-upload-set.md)
+   supply one source upload and one image upload per service. Use a list
+   of six tuples. Each contains the authenticated receipt, an open binary
+   stream and a private copy of the pre-upload subject digests. Keep the
+   streams open and the inputs unchanged until the call returns.
 
 ```python
-from lib.axiom_runtime.github_producer import GitHubUpload, attest_upload
+from lib.axiom_runtime.github_producer import GitHubUpload, attest_run
 
-# Values come from the protected execution witness and signer configuration.
-receipt = GitHubUpload(
-    repository_id=native_id, repository_path=owner_and_name, ref=full_ref,
-    source_revision=source_sha, tested_revision=checkout_sha, run_id=run_id,
-    attempt=attempt, job_id=originating_job_id, artifact_id=artifact_id,
-    artifact_name=upload_name, archive_sha256=zip_digest_hex,
-)
-files = attest_upload(
-    registry, receipt, uploaded_zip, produced_sha256=output_digests,
-    limits=limits, issuer=issuer, key_id=key_id, public_key=pinned_public_key,
-    sign=authorized_signer.sign,
+# Each witness comes from the protected execution observer.
+uploads = []
+for witness in witnessed_uploads:
+    receipt = GitHubUpload(
+        repository_id=native_id, repository_path=owner_and_name, ref=full_ref,
+        source_revision=source_sha, tested_revision=witness.checkout_sha,
+        run_id=run_id, attempt=attempt, job_id=witness.job_id,
+        artifact_id=witness.artifact_id, artifact_name=witness.upload_name,
+        archive_sha256=witness.zip_digest_hex,
+    )
+    uploads.append((receipt, witness.uploaded_zip, witness.output_digests))
+files = attest_run(
+    registry, uploads, limits=limits, issuer=issuer, key_id=key_id,
+    public_key=pinned_public_key, sign=authorized_signer.sign,
 )
 ```
+
+The adapter inspects one archive at a time and uses one common observation
+of the run. All catalog reads must confirm all six originating jobs.
+The signer receives its first request only after the last upload and all
+statement inputs have passed. A signer failure or cancellation can leave
+external signing activity. Reconcile that activity before retrying. No
+partial file set is returned. The existing `attest_upload` entry point
+checks only a single receipt and gives no run-wide completeness guarantee.
+
+Publish the returned 17 files (19 with the optional audit pair) once in
+a **separate artifact of the same run** outside the report workflow's
+`l1-*` download pattern. This requires separate authorization. The adapter
+performs no publication.
 
 Use decimal strings for IDs and an integer for the attempt. Digests are lowercase
 SHA-256 hex without a prefix. For `l1-source` supply both dependency SBOM filenames. To include the

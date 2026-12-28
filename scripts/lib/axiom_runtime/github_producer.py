@@ -85,14 +85,20 @@ def _archive(stream, expected, limits, cancelled, *, audit):
         return verified
 
 
-def _observed(registry, upload, size, cancelled):
+def _origin(upload):
+    job_name = ('Source tests and SAST' if upload.artifact_name == 'l1-source'
+                else 'Image evidence (' + upload.artifact_name.removeprefix('l1-image-') + ')')
+    return CIJob(upload.job_id, job_name, 'completed')
+
+
+def _observed(registry, uploads, cancelled):
+    upload = uploads[0]
     repo = dict(provider='github', instance='https://github.com',
                 native_id=upload.repository_id, path=upload.repository_path)
     selector = dict(run_id=upload.run_id, attempt=upload.attempt, revision=upload.source_revision)
-    job_name = ('Source tests and SAST' if upload.artifact_name == 'l1-source'
-                else 'Image evidence (' + upload.artifact_name.removeprefix('l1-image-') + ')')
-    expected_job = CIJob(upload.job_id, job_name, 'completed')
-    facts = registry.profile_facts(repo, selector, cancelled=cancelled, required_successful_job=expected_job)
+    jobs = tuple(_origin(item) for item in uploads)
+    required = dict(required_successful_job=jobs[0]) if len(jobs) == 1 else dict(required_successful_jobs=jobs)
+    facts = registry.profile_facts(repo, selector, cancelled=cancelled, **required)
     ci, run = facts.get('ci', {}), facts.get('run', {})
     head_repo = run.get('head_repository') or {}
     workflow = '.github/workflows/l1-measured-evidence.yml'
@@ -106,6 +112,13 @@ def _observed(registry, upload, size, cancelled):
             or str(head_repo.get('id')) != repo['native_id']
             or head_repo.get('full_name') != repo['path']):
         raise RuntimeFault('producer_upload_run_mismatch')
+    return repo, facts
+
+
+def _context(facts, upload, size):
+    job_name = _origin(upload).name
+    ci = facts['ci']
+    workflow = facts['run']['path']
     if not any(j['id'] == upload.job_id and j['name'] == job_name and j['status'] == 'completed'
                for j in facts['jobs']):
         raise RuntimeFault('producer_upload_job_mismatch')
@@ -115,7 +128,7 @@ def _observed(registry, upload, size, cancelled):
             or matches[0].get('digest') != 'sha256:' + upload.archive_sha256
             or type(matches[0].get('size_in_bytes')) is not int or matches[0]['size_in_bytes'] != size):
         raise RuntimeFault('producer_upload_artifact_mismatch')
-    return repo, dict(provider=ci['provider'], instance=ci['instance'], workflow_id=workflow,
+    return dict(provider=ci['provider'], instance=ci['instance'], workflow_id=workflow,
                       run_id=upload.run_id, job_id=upload.job_id, attempt=upload.attempt,
                       attempt_semantics=ci['attempt_semantics'])
 
@@ -129,7 +142,43 @@ def attest_upload(registry, upload, stream, *, produced_sha256, limits, issuer, 
     The isolated signer independently authorizes each domain-separated request.
     A failure returns no files. The caller must handle partial signer activity.
     """
+    _validate(upload, produced_sha256, public_key)
+    return _issue(registry, [(upload, stream, produced_sha256)], limits, issuer, key_id,
+                  public_key, sign, cancelled)
+
+
+def attest_run(registry, uploads, *, limits, issuer, key_id, public_key, sign, cancelled=lambda: False):
+    """Check every witnessed upload before signing the complete measured run.
+
+    Supply six (GitHubUpload, ZIP stream, witnessed digest map) triples.
+    No publication or signer rollback is performed. As with attest_upload,
+    only the protected producer can establish the original upload binding.
+    """
+    expected = {'l1-source', *('l1-image-' + service for service in producer.SERVICES)}
+    if (type(uploads) not in (list, tuple) or len(uploads) != len(expected)
+            or any(type(row) is not tuple or len(row) != 3 for row in uploads)):
+        raise RuntimeFault('producer_upload_set_invalid')
+    batch = []
+    jobs, artifacts = set(), set()
+    first = uploads[0][0]
+    for upload, stream, digests in uploads:
+        _validate(upload, digests, public_key)
+        if (upload.artifact_name not in expected or upload.job_id in jobs or upload.artifact_id in artifacts
+                or upload.repository_id != first.repository_id or upload.repository_path != first.repository_path
+                or upload.run_id != first.run_id or upload.attempt != first.attempt
+                or upload.source_revision != first.source_revision):
+            raise RuntimeFault('producer_upload_set_invalid')
+        expected.remove(upload.artifact_name)
+        jobs.add(upload.job_id)
+        artifacts.add(upload.artifact_id)
+        batch.append((upload, stream, digests.copy()))
+    return _issue(registry, batch, limits, issuer, key_id, public_key, sign, cancelled)
+
+
+def _validate(upload, produced_sha256, public_key):
     if (type(upload) is not GitHubUpload or upload.ref != 'refs/heads/main'
+            or type(upload.attempt) is not int or upload.attempt < 1
+            or type(upload.repository_path) is not str or type(upload.source_revision) is not str
             or upload.source_revision != upload.tested_revision
             or any(type(v) is not str or not re.fullmatch('[1-9][0-9]{0,19}', v)
                    for v in (upload.repository_id, upload.job_id, upload.run_id, upload.artifact_id))
@@ -137,6 +186,9 @@ def attest_upload(registry, upload, stream, *, produced_sha256, limits, issuer, 
             or type(upload.artifact_name) is not str or type(produced_sha256) is not dict
             or not isinstance(public_key, Ed25519PublicKey)):
         raise RuntimeFault('producer_upload_input_invalid')
+
+
+def _verify(upload, stream, produced_sha256, limits, cancelled):
     service, members = _members(upload.artifact_name)
     expected = produced_sha256.copy()
     audit = service is None and any(member in expected for member in producer.AUDIT_MEMBERS.values())
@@ -148,20 +200,31 @@ def attest_upload(registry, upload, stream, *, produced_sha256, limits, issuer, 
     actual = {m['name']: m['sha256'] for m in verified['members'] if m['name'] in members}
     if expected != actual or any(v['size_bytes'] == 0 for v in verified['members'] if v['name'] in members):
         raise RuntimeFault('producer_upload_subject_mismatch')
-    repo, ci = _observed(registry, upload, verified['archive_size_bytes'], cancelled)
+    return service, members, actual, verified['archive_size_bytes']
+
+
+def _issue(registry, batch, limits, issuer, key_id, public_key, sign, cancelled):
+    verified = []
+    for upload, stream, digests in batch:
+        _check(cancelled)
+        verified.append((upload, *_verify(upload, stream, digests, limits, cancelled)))
+    _check(cancelled)
+    repo, facts = _observed(registry, [row[0] for row in batch], cancelled)
     issued = datetime.now(timezone.utc).isoformat()
     requests = {}
-    for member, kind in members.items():
-        subject_id = (service + '_' + member).replace('-', '_').replace('.', '_') if service else kind
-        statement = dict(issuer=issuer, key_id=key_id, issued_at=issued, repository=repo, ci=ci,
-                         source_revision=upload.source_revision,
-                         tested_checkout=dict(commit=upload.tested_revision, kind='git_commit'),
-                         artifact=dict(id=upload.artifact_id, name=upload.artifact_name, sha256=upload.archive_sha256),
-                         subjects=[dict(role=kind, subject_id=subject_id, sha256=actual[member], service=service)],
-                         assertion_role=producer.SUBJECTS[kind][0])
-        envelope = dict(profile=producer.PROFILE, algorithm='ed25519', statement=statement)
-        name = upload.artifact_name + '-' + member + '.proof.json'
-        requests[name] = envelope, producer.signing_bytes(envelope)
+    for upload, service, members, actual, size in verified:
+        ci = _context(facts, upload, size)
+        for member, kind in members.items():
+            subject_id = (service + '_' + member).replace('-', '_').replace('.', '_') if service else kind
+            statement = dict(issuer=issuer, key_id=key_id, issued_at=issued, repository=repo, ci=ci,
+                             source_revision=upload.source_revision,
+                             tested_checkout=dict(commit=upload.tested_revision, kind='git_commit'),
+                             artifact=dict(id=upload.artifact_id, name=upload.artifact_name, sha256=upload.archive_sha256),
+                             subjects=[dict(role=kind, subject_id=subject_id, sha256=actual[member], service=service)],
+                             assertion_role=producer.SUBJECTS[kind][0])
+            envelope = dict(profile=producer.PROFILE, algorithm='ed25519', statement=statement)
+            name = upload.artifact_name + '-' + member + '.proof.json'
+            requests[name] = envelope, producer.signing_bytes(envelope)
     files = {}
     for name, (envelope, message) in requests.items():
         _check(cancelled)

@@ -162,11 +162,19 @@ class CIRegistry:
                 'artifacts': [asdict(artifact) for artifact in result.artifacts],
                 'provenance': 'provider_observed', 'governance_assessment': False, 'blocking_authorized': False}
 
-    def profile_facts(self, repository, selector, *, cancelled=lambda: False, required_successful_job=None):
+    def profile_facts(self, repository, selector, *, cancelled=lambda: False,
+                      required_successful_job=None, required_successful_jobs=None):
         selector = validate_selector(selector)
         repository_id, profile, adapter = self._composition(repository)
-        if required_successful_job is not None:
-            # Scope the check to all reads of this request, including the final catalog.
+        # Scope the checks to all reads of this request, including the final catalog.
+        if required_successful_jobs is not None:
+            if required_successful_job is not None or type(required_successful_jobs) is not tuple or not required_successful_jobs:
+                raise RuntimeFault('ci_job_success_unconfirmed', 409)
+            bind = getattr(adapter, 'for_successful_jobs', None)
+            if not callable(bind):
+                raise RuntimeFault('ci_job_success_unsupported', 503)
+            adapter = bind(required_successful_jobs)
+        elif required_successful_job is not None:
             bind = getattr(adapter, 'for_successful_job', None)
             if not callable(bind):
                 raise RuntimeFault('ci_job_success_unsupported', 503)

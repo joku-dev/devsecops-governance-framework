@@ -11,6 +11,17 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### 28. Dezember 2026 · Gemeinsame Prüfung der Produzentennachweise
+
+Der [Integrationsentwurf #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+enthält den veröffentlichten Stand `bf5c3851` auf `feat/axiom-v2.1`.
+Darauf baut die [gemeinsame Prüfung der sechs Uploads](../../governance/change-requests/GCR-2026-349-v2.1-producer-upload-set.md)
+für O16 und O17 auf. Der Produzentenadapter prüft die Zusammengehörigkeit
+von Quell- und Image-Artefakten vor der ersten Signaturanfrage.
+Der reale Ausführungsnachweis mit unabhängig bestätigtem Checkout,
+bezeugten Ausgaben, zugelassenem Signierdienst und anschließender
+Replay-Prüfung bleibt offen. Der Entwurf erteilt keine Betriebsfreigabe.
+
 ### Wiederaufnahme am 27. Dezember 2026
 
 Die Entwicklung auf `feat/axiom-v2.1` ist wieder aktiv. Ausgangspunkt dieses

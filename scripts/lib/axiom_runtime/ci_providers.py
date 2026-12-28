@@ -94,12 +94,19 @@ class GitHubActionsAdapter:
     def __init__(self, transport, artifact_transport=None):
         self.transport = transport
         self.artifact_transport = artifact_transport or HTTPSArtifactTransport()
-        self._required_job = None
+        self._required_jobs = {}
 
     def for_successful_job(self, job):
         """Keep the signing precondition off the shared adapter and stored CI records."""
+        return self.for_successful_jobs((job,))
+
+    def for_successful_jobs(self, jobs):
+        if not jobs or any(type(job) is not CIJob or type(job.id) is not str for job in jobs):
+            raise RuntimeFault('ci_job_success_unconfirmed', 409)
         scoped = copy(self)
-        scoped._required_job = job
+        scoped._required_jobs = {job.id: job for job in jobs}
+        if len(scoped._required_jobs) != len(jobs):
+            raise RuntimeFault('ci_job_success_unconfirmed', 409)
         return scoped
 
     def inspect(self, profile, selector, *, cancelled):
@@ -145,6 +152,7 @@ class GitHubActionsAdapter:
         route = '/repos/' + '/'.join(quote(part, safe='') for part in profile['path'].split('/'))
         jobs, artifacts = [], []
         try:
+            confirmed = set()
             for row in client.pages(route + '/actions/runs/' + selector['run_id'] + '/attempts/' + str(selector['attempt']) + '/jobs', field='jobs'):
                 # The endpoint selects the attempt. A job may omit its own
                 # attempt, but cannot contradict it or supply a non-integer.
@@ -153,11 +161,13 @@ class GitHubActionsAdapter:
                                                      or row['run_attempt'] != selector['attempt']))):
                     raise RuntimeFault('ci_job_binding_mismatch', 409)
                 job = CIJob(_native_id(row['id']), row['name'], row['status'])
-                if self._required_job is not None and job.id == self._required_job.id:
-                    if job != self._required_job or job.status != 'completed' or row.get('conclusion') != 'success':
+                if job.id in self._required_jobs:
+                    if (job.id in confirmed or job != self._required_jobs[job.id]
+                            or job.status != 'completed' or row.get('conclusion') != 'success'):
                         raise RuntimeFault('ci_job_success_unconfirmed', 409)
+                    confirmed.add(job.id)
                 jobs.append(job)
-            if self._required_job is not None and jobs.count(self._required_job) != 1:
+            if confirmed != self._required_jobs.keys():
                 raise RuntimeFault('ci_job_success_unconfirmed', 409)
             for row in client.pages(route + '/actions/runs/' + selector['run_id'] + '/artifacts', field='artifacts'):
                 run = row['workflow_run']

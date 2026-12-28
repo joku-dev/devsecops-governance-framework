@@ -70,7 +70,7 @@ class GitHubProducerTests(unittest.TestCase):
         self.assertTrue(url.startswith(root))
         return {'': self.run['repository'], '/actions/runs/45/attempts/2': self.run,
                 '/actions/runs/45/attempts/2/jobs?per_page=100&page=1': {'jobs': self.jobs},
-                '/actions/runs/45/artifacts?per_page=100&page=1': {'artifacts': [self.artifact]}}[url[len(root):]]
+                '/actions/runs/45/artifacts?per_page=100&page=1': {'artifacts': getattr(self, 'artifacts', [self.artifact])}}[url[len(root):]]
 
     def issue(self, upload=None, **options):
         return bridge.attest_upload(self.registry, upload or self.upload, io.BytesIO(self.data),
@@ -251,3 +251,125 @@ class GitHubProducerTests(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             self.issue(sign=unavailable)
         self.assertEqual(len(calls), 2)
+
+    def run_inputs(self, *, audit=False):
+        if audit:
+            self.files.update({'dependency-audit.json': b'{"dependencies":[{"name":"demo","version":"1","vulns":[]}]}',
+                               'dependency-audit.execution.json': self.audit_execution(0)})
+            self.prepare('l1-source')
+        self.artifacts = [self.artifact]
+        inputs = [(self.upload, io.BytesIO(self.data), self.args['produced_sha256'])]
+        for index, service in enumerate(producer.SERVICES, 1):
+            self.files = {'image.tar': service.encode(), 'vulnerabilities.json': b'scan', 'sbom.cyclonedx.json': b'sbom'}
+            self.prepare('l1-image-' + service)
+            self.jobs.append(dict(self.job, id=112 + index, name='Image evidence (' + service + ')'))
+            self.artifacts.append(dict(self.artifact, id=87 + index))
+            receipt = replace(self.upload, job_id=str(112 + index), artifact_id=str(87 + index))
+            inputs.append((receipt, io.BytesIO(self.data), self.args['produced_sha256']))
+        return inputs
+
+    def attest(self, inputs, **changes):
+        args = self.args.copy()
+        del args['produced_sha256']
+        return bridge.attest_run(self.registry, inputs, **{**args, **changes})
+
+    def test_complete_run_issues_seventeen_individually_verifiable_proofs(self):
+        inputs = self.run_inputs()
+        result = self.attest(inputs[::-1])
+        self.assertEqual(len(result), 17)
+        self.assertEqual(self.sign.call_count, 17)
+        for receipt, _, digests in inputs:
+            for member, digest in digests.items():
+                body = json.loads(result[receipt.artifact_name + '-' + member + '.proof.json'])
+                self.key.public_key().verify(base64.b64decode(body['signature']), producer.signing_bytes(body))
+                self.assertEqual(body['statement']['ci']['job_id'], receipt.job_id)
+                self.assertEqual(body['statement']['artifact']['id'], receipt.artifact_id)
+                self.assertEqual(body['statement']['subjects'][0]['sha256'], digest)
+
+    def test_invalid_last_subject_prevents_any_signature(self):
+        inputs = self.run_inputs()
+        inputs[-1][2]['image.tar'] = '0'*64
+        with self.assertRaisesRegex(RuntimeFault, 'subject_mismatch'):
+            self.attest(inputs)
+        self.sign.assert_not_called()
+
+    def test_complete_run_with_audit_uses_one_consistent_provider_observation(self):
+        inputs = self.run_inputs(audit=True)
+        request = Mock(wraps=self.request)
+        self.registry.adapters['github-actions'].transport = Mock(request=request)
+        result = self.attest(inputs)
+        self.assertEqual(len(result), 19)
+        self.assertEqual(self.sign.call_count, 19)
+        self.assertEqual(sum('/jobs?' in call.args[1] for call in request.call_args_list), 3)
+        self.assertEqual(len({json.loads(raw)['statement']['issued_at'] for raw in result.values()}), 1)
+        for member in producer.AUDIT_MEMBERS.values():
+            self.assertIn('l1-source-' + member + '.proof.json', result)
+
+    def test_mixed_incomplete_or_duplicate_uploads_fail_before_streams_or_signer(self):
+        inputs = self.run_inputs()
+        last, stream, hashes = inputs[-1]
+        cases = [inputs[:-1], inputs + inputs[:1], inputs[:-1] + [inputs[0]], [], None, [()] * 6]
+        for diff in (dict(repository_id='19'), dict(repository_path='other/app'), dict(run_id='91'),
+                     dict(attempt=3), dict(attempt=2.0), dict(job_id='112'), dict(artifact_id='87'),
+                     dict(artifact_name='l1-source'), dict(artifact_name='other'), dict(tested_revision='b'*40),
+                     dict(tested_revision='b'*40, source_revision='b'*40), dict(ref='refs/tags/main')):
+            cases.append(inputs[:-1] + [(replace(last, **diff), stream, hashes)])
+        for index, batch in enumerate(cases):
+            with self.subTest(case=index), self.assertRaises(RuntimeFault):
+                self.attest(batch)
+        self.assertTrue(all(stream.tell() == 0 for _, stream, _ in inputs))
+        self.sign.assert_not_called()
+
+    def test_each_catalog_must_confirm_every_origin_and_does_not_mutate_shared_adapter(self):
+        inputs = self.run_inputs()
+        request = self.request
+        for position in range(3):
+            reads = []
+            def changed(method, url, **kwargs):
+                response = request(method, url, **kwargs)
+                if 'jobs' in response:
+                    if len(reads) == position:
+                        response = {'jobs': self.jobs[:-1] + [dict(self.jobs[-1], conclusion='failure')]}
+                    reads.append(url)
+                return response
+            self.request = changed
+            for _, stream, _ in inputs:
+                stream.seek(0)
+            with self.subTest(read=position), self.assertRaisesRegex(RuntimeFault, 'ci_job_success_unconfirmed'):
+                self.attest(inputs)
+        self.sign.assert_not_called()
+        self.request = request
+        self.jobs[-1]['conclusion'] = 'failure'
+        receipt, stream, hashes = inputs[0]
+        stream.seek(0)
+        self.assertEqual(len(bridge.attest_upload(self.registry, receipt, stream,
+                                                 **{**self.args, 'produced_sha256': hashes})), 2)
+
+    def test_finished_run_missing_job_and_wrong_last_artifact_prevent_all_signatures(self):
+        inputs = self.run_inputs()
+        for row, key, wrong in ((self.run, 'status', 'completed'), (self.run, 'event', 'pull_request'),
+                                (self.jobs[-1], 'id', 333), (self.jobs[-1], 'name', 'another'),
+                                (self.artifacts[-1], 'expired', True), (self.artifacts[-1], 'size_in_bytes', 1)):
+            for _, stream, _ in inputs:
+                stream.seek(0)
+            old, row[key] = row[key], wrong
+            with self.subTest(key=key), self.assertRaises(RuntimeFault):
+                self.attest(inputs)
+            row[key] = old
+        self.sign.assert_not_called()
+
+    def test_timeout_and_cancellation_stop_batch_without_returning_a_partial_result(self):
+        inputs = self.run_inputs()
+        def sign(message):
+            if self.sign.call_count == 16:
+                raise TimeoutError
+            return self.sign(message)
+        with self.assertRaises(TimeoutError):
+            self.attest(inputs, sign=sign)
+        self.assertEqual(self.sign.call_count, 16)
+        self.sign.reset_mock()
+        for _, stream, _ in inputs:
+            stream.seek(0)
+        with self.assertRaises(JobCancelled):
+            self.attest(inputs, cancelled=lambda: self.sign.call_count >= 4)
+        self.assertEqual(self.sign.call_count, 4)
