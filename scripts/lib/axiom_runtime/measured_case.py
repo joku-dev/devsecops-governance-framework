@@ -1,8 +1,8 @@
 """Local read of an authenticated measured job for the selected O19 case."""
 from jsonschema.exceptions import ValidationError
 
-from lib import measured_security
-from lib.governance_lifecycle.measured_case import scan_case
+from lib import evidence_trust, measured_security
+from lib.governance_lifecycle.measured_case import CONTROL, scan_case, scan_summary
 
 from . import assurance_join_jobs, measured_jobs, provider_fact_jobs
 from .bootstrap import configured_policy
@@ -23,7 +23,7 @@ def require_operator(config, repo, subject):
         raise RuntimeFault('measured_case_repository_mismatch', 409)
 
 
-def _project(job, facts):
+def _project(job, facts, *, comparison=False):
     assessment = job['result']['assessment']['measured_result']
     run = facts['run']
     measured = assessment['measured_assessment']['run']
@@ -41,6 +41,12 @@ def _project(job, facts):
         raise RuntimeFault('measured_case_producer_mismatch', 409)
     if assessment['result_digest'] != digest({k: v for k, v in assessment.items() if k != 'result_digest'}):
         raise RuntimeFault('measured_case_result_changed', 409)
+    if comparison:
+        if (run['id'] <= 0 or measured['id'] != str(run['id'])
+                or any(measured[k] != run[k] for k in ('created_at', 'updated_at'))):
+            raise RuntimeFault('measured_case_producer_mismatch', 409)
+        return dict(scan_summary(assessment), assessment_job_id=job['id'],
+                    assessment_digest=assessment['result_digest'], scope=assessment['scope'])
     draft = scan_case(assessment)
     draft.update(repository_native_id=REPOSITORY_ID, workflow_id=WORKFLOW_ID, workflow_path=run['path'],
                  assessment_job_id=job['id'], assessment_digest=assessment['result_digest'],
@@ -49,7 +55,7 @@ def _project(job, facts):
     return draft
 
 
-def _verified_case(application, repo, job_id, *, subject):
+def _verified_case(application, repo, job_id, *, subject, comparison=False):
     """Recheck the stored assessment, parents and original bytes before disclosure."""
     def check():
         application.assert_operating_lease()
@@ -65,7 +71,7 @@ def _verified_case(application, repo, job_id, *, subject):
     _, _, facts, _ = measured_jobs._fact_parent(
         application, repo, job['payload']['run_facts_job_id'], provider_fact_jobs.CI_KIND, check, read=True)
     try:
-        draft = _project(job, facts)
+        draft = _project(job, facts, comparison=comparison)
     except RuntimeFault:
         raise
     except (ValueError, KeyError, TypeError, ValidationError):
@@ -77,3 +83,36 @@ def _verified_case(application, repo, job_id, *, subject):
 
 def prepare_case(application, repo, job_id, *, subject):
     return _verified_case(application, repo, job_id, subject=subject)[0]
+
+
+def compare_scans(application, repo, job_id, *, subject, previous_job_id):
+    """Read two explicit, non-overlapping push runs. No action or provider call."""
+    if not previous_job_id or not job_id or previous_job_id == job_id:
+        raise RuntimeFault('measured_scan_comparison_invalid', 409)
+    previous, first, _ = _verified_case(application, repo, previous_job_id, subject=subject, comparison=True)
+    current, second, _ = _verified_case(application, repo, job_id, subject=subject, comparison=True)
+    left, right = previous['run'], current['run']
+    bounds = [evidence_trust.scan_time_key(run[key])
+              for run in (left, right) for key in ('created_at', 'updated_at')]
+    if (left['id'] == right['id'] or not all(bounds)
+            or not bounds[0] <= bounds[1] < bounds[2] <= bounds[3]):
+        raise RuntimeFault('measured_scan_order_unconfirmed', 409)
+    # A slow verification of the second graph must not silently change the selection.
+    for expected, selected in ((previous_job_id, first), (job_id, second)):
+        if selected['id'] != expected or application.jobs.get(expected) != selected:
+            raise RuntimeFault('measured_scan_selection_changed', 409)
+    require_operator(application.operator_configuration(), repo, subject)
+    application.assert_operating_lease()
+    relation = {('findings', 'measured'): 'findings_to_zero',
+                ('measured', 'findings'): 'zero_to_findings',
+                ('findings', 'findings'): 'findings_in_both',
+                ('measured', 'measured'): 'zero_in_both'}
+    return {'profile': 'axiom-v2.1-measured-scan-comparison/1', 'repository_id': repo,
+            'repository': measured_security.REPOSITORY, 'repository_native_id': REPOSITORY_ID,
+            'workflow_id': WORKFLOW_ID, 'workflow_path': measured_security.WORKFLOW,
+            'control_id': CONTROL, 'granularity': 'control', 'enforcement': 'report_only',
+            'previous': previous, 'current': current,
+            'relation': relation[(previous['assessment'], current['assessment'])],
+            'current_freshness': 'not_evaluated', 'producer_provenance': 'unverified',
+            'official_state': False, 'blocking_authorized': False, 'action_authorized': False,
+            'risk_acceptance': False, 'closure_authorized': False, 'reopening_authorized': False}

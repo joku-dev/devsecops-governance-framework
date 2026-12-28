@@ -136,6 +136,27 @@ sind optional. Bestehende Pflichten für Historie und Berichte gelten weiter.
 Die Aufteilung steuert die Planung. Messbaseline 1.1, Kriterien, Gewichtung
 und Freigabebedingungen bleiben unverändert.
 
+## 28. Dezember — Herkunft im Control Center prüfen
+
+Bei eigenständigen verknüpften Scanbewertungen zeigt das Control Center
+auf Anforderung den gespeicherten CI-Lauf, den Versuch, die CI-Quellrevision
+und den angegebenen Checkout (O16, O17, O20). Die Zuordnung benötigt die
+passenden CI- und SCM-Aufträge. Die gespeicherten Trust- und Replay-Befunde
+bleiben getrennt sichtbar. Produzentenidentität und Workflow bleiben in
+dieser Ansicht offen. Eine reale Produzentenbestätigung steht weiterhin aus.
+
+## 28. Dezember — Historische Scanbefunde vergleichen
+
+Auf `feat/axiom-v2.1` ergänzt der [lokale Vergleich zweier Messläufe](axiom-v2.1-real-target-qualification.md#compare-two-archived-scan-results)
+die Prüfung zu O19. Für DSCB-L1-REQ-010 können Operatoren auch einen Folgelauf
+ohne gemeldete Einträge prüfen. Der Vergleich trennt die Zählungen der fünf
+Image-Scans vom Abhängigkeitsaudit und zeigt Zeitfolge und Prüfumfang.
+Damit bleibt er auch bei erneut gemeldeten Einträgen auf die Kontrolle begrenzt.
+
+Die reale Nachprüfung auf dem Zielstand von ha-CPsWMS, die persönliche
+Entscheidung und die dokumentierte Wirkung einer zulässigen Maßnahme bleiben
+offen. Der Vergleich ändert keinen Maßnahmenstatus. PR #450 bleibt im Entwurf.
+
 ## 27. Dezember — Quellen und Scanbefunde im Control Center
 
 Bei gespeicherten Bewertungen zeigt das Control Center für jedes Prüfergebnis

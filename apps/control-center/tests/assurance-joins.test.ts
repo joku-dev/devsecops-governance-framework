@@ -766,3 +766,97 @@ test('UI12 historical policy-check labels do not imply live authority revalidati
   assert.match(document.body.textContent,/Keine Producer-Policy-Prüfung bei dieser Bewertung aufgezeichnet/);
   assert.doesNotMatch(document.body.textContent,/Keine aktuelle Producer-Policy-Prüfung/);
 }));
+
+// SYNTHETIC transport fixture. Signing and durable receipt validation belong
+// to the worker. The UI checks that each returned selector is the chosen one.
+async function runFixture() {
+  const { nativeCanonicalJson, nativeSha512 } = await import('../src/native-report-bytes.ts');
+  const digest = (v: unknown) => nativeSha512(new TextEncoder().encode(nativeCanonicalJson(v)));
+  const revision = 'b'.repeat(40), scan = '1'.repeat(32), subject = '2'.repeat(32);
+  const ci = reference(1);
+  const source = reference(2, { kind: 'capture_scm_source', profile: 'scm-source-capture-v1',
+    selector: { commit: revision, path: 'input.json', original_reference: { profile: 'axiom-original-stream-v1', id: '2'.repeat(32) } } });
+  const proofId = 'proof_' + 'c'.repeat(64);
+  const proof = reference(3, { kind: 'verify_assurance_proof', profile: 'native-producer-context-proof-v1',
+    selector: { proof_id: proofId, profile: 'native-producer-context-proof-v1', subject_kind: 'vulnerability_scan_report', service: null,
+      run_facts_job_id: ci.job_id, source_job_id: source.job_id, subject: { profile: 'axiom-evidence-v1', id: scan },
+      attestation: { profile: 'axiom-evidence-v1', id: '3'.repeat(32) } } });
+  const identity = { id: repo, native_id: '9', instance: 'https://github.com', path: 'example/project', provider: 'github' };
+  const acquired = { ci: { ...identity, run_id: 'synthetic-run', attempt: 1, revision: firstSource.revision, revision_role: 'source' },
+    binding: { run_revision: 'provider_observed' } };
+  const context = { repository: identity, revision, receipts: { scan: { evidence_id: scan }, subject: { evidence_id: subject } },
+    acquisitions: { scan: acquired, subject: structuredClone(acquired) } };
+  const binding = { repository_id: repo, revision, profile: 'vulnerability-scan-v1', context_digest: await digest(context) };
+  const payload = { profile: joinedProfiles.standalone, revision, domain_binding: binding, run_facts_job_id: ci.job_id,
+    source_job_id: source.job_id, scan_evidence_id: scan, subject_evidence_id: subject, producer_context_jobs: { scan: proof.job_id }, proof_jobs: {} };
+  const plan = { kind: 'verify_evidence', repository_id: repo, payload };
+  const linked = { roles: [{ role: 'scan', proof_ids: [proofId], proof_job_ids: [proof.job_id],
+    proof_diagnostics: [{ job_id: proof.job_id, proof_id: proofId, scope: 'direct_subject' }] },
+    { role: 'subject', proof_ids: [], proof_job_ids: [], proof_diagnostics: [] }] };
+  const typed = { profile: payload.profile, revision_provenance: 'declared_tested_revision', binding, revision,
+    repository: identity, receipt_context: context, linked_assurance: linked };
+  const job = { ...plan, id: reference(4).job_id, state: 'succeeded', plan_digest: await digest(plan), result: { verification: { typed_result: typed } } };
+  return { job, linked, ci, source, proof, context, async reseal() { binding.context_digest = await digest(context); job.plan_digest = await digest(plan); } };
+}
+
+test('standalone run joins only matching selectors, receipts and proof parents', async () => {
+  const { runtimeApi } = await import('../src/runtime-api.ts');
+  const { readAssuranceRun } = await import('../src/assurance-run.ts');
+  const saved = runtimeApi.assuranceReference;
+  const read = async (x: any) => {
+    runtimeApi.assuranceReference = async (_repo, _id, kind) => ({ capture_ci_facts: x.ci,
+      capture_scm_source: x.source, verify_assurance_proof: x.proof } as any)[kind];
+    return readAssuranceRun(x.job, repo, x.linked, new AbortController().signal);
+  };
+  try {
+    assert.deepEqual(await read(await runFixture()), { run: 'synthetic-run', attempt: 1, source: firstSource.revision, checkout: 'b'.repeat(40) });
+    for (const change of [
+      (f: any) => f.ci.job_id = reference(9).job_id, (f: any) => f.ci.repository_id = 'foreign',
+      (f: any) => f.ci.selector.attempt++, (f: any) => f.ci.selector.revision = 'f'.repeat(40),
+      (f: any) => f.source.selector.commit = firstSource.revision, (f: any) => f.proof.selector.source_job_id = reference(7).job_id,
+      (f: any) => f.proof.selector.proof_id = 'proof_' + 'b'.repeat(64), (f: any) => f.proof.selector.subject.id = '4'.repeat(32),
+      (f: any) => f.context.acquisitions.subject.ci.run_id = 'other', (f: any) => f.context.acquisitions.scan.ci.revision_role = 'unknown',
+      (f: any) => f.context.receipts.scan.evidence_id = '5'.repeat(32), (f: any) => delete f.job.payload.source_job_id,
+    ]) {
+      const fixture = await runFixture(); change(fixture); await fixture.reseal();
+      await assert.rejects(read(fixture));
+    }
+    const altered = await runFixture(); altered.job.plan_digest = 'f'.repeat(128);
+    await assert.rejects(read(altered));
+  } finally { runtimeApi.assuranceReference = saved; }
+});
+
+test('run details are opt-in, discard late selections and close on access loss', async () => withDom(async ({ React, act, root, document, load, click, wait }) => {
+  const { AssuranceRun } = await load('/src/AssuranceRun.tsx');
+  const { runtimeApi, RuntimeApiError } = await load('/src/runtime-api.ts');
+  const fixture = await runFixture(), original = runtimeApi.assuranceReference;
+  let denied = 0, calls = 0, status = 200, release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  const scope = { isCurrent: () => true, unauthorized: () => denied++ };
+  const render = (id: string, owner = scope) => act(async () => root.render(React.createElement(AssuranceRun,
+    { repository: repo, job: { ...fixture.job, id }, linked: fixture.linked, scope: owner })));
+  const open = () => click('Gespeicherter CI-Lauf', 'CI-Lauf und Checkout anzeigen');
+  const close = () => click('Gespeicherter CI-Lauf', 'Laufdetails schließen');
+  try {
+    runtimeApi.assuranceReference = async (_repo: string, id: string) => {
+      calls++;
+      if (calls === 1) await delayed;
+      if (status !== 200) throw new RuntimeApiError(status, 'PRIVATE-FAILURE');
+      return [fixture.ci, fixture.source, fixture.proof].find(row => row.job_id === id);
+    };
+    await render(fixture.job.id); assert.equal(calls, 0);
+    await open(); await wait(() => calls >= 2);
+    await render(reference(5).job_id); await act(async () => release());
+    assert.doesNotMatch(document.body.textContent, /synthetic-run/);
+    await open(); await wait(() => document.body.textContent.includes('synthetic-run'));
+    assert.equal(document.querySelectorAll('dd').length, 2);
+    await render(reference(5).job_id, { ...scope });
+    assert.doesNotMatch(document.body.textContent, /synthetic-run/);
+    for (status of [403, 401]) {
+      await open(); await wait(() => document.body.textContent.includes('Laufdetails nicht verfügbar'));
+      assert.doesNotMatch(document.body.textContent, /synthetic-run|PRIVATE-FAILURE/);
+      await close();
+    }
+    assert.equal(denied, 1);
+  } finally { runtimeApi.assuranceReference = original; }
+}));

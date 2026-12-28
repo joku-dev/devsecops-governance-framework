@@ -1,3 +1,4 @@
+import { AssuranceRun } from './AssuranceRun.tsx';
 import { MeasuredCaseView } from './MeasuredCaseView.tsx';
 import { PackageUpdateView } from './PackageUpdateView.tsx';
 import { NativeManualResultView } from './NativeManualResultView.tsx';
@@ -614,7 +615,8 @@ function privateAssuranceResult(job: RuntimeJob): boolean {
   return hasProfile(job.result, 4);
 }
 
-export function AssuranceJobResult({ job, repository, canOperate, onSubmit }: {
+export function AssuranceJobResult({ job, repository, canOperate, canRead, scope, onSubmit }: {
+  canRead?: boolean; scope?: SessionScope;
   job: RuntimeJob; repository: string; canOperate: boolean;
   onSubmit: (kind: RuntimeJobKind, payload: Record<string, unknown>, key: string) => Promise<void>;
 }) {
@@ -636,7 +638,11 @@ export function AssuranceJobResult({ job, repository, canOperate, onSubmit }: {
     const result = joinedResult(job);
     if (!result) return <p>Der abgeschlossene Nachweis bleibt über die geprüfte Referenzauswahl verfügbar. Eine erfolgreiche Ausführung ist keine Governance-Freigabe.</p>;
     const value = validateLinkedAssurance(result.linked_assurance);
-    return <><LinkedAssuranceView value={value} />
+    return <>
+      {canRead && job.kind === 'verify_evidence' && job.payload?.profile === joinedStandaloneProfile &&
+        value.profile === 'axiom-native-linked-assurance-v2' &&
+        <AssuranceRun key={job.id} job={job} repository={repository} linked={value} scope={scope} />}
+      <LinkedAssuranceView value={value} />
       <p>Die technische Bewertung bleibt im ursprünglichen Bewertungsauftrag erhalten. Der Bericht bewahrt technische Werte, Trust und diese Nachweisdimensionen getrennt.</p>
       {canOperate && <Button type="button" size="sm" disabled={busy} onClick={() => {
         if (pending.current) return; pending.current = true; setBusy(true); setFailure('');
@@ -930,6 +936,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
             </section>}
             {job.result && privateAssuranceResult(job)
               ? <AssuranceJobResult key={`${selected}:${session.subject}:${session.service_identity}:${session.csrf}:${job.id}`} job={job} repository={selected} canOperate={canOperate}
+                scope={scope} canRead={!error && roles.some(role => ['viewer', 'operator', 'reviewer'].includes(role))}
                 onSubmit={async (kind, payload, key) => { if (scope && !scope.isCurrent()) return; await runtimeApi.submit(kind, selected, payload, session.csrf, key); if (!scope || scope.isCurrent()) setRefresh(value => value + 1); }} />
               : job.result && <details><summary>Ergebnis und Nachweisbezüge</summary><pre>{JSON.stringify(job.result, null, 2)}</pre></details>}
           </article>)}</div>

@@ -63,7 +63,7 @@ def main(argv=None):
     update_actions = ('package-update-schema-preview', 'package-update-migrate-schema', 'package-update-plan', 'package-update-capture', 'package-update-verify-restore',
                       'package-update-activate', 'package-update-admit', 'package-update-status',
                       'package-update-reprepare', 'package-update-abort')
-    parser.add_argument('action', choices=('check-config', 'observe-scm-reviews', 'refresh-github-reviews', 'serve', 'worker', 'prepare-measured-case', 'prepare-measured-action', 'migrate-assurance-state', 'migrate-assurance-history-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
+    parser.add_argument('action', choices=('check-config', 'observe-scm-reviews', 'refresh-github-reviews', 'serve', 'worker', 'prepare-measured-case', 'compare-measured-scans', 'prepare-measured-action', 'migrate-assurance-state', 'migrate-assurance-history-state', *submissions, *snapshots, *recoveries, *update_actions, 'discard-original-stage', 'recover-original-attempts', 'discard-original-attempt'))
     parser.add_argument('--config', default=os.environ.get('AXIOM_RUNTIME_CONFIG'))
     parser.add_argument('--host', default='127.0.0.1', choices=('127.0.0.1', '::1'))
     parser.add_argument('--port', type=int, default=8768)
@@ -89,8 +89,10 @@ def main(argv=None):
     parser.add_argument('--expected-request-digest')
     parser.add_argument('--compare-measured-job-id', help='Compare a separate retained scan assessment')
     args = parser.parse_args(argv)
-    if args.compare_measured_job_id is not None and args.action != 'prepare-measured-action':
-        parser.error('--compare-measured-job-id requires prepare-measured-action')
+    if args.compare_measured_job_id is not None and args.action not in ('prepare-measured-action', 'compare-measured-scans'):
+        parser.error('--compare-measured-job-id requires prepare-measured-action or compare-measured-scans')
+    if args.action == 'compare-measured-scans' and not args.compare_measured_job_id:
+        parser.error('compare-measured-scans requires --compare-measured-job-id')
     if args.expected_request_digest is not None and args.action != 'prepare-measured-action':
         parser.error('--expected-request-digest requires prepare-measured-action')
     if args.watch_reviews and (args.action != 'refresh-github-reviews' or args.once):
@@ -234,7 +236,7 @@ def main(argv=None):
         from lib.axiom_runtime.operator_backups import operate
         print(json.dumps(operate(config, args)))
         return 0
-    if args.action in ('prepare-measured-case', 'prepare-measured-action'):
+    if args.action in ('prepare-measured-case', 'compare-measured-scans', 'prepare-measured-action'):
         if not all((args.repository_id, args.job_id, args.subject)):
             parser.error(args.action + ' requires repository-id, job-id and subject')
         from lib.axiom_runtime.measured_case import prepare_case, require_operator
@@ -245,6 +247,10 @@ def main(argv=None):
                 draft = prepare_action(application, args.repository_id, args.job_id, subject=args.subject,
                                        expected_digest=args.expected_request_digest,
                                        compare_job_id=args.compare_measured_job_id)
+            elif args.action == 'compare-measured-scans':
+                from lib.axiom_runtime.measured_case import compare_scans
+                draft = compare_scans(application, args.repository_id, args.job_id, subject=args.subject,
+                                      previous_job_id=args.compare_measured_job_id)
             else:
                 draft = prepare_case(application, args.repository_id, args.job_id, subject=args.subject)
         print(json.dumps(draft, sort_keys=True))

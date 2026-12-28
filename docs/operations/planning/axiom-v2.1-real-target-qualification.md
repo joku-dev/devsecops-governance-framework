@@ -300,6 +300,37 @@ observation, independently confirmed authority and revision-bound action
 records are required for an operational decision. No publication or
 change to official state is part of this procedure.
 
+## Compare two archived scan results
+
+For a private review of control 010, select two successful assessments from the
+same repository. Supply the older job as the comparison and the newer one as
+the selected job. Keep the output private.
+
+```sh
+python3 -B scripts/axiom_runtime.py compare-measured-scans \
+  --config "$AXIOM_RUNTIME_CONFIG" --subject "$OPERATOR_SUBJECT" \
+  --repository-id "$REPOSITORY_ID" --job-id "$NEWER_MEASURED_JOB_ID" \
+  --compare-measured-job-id "$OLDER_MEASURED_JOB_ID"
+```
+
+The local reader rechecks both histories, retained originals, main push facts
+and operator access. It refuses repeated runs, missing times, overlapping or
+reversed intervals, and incomplete evidence. Both snapshots must cover all
+five image scans and the dependency audit. Inspect the job, digest, commit,
+scope and historical freshness of each assessment separately.
+
+| Relation | Earlier scan | Later scan |
+| --- | --- | --- |
+| `findings_to_zero` | Entries | Zero entries |
+| `zero_to_findings` | Zero entries | Entries |
+| `findings_in_both` | Entries | Entries |
+| `zero_in_both` | Zero entries | Zero entries |
+
+Counts refer to reported entries at control level. Scanners, inventories and
+coverage may differ. The comparison cannot identify a particular vulnerability
+as fixed or recurring, establish current freshness, close or reopen an action,
+or grant any approval. It makes no provider request.
+
 ## Private scan review request
 
 Use a fresh assessment with original streamed manifests. The separate

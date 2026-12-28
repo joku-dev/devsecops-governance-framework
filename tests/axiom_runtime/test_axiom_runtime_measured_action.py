@@ -99,6 +99,12 @@ class MeasuredActionTests(unittest.TestCase):
         self.assertEqual('unverified', request['producer_provenance'])
         self.assertFalse(request['action_authorized'])
 
+    def test_joined_and_plain_assessment_of_same_run_are_not_successive_scans(self):
+        with self.assertRaisesRegex(RuntimeFault, 'order_unconfirmed'):
+            case.compare_scans(self.app, self.repo, self.joined['id'], subject='operator',
+                               previous_job_id=self.job['id'])
+        self.assertEqual([], self.calls)
+
     def test_joined_case_requires_history_before_provider_reads(self):
         lookup = assurance_history.find_publication
 

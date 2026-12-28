@@ -143,6 +143,21 @@ Antwortstruktur und den angefragten Repository-/Control-Kontext.
 Die aktuelle Control-Ansicht verwendet die rohe gemessene L1-Bewertung. Ein
 konsolidiertes Staging-Overlay ist nicht Bestandteil dieser Stufe.
 
+### Gespeicherten CI-Lauf zur Bewertung prüfen
+
+Öffne in der Runtime einen erfolgreichen, eigenständigen Auftrag
+`verify_evidence` mit verknüpften Nachweisen. Wähle **CI-Lauf und Checkout
+anzeigen**. Bei Leseberechtigung prüft das Control Center die gespeicherten
+Auftragsbezüge für Scan und geprüftes Artefakt. Es zeigt Laufnummer, Versuch,
+CI-Quellrevision und den für die Bewertung angegebenen Checkout getrennt an.
+Die Revisionen können voneinander abweichen. Ein Checkout allein belegt
+keine Ausführung.
+
+Fehlt eine eindeutige Zuordnung, bleiben die Laufdetails ausgeblendet.
+Der Abruf verwendet gespeicherte Runtime-Daten. Er löst keinen neuen CI-Lauf
+aus und ändert weder den Trust noch die Freigabe. Die Identität des Produzenten
+lässt sich aus dieser Anzeige allein nicht ableiten.
+
 ### Anmeldung und Sitzung
 
 Beim Öffnen der Anwendung prüft das Frontend vor den Repository-Daten mit
