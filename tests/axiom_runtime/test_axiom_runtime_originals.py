@@ -277,6 +277,116 @@ os._exit(23)
         self.assertEqual(record['verification']['signature'],'verified')
         self.assertEqual(self.store.verify_closure('repo',record['id'])['verification']['content'],'sha512_verified')
 
+    def test_quota_scan_overlaps_verified_scratch_unlink(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        from lib.axiom_runtime import originals
+
+        for published in (False, True):
+            with self.subTest(published=published):
+                facts = self.stage()
+                if published:
+                    self.publish(facts)
+                initial = self.store._usage()
+                ready, resume, unlinked, release = (Event() for _ in range(4))
+
+                def read(store, check):
+                    if published:
+                        return store.open_verified('repo', facts['staged_id'], check=check)
+                    return store.open_verified_stage('repo', facts['staged_id'], expectedfacts=facts, check=check)
+
+                def checkpoint():
+                    if not ready.is_set() and any((self.root/'staging').glob('*.scratch')):
+                        ready.set()
+                        self.assertTrue(resume.wait(10))
+
+                def first_reader():
+                    with self.open() as store, read(store, checkpoint) as handle:
+                        unlinked.set()
+                        self.assertTrue(release.wait(10))
+                        return handle.stream.read()
+
+                list_names = originals._names
+
+                def overlap(directory):
+                    names = list_names(directory)
+                    if any(name.endswith('.scratch') for name in names):
+                        resume.set()
+                        self.assertTrue(unlinked.wait(10))
+                    return names
+
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    first = pool.submit(first_reader)
+                    try:
+                        self.assertTrue(ready.wait(10))
+                        with patch.object(originals, '_names', overlap), read(self.store, lambda: None) as handle:
+                            self.assertTrue(unlinked.is_set())
+                            self.assertEqual(handle.stream.read(), b'original bytes')
+                    finally:
+                        resume.set()
+                        release.set()
+                    self.assertEqual(first.result(), b'original bytes')
+                self.assertEqual(self.store._usage(), initial)
+
+    def test_vanished_stage_files_still_charge_the_authenticated_reservation(self):
+        from lib.axiom_runtime import originals
+
+        facts = self.stage()
+        staged = self.store._load_stage('repo', facts['staged_id'], '.stage')
+        initial = self.store._usage()
+        temporary = '.' + facts['staged_id'] + '.stage.' + 'a'*32 + '.tmp'
+        list_names = originals._names
+
+        def overlap(directory):
+            names = list_names(directory)
+            if any(name.endswith('.reserve') for name in names):
+                names.append(temporary)
+            return names
+
+        with patch.object(originals, '_names', overlap), self.open(quota_bytes=initial) as limited:
+            with self.assertRaisesRegex(RuntimeFault, 'quota_exceeded'):
+                with limited.open_verified_stage('repo', facts['staged_id'], expectedfacts=facts):
+                    self.fail('existing reservation was not charged')
+            with self.assertRaises(FileNotFoundError):
+                limited._usage()
+            reservation = self.root/'staging'/(staged['object_id'] + '.reserve')
+            reservation.write_bytes(b'corrupt')
+            with self.assertRaisesRegex(RuntimeFault, 'original_reservation_integrity_invalid'):
+                limited._reserve('b'*32, 1, 'reader', repository_id='repo', actor='a', idempotency_key='k')
+
+    def test_vanished_uncovered_or_private_storage_violations_are_not_ignored(self):
+        from lib.axiom_runtime import originals
+
+        staging = self.root/'staging'
+        identifier = 'a'*32
+        self.store._reserve(identifier, 1024, 'reader', repository_id='repo', actor='a', idempotency_key='k')
+        list_names = originals._names
+
+        def scan():
+            with self.store._lock():
+                return self.store._usage(reserving=True)
+
+        def overlap(directory):
+            names = list_names(directory)
+            if identifier + '.reserve' in names:
+                names.append(missing)
+            return names
+
+        for missing in ('b'*32 + '.scratch', identifier + '.data', identifier + '.stage',
+                        identifier + '.publication', 'b'*32 + '.reserve'):
+            with self.subTest(missing=missing), patch.object(originals, '_names', overlap):
+                with self.assertRaises(FileNotFoundError):
+                    scan()
+        path = staging/(identifier + '.scratch')
+        path.symlink_to(staging/(identifier + '.reserve'))
+        with self.assertRaisesRegex(RuntimeFault, 'private_storage_required'):
+            scan()
+        path.unlink()
+        (staging/'unknown.scratch').touch(mode=0o600)
+        with self.assertRaisesRegex(RuntimeFault, 'unexpected_storage_entry'):
+            scan()
+
+
     def test_quota_and_expected_byte_limits_are_actual(self):
         with self.open(quota_bytes=10) as store:
             with self.assertRaisesRegex(RuntimeFault,'quota_exceeded'):

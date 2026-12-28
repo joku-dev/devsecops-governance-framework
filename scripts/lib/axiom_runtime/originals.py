@@ -242,12 +242,51 @@ class OriginalStore:
                 or staged['repository_id']!=value['repository_id'] or staged['attempt_id']!=value['attempt_id']):_fail('reservation_binding_mismatch')
         return value['repository_id'],staged['actor'],staged['idempotency_key']
 
-    def _usage(self):
+    def _staging_usage(self, directory, *, reserving):
+        names = _names(directory)
+        total = 0
+        covered = set()
+        # The quota lock keeps reservations stable during admission. Charge
+        # their authenticated limits even if a reader has unlinked its scratch
+        # file or an importer has renamed its temporary stage metadata.
+        for name in names:
+            if not name.endswith('.reserve'):
+                continue
+            _private(os.stat(name, dir_fd=directory, follow_symlinks=False))
+            value = self._reservation(directory, name)
+            total += value['bytes']
+            if reserving:
+                identifier = name[:-8]
+                if value['staged_id'] is None:
+                    covered.add(identifier + '.scratch')
+                else:
+                    covered.add(identifier + '.data')
+                    covered.add(value['staged_id'] + '.stage')
+        for name in names:
+            if name.endswith('.reserve'):
+                continue
+            temporary = re.fullmatch(r'\.([a-f0-9]{32}\.(?:stage|publication|reserve))\.[a-f0-9]{32}\.tmp', name)
+            if not temporary and not re.fullmatch(r'[a-f0-9]{32}\.(?:data|scratch|stage|publication)', name):
+                _fail('unexpected_storage_entry')
+            try:
+                info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+            except FileNotFoundError:
+                # Only live, separately charged entries may disappear. Offline
+                # inventory, published records and unknown names stay strict.
+                if (temporary[1] if temporary else name) not in covered:
+                    raise
+            else:
+                _private(info)
+        return total
+
+    def _usage(self, *, reserving=False):
         total=0
         for folder in ('objects','receipts','staging'):
             fd=self._directory(self.root_fd,folder)
             try:
-                if folder=='receipts':
+                if folder=='staging':
+                    total += self._staging_usage(fd, reserving=reserving)
+                elif folder=='receipts':
                     for repo in _names(fd):
                         if not _HEX512.fullmatch(repo):_fail('unexpected_storage_entry')
                         child=self._directory(fd,repo)
@@ -257,18 +296,13 @@ class OriginalStore:
                         finally:os.close(child)
                 else:
                     for name in _names(fd):
-                        info=os.stat(name,dir_fd=fd,follow_symlinks=False);_private(info)
-                        if folder=='staging':
-                            if name.endswith('.reserve'):
-                                value=self._reservation(fd,name);total+=value['bytes']
-                            elif not (re.fullmatch(r'[a-f0-9]{32}\.(?:data|scratch|stage|publication)',name) or re.fullmatch(r'\.[a-f0-9]{32}\.(?:stage|publication|reserve)\.[a-f0-9]{32}\.tmp',name)):_fail('unexpected_storage_entry')
-                        else:total+=info.st_size
+                        info=os.stat(name,dir_fd=fd,follow_symlinks=False);_private(info);total+=info.st_size
             finally:os.close(fd)
         return total
 
     def _reserve(self,identifier,size,attempt_id,staged_id=None,repository_id=None,actor=None,idempotency_key=None):
         with self._lock():
-            if self._usage()+size>self.quota_bytes:_fail('quota_exceeded',413)
+            if self._usage(reserving=True)+size>self.quota_bytes:_fail('quota_exceeded',413)
             fd=self._directory(self.root_fd,'staging')
             try:
                 nonce=os.urandom(12)
