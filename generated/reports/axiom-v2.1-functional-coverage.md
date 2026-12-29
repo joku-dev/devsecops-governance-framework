@@ -13,8 +13,8 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | ci_workflows | 37 | 37 | 0 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **124**. Intentional changes with qualification pending: **48**.
-The mappings reference **1211 distinct test definitions**. Execution and results require separate evidence.
+Current source bindings checked: **172**. Historical byte/mode equality: **122**. Intentional changes with qualification pending: **50**.
+The mappings reference **1216 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -57,9 +57,9 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `FP-01` | `Governance-Quellen verwalten` | SVC-source, SVC-requirements-dcr | partial | 24/31 | GAP-source, GAP-requirements-dcr |
 | `FP-02` | `Änderungen an Vorgaben vorbereiten` | SVC-requirements-dcr, SVC-source-reports | partial | 32/67 | GAP-requirements-dcr, GAP-source-reports |
 | `FP-03` | `Herkunft und Zusammenhänge nachweisen` | SVC-source-reports, SVC-models-reports | partial | 4/3 | GAP-source-reports, GAP-models-reports |
-| `FP-04` | `DevSecOps-Kontrollen modellieren` | SVC-models-reports, SVC-controls | partial | 16/26 | GAP-models-reports, GAP-controls |
+| `FP-04` | `DevSecOps-Kontrollen modellieren` | SVC-models-reports, SVC-controls | partial | 16/28 | GAP-models-reports, GAP-controls |
 | `FP-05` | `DevSecOps-Kontrollen auswerten` | SVC-controls, SVC-measured-typed | partial | 27/30 | GAP-controls, GAP-measured-typed |
-| `FP-06` | `OPA-Prüfregeln ausführen` | SVC-opa-validation | partial | 3/2 | GAP-opa-validation |
+| `FP-06` | `OPA-Prüfregeln ausführen` | SVC-opa-validation | partial | 3/3 | GAP-opa-validation |
 | `FP-07` | `Architektur-Governance modellieren` | SVC-models-reports, SVC-architecture | partial | 9/13 | GAP-models-reports, GAP-architecture |
 | `FP-08` | `Architektur-Bereitschaft bewerten` | SVC-architecture | partial | 4/2 | GAP-architecture |
 | `FP-09` | `Nachweise sammeln und vereinheitlichen` | SVC-ci-evidence, SVC-measured-typed | partial | 29/43 | GAP-ci-evidence, GAP-measured-typed |
@@ -93,7 +93,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-010` | `scripts/collect_devsecops_release_input.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
 | `EP-011` | `scripts/collect_vulnerability_scan_evidence.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
 | `EP-012` | `scripts/consumer_intake.py` | SVC-collector | partial | 2/3 | GAP-collector |
-| `EP-013` | `scripts/control_evaluation.py` | SVC-controls | partial | 10/19 | GAP-controls |
+| `EP-013` | `scripts/control_evaluation.py` | SVC-controls | partial | 10/21 | GAP-controls |
 | `EP-014` | `scripts/deploy_vm.py` | SVC-operations | partial | 4/21 | GAP-operations |
 | `EP-015` | `scripts/deploy_vm.sh` | SVC-operations | partial | 4/21 | GAP-operations |
 | `EP-016` | `scripts/dispatch_governance_agents.py` | SVC-review | partial | 1/1 | GAP-review |
@@ -108,8 +108,8 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-025` | `scripts/generate_automation_report.py` | SVC-models-reports | partial | 4/5 | GAP-models-reports |
 | `EP-026` | `scripts/generate_blocking_mode_alignment.py` | SVC-readiness-capacity | partial | 2/5 | GAP-readiness-capacity |
 | `EP-027` | `scripts/generate_blocking_readiness.py` | SVC-readiness-capacity | partial | 4/9 | GAP-readiness-capacity |
-| `EP-028` | `scripts/generate_control_coverage_report.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
-| `EP-029` | `scripts/generate_control_evaluation_report.py` | SVC-controls | partial | 2/2 | GAP-controls |
+| `EP-028` | `scripts/generate_control_coverage_report.py` | SVC-models-reports | partial | 2/2 | GAP-models-reports |
+| `EP-029` | `scripts/generate_control_evaluation_report.py` | SVC-controls | partial | 3/3 | GAP-controls |
 | `EP-030` | `scripts/generate_devsecops_governance_report.py` | SVC-controls | partial | 2/2 | GAP-controls |
 | `EP-031` | `scripts/generate_document_consistency_review_manifest.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
 | `EP-032` | `scripts/generate_document_consistency_review_model.py` | SVC-requirements-dcr | partial | 5/5 | GAP-requirements-dcr |
@@ -1493,6 +1493,11 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-0c53d7fb684249e0`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_preview_includes_both_run_boundaries_with_equivalent_offsets` — execution not claimed.
 - `TEST-e5e524c34e46369d`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_preview_rejects_malformed_and_out_of_run_clocks_before_provider_access` — execution not claimed.
 - `TEST-72989ee012375996`: `tests/axiom_runtime/test_axiom_runtime_measured_action.py:MeasuredActionTests.test_preview_rejects_ambiguous_run_and_observation_clocks` — execution not claimed.
+- `TEST-ca0a295b94790990`: `tests/test_repository_control_inventory.py:RepositoryControlInventoryTests.test_complete_inventory_and_missing_levels_preserve_both_reports` — execution not claimed.
+- `TEST-1c5218bc421701ca`: `tests/test_repository_control_inventory.py:RepositoryControlInventoryTests.test_missing_control_is_refused_before_any_policy_evaluation_or_output` — execution not claimed.
+- `TEST-93f16890fe50500b`: `tests/test_repo_validation.py:RepoValidationTests.test_control_evaluation_report_is_generated` — execution not claimed.
+- `TEST-1aa782f2fe3868cd`: `tests/axiom_runtime/test_axiom_runtime_assessments.py:DomainAssessmentTests.test_repository_inventory_is_bound_and_checked_before_opa` — execution not claimed.
+- `TEST-5b0eada45c0c6ce6`: `tests/axiom_runtime/test_axiom_runtime_source_lineage.py:NativeSourceLineageTests.test_repository_model_missing_before_queue_and_before_worker_cannot_hide_a_finding` — execution not claimed.
 
 ## Open mapping questions
 

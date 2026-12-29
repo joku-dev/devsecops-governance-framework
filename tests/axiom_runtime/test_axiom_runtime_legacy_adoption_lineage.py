@@ -187,7 +187,7 @@ class NativeLegacyAdoptionLineageTests(NativeLineageFixture):
     def test_modern_signed_edges_cannot_be_removed_to_claim_legacy_compatibility(self):
         self.apply(self.formal.signed(self.formal.packet('OPA-SYNTHETIC-LEGACY-NEGATIVE')))
         original = self.assess('fail')
-        self.assertEqual(original['payload']['binding']['lineage']['completeness'], 'complete')
+        self.assert_signed_control(original['payload']['binding'])
         owner = next(p for p in (self.f.root / 'model/requirements/owner-approvals').glob('*.json')
                      if json.loads(p.read_text())['payload']['purpose'] == 'activate')
         derivation = next((self.f.root / 'model/requirements/derivation-approvals').glob('*.json'))

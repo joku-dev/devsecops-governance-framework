@@ -123,6 +123,9 @@ class NativeLineageFixture(unittest.TestCase):
         self.formal.setUp()
         self.addCleanup(self.formal.doCleanups)
         self.f = self.formal.f
+        # The authoring fixture isolates one policy. Native repository-model
+        # jobs require the full model, even when only one item has signed lineage.
+        shutil.copytree(ROOT / 'model/controls', self.f.root / 'model/controls', dirs_exist_ok=True)
         self.observations = []
         self.addCleanup(self.capture_observations)
         shutil.copytree(ROOT / 'scripts', self.f.root / 'scripts', dirs_exist_ok=True,
@@ -194,9 +197,9 @@ class NativeLineageFixture(unittest.TestCase):
         self.assertNotIn('fault', result, result)
         job = result['job']; self.assertEqual(job['state'], 'succeeded', job)
         evaluation = job['result']['evaluation']
-        self.assertEqual(evaluation['summary']['total_controls'], 1, 'Only the synthetic selected control is claimed')
-        self.assertEqual(evaluation['controls'][0]['control_id'], CONTROL)
-        self.assertEqual(evaluation['controls'][0]['status'], expected)
+        self.assertEqual(evaluation['summary']['total_controls'], 46)
+        selected, = [row for row in evaluation['controls'] if row['control_id'] == CONTROL]
+        self.assertEqual(selected['status'], expected)
         self.assertEqual(evaluation['execution'], 'complete')
         self.assertEqual(evaluation['requested_enforcement'], 'report-only')
         self.assertFalse(evaluation['governance_acceptance'])
@@ -207,6 +210,21 @@ class NativeLineageFixture(unittest.TestCase):
         self.assertEqual(any(row.get('message') == FINDING for row in evaluation['findings']), expected == 'fail')
         self.history.append(job)
         return job
+
+    def assert_signed_control(self, binding):
+        lineage = binding['lineage']
+        self.assertEqual(lineage['selected_items'], 46)
+        self.assertEqual(lineage['mapped_items'], 1)
+        self.assertEqual(lineage['completeness'], 'incomplete')
+        manifest = self.native('manifest', evidence_id=lineage['manifest_reference'])['job']['metadata']['lineage']
+        self.assertEqual(manifest['complete_items'], [CONTROL])
+        # Preserve positive coverage of fully signed single-item lineage as
+        # a separate, explicitly scoped selection over the same signed files.
+        from lib.axiom_runtime import source_lineage
+        single, _ = source_lineage.collect(self.f.root, manifest['repository_id'], 'devsecops',
+                                           {self.formal.policy}, {CONTROL})
+        self.assertEqual(single['completeness'], 'complete')
+        self.assertEqual(single['edges'], manifest['edges'])
 
     def preserved_jobs(self):
         for job in self.history:

@@ -11,6 +11,17 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### 29. Dezember 2026 · Vollständigkeit des aktuellen DevSecOps-Modells
+
+Beim direkten Vergleich auf `4cb2f2ac` verschwand ein Befund zu
+`DSCB-L1-REQ-001`, wenn die L1-Datei vor der Auftragsanlage fehlte.
+[GCR-352](../../governance/change-requests/GCR-2026-352-v2.1-model-inventory.md)
+ergänzt für O09-C2 und O10-C2 auf `feat/axiom-v2.1` die Prüfung der vier
+Modellstufen und ihres vollständigen ID-Bestands vor der Bewertung.
+Die [Betriebsanleitung](../guides/axiom-v2-runtime-platforms.md) beschreibt
+die Wiederherstellung. Die Prüfung des neuen Stands, die Veröffentlichung
+in PR #450 und die fachliche Abnahme bleiben getrennte Schritte.
+
 ### 29. Dezember 2026 · Vom Quellenreview zum gespeicherten Prüfergebnis
 
 Auf `feat/axiom-v2.1` ergänzt [GCR-351](../../governance/change-requests/GCR-2026-351-v2.1-source-results.md)

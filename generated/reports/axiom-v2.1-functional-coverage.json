@@ -6,7 +6,7 @@
     "source_approval": false,
     "trust_promotion": false
   },
-  "coverage_canonical_sha256": "e3de1795d44ddbaf57f94f0b26d389622ec6c1ab217d382236a08430be932094",
+  "coverage_canonical_sha256": "f50348cff6af61d8561b5726c1e44ec52b9e2ea33ae9b11aef20e0ee16e47756",
   "evidence": [
     {
       "evidence_id": "TEST-0715b6934e35fa95",
@@ -8484,6 +8484,41 @@
       "kind": "test_definition",
       "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
       "symbol": "MeasuredActionTests.test_preview_rejects_ambiguous_run_and_observation_clocks"
+    },
+    {
+      "evidence_id": "TEST-ca0a295b94790990",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_repository_control_inventory.py",
+      "symbol": "RepositoryControlInventoryTests.test_complete_inventory_and_missing_levels_preserve_both_reports"
+    },
+    {
+      "evidence_id": "TEST-1c5218bc421701ca",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_repository_control_inventory.py",
+      "symbol": "RepositoryControlInventoryTests.test_missing_control_is_refused_before_any_policy_evaluation_or_output"
+    },
+    {
+      "evidence_id": "TEST-93f16890fe50500b",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/test_repo_validation.py",
+      "symbol": "RepoValidationTests.test_control_evaluation_report_is_generated"
+    },
+    {
+      "evidence_id": "TEST-1aa782f2fe3868cd",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_assessments.py",
+      "symbol": "DomainAssessmentTests.test_repository_inventory_is_bound_and_checked_before_opa"
+    },
+    {
+      "evidence_id": "TEST-5b0eada45c0c6ce6",
+      "execution": "not_claimed",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_lineage.py",
+      "symbol": "NativeSourceLineageTests.test_repository_model_missing_before_queue_and_before_worker_cannot_hide_a_finding"
     }
   ],
   "functional_acceptance": false,
@@ -10485,7 +10520,9 @@
         "TEST-2de452ebb741fc4f",
         "TEST-f86e3443b3d1fc33",
         "TEST-e47adb0ba45041d3",
-        "TEST-1c15345ff48a39aa"
+        "TEST-1c15345ff48a39aa",
+        "TEST-1aa782f2fe3868cd",
+        "TEST-5b0eada45c0c6ce6"
       ],
       "original_json_pointer": "/areas/3",
       "positive_evidence_ids": [
@@ -10599,7 +10636,8 @@
       "kind": "areas",
       "negative_evidence_ids": [
         "TEST-ae8335e103c31687",
-        "TEST-c917a9f3edcd0e76"
+        "TEST-c917a9f3edcd0e76",
+        "TEST-5b0eada45c0c6ce6"
       ],
       "original_json_pointer": "/areas/5",
       "positive_evidence_ids": [
@@ -12386,14 +12424,14 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "f9305fb0d23d95abaa1cd7b21f212d3b938d6354c0d20776739fee85a34d2cbe",
+      "current_sha256": "1d42e7fa137dce3183b78f854c4a9ffae93b8b52c936c639e5d37753e4488eb1",
       "current_source_binding": {
-        "binding_revision": 2,
-        "change_note": "GCR-2026-219: complete multi-owner signed policy derivation through existing recoverable operator; current shared assessment refuses active/incomplete publications. Exact synthetic effect/rollback/recovery proofs, no real normative approval or whole Goal acceptance.",
+        "binding_revision": 3,
+        "change_note": "GCR-2026-352. Validate level membership and the complete ID roster before a full control evaluation. Preserve explicit partial authoring reads.",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "f9305fb0d23d95abaa1cd7b21f212d3b938d6354c0d20776739fee85a34d2cbe"
+        "sha256": "1d42e7fa137dce3183b78f854c4a9ffae93b8b52c936c639e5d37753e4488eb1"
       },
       "gap_ids": [
         "GAP-controls"
@@ -12419,7 +12457,9 @@
         "TEST-2de452ebb741fc4f",
         "TEST-f86e3443b3d1fc33",
         "TEST-e47adb0ba45041d3",
-        "TEST-1c15345ff48a39aa"
+        "TEST-1c15345ff48a39aa",
+        "TEST-1c5218bc421701ca",
+        "TEST-1aa782f2fe3868cd"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/12",
@@ -13019,29 +13059,31 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "b1b3bee1a081c22e6651f709615274e4f840658ebc9639a5e5f28b55e5bfea65",
+      "current_sha256": "79019ce6aa47b6577745dc51b8674cca9a82efc5e26bea9be342635ab310b2db",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-352. Check all four model files against the declared coverage inventory before replacing either report.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "b1b3bee1a081c22e6651f709615274e4f840658ebc9639a5e5f28b55e5bfea65"
+        "sha256": "79019ce6aa47b6577745dc51b8674cca9a82efc5e26bea9be342635ab310b2db"
       },
       "gap_ids": [
         "GAP-models-reports"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
-        "TEST-38a84ec1b80e3db0"
+        "TEST-38a84ec1b80e3db0",
+        "TEST-1c5218bc421701ca"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/27",
       "original_path": "scripts/generate_control_coverage_report.py",
       "original_sha256": "b1b3bee1a081c22e6651f709615274e4f840658ebc9639a5e5f28b55e5bfea65",
       "positive_evidence_ids": [
-        "TEST-b88f066e2856e2da"
+        "TEST-b88f066e2856e2da",
+        "TEST-ca0a295b94790990"
       ],
       "service_ids": [
         "SVC-models-reports"
@@ -13052,23 +13094,24 @@
     {
       "accepted": false,
       "current_git_mode": "100644",
-      "current_sha256": "739d55941e55942fb7c239320af41794cd7a5f54171cad4bf1ac0f12fd51e64a",
+      "current_sha256": "7a03906e6ac180a288eeccb139cd2fa7d050c6892c89211f9bf02e8d143ba9f2",
       "current_source_binding": {
-        "binding_revision": 1,
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "binding_revision": 2,
+        "change_note": "GCR-2026-352. Reject incomplete model selection before writing the control evaluation or rendering Markdown.",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
+        "historical_relation": "intentional_change",
         "semantic_qualification": "pending",
-        "sha256": "739d55941e55942fb7c239320af41794cd7a5f54171cad4bf1ac0f12fd51e64a"
+        "sha256": "7a03906e6ac180a288eeccb139cd2fa7d050c6892c89211f9bf02e8d143ba9f2"
       },
       "gap_ids": [
         "GAP-controls"
       ],
-      "historical_byte_and_mode_equal": true,
+      "historical_byte_and_mode_equal": false,
       "kind": "entrypoints",
       "negative_evidence_ids": [
         "TEST-a466c7491be2bf8b",
-        "TEST-ef07d49a86992e45"
+        "TEST-ef07d49a86992e45",
+        "TEST-1c5218bc421701ca"
       ],
       "original_git_mode": "100644",
       "original_json_pointer": "/entrypoints/28",
@@ -13076,7 +13119,8 @@
       "original_sha256": "739d55941e55942fb7c239320af41794cd7a5f54171cad4bf1ac0f12fd51e64a",
       "positive_evidence_ids": [
         "TEST-b88f066e2856e2da",
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-93f16890fe50500b"
       ],
       "service_ids": [
         "SVC-controls"
@@ -20092,12 +20136,12 @@
       }
     },
     "current_source_bindings_checked": 172,
-    "historical_byte_and_mode_equal": 124,
-    "intentional_source_changes_qualification_pending": 48,
+    "historical_byte_and_mode_equal": 122,
+    "intentional_source_changes_qualification_pending": 50,
     "partial": 202,
     "pending": 8,
     "subjects": 210,
-    "test_definitions_referenced": 1211,
+    "test_definitions_referenced": 1216,
     "test_execution_claims": 0
   }
 }

@@ -10100,6 +10100,41 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_measured_action.py",
       "symbol": "MeasuredActionTests.test_preview_rejects_ambiguous_run_and_observation_clocks",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-ca0a295b94790990",
+      "kind": "test_definition",
+      "path": "tests/test_repository_control_inventory.py",
+      "symbol": "RepositoryControlInventoryTests.test_complete_inventory_and_missing_levels_preserve_both_reports",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-1c5218bc421701ca",
+      "kind": "test_definition",
+      "path": "tests/test_repository_control_inventory.py",
+      "symbol": "RepositoryControlInventoryTests.test_missing_control_is_refused_before_any_policy_evaluation_or_output",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-93f16890fe50500b",
+      "kind": "test_definition",
+      "path": "tests/test_repo_validation.py",
+      "symbol": "RepoValidationTests.test_control_evaluation_report_is_generated",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-1aa782f2fe3868cd",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_assessments.py",
+      "symbol": "DomainAssessmentTests.test_repository_inventory_is_bound_and_checked_before_opa",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-5b0eada45c0c6ce6",
+      "kind": "test_definition",
+      "path": "tests/axiom_runtime/test_axiom_runtime_source_lineage.py",
+      "symbol": "NativeSourceLineageTests.test_repository_model_missing_before_queue_and_before_worker_cannot_hide_a_finding",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -10484,7 +10519,9 @@
         "TEST-2de452ebb741fc4f",
         "TEST-f86e3443b3d1fc33",
         "TEST-e47adb0ba45041d3",
-        "TEST-1c15345ff48a39aa"
+        "TEST-1c15345ff48a39aa",
+        "TEST-1aa782f2fe3868cd",
+        "TEST-5b0eada45c0c6ce6"
       ],
       "gap_ids": [
         "GAP-models-reports",
@@ -10579,7 +10616,8 @@
       ],
       "negative_evidence_ids": [
         "TEST-ae8335e103c31687",
-        "TEST-c917a9f3edcd0e76"
+        "TEST-c917a9f3edcd0e76",
+        "TEST-5b0eada45c0c6ce6"
       ],
       "gap_ids": [
         "GAP-opa-validation"
@@ -12248,17 +12286,19 @@
         "TEST-2de452ebb741fc4f",
         "TEST-f86e3443b3d1fc33",
         "TEST-e47adb0ba45041d3",
-        "TEST-1c15345ff48a39aa"
+        "TEST-1c15345ff48a39aa",
+        "TEST-1c5218bc421701ca",
+        "TEST-1aa782f2fe3868cd"
       ],
       "gap_ids": [
         "GAP-controls"
       ],
       "current_source_binding": {
-        "binding_revision": 2,
-        "sha256": "f9305fb0d23d95abaa1cd7b21f212d3b938d6354c0d20776739fee85a34d2cbe",
+        "binding_revision": 3,
+        "sha256": "1d42e7fa137dce3183b78f854c4a9ffae93b8b52c936c639e5d37753e4488eb1",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
-        "change_note": "GCR-2026-219: complete multi-owner signed policy derivation through existing recoverable operator; current shared assessment refuses active/incomplete publications. Exact synthetic effect/rollback/recovery proofs, no real normative approval or whole Goal acceptance.",
+        "change_note": "GCR-2026-352. Validate level membership and the complete ID roster before a full control evaluation. Preserve explicit partial authoring reads.",
         "semantic_qualification": "pending"
       }
     },
@@ -12731,20 +12771,22 @@
         "SVC-models-reports"
       ],
       "positive_evidence_ids": [
-        "TEST-b88f066e2856e2da"
+        "TEST-b88f066e2856e2da",
+        "TEST-ca0a295b94790990"
       ],
       "negative_evidence_ids": [
-        "TEST-38a84ec1b80e3db0"
+        "TEST-38a84ec1b80e3db0",
+        "TEST-1c5218bc421701ca"
       ],
       "gap_ids": [
         "GAP-models-reports"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "b1b3bee1a081c22e6651f709615274e4f840658ebc9639a5e5f28b55e5bfea65",
+        "binding_revision": 2,
+        "sha256": "79019ce6aa47b6577745dc51b8674cca9a82efc5e26bea9be342635ab310b2db",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-352. Check all four model files against the declared coverage inventory before replacing either report.",
         "semantic_qualification": "pending"
       }
     },
@@ -12757,21 +12799,23 @@
       ],
       "positive_evidence_ids": [
         "TEST-b88f066e2856e2da",
-        "TEST-d73fab4999b40af6"
+        "TEST-d73fab4999b40af6",
+        "TEST-93f16890fe50500b"
       ],
       "negative_evidence_ids": [
         "TEST-a466c7491be2bf8b",
-        "TEST-ef07d49a86992e45"
+        "TEST-ef07d49a86992e45",
+        "TEST-1c5218bc421701ca"
       ],
       "gap_ids": [
         "GAP-controls"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "739d55941e55942fb7c239320af41794cd7a5f54171cad4bf1ac0f12fd51e64a",
+        "binding_revision": 2,
+        "sha256": "7a03906e6ac180a288eeccb139cd2fa7d050c6892c89211f9bf02e8d143ba9f2",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-352. Reject incomplete model selection before writing the control evaluation or rendering Markdown.",
         "semantic_qualification": "pending"
       }
     },

@@ -130,7 +130,7 @@ class MarkedSchema2LineageMigrationTests(NativeLineageFixture):
     def packet(self, *, queue=False):
         self.apply(self.formal.signed(self.formal.packet()))
         self.modern=self.assess('fail')
-        self.assertEqual(self.modern['payload']['binding']['lineage']['completeness'],'complete')
+        self.assert_signed_control(self.modern['payload']['binding'])
         if queue:self.native('queue',evidence_id=self.evidence_id)
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey

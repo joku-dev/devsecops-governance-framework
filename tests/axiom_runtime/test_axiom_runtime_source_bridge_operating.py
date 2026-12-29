@@ -209,7 +209,8 @@ class SourceBridgeOperatingTests(unittest.TestCase):
             'metadata': {'origin': 'SYNTHETIC source-bridge HTTP operating journey'}})
         evidence_id = input_record['result']['id']
         original = self.execute('assess_evidence', {'evidence_id': evidence_id})
-        self.assertEqual(original['result']['evaluation']['controls'][0]['status'], 'pass')
+        before, = [row for row in original['result']['evaluation']['controls'] if row['control_id'] == CONTROL]
+        self.assertEqual(before['status'], 'pass')
         raw = (b'[DSCB-L1-REQ-003] Branch protection MUST retain:\n'
                b'- two reviewers\n- an immutable receipt\n')
         source_id = 'SYNTHETIC-STRUCTURAL-001'
@@ -257,8 +258,8 @@ class SourceBridgeOperatingTests(unittest.TestCase):
 
         changed = self.execute('assess_evidence', {'evidence_id': evidence_id})
         evaluation = changed['result']['evaluation']
-        self.assertEqual(evaluation['controls'][0]['control_id'], CONTROL)
-        self.assertEqual(evaluation['controls'][0]['status'], 'fail')
+        after, = [row for row in evaluation['controls'] if row['control_id'] == CONTROL]
+        self.assertEqual(after['status'], 'fail')
         self.assertTrue(any(row['message'] == FINDING for row in evaluation['findings']))
         self.assertEqual(evaluation['requested_enforcement'], 'report-only')
         self.assertFalse(changed['result']['governance_acceptance'])
@@ -266,11 +267,13 @@ class SourceBridgeOperatingTests(unittest.TestCase):
         before_binding, after_binding = (row['result']['evaluation']['binding'] for row in (original, changed))
         self.assertEqual(before_binding['input_digest'], after_binding['input_digest'])
         self.assertNotEqual(before_binding['source_digest'], after_binding['source_digest'])
-        self.assertEqual(after_binding['lineage']['completeness'], 'complete')
+        self.assertEqual(after_binding['lineage']['completeness'], 'incomplete')
         reference = after_binding['lineage']['manifest_reference']
         manifest_receipt = self.evidence(reference)
         manifest = manifest_receipt['metadata']['lineage']
         self.assertEqual(manifest['repository_id'], self.repository)
+        self.assertEqual(manifest['complete_items'], [CONTROL])
+        self.assertEqual(len(manifest['selected_ids']), 46)
         edge = next(row for row in manifest['edges'] if row['item_id'] == CONTROL)
         self.assertEqual(edge['requirement_ref'], 'GRQ-000001@rev3')
         origin = edge['origins'][0]

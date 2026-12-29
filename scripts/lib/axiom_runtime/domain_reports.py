@@ -46,6 +46,7 @@ def source_files():
 
 
 def _catalog(domain, profile):
+    from control_evaluation import REPOSITORY_CONTROL_COUNT
     from .assessments import RELEASES
     prefix = Path(RELEASES[domain][0]) / 'source' if profile == 'released-l1' else Path('.')
     directory = prefix / ('model/controls' if domain == 'devsecops' else 'architecture')
@@ -55,7 +56,7 @@ def _catalog(domain, profile):
         value = yaml.safe_load(common._read(str(path.relative_to(common.ROOT))))
         rows.extend(item['id'] for item in value['requirements'])
     if len(rows) != len(set(rows)) or not rows: common.fail('domain_catalog_invalid', 503)
-    expected = (16 if profile == 'released-l1' else 46) if domain == 'devsecops' else (4 if profile == 'released-l1' else 11)
+    expected = (16 if profile == 'released-l1' else REPOSITORY_CONTROL_COUNT) if domain == 'devsecops' else (4 if profile == 'released-l1' else 11)
     if len(rows) != expected: common.fail('domain_scope_unsupported')
     return sorted(rows)
 

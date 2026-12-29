@@ -3,42 +3,34 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import json
+from pathlib import Path
+import sys
 
-import yaml
+from control_evaluation import ControlInventoryError, load_repository_controls
 
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / "model"
 
 
-def load_yaml(path: Path):
-    with path.open("r", encoding="utf-8") as handle:
-        return yaml.safe_load(handle)
-
-
-def load_controls() -> list[dict]:
-    controls = []
-    for path in sorted((MODEL / "controls").glob("dscb-*.yaml")):
-        data = load_yaml(path)
-        for requirement in data.get("requirements", []):
-            controls.append(
-                {
-                    "control_id": requirement["id"],
-                    "level": data["level"],
-                    "title": requirement["title"],
-                    "domain": requirement["domain"],
-                    "verification_method": requirement.get("verification", {}).get("method", "unknown"),
-                    "policy_candidate": bool(requirement.get("policy_as_code", {}).get("candidate", False)),
-                }
-            )
-    return controls
-
-
 def main() -> int:
-    controls = load_controls()
-    coverage_data = load_yaml(MODEL / "controls" / "control-coverage.yaml").get("coverage", [])
+    try:
+        requirements, coverage_data = load_repository_controls(MODEL / "controls")
+    except ControlInventoryError as error:
+        print(error, file=sys.stderr)
+        return 1
+    controls = [
+        {
+            "control_id": item["id"],
+            "level": item["_level_file"],
+            "title": item["title"],
+            "domain": item["domain"],
+            "verification_method": item.get("verification", {}).get("method", "unknown"),
+            "policy_candidate": bool(item.get("policy_as_code", {}).get("candidate", False)),
+        }
+        for item in requirements
+    ]
     coverage_by_id = {item["control_id"]: item for item in coverage_data}
 
     rows = []

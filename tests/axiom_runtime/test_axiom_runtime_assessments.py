@@ -3,6 +3,7 @@ from copy import deepcopy
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -80,6 +81,64 @@ class DomainAssessmentTests(unittest.TestCase):
         self.assertIsNone(result['binding']['baseline'])
         self.assertEqual(result['binding']['authority'], 'repository_source_snapshot_not_released_baseline')
         self.assertIsNotNone(result['release_gate'])
+
+    def test_repository_inventory_is_bound_and_checked_before_opa(self):
+        import yaml
+
+        with tempfile.TemporaryDirectory() as temporary, patch.object(service, 'ROOT', Path(temporary)):
+            root = Path(temporary)
+            for name in (*service.HELPERS, 'schemas/governance-run-input.schema.json'):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / name, root / name)
+            directory = root / 'model/controls'
+            shutil.copytree(ROOT / 'model/controls', directory)
+            shutil.copytree(ROOT / 'policies/opa', root / 'policies/opa')
+            path = directory / 'dscb-l1.yaml'
+            roster = directory / 'control-coverage.yaml'
+            before = path.read_bytes()
+            coverage = roster.read_bytes()
+            original = self.prepare(bundle())
+            self.assertEqual(original['selected_item_count'], 46)
+            roster.write_bytes(coverage + b'\n# SYNTHETIC changed inventory source\n')
+            with self.assertRaisesRegex(RuntimeFault, 'assessment_binding_changed'):
+                service.assess(bundle(), REPOSITORY, opa=OPA, expected_binding=original)
+            roster.write_bytes(coverage)
+            for case in ('extra', 'empty', 'wrong_level', 'missing', 'duplicate', 'substitution',
+                         'wrong_roster', 'duplicate_roster', 'short_both'):
+                with self.subTest(case=case), patch.object(service, '_opa_identity') as opa:
+                    model = yaml.safe_load(before)
+                    rows = model['requirements']
+                    index = yaml.safe_load(coverage)
+                    extra = directory / 'dscb-extra.yaml'
+                    if case == 'extra':
+                        extra.write_bytes(before)
+                    elif case == 'empty':
+                        rows.clear()
+                    elif case == 'wrong_level':
+                        model['level'] = 'L3'
+                    elif case == 'missing':
+                        rows.pop()
+                    elif case == 'duplicate':
+                        rows[1] = rows[0]
+                    elif case == 'substitution':
+                        rows[0]['id'] = 'DSCB-L1-REQ-999'
+                    elif case == 'wrong_roster':
+                        index['coverage'][0]['control_id'] = 'DSCB-L1-REQ-999'
+                    elif case == 'duplicate_roster':
+                        index['coverage'].append(index['coverage'][0])
+                    else:
+                        removed = rows.pop()['id']
+                        index['coverage'] = [r for r in index['coverage'] if r['control_id'] != removed]
+                    path.write_text(yaml.safe_dump(model))
+                    roster.write_text(yaml.safe_dump(index))
+                    with self.assertRaisesRegex(RuntimeFault, 'assessment_model_invalid') as raised:
+                        self.prepare(bundle())
+                    self.assertEqual(raised.exception.status, 503)
+                    opa.assert_not_called()
+                    extra.unlink(missing_ok=True)
+            path.write_bytes(before)
+            roster.write_bytes(coverage)
+            self.assertEqual(self.prepare(bundle()), original)
 
     def test_shared_denials_keep_policy_totals_and_only_fail_the_named_controls(self):
         value = bundle()

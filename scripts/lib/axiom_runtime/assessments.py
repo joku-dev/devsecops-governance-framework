@@ -21,7 +21,9 @@ import time
 from jsonschema import Draft202012Validator
 import yaml
 
-from control_evaluation import CONTROL_POLICY_MAP, POLICY_QUERIES, evaluate_single_control
+from control_evaluation import (
+    CONTROL_POLICY_MAP, POLICY_QUERIES, ControlInventoryError, evaluate_single_control, repository_controls,
+)
 from generate_architecture_governance_report import (
     GATES, detailed_evidence_advisories, match_remediations,
 )
@@ -166,6 +168,10 @@ def _source_profile(domain, profile):
     models = sorted(model_dir.glob(pattern))
     if not models:
         raise RuntimeFault('assessment_model_unavailable', 503)
+    full_controls = domain == 'devsecops' and profile == 'repository-model'
+    if full_controls:
+        coverage = model_dir / 'control-coverage.yaml'
+        files.append(coverage)
     files.extend(models)
     files.extend(sorted(policy_dir.glob('*.rego')))
     schema = source / 'schemas' / ('governance-run-input.schema.json' if domain == 'devsecops'
@@ -175,13 +181,19 @@ def _source_profile(domain, profile):
         files.extend(source / 'architecture' / name for name in ('remediation-actions.yaml', 'review-gates.yaml', 'quality-markers.yaml'))
     files.extend(ROOT / name for name in HELPERS)
     fingerprints = {str(path.relative_to(ROOT)): _sha(path) for path in sorted(set(files))}
-    controls = []
-    for path in models:
-        model = _yaml(path)
-        for control in model.get('requirements', []):
-            if type(control) is not dict or type(control.get('id')) is not str:
-                raise RuntimeFault('assessment_model_invalid', 503)
-            controls.append({**control, '_level_file': model['level'], '_source_file': str(path.relative_to(ROOT))})
+    if full_controls:
+        try:
+            controls = repository_controls({path.name: _yaml(path) for path in models}, _yaml(coverage))
+        except ControlInventoryError:
+            raise RuntimeFault('assessment_model_invalid', 503) from None
+    else:
+        controls = []
+        for path in models:
+            model = _yaml(path)
+            for control in model.get('requirements', []):
+                if type(control) is not dict or type(control.get('id')) is not str:
+                    raise RuntimeFault('assessment_model_invalid', 503)
+                controls.append({**control, '_level_file': model['level'], '_source_file': str(path.relative_to(ROOT))})
     if not controls or len({row['id'] for row in controls}) != len(controls):
         raise RuntimeFault('assessment_model_invalid', 503)
     return source, controls, schema, {

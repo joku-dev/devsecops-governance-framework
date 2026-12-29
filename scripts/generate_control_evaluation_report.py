@@ -6,8 +6,9 @@ from __future__ import annotations
 from pathlib import Path
 import argparse
 import json
+import sys
 
-from control_evaluation import generate_control_evaluation_report, render_control_evaluation_markdown
+from control_evaluation import ControlInventoryError, generate_control_evaluation_report, render_control_evaluation_markdown
 
 
 def main() -> int:
@@ -21,7 +22,11 @@ def main() -> int:
     output_path = Path(args.output_file).resolve()
     markdown_path = Path(args.markdown_file).resolve() if args.markdown_file else output_path.with_suffix(".md")
 
-    report = generate_control_evaluation_report(input_path)
+    try:
+        report = generate_control_evaluation_report(input_path)
+    except ControlInventoryError as error:
+        print(error, file=sys.stderr)
+        return 1
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

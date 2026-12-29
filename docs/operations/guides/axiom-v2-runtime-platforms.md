@@ -185,6 +185,16 @@ source-bound assessment, not an approved replacement baseline. The service
 freezes input, repository/revision, model/schema/policy/helper bytes, release
 checksums and actual OPA identity; queued work rejects drift before execution.
 
+Before accepting a DevSecOps `repository-model` job, AXIOM checks the L1,
+L2, L3 and GOV files under `model/controls` against the 46 unique IDs in
+`control-coverage.yaml`. The binding includes that roster. A missing level
+or a conflicting selection prevents a new assessment. The full control and
+coverage generators also reject an incomplete inventory before writing.
+Treat any existing reports as previous results. Restore the complete,
+reviewed source set or verify and restore the installed package, then
+submit a fresh assessment. A single signed mapping can establish provenance
+for one control while the rest of the selected model remains unmapped.
+
 In native DevSecOps `repository-model` reports a single OPA query can
 cover two controls. The control row counts only denials beginning with its
 own identifier for the following shared queries. A control with a separate

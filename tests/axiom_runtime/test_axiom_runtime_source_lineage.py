@@ -7,6 +7,45 @@ from source_lineage_fixture import NativeLineageFixture, OPA
 
 
 class NativeSourceLineageTests(NativeLineageFixture):
+    def test_repository_model_missing_before_queue_and_before_worker_cannot_hide_a_finding(self):
+        from source_lineage_fixture import input_fixture
+
+        value = input_fixture.bundle()
+        value['payload']['traceability']['testcases_linked'] = False
+        intake = self.native('intake', bundle=value)['job']
+        evidence_id = intake['result']['id']
+
+        def check_traceability():
+            job = self.native('assess', evidence_id=evidence_id)['job']
+            self.assertEqual(job['state'], 'succeeded')
+            evaluation = job['result']['evaluation']
+            self.assertEqual(evaluation['summary']['total_controls'], 46)
+            trace, = [r for r in evaluation['controls'] if r['control_id'] == 'DSCB-L1-REQ-001']
+            self.assertEqual(trace['status'], 'fail')
+            self.assertFalse(job['result']['governance_acceptance'])
+            self.assertFalse(job['result']['blocking_authorized'])
+            return job
+
+        original = check_traceability()
+        queued = self.native('queue', evidence_id=evidence_id)['job']
+        for level in ('l1', 'l3', 'l2', 'gov'):
+            with self.subTest(level=level):
+                path = self.f.root / 'model/controls' / f'dscb-{level}.yaml'
+                hidden = path.rename(self.f.proofs / path.name)
+                try:
+                    self.assertEqual(self.native('queue', evidence_id=evidence_id),
+                                     {'fault': 'assessment_model_invalid'})
+                    if level == 'l1':
+                        failed = self.native('run')['job']
+                        self.assertEqual(failed['id'], queued['id'])
+                        self.assertEqual(failed['state'], 'failed')
+                        self.assertEqual(failed['error'], 'assessment_model_invalid')
+                        self.assertIsNone(failed['result'])
+                finally:
+                    hidden.rename(path)
+        self.assertEqual(check_traceability()['payload']['binding'], original['payload']['binding'])
+        self.native('snapshot_closure', job_id=original['id'])
+
     def test_structural_source_import_signed_owner_policy_and_native_effect_are_one_causal_chain(self):
         import base64
         import hashlib
@@ -121,7 +160,7 @@ class NativeSourceLineageTests(NativeLineageFixture):
         # another actual assessment is run through its own queue after stale.
         changed=self.native('stable_prepare',evidence_id=self.evidence_id)['job']['binding']
         self.assertNotEqual(first['source_digest'],changed['source_digest'])
-        self.assertEqual(changed['lineage']['completeness'],'complete')
+        self.assert_signed_control(changed)
         self.f.call(*self.new_case('ROLLBACK'))
         self.f.call(*self.activation('RLC-ROLLBACK'))
         self.apply(self.formal.signed(self.formal.packet('OPA-SYNTHETIC-ROLLBACK',
@@ -132,7 +171,7 @@ class NativeSourceLineageTests(NativeLineageFixture):
         corrected=self.assess('pass');last=corrected['payload']['binding']
         self.assertEqual(first['source_digest'],last['source_digest'])
         self.assertNotEqual(first['lineage']['lineage_digest'],last['lineage']['lineage_digest'])
-        self.assertEqual(last['lineage']['completeness'],'complete')
+        self.assert_signed_control(last)
         manifest=self.native('manifest',evidence_id=last['lineage']['manifest_reference'])['job']
         self.assertEqual(manifest['metadata']['lineage']['edges'][0]['requirement_ref'],'GRQ-000001@rev3')
         # Historical custody survives actual removal of the old owner's current
@@ -154,7 +193,7 @@ class NativeSourceLineageTests(NativeLineageFixture):
         self.apply(self.formal.signed(self.formal.packet()))
         changed=self.assess('fail')
         binding=changed['payload']['binding']
-        self.assertEqual(binding['lineage']['completeness'],'complete')
+        self.assert_signed_control(binding)
         manifest=self.native('manifest',evidence_id=binding['lineage']['manifest_reference'])['job']['metadata']['lineage']
         self.assertEqual(manifest['edges'][0]['origins'][0]['source_version'],'2')
         self.assertEqual(manifest['edges'][0]['origins'][0]['version_basis'],'signed_admission')
