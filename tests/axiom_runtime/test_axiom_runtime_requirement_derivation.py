@@ -97,6 +97,9 @@ class NativeRequirementDerivationTests(unittest.TestCase):
         self.formal.setUp()
         self.addCleanup(self.formal.doCleanups)
         self.f = self.formal.f
+        # The signed derivation targets one control. The native worker still
+        # requires the complete repository inventory and its coverage roster.
+        shutil.copytree(ROOT / 'model/controls', self.f.root / 'model/controls', dirs_exist_ok=True)
         self.observations = []
         self.addCleanup(self.capture_observations)
         shutil.copytree(ROOT / 'scripts', self.f.root / 'scripts', dirs_exist_ok=True,
@@ -168,9 +171,10 @@ class NativeRequirementDerivationTests(unittest.TestCase):
         self.assertNotIn('fault', result, result)
         job = result['job']; self.assertEqual(job['state'], 'succeeded', job)
         evaluation = job['result']['evaluation']
-        self.assertEqual(evaluation['summary']['total_controls'], 1, 'Only the synthetic selected control is claimed')
-        self.assertEqual(evaluation['controls'][0]['control_id'], CONTROL)
-        self.assertEqual(evaluation['controls'][0]['status'], expected)
+        self.assertEqual(evaluation['summary']['total_controls'], 46)
+        self.assertEqual(len(evaluation['controls']), 46)
+        selected, = [row for row in evaluation['controls'] if row['control_id'] == CONTROL]
+        self.assertEqual(selected['status'], expected)
         self.assertEqual(evaluation['execution'], 'complete')
         self.assertEqual(evaluation['requested_enforcement'], 'report-only')
         self.assertFalse(evaluation['governance_acceptance'])
