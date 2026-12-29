@@ -478,6 +478,8 @@ def _assess(bundle, repository, *, opa, expected_binding, cancelled, lineage_sto
     identity = binding['opa']
     queries = POLICY_QUERIES if binding['domain'] == 'devsecops' else {gate['id']: gate['query'] for gate in GATES}
     queries = dict(queries)
+    if binding['domain'] == 'devsecops' and binding['profile'] == 'repository-model':
+        queries['artifact_signing'] = 'data.devsecops.artifact_signing.report_only'
     if binding['domain'] == 'devsecops' and (source / 'policies/opa/devsecops_release_readiness.rego').is_file():
         queries['devsecops_release_readiness'] = 'data.devsecops.release_readiness.deny'
     with tempfile.TemporaryDirectory(prefix='axiom-domain-assess-') as temporary:

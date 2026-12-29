@@ -1,0 +1,713 @@
+{
+  "synthetic": true,
+  "inputs": {
+    "repository-model-1-0-baseline": {
+      "domain": "devsecops",
+      "payload": {
+        "artifact": {
+          "digest": {
+            "exists": true,
+            "linked_to_artifact": true
+          },
+          "signature": {
+            "exists": true
+          }
+        },
+        "contract_version": "1.0",
+        "dependencies": [
+          {
+            "name": "example-library",
+            "source_approved": true
+          }
+        ],
+        "deployment": {
+          "required": true
+        },
+        "environment": {
+          "centrally_managed": true,
+          "config_compliant": true,
+          "configuration_baselines_defined": true,
+          "secure_workspace": true
+        },
+        "evidence": {
+          "sbom": {
+            "exists": true,
+            "linked_to_artifact": true
+          },
+          "vulnerability_scan": {
+            "exists": true
+          }
+        },
+        "infrastructure": {
+          "iac_repository": {
+            "exists": true,
+            "version_controlled": true
+          }
+        },
+        "monitoring": {
+          "forwarded_to_monitoring": true,
+          "integration_enabled": true,
+          "security_events_generated": true
+        },
+        "operations": {
+          "deployed_versions_recorded": true,
+          "security_events_recorded": true
+        },
+        "pipeline": {
+          "commit_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "external_direct_downloads_detected": false,
+          "security_gates": {
+            "enforced": true
+          },
+          "security_thresholds_exceeded": false
+        },
+        "platform": {
+          "central_identity_management": true,
+          "mfa_enforced": true,
+          "privileged_access": true
+        },
+        "release": {
+          "approved_waiver": {
+            "exists": false
+          },
+          "release_id": "SYNTHETIC-R1"
+        },
+        "release_approval": {
+          "approved": true,
+          "approved_artifact_only": true,
+          "approver": "DECLARED-TEST-APPROVER"
+        },
+        "release_candidate": false,
+        "repository": {
+          "direct_push_allowed": false,
+          "protected_branch": true,
+          "repository_id": "team/service",
+          "review_required": true
+        },
+        "required_platform_level": "PRA-Level 1",
+        "signing": {
+          "keys_protected": true
+        },
+        "source_control": {
+          "approved_vcs": true,
+          "identifiable_authors": true,
+          "review_records_present": true
+        },
+        "static_analysis": {
+          "findings_reviewed": true,
+          "performed": true
+        },
+        "target_repository": {
+          "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "team/service"
+        },
+        "traceability": {
+          "reports_linked": true,
+          "requirements_linked": true,
+          "testcases_linked": true
+        },
+        "vulnerabilities": [],
+        "waivers": []
+      },
+      "profile": "repository-model",
+      "repository": {
+        "instance": "https://github.com",
+        "native_id": "42",
+        "path": "team/service",
+        "provider": "github"
+      },
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "schema_version": 1
+    },
+    "repository-model-1-1-baseline": {
+      "domain": "devsecops",
+      "payload": {
+        "artifact": {
+          "digest": {
+            "exists": true,
+            "linked_to_artifact": true
+          },
+          "signature": {
+            "exists": true
+          }
+        },
+        "contract_version": "1.0",
+        "dependencies": [
+          {
+            "name": "example-library",
+            "source_approved": true
+          }
+        ],
+        "deployment": {
+          "required": true
+        },
+        "environment": {
+          "centrally_managed": true,
+          "config_compliant": true,
+          "configuration_baselines_defined": true,
+          "secure_workspace": true
+        },
+        "evidence": {
+          "sbom": {
+            "exists": true,
+            "linked_to_artifact": true
+          },
+          "vulnerability_scan": {
+            "exists": true
+          }
+        },
+        "infrastructure": {
+          "iac_repository": {
+            "exists": true,
+            "version_controlled": true
+          }
+        },
+        "monitoring": {
+          "forwarded_to_monitoring": true,
+          "integration_enabled": true,
+          "security_events_generated": true
+        },
+        "operations": {
+          "deployed_versions_recorded": true,
+          "security_events_recorded": true
+        },
+        "pipeline": {
+          "commit_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "external_direct_downloads_detected": false,
+          "security_gates": {
+            "enforced": true
+          },
+          "security_thresholds_exceeded": false
+        },
+        "platform": {
+          "central_identity_management": true,
+          "mfa_enforced": true,
+          "privileged_access": true
+        },
+        "release": {
+          "approved_waiver": {
+            "exists": false
+          },
+          "release_id": "SYNTHETIC-R1"
+        },
+        "release_approval": {
+          "approved": true,
+          "approved_artifact_only": true,
+          "approver": "DECLARED-TEST-APPROVER"
+        },
+        "release_candidate": true,
+        "repository": {
+          "direct_push_allowed": false,
+          "protected_branch": true,
+          "repository_id": "team/service",
+          "review_required": true
+        },
+        "required_platform_level": "PRA-Level 1",
+        "signing": {
+          "keys_protected": true
+        },
+        "source_control": {
+          "approved_vcs": true,
+          "identifiable_authors": true,
+          "review_records_present": true
+        },
+        "static_analysis": {
+          "findings_reviewed": true,
+          "performed": true
+        },
+        "target_repository": {
+          "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "team/service"
+        },
+        "traceability": {
+          "reports_linked": true,
+          "requirements_linked": true,
+          "testcases_linked": true
+        },
+        "vulnerabilities": [],
+        "waivers": []
+      },
+      "profile": "repository-model",
+      "repository": {
+        "instance": "https://github.com",
+        "native_id": "42",
+        "path": "team/service",
+        "provider": "github"
+      },
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "schema_version": 1
+    },
+    "repository-model-2-0-baseline": {
+      "domain": "devsecops",
+      "payload": {
+        "artifact": {
+          "digest": {
+            "exists": true,
+            "linked_to_artifact": true
+          },
+          "signature": {
+            "exists": true
+          }
+        },
+        "contract_version": "1.0",
+        "dependencies": [
+          {
+            "name": "example-library",
+            "source_approved": true
+          }
+        ],
+        "deployment": {
+          "required": true
+        },
+        "environment": {
+          "centrally_managed": true,
+          "config_compliant": true,
+          "configuration_baselines_defined": true,
+          "secure_workspace": true
+        },
+        "evidence": {
+          "sbom": {
+            "exists": true,
+            "linked_to_artifact": true
+          },
+          "vulnerability_scan": {
+            "exists": true
+          }
+        },
+        "infrastructure": {
+          "iac_repository": {
+            "exists": true,
+            "version_controlled": true
+          }
+        },
+        "monitoring": {
+          "forwarded_to_monitoring": true,
+          "integration_enabled": true,
+          "security_events_generated": true
+        },
+        "operations": {
+          "deployed_versions_recorded": true,
+          "security_events_recorded": true
+        },
+        "pipeline": {
+          "commit_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "external_direct_downloads_detected": false,
+          "security_gates": {
+            "enforced": true
+          },
+          "security_thresholds_exceeded": false
+        },
+        "platform": {
+          "central_identity_management": true,
+          "mfa_enforced": true,
+          "privileged_access": true
+        },
+        "release": {
+          "approved_waiver": {
+            "exists": false
+          },
+          "release_id": "SYNTHETIC-R1"
+        },
+        "release_approval": {
+          "approved": true,
+          "approved_artifact_only": true,
+          "approver": "DECLARED-TEST-APPROVER"
+        },
+        "release_candidate": false,
+        "repository": {
+          "direct_push_allowed": false,
+          "protected_branch": true,
+          "repository_id": "team/service",
+          "review_required": true
+        },
+        "required_platform_level": "PRA-Level 2",
+        "signing": {
+          "keys_protected": true
+        },
+        "source_control": {
+          "approved_vcs": true,
+          "identifiable_authors": true,
+          "review_records_present": true
+        },
+        "static_analysis": {
+          "findings_reviewed": true,
+          "performed": true
+        },
+        "target_repository": {
+          "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "team/service"
+        },
+        "traceability": {
+          "reports_linked": true,
+          "requirements_linked": true,
+          "testcases_linked": true
+        },
+        "vulnerabilities": [],
+        "waivers": []
+      },
+      "profile": "repository-model",
+      "repository": {
+        "instance": "https://github.com",
+        "native_id": "42",
+        "path": "team/service",
+        "provider": "github"
+      },
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "schema_version": 1
+    },
+    "repository-model-2-1-baseline": {
+      "domain": "devsecops",
+      "payload": {
+        "artifact": {
+          "digest": {
+            "exists": true,
+            "linked_to_artifact": true
+          },
+          "signature": {
+            "exists": true
+          }
+        },
+        "contract_version": "1.0",
+        "dependencies": [
+          {
+            "name": "example-library",
+            "source_approved": true
+          }
+        ],
+        "deployment": {
+          "required": true
+        },
+        "environment": {
+          "centrally_managed": true,
+          "config_compliant": true,
+          "configuration_baselines_defined": true,
+          "secure_workspace": true
+        },
+        "evidence": {
+          "sbom": {
+            "exists": true,
+            "linked_to_artifact": true
+          },
+          "vulnerability_scan": {
+            "exists": true
+          }
+        },
+        "infrastructure": {
+          "iac_repository": {
+            "exists": true,
+            "version_controlled": true
+          }
+        },
+        "monitoring": {
+          "forwarded_to_monitoring": true,
+          "integration_enabled": true,
+          "security_events_generated": true
+        },
+        "operations": {
+          "deployed_versions_recorded": true,
+          "security_events_recorded": true
+        },
+        "pipeline": {
+          "commit_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "external_direct_downloads_detected": false,
+          "security_gates": {
+            "enforced": true
+          },
+          "security_thresholds_exceeded": false
+        },
+        "platform": {
+          "central_identity_management": true,
+          "mfa_enforced": true,
+          "privileged_access": true
+        },
+        "release": {
+          "approved_waiver": {
+            "exists": false
+          },
+          "release_id": "SYNTHETIC-R1"
+        },
+        "release_approval": {
+          "approved": true,
+          "approved_artifact_only": true,
+          "approver": "DECLARED-TEST-APPROVER"
+        },
+        "release_candidate": true,
+        "repository": {
+          "direct_push_allowed": false,
+          "protected_branch": true,
+          "repository_id": "team/service",
+          "review_required": true
+        },
+        "required_platform_level": "PRA-Level 2",
+        "signing": {
+          "keys_protected": true
+        },
+        "source_control": {
+          "approved_vcs": true,
+          "identifiable_authors": true,
+          "review_records_present": true
+        },
+        "static_analysis": {
+          "findings_reviewed": true,
+          "performed": true
+        },
+        "target_repository": {
+          "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "team/service"
+        },
+        "traceability": {
+          "reports_linked": true,
+          "requirements_linked": true,
+          "testcases_linked": true
+        },
+        "vulnerabilities": [],
+        "waivers": []
+      },
+      "profile": "repository-model",
+      "repository": {
+        "instance": "https://github.com",
+        "native_id": "42",
+        "path": "team/service",
+        "provider": "github"
+      },
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "schema_version": 1
+    },
+    "repository-model-3-0-baseline": {
+      "domain": "devsecops",
+      "payload": {
+        "artifact": {
+          "digest": {
+            "exists": true,
+            "linked_to_artifact": true
+          },
+          "signature": {
+            "exists": true
+          }
+        },
+        "contract_version": "1.0",
+        "dependencies": [
+          {
+            "name": "example-library",
+            "source_approved": true
+          }
+        ],
+        "deployment": {
+          "required": true
+        },
+        "environment": {
+          "centrally_managed": true,
+          "config_compliant": true,
+          "configuration_baselines_defined": true,
+          "secure_workspace": true
+        },
+        "evidence": {
+          "sbom": {
+            "exists": true,
+            "linked_to_artifact": true
+          },
+          "vulnerability_scan": {
+            "exists": true
+          }
+        },
+        "infrastructure": {
+          "iac_repository": {
+            "exists": true,
+            "version_controlled": true
+          }
+        },
+        "monitoring": {
+          "forwarded_to_monitoring": true,
+          "integration_enabled": true,
+          "security_events_generated": true
+        },
+        "operations": {
+          "deployed_versions_recorded": true,
+          "security_events_recorded": true
+        },
+        "pipeline": {
+          "commit_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "external_direct_downloads_detected": false,
+          "security_gates": {
+            "enforced": true
+          },
+          "security_thresholds_exceeded": false
+        },
+        "platform": {
+          "central_identity_management": true,
+          "mfa_enforced": true,
+          "privileged_access": true
+        },
+        "release": {
+          "approved_waiver": {
+            "exists": false
+          },
+          "release_id": "SYNTHETIC-R1"
+        },
+        "release_approval": {
+          "approved": true,
+          "approved_artifact_only": true,
+          "approver": "DECLARED-TEST-APPROVER"
+        },
+        "release_candidate": false,
+        "repository": {
+          "direct_push_allowed": false,
+          "protected_branch": true,
+          "repository_id": "team/service",
+          "review_required": true
+        },
+        "required_platform_level": "PRA-Level 3",
+        "signing": {
+          "keys_protected": true
+        },
+        "source_control": {
+          "approved_vcs": true,
+          "identifiable_authors": true,
+          "review_records_present": true
+        },
+        "static_analysis": {
+          "findings_reviewed": true,
+          "performed": true
+        },
+        "target_repository": {
+          "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "team/service"
+        },
+        "traceability": {
+          "reports_linked": true,
+          "requirements_linked": true,
+          "testcases_linked": true
+        },
+        "vulnerabilities": [],
+        "waivers": []
+      },
+      "profile": "repository-model",
+      "repository": {
+        "instance": "https://github.com",
+        "native_id": "42",
+        "path": "team/service",
+        "provider": "github"
+      },
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "schema_version": 1
+    },
+    "repository-model-3-1-baseline": {
+      "domain": "devsecops",
+      "payload": {
+        "artifact": {
+          "digest": {
+            "exists": true,
+            "linked_to_artifact": true
+          },
+          "signature": {
+            "exists": true
+          }
+        },
+        "contract_version": "1.0",
+        "dependencies": [
+          {
+            "name": "example-library",
+            "source_approved": true
+          }
+        ],
+        "deployment": {
+          "required": true
+        },
+        "environment": {
+          "centrally_managed": true,
+          "config_compliant": true,
+          "configuration_baselines_defined": true,
+          "secure_workspace": true
+        },
+        "evidence": {
+          "sbom": {
+            "exists": true,
+            "linked_to_artifact": true
+          },
+          "vulnerability_scan": {
+            "exists": true
+          }
+        },
+        "infrastructure": {
+          "iac_repository": {
+            "exists": true,
+            "version_controlled": true
+          }
+        },
+        "monitoring": {
+          "forwarded_to_monitoring": true,
+          "integration_enabled": true,
+          "security_events_generated": true
+        },
+        "operations": {
+          "deployed_versions_recorded": true,
+          "security_events_recorded": true
+        },
+        "pipeline": {
+          "commit_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "external_direct_downloads_detected": false,
+          "security_gates": {
+            "enforced": true
+          },
+          "security_thresholds_exceeded": false
+        },
+        "platform": {
+          "central_identity_management": true,
+          "mfa_enforced": true,
+          "privileged_access": true
+        },
+        "release": {
+          "approved_waiver": {
+            "exists": false
+          },
+          "release_id": "SYNTHETIC-R1"
+        },
+        "release_approval": {
+          "approved": true,
+          "approved_artifact_only": true,
+          "approver": "DECLARED-TEST-APPROVER"
+        },
+        "release_candidate": true,
+        "repository": {
+          "direct_push_allowed": false,
+          "protected_branch": true,
+          "repository_id": "team/service",
+          "review_required": true
+        },
+        "required_platform_level": "PRA-Level 3",
+        "signing": {
+          "keys_protected": true
+        },
+        "source_control": {
+          "approved_vcs": true,
+          "identifiable_authors": true,
+          "review_records_present": true
+        },
+        "static_analysis": {
+          "findings_reviewed": true,
+          "performed": true
+        },
+        "target_repository": {
+          "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "path": "team/service"
+        },
+        "traceability": {
+          "reports_linked": true,
+          "requirements_linked": true,
+          "testcases_linked": true
+        },
+        "vulnerabilities": [],
+        "waivers": []
+      },
+      "profile": "repository-model",
+      "repository": {
+        "instance": "https://github.com",
+        "native_id": "42",
+        "path": "team/service",
+        "provider": "github"
+      },
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "schema_version": 1
+    }
+  }
+}

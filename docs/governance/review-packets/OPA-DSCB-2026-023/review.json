@@ -1,0 +1,62 @@
+{
+  "decision": {
+    "approved": [
+      "GRQ-000023@rev1"
+    ],
+    "correction_required": [],
+    "decided_at": "2026-12-21T10:25:23Z",
+    "decided_by": "github-user:81616324",
+    "decision_ref": "docs/governance/change-requests/GCR-2026-337-v2.1-report-only-signature-query.md",
+    "decision_role": "assigned-source-owners",
+    "rejected": [],
+    "withheld": []
+  },
+  "decision_options": {
+    "recommended_now": [
+      "GRQ-000023@rev1"
+    ],
+    "reject_or_correct": [],
+    "remediation_required": []
+  },
+  "mappings": [
+    {
+      "assessment": "equivalent",
+      "basis": "DSCB-STD-SRC-001-REQ-032 requires signing before release. PRA-STD-SRC-001-REQ-035 extends Level 2 requirements to Level 3. Both levels now produce a finding for a missing signature declaration on release candidates.",
+      "control_id": "DSCB-L2-REQ-007",
+      "limitations": [
+        "Only the boolean declaration is evaluated. Signature validity and producer trust require separate evidence.",
+        "The aggregate policy can include key protection denials for 008. Control 007 has its own status in the current repository-model reader.",
+        "Report-only scope. No approval for blocking, release or downstream deployment.",
+        "Separate reviewed delivery of the reader, package declaration and tests is required. The signed owner derivation alone changes the policy and lineage."
+      ],
+      "policy_path": "policies/opa/artifact_signing.rego",
+      "policy_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
+      "recommendation": "approve_adoption",
+      "requirement_ref": "GRQ-000023@rev1"
+    }
+  ],
+  "owner_approval_required": true,
+  "review_id": "OPA-DSCB-2026-023",
+  "reviewed_at": "2026-12-21",
+  "runtime_change_authorized": true,
+  "schema_version": "1.0.0",
+  "scope": "Native DevSecOps repository-model report-only query for PRA-Level 2 and 3 release candidates. Preserve deny. Separate owner signature required.",
+  "status": "decided",
+  "summary": {
+    "effective_register_entries": 1,
+    "equivalent": 1,
+    "mapping_count": 1,
+    "not_equivalent": 0,
+    "partial": 0,
+    "policy_file_count": 1
+  },
+  "test_evidence": {
+    "evidence_files": {
+      "docs/governance/review-packets/OPA-DSCB-2026-023/SYNTHETIC-inputs.json": "7aac85f2d9d7ed67857f3f4da89862e947f2c841f3574bc233eb95f2e61fa302",
+      "docs/governance/review-packets/OPA-DSCB-2026-023/SYNTHETIC-results.json": "ede27b91e28e57f2410068e3d25b3e0119cf47b81ec3ea7a23f511d36394ed9e",
+      "docs/governance/review-packets/OPA-DSCB-2026-023/contract.json": "06c84f16ba2ba2c4dbaf1e5f78b357cf1add7ae13ddb498caa0fb8bb761b8546",
+      "docs/governance/review-packets/OPA-DSCB-2026-023/runtime-and-tests.diff": "dff117cc4c3e7d3fc6372d9bc36b039ce21d97baedfa065a945e67b15af53992"
+    },
+    "preflight": "OPA syntax and structural lifecycle checks; semantic equivalence is the signed owner assertion"
+  }
+}

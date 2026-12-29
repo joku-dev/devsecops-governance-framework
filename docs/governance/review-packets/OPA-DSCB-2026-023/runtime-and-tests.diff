@@ -1,0 +1,100 @@
+diff --git a/config/axiom-artifact-signing-pair.json b/config/axiom-artifact-signing-pair.json
+index d9708b6f..27d41467 100644
+--- a/config/axiom-artifact-signing-pair.json
++++ b/config/axiom-artifact-signing-pair.json
+@@ -1,7 +1,7 @@
+ {
+   "profile": "axiom-artifact-signing-pair-v1",
+   "sha256": {
+-    "scripts/lib/axiom_runtime/assessments.py": "5f56ecbc2d2d3c27a0f4fcc2f0b6325bfb1284aac1240da026117c58631e540e",
+-    "policies/opa/artifact_signing.rego": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c"
++    "scripts/lib/axiom_runtime/assessments.py": "46c9f231cbe4bf27fead840e7c8ce180a35e66fb078b5e78951e31f8c5538f70",
++    "policies/opa/artifact_signing.rego": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80"
+   }
+ }
+diff --git a/scripts/lib/axiom_runtime/assessments.py b/scripts/lib/axiom_runtime/assessments.py
+index 35f21956..8316aa09 100644
+--- a/scripts/lib/axiom_runtime/assessments.py
++++ b/scripts/lib/axiom_runtime/assessments.py
+@@ -478,6 +478,8 @@ def _assess(bundle, repository, *, opa, expected_binding, cancelled, lineage_sto
+     identity = binding['opa']
+     queries = POLICY_QUERIES if binding['domain'] == 'devsecops' else {gate['id']: gate['query'] for gate in GATES}
+     queries = dict(queries)
++    if binding['domain'] == 'devsecops' and binding['profile'] == 'repository-model':
++        queries['artifact_signing'] = 'data.devsecops.artifact_signing.report_only'
+     if binding['domain'] == 'devsecops' and (source / 'policies/opa/devsecops_release_readiness.rego').is_file():
+         queries['devsecops_release_readiness'] = 'data.devsecops.release_readiness.deny'
+     with tempfile.TemporaryDirectory(prefix='axiom-domain-assess-') as temporary:
+diff --git a/tests/axiom_runtime/test_axiom_runtime_assessments.py b/tests/axiom_runtime/test_axiom_runtime_assessments.py
+index 0fb9df20..8995768f 100644
+--- a/tests/axiom_runtime/test_axiom_runtime_assessments.py
++++ b/tests/axiom_runtime/test_axiom_runtime_assessments.py
+@@ -68,16 +68,62 @@ class DomainAssessmentTests(unittest.TestCase):
+
+     def test_current_full_model_preserves_v1_controls_and_summary_exactly(self):
+         value = bundle()
++        value['payload']['artifact']['signature']['exists'] = True
++        self.check_signing_parity(value, False)
++
++    def test_unsigned_l3_without_optional_signing_metadata(self):
++        self.check_signing_parity(bundle(), True)
++
++    def test_only_unsigned_l3_release_candidates_add_a_native_signature_finding(self):
++        for level in (1, 2, 3):
++            for release in (False, True):
++                for declared in (False, True):
++                    for protected in (False, True):
++                        with self.subTest(level=level, release=release, declared=declared, protected=protected):
++                            value = bundle()
++                            payload = value['payload']
++                            payload.update(required_platform_level=f'PRA-Level {level}', release_candidate=release)
++                            payload['artifact']['signature']['exists'] = declared
++                            payload.setdefault('signing', {})['keys_protected'] = protected
++                            self.check_signing_parity(value, level == 3 and release and not declared)
++
++    def check_signing_parity(self, value, extra_finding):
+         with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {'PATH': str(OPA.parent) + os.pathsep + os.environ.get('PATH', '')}):
+             path = Path(temporary) / 'input.json'; path.write_text(json.dumps(value['payload']))
+             legacy = generate_control_evaluation_report(path)
+-            result = self.assess(value)['evaluation']
+-        self.assertEqual(result['summary'], legacy['summary'])
+-        self.assertEqual(result['controls'], legacy['controls'])
+-        self.assertEqual(result['policy_results'], legacy['policy_results'])
++            response = self.assess(value)
++            result = response['evaluation']
++        self.assertFalse(response['blocking_authorized'])
++        self.assertFalse(response['governance_acceptance'])
++        self.assertEqual(result['requested_enforcement'], 'report-only')
++        expected = deepcopy(legacy)
++        # A keys-only denial used to fail 007 as well. GCR-332 separates it.
++        signing = legacy['policy_results']['artifact_signing']['deny_messages']
++        if (value['payload']['required_platform_level'] in ('PRA-Level 2', 'PRA-Level 3')
++                and signing and all(m.startswith('DSCB-L2-REQ-008: ') for m in signing)):
++            control, = [c for c in expected['controls'] if c['control_id'] == 'DSCB-L2-REQ-007']
++            self.assertEqual(control['status'], 'fail')
++            control.update(status='pass', message='Mapped policy `artifact_signing` returned 0 denials for DSCB-L2-REQ-007.')
++            expected['summary']['pass'] += 1
++            expected['summary']['fail'] -= 1
++        if extra_finding:
++            message = 'DSCB-L2-REQ-007: Software artifacts must be cryptographically signed before release.'
++            self.assertEqual(legacy['policy_results']['artifact_signing'],
++                             {'status': 'pass', 'deny_count': 0, 'deny_messages': []})
++            expected['policy_results']['artifact_signing'] = {
++                'status': 'fail', 'deny_count': 1, 'deny_messages': [message]}
++            control, = [c for c in expected['controls'] if c['control_id'] == 'DSCB-L2-REQ-007']
++            self.assertEqual(control['status'], 'pass')
++            control.update(status='fail', message='Mapped policy `artifact_signing` returned 1 deny messages.')
++            expected['summary']['pass'] -= 1
++            expected['summary']['fail'] += 1
++            self.assertIn({'policy_id': 'artifact_signing', 'message': message}, result['findings'])
++        for key in ('summary', 'controls', 'policy_results'):
++            self.assertEqual(result[key], expected[key])
+         self.assertEqual(result['summary']['total_controls'], 46)
+-        self.assertEqual(result['summary']['not_tested'], 11)
+-        self.assertEqual(result['summary']['not_applicable'], 5)
++        if value['payload']['required_platform_level'] == 'PRA-Level 3':
++            self.assertEqual(result['summary']['not_tested'], 11)
++            self.assertEqual(result['summary']['not_applicable'], 5 if value['payload']['release_candidate'] else 7)
+         self.assertIsNone(result['binding']['baseline'])
+         self.assertEqual(result['binding']['authority'], 'repository_source_snapshot_not_released_baseline')
+         self.assertIsNotNone(result['release_gate'])

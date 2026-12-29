@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "review_id": "OPA-DSCB-2026-023",
+  "decided_at": "2026-12-21T10:25:23Z",
+  "scope": "Native DevSecOps repository-model report-only query for PRA-Level 2 and 3 release candidates. Preserve deny. Separate owner signature required.",
+  "decision_ref": "docs/governance/change-requests/GCR-2026-337-v2.1-report-only-signature-query.md",
+  "evidence_paths": [
+    "docs/governance/review-packets/OPA-DSCB-2026-023/contract.json",
+    "docs/governance/review-packets/OPA-DSCB-2026-023/runtime-and-tests.diff",
+    "docs/governance/review-packets/OPA-DSCB-2026-023/SYNTHETIC-inputs.json",
+    "docs/governance/review-packets/OPA-DSCB-2026-023/SYNTHETIC-results.json"
+  ],
+  "mappings": [
+    {
+      "requirement_ref": "GRQ-000023@rev1",
+      "control_id": "DSCB-L2-REQ-007",
+      "policy_path": "policies/opa/artifact_signing.rego",
+      "candidate_path": "docs/governance/review-packets/OPA-DSCB-2026-023/candidates/artifact_signing.rego",
+      "basis": "DSCB-STD-SRC-001-REQ-032 requires signing before release. PRA-STD-SRC-001-REQ-035 extends Level 2 requirements to Level 3. Both levels now produce a finding for a missing signature declaration on release candidates.",
+      "limitations": [
+        "Only the boolean declaration is evaluated. Signature validity and producer trust require separate evidence.",
+        "The aggregate policy can include key protection denials for 008. Control 007 has its own status in the current repository-model reader.",
+        "Report-only scope. No approval for blocking, release or downstream deployment.",
+        "Separate reviewed delivery of the reader, package declaration and tests is required. The signed owner derivation alone changes the policy and lineage."
+      ]
+    }
+  ]
+}
