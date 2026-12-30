@@ -12,6 +12,8 @@ import re
 
 import yaml
 
+from lib.requirement_artifacts import effective_artifact_entries
+
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "model/requirements/lifecycle-cases"
@@ -112,7 +114,8 @@ def render_markdown(report: dict) -> str:
         f"- Active artifact records: {summary['artifact_records']}",
         f"- Requirements with candidates: {summary['requirements_with_candidates']}",
         f"- Requirements without candidates: {summary['requirements_without_candidates']}",
-        f"- Confirmed register entries: {summary['confirmed_register_entries']}", "",
+        f"- Currently effective mappings: {summary['confirmed_register_entries']}",
+        f"- All register entries including history: {summary['total_register_entries']}", "",
         "## Source status", "", "| Source | Total | With candidates | Open |", "|---|---:|---:|---:|",
     ]
     for source, row in sorted(report["sources"].items()):
@@ -144,7 +147,9 @@ def build() -> dict:
             "source_requirements": len(proposals), "artifact_records": len(artifacts),
             "requirements_with_candidates": sum(bool(row["mapping_candidates"]) for row in candidates),
             "requirements_without_candidates": sum(not row["mapping_candidates"] for row in candidates),
-            "confirmed_register_entries": len(register["entries"]), "artifact_types": dict(sorted(type_counts.items())),
+            "confirmed_register_entries": len(effective_artifact_entries(register["entries"])),
+            "total_register_entries": len(register["entries"]),
+            "artifact_types": dict(sorted(type_counts.items())),
         },
         "sources": sources,
         "artifact_inventory": [{key: value for key, value in row.items() if key != "comparison_text"} for row in artifacts],

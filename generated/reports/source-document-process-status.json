@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-20T21:33:00Z",
+  "generated_at": "2026-12-30T04:57:59Z",
   "report_type": "source_document_process_status",
   "source_of_truth": {
     "register": "model/documents/source-document-register.yaml",
@@ -126,7 +126,7 @@
       "status": "in_progress",
       "counts": {
         "effective_requirement_artifact_links": 19,
-        "all_links": 19
+        "all_links": 20
       },
       "next_action": "Nur durch menschliche Entscheidung autorisierte Anforderungen in Controls, Plattformmodelle und OPA ableiten."
     }

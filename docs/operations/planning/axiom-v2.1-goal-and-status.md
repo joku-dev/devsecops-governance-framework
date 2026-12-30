@@ -11,6 +11,17 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### 30. Dezember 2026 · Aktuelle und historische Zuordnungen
+
+Auf `feat/axiom-v2.1` ersetzt `RTA-000020` den früheren Eintrag `RTA-000005`.
+Damit bleiben 20 Einträge erhalten, von denen 19 aktuell wirksam sind.
+[GCR-353](../../governance/change-requests/GCR-2026-353-v2.1-current-artifact-mappings.md)
+korrigiert für O29 und G02 die Auswertung der Nachfolgekette in den Berichten
+und Ansichten. Die historische Freigabe und ihre Prüfsumme bleiben erhalten.
+Der Ausgangsstand ist `30df4e6a`. [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+steht beim Erstellen des Kandidaten auf `d1b3c4f3`. Gehostete Qualifikation
+und menschliche Abnahme stehen aus.
+
 ### 29. Dezember 2026 · Vollständigkeit des aktuellen DevSecOps-Modells
 
 Beim direkten Vergleich auf `4cb2f2ac` verschwand ein Befund zu

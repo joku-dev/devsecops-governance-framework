@@ -59,6 +59,18 @@ class ImpactTests(unittest.TestCase):
         self.write('model/requirements/requirement-to-artifact-register.yaml', yaml.safe_dump({'entries': self.mappings}))
         return ImpactProjection(self.root).project(self.source, self.source_hash, [self.row], [self.source])['row-one']
 
+    def test_successor_replaces_historical_hash_in_current_impact(self):
+        current = copy.deepcopy(self.mapping)
+        current.update(id='RTA-000002', supersedes=[self.mapping['id']])
+        current['decision']['kind'] = 'derivation'
+        self.mapping['artifact']['sha256'] = 'a' * 64
+        self.mappings.append(current)
+        result = self.project()
+        self.assertEqual(result['risk'], 'review_required')
+        self.assertEqual([m['id'] for m in result['mappings']], [current['id']])
+        current['supersedes'] = ['RTA-999999']
+        self.assertEqual(self.project()['risk'], 'unknown')
+
     def test_exact_confirmed_mapping_is_review_need_not_execution_or_low_risk(self):
         result = self.project()
         self.assertEqual(result['risk'], 'review_required')

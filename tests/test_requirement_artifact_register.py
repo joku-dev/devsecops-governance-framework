@@ -141,6 +141,19 @@ class PlatformReviewTests(unittest.TestCase):
         self.assertIn("| Lowest top similarity | — |", review.render(report))
         self.assertIn("| Highest top similarity | — |", review.render(report))
 
+    def test_platform_review_excludes_superseded_decisions(self):
+        source = review.build()["requirements"][0]["source_requirement_id"]
+        old = entry("a" * 64, artifact_type="platform")
+        old["source_requirement_refs"] = [source]
+        current = dict(old, id="RTA-000002", supersedes=[old["id"]],
+                       decision=dict(old["decision"], kind="derivation"))
+        with tempfile.TemporaryDirectory() as directory:
+            register = Path(directory) / "synthetic-register.json"
+            register.write_text(json.dumps({"entries": [current, old]}))
+            with patch.object(review, "ARTIFACT_REGISTER", register):
+                row = review.build()["requirements"][0]
+        self.assertEqual(row["platform_equivalence_decision"]["register_entries"], [current["id"]])
+
     def test_zero_similarity_is_a_measured_score(self):
         report = review.build()
         report["summary"].update(top_similarity_min=0.0, top_similarity_max=0.0)

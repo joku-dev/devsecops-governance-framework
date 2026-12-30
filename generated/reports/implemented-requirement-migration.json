@@ -7,7 +7,8 @@
     "artifact_records": 551,
     "requirements_with_candidates": 824,
     "requirements_without_candidates": 43,
-    "confirmed_register_entries": 20,
+    "confirmed_register_entries": 19,
+    "total_register_entries": 20,
     "artifact_types": {
       "architecture": 14,
       "controls": 46,

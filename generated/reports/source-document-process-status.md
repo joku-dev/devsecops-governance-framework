@@ -19,7 +19,7 @@
 | Quellen auf Widersprüche und Konsistenz prüfen | `blocked` | review_scope_sources: 10, proposed_or_unresolved_findings: 3, semantically_assessed_requirements: None | Vollständigen, frischen Review über exakt die autorisierte Quellenmenge durchführen. |
 | Entscheidungsvorlagen bearbeiten | `decision_required` | consistency_findings_open: 3, requirements_undecided: 783 | Befunde und Requirement-Vorschläge durch die zuständigen Rollen entscheiden lassen. |
 | Widerspruchsfreie Quellenbaseline freigeben | `blocked` | authorized_sources: 9, blocking_reasons: 7 | requirement identifier origin remains unverified for explicit identifiers |
-| Freigegebene Anforderungen auf Governance-Artefakte abbilden | `in_progress` | effective_requirement_artifact_links: 19, all_links: 19 | Nur durch menschliche Entscheidung autorisierte Anforderungen in Controls, Plattformmodelle und OPA ableiten. |
+| Freigegebene Anforderungen auf Governance-Artefakte abbilden | `in_progress` | effective_requirement_artifact_links: 19, all_links: 20 | Nur durch menschliche Entscheidung autorisierte Anforderungen in Controls, Plattformmodelle und OPA ableiten. |
 
 ## Baseline Blocking Reasons
 

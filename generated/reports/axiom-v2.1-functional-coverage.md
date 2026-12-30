@@ -13,8 +13,8 @@ Historical hashes are reference facts, not a blanket change prohibition. Intenti
 | ci_workflows | 37 | 37 | 0 | 0 |
 | operating_workflows | 16 | 16 | 0 | 0 |
 
-Current source bindings checked: **172**. Historical byte/mode equality: **122**. Intentional changes with qualification pending: **50**.
-The mappings reference **1216 distinct test definitions**. Execution and results require separate evidence.
+Current source bindings checked: **172**. Historical byte/mode equality: **121**. Intentional changes with qualification pending: **51**.
+The mappings reference **1220 distinct test definitions**. Execution and results require separate evidence.
 
 A subject does not require a separate new CLI/API/pipeline. Retained operator/CI routes may already satisfy an effect; a missing new API route alone is not a missing capability.
 
@@ -126,7 +126,7 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-043` | `scripts/generate_governance_lifecycle_viewer.py` | SVC-lifecycle | partial | 3/8 | GAP-lifecycle |
 | `EP-044` | `scripts/generate_governance_traceability_csv.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
 | `EP-045` | `scripts/generate_harmonized_requirements_maturity_report.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
-| `EP-046` | `scripts/generate_implemented_requirement_migration.py` | SVC-requirements-dcr | partial | 3/3 | GAP-requirements-dcr |
+| `EP-046` | `scripts/generate_implemented_requirement_migration.py` | SVC-requirements-dcr | partial | 4/4 | GAP-requirements-dcr |
 | `EP-047` | `scripts/generate_intake_health.py` | SVC-collector | partial | 3/4 | GAP-collector |
 | `EP-048` | `scripts/generate_lifecycle_pilot_actions.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
 | `EP-049` | `scripts/generate_lifecycle_pilot_validation.py` | SVC-lifecycle | pending | 1/1 | GAP-lifecycle |
@@ -140,15 +140,15 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 | `EP-057` | `scripts/generate_platform_context.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
 | `EP-058` | `scripts/generate_portable_candidate_index.py` | SVC-results | partial | 3/23 | GAP-results |
 | `EP-059` | `scripts/generate_portfolio_onboarding_status.py` | SVC-readiness-capacity | partial | 2/4 | GAP-readiness-capacity |
-| `EP-060` | `scripts/generate_pra_requirement_platform_review.py` | SVC-requirements-dcr | partial | 4/4 | GAP-requirements-dcr |
+| `EP-060` | `scripts/generate_pra_requirement_platform_review.py` | SVC-requirements-dcr | partial | 5/5 | GAP-requirements-dcr |
 | `EP-061` | `scripts/generate_replay_triage_report.py` | SVC-trust-replay | partial | 1/2 | GAP-trust-replay |
 | `EP-062` | `scripts/generate_repository_results_index.py` | SVC-results | partial | 3/23 | GAP-results |
 | `EP-063` | `scripts/generate_source_document_intake_review_briefs.py` | SVC-source-reports | partial | 1/1 | GAP-source-reports |
 | `EP-064` | `scripts/generate_source_document_intake_status.py` | SVC-source-reports | partial | 1/1 | GAP-source-reports |
-| `EP-065` | `scripts/generate_source_document_process_status.py` | SVC-source-reports | partial | 2/6 | GAP-source-reports |
+| `EP-065` | `scripts/generate_source_document_process_status.py` | SVC-source-reports | partial | 3/7 | GAP-source-reports |
 | `EP-066` | `scripts/generate_source_document_requirement_delta.py` | SVC-source-reports | partial | 1/1 | GAP-source-reports |
 | `EP-067` | `scripts/generate_source_lineage_report.py` | SVC-source-reports | partial | 1/1 | GAP-source-reports |
-| `EP-068` | `scripts/generate_status_viewer.py` | SVC-viewer | partial | 11/18 | GAP-viewer |
+| `EP-068` | `scripts/generate_status_viewer.py` | SVC-viewer | partial | 12/19 | GAP-viewer |
 | `EP-069` | `scripts/generate_traceability_csv.py` | SVC-models-reports | partial | 1/1 | GAP-models-reports |
 | `EP-070` | `scripts/generate_typed_evidence_results_index.py` | SVC-results | partial | 2/22 | GAP-results |
 | `EP-071` | `scripts/governance_runtime.py` | SVC-ci-evidence | partial | 6/19 | GAP-ci-evidence |
@@ -1498,6 +1498,10 @@ A subject does not require a separate new CLI/API/pipeline. Retained operator/CI
 - `TEST-93f16890fe50500b`: `tests/test_repo_validation.py:RepoValidationTests.test_control_evaluation_report_is_generated` — execution not claimed.
 - `TEST-1aa782f2fe3868cd`: `tests/axiom_runtime/test_axiom_runtime_assessments.py:DomainAssessmentTests.test_repository_inventory_is_bound_and_checked_before_opa` — execution not claimed.
 - `TEST-5b0eada45c0c6ce6`: `tests/axiom_runtime/test_axiom_runtime_source_lineage.py:NativeSourceLineageTests.test_repository_model_missing_before_queue_and_before_worker_cannot_hide_a_finding` — execution not claimed.
+- `TEST-410a3520087c8b92`: `tests/test_source_document_process_status.py:RequirementMappingProjectionTests.test_published_mapping_counts_match_register` — execution not claimed.
+- `TEST-90a5020916cc0a2f`: `tests/test_requirement_artifact_register.py:PlatformReviewTests.test_platform_review_excludes_superseded_decisions` — execution not claimed.
+- `TEST-a2054a99102e3e34`: `tests/test_source_document_process_status.py:SourceProcessReviewTests.test_broken_successor_history_stops_report_generation` — execution not claimed.
+- `TEST-577c895be3d9dc29`: `tests/test_governance_requirement_lifecycle_view.py:RequirementLifecycleViewTests.test_only_terminal_effective_mappings_contribute_to_source_and_opa_totals` — execution not claimed.
 
 ## Open mapping questions
 

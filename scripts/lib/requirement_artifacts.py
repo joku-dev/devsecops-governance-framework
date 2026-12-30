@@ -55,3 +55,21 @@ def superseded_entries(entries, errors):
             current = successor[current]
         done.update(seen)
     return set(successor) if len(errors) == initial else set()
+
+
+def terminal_artifact_entries(entries):
+    """Keep only the ends of valid chains, including unresolved decisions for review."""
+    errors = []
+    try:
+        retired = superseded_entries(entries, errors)
+    except (KeyError, TypeError) as exc:
+        raise ValueError("Malformed artifact mapping history") from exc
+    if errors:
+        raise ValueError("; ".join(errors))
+    return [entry for entry in entries if entry["id"] not in retired]
+
+
+def effective_artifact_entries(entries):
+    """A retained historical decision can still have status effective."""
+    return [entry for entry in terminal_artifact_entries(entries)
+            if entry["decision"]["status"] == "effective"]

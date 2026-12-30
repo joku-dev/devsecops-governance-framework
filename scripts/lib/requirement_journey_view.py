@@ -6,6 +6,8 @@ from urllib.parse import quote
 
 import yaml
 
+from .requirement_artifacts import terminal_artifact_entries
+
 REGISTER = 'model/documents/source-document-register.yaml'
 CATALOG = 'model/requirements/governance-requirement-catalog.yaml'
 ARTIFACTS = 'model/requirements/requirement-to-artifact-register.yaml'
@@ -67,7 +69,11 @@ def project(root: Path, repository_revision=None) -> dict:
 
     sources = read(REGISTER).get('documents', [])
     catalog = read(CATALOG).get('requirements', [])
-    mappings = read(ARTIFACTS).get('entries', [])
+    try:
+        mappings = terminal_artifact_entries(read(ARTIFACTS).get('entries', []))
+    except ValueError:
+        errors.append('Zuordnungshistorie ist unvollständig oder mehrdeutig.')
+        mappings = []
     case_dir = root / CASES
     case_rows = []
     for path in sorted(case_dir.glob('*.json')):

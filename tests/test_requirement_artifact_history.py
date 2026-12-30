@@ -49,6 +49,21 @@ class RequirementArtifactHistoryTests(unittest.TestCase):
                 ledger or {'sources': []}, base, errors)
         return errors
 
+    def test_terminal_projection_preserves_independent_links_and_refuses_ambiguous_history(self):
+        from lib.requirement_artifacts import effective_artifact_entries
+        last = dict(self.new, id='RTA-000003', supersedes=[self.new['id']])
+        independent = dict(self.old, id='RTA-000004')
+        proposed = deepcopy(independent)
+        proposed['id'] = 'RTA-000005'
+        proposed['decision']['status'] = 'approved'
+        rows = [last, self.old, independent, proposed, self.new]
+        before = deepcopy(rows)
+        self.assertEqual(effective_artifact_entries(rows), [last, independent])
+        self.assertEqual(rows, before)
+        for ref, reason in [('RTA-999999', 'unknown'), (self.old['id'], 'forks')]:
+            with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, reason):
+                effective_artifact_entries(rows + [dict(last, id='RTA-000006', supersedes=[ref])])
+
     def test_explicit_successor_preserves_old_decision_and_allows_exact_new_active_mapping(self):
         rows = [deepcopy(self.old), deepcopy(self.new)]
         original = deepcopy(rows)

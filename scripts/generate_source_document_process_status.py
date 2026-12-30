@@ -18,6 +18,7 @@ from pathlib import Path
 import yaml
 
 from lib.document_consistency_view import PUBLIC_SNAPSHOT, project_public
+from lib.requirement_artifacts import effective_artifact_entries
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -159,10 +160,7 @@ def build_report() -> dict:
     dcr_scope_matches_approved = bool(dcr_source_ids) and set(dcr_source_ids) == approved_ids
 
     artifact_entries = artifact_register.get("entries", [])
-    effective_artifact_entries = [
-        item for item in artifact_entries
-        if item.get("decision", {}).get("status") == "effective"
-    ]
+    effective_entries = effective_artifact_entries(artifact_entries)
     authorized_source_hashes = []
     for item in sorted(approved, key=lambda source: source["id"]):
         source_path = ROOT / item["source_path"]
@@ -269,8 +267,8 @@ def build_report() -> dict:
         {
             "id": "governance_implementation",
             "title": "Freigegebene Anforderungen auf Governance-Artefakte abbilden",
-            "status": "in_progress" if effective_artifact_entries else "not_started",
-            "counts": {"effective_requirement_artifact_links": len(effective_artifact_entries), "all_links": len(artifact_entries)},
+            "status": "in_progress" if effective_entries else "not_started",
+            "counts": {"effective_requirement_artifact_links": len(effective_entries), "all_links": len(artifact_entries)},
             "next_action": "Nur durch menschliche Entscheidung autorisierte Anforderungen in Controls, Plattformmodelle und OPA ableiten.",
         },
     ]
@@ -294,7 +292,7 @@ def build_report() -> dict:
             "lifecycle": lifecycle_counts,
             "inferred_candidate_count": inventory_summary.get("inferred_candidate_count", 0),
             "consistency_findings_open": len(unresolved_dcr_findings),
-            "effective_requirement_artifact_links": len(effective_artifact_entries),
+            "effective_requirement_artifact_links": len(effective_entries),
             "baseline_status": baseline["status"],
         },
         "phases": phases,

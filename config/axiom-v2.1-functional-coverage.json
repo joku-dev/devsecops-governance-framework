@@ -10135,6 +10135,34 @@
       "path": "tests/axiom_runtime/test_axiom_runtime_source_lineage.py",
       "symbol": "NativeSourceLineageTests.test_repository_model_missing_before_queue_and_before_worker_cannot_hide_a_finding",
       "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-410a3520087c8b92",
+      "kind": "test_definition",
+      "path": "tests/test_source_document_process_status.py",
+      "symbol": "RequirementMappingProjectionTests.test_published_mapping_counts_match_register",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-90a5020916cc0a2f",
+      "kind": "test_definition",
+      "path": "tests/test_requirement_artifact_register.py",
+      "symbol": "PlatformReviewTests.test_platform_review_excludes_superseded_decisions",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-a2054a99102e3e34",
+      "kind": "test_definition",
+      "path": "tests/test_source_document_process_status.py",
+      "symbol": "SourceProcessReviewTests.test_broken_successor_history_stops_report_generation",
+      "execution": "not_claimed"
+    },
+    {
+      "evidence_id": "TEST-577c895be3d9dc29",
+      "kind": "test_definition",
+      "path": "tests/test_governance_requirement_lifecycle_view.py",
+      "symbol": "RequirementLifecycleViewTests.test_only_terminal_effective_mappings_contribute_to_source_and_opa_totals",
+      "execution": "not_claimed"
     }
   ],
   "gaps": [
@@ -13292,22 +13320,24 @@
       "positive_evidence_ids": [
         "TEST-3b8424e9ac0a008c",
         "TEST-3dc47a23be6638fb",
-        "TEST-ca01836b22a41f4c"
+        "TEST-ca01836b22a41f4c",
+        "TEST-410a3520087c8b92"
       ],
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
         "TEST-40bdaef62cfcbce7",
-        "TEST-8f7261ada377eec3"
+        "TEST-8f7261ada377eec3",
+        "TEST-a2054a99102e3e34"
       ],
       "gap_ids": [
         "GAP-requirements-dcr"
       ],
       "current_source_binding": {
-        "binding_revision": 1,
-        "sha256": "e80f6d2a371da8fad3c726bfeb4290cb88d2001708db97c42800a0d2d9eca81d",
+        "binding_revision": 2,
+        "sha256": "9ebdbed07750d6e11011ab4f390cbba8e2b7c0ce42fa05b21c49e2d4dc779086",
         "git_mode": "100644",
-        "historical_relation": "unchanged",
-        "change_note": "Initial binding matches the frozen V1 source; this is retention evidence, not functional acceptance.",
+        "historical_relation": "intentional_change",
+        "change_note": "GCR-2026-353 applies the existing successor graph to migration counts and reports the total including history.",
         "semantic_qualification": "pending"
       }
     },
@@ -13737,23 +13767,25 @@
         "TEST-3b8424e9ac0a008c",
         "TEST-3dc47a23be6638fb",
         "TEST-ca01836b22a41f4c",
-        "TEST-656277e85f5416ce"
+        "TEST-656277e85f5416ce",
+        "TEST-90a5020916cc0a2f"
       ],
       "negative_evidence_ids": [
         "TEST-098d4c6d2f64dec0",
         "TEST-40bdaef62cfcbce7",
         "TEST-8f7261ada377eec3",
-        "TEST-01ee6ecd51cc7668"
+        "TEST-01ee6ecd51cc7668",
+        "TEST-a2054a99102e3e34"
       ],
       "gap_ids": [
         "GAP-requirements-dcr"
       ],
       "current_source_binding": {
-        "binding_revision": 2,
-        "sha256": "c8e7f5ae82b60247e4f82fac394f5c0631b2834262beb9db23833da385a48567",
+        "binding_revision": 3,
+        "sha256": "9cf4a8db04323e1d183a381e90ff08ac3b1fe823c3696a6ba03e7c67befa2b27",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
-        "change_note": "PRA review retains decisions and effective mappings when no platform suggestions exist. Missing similarity bounds are distinct from numeric zero.",
+        "change_note": "GCR-2026-353 applies the existing successor graph to current platform decisions in the PRA review.",
         "semantic_qualification": "pending"
       }
     },
@@ -13891,7 +13923,8 @@
       ],
       "positive_evidence_ids": [
         "TEST-e41cc35e18c4dcde",
-        "TEST-c91e60a3caf4f248"
+        "TEST-c91e60a3caf4f248",
+        "TEST-410a3520087c8b92"
       ],
       "negative_evidence_ids": [
         "TEST-76567d29d2ab902c",
@@ -13899,17 +13932,18 @@
         "TEST-791312c9f5f03f41",
         "TEST-f1c3cde4086106a5",
         "TEST-f270a21eda848574",
-        "TEST-68a876c46240a189"
+        "TEST-68a876c46240a189",
+        "TEST-a2054a99102e3e34"
       ],
       "gap_ids": [
         "GAP-source-reports"
       ],
       "current_source_binding": {
-        "binding_revision": 2,
-        "sha256": "707491342132b6a3d6e0f744006530dad8b5a3cdcb006b1d55879fffaa42e0d6",
+        "binding_revision": 3,
+        "sha256": "dc700197c1d62962bb8af620a9ca8cc7a0be3c1793edf0142b019296e13dc315",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
-        "change_note": "GCR-2026-319 rechecks historical review freshness against current source commitments and covers the intake workflow.",
+        "change_note": "GCR-2026-353 applies the existing successor graph to current process mappings while retaining the total register size.",
         "semantic_qualification": "pending"
       }
     },
@@ -13981,7 +14015,8 @@
         "TEST-175f9f989893de69",
         "TEST-cd0361128158d7ba",
         "TEST-eed7e747d2d92397",
-        "TEST-7f37aef59265e459"
+        "TEST-7f37aef59265e459",
+        "TEST-410a3520087c8b92"
       ],
       "negative_evidence_ids": [
         "TEST-ef7e1762b1e3855a",
@@ -14001,7 +14036,8 @@
         "TEST-1a8fae61db3748d5",
         "TEST-25b0221e70e2bf62",
         "TEST-73abdf3697b392dc",
-        "TEST-4e2c3109077608d8"
+        "TEST-4e2c3109077608d8",
+        "TEST-577c895be3d9dc29"
       ],
       "gap_ids": [
         "GAP-viewer"

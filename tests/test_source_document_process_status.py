@@ -20,6 +20,56 @@ import generate_source_document_process_status as process
 from lib.document_consistency_view import PROJECTION_SCHEMA, PUBLIC_SNAPSHOT, SOURCE_REGISTER, project_public
 
 
+class RequirementMappingProjectionTests(unittest.TestCase):
+    @staticmethod
+    def publication(path):
+        # Other tests regenerate these reports. Check the publication candidate
+        # in the index even if those tests have already refreshed the worktree.
+        if (ROOT / ".git").exists():
+            return subprocess.check_output(
+                ["git", "show", f":{path}"], cwd=ROOT, encoding="utf-8"
+            )
+        return (ROOT / path).read_text(encoding="utf-8")
+
+    def test_published_mapping_counts_match_register(self):
+        entries = yaml.safe_load(self.publication(
+            "model/requirements/requirement-to-artifact-register.yaml"
+        ))["entries"]
+        # Independently derive current IDs from the recorded successor edges.
+        replaced = {ref for entry in entries for ref in entry.get("supersedes", [])}
+        effective = sum(entry["id"] not in replaced and entry["decision"]["status"] == "effective"
+                        for entry in entries)
+        key = "effective_requirement_artifact_links"
+        report = "generated/reports/source-document-process-status"
+        with self.subTest(projection="source process JSON"):
+            status = json.loads(self.publication(report + ".json"))
+            phase = next(p for p in status["phases"] if p["id"] == "governance_implementation")
+            self.assertEqual(status["summary"][key], effective)
+            self.assertEqual(phase["counts"][key], effective)
+            self.assertEqual(phase["counts"]["all_links"], len(entries))
+        with self.subTest(projection="source process Markdown"):
+            self.assertTrue(f"| {key}: {effective}, all_links: {len(entries)} |"
+                            in self.publication(report + ".md"), "Process table is stale")
+        viewer = self.publication("generated/viewer/status-viewer.html")
+        with self.subTest(projection="viewer source process"):
+            self.assertTrue(f">{key}: {effective}, all_links: {len(entries)}</td>"
+                            in viewer, "Viewer process counts are stale")
+        with self.subTest(projection="migration and viewer"):
+            migration = json.loads(self.publication(
+                "generated/reports/implemented-requirement-migration.json"
+            ))
+            self.assertEqual(migration["summary"]["confirmed_register_entries"], effective)
+            self.assertEqual(migration["summary"]["total_register_entries"], len(entries))
+            markdown = self.publication("generated/reports/implemented-requirement-migration.md")
+            self.assertIn(f"- Currently effective mappings: {effective}\n", markdown)
+            self.assertIn(f"- All register entries including history: {len(entries)}\n", markdown)
+            from generate_status_viewer import build_requirement_migration_section
+
+            section = build_requirement_migration_section(migration)
+            self.assertTrue(section and section in viewer,
+                            "Viewer requirement migration section is stale")
+
+
 class SourceProcessReviewTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -81,6 +131,23 @@ class SourceProcessReviewTests(unittest.TestCase):
                          in baseline["blocking_reasons"])
         self.assertEqual(before, self.snapshot.read_bytes() if self.snapshot.exists() else None)
         return report
+
+    def test_broken_successor_history_stops_report_generation(self):
+        import generate_implemented_requirement_migration as migration
+        import generate_pra_requirement_platform_review as platform
+
+        entry = {"id": "RTA-000002", "supersedes": ["RTA-000001"],
+                 "decision": {"kind": "derivation", "status": "effective", "equivalence": "equivalent"}}
+        process.ARTIFACT_REGISTER.parent.mkdir(parents=True, exist_ok=True)
+        process.ARTIFACT_REGISTER.write_text(json.dumps({"entries": [entry]}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "unknown"):
+            process.build_report()
+        with patch.object(platform, "ARTIFACT_REGISTER", process.ARTIFACT_REGISTER):
+            with self.assertRaisesRegex(ValueError, "unknown"):
+                platform.build()
+        with patch.object(migration, "ROOT", self.root), patch.object(migration, "CASES", self.root / "empty"):
+            with self.assertRaisesRegex(ValueError, "unknown"):
+                migration.build()
 
     def test_matching_commitments_preserve_partial_review(self):
         self.check_projection("current")
