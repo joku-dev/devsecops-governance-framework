@@ -7,7 +7,7 @@
     "artifact_records": 551,
     "requirements_with_candidates": 824,
     "requirements_without_candidates": 43,
-    "confirmed_register_entries": 19,
+    "confirmed_register_entries": 20,
     "artifact_types": {
       "architecture": 14,
       "controls": 46,
@@ -314,7 +314,7 @@
       "path": "policies/opa/artifact_signing.rego",
       "type": "policies",
       "artifact_id": "DSCB-L2-REQ-007",
-      "sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+      "sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
       "source_basis": "DSCB-STD-REQ-001"
     },
     {
@@ -40140,7 +40140,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.3065,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -40293,7 +40293,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4324,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -40491,7 +40491,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4649,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -40887,7 +40887,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4076,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -41058,7 +41058,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4716,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -41121,7 +41121,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.3833,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -41202,7 +41202,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4058,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -41310,7 +41310,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4549,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -41382,7 +41382,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4327,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -41625,7 +41625,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4404,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -41850,7 +41850,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4786,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -42066,7 +42066,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.7094,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -42192,7 +42192,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.3968,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -42525,7 +42525,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.3682,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -42849,7 +42849,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4186,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -43236,7 +43236,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4564,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -43290,7 +43290,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4466,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"
@@ -43704,7 +43704,7 @@
           "artifact_path": "policies/opa/artifact_signing.rego",
           "artifact_type": "policies",
           "artifact_id": "DSCB-L2-REQ-007",
-          "artifact_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+          "artifact_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80",
           "similarity": 0.4126,
           "lineage_assessment": "source_lineage_match",
           "review_state": "human_equivalence_confirmation_required"

@@ -117,6 +117,8 @@ class NativeManualDomainIntakeTests(NativeDomainIntakeFixture):
             'config_compliant':True,'configuration_baselines_defined':True}
         bundle['payload']['platform']={'central_identity_management':True}
         bundle['payload']['signing']={'keys_protected':True}
+        # Declare a signature only in this synthetic waiver case so L3 passes DSCB-L2-REQ-007.
+        bundle['payload']['artifact']['signature']['exists']=True
         bundle['payload']['monitoring']={'security_events_generated':True,
             'integration_enabled':True,'forwarded_to_monitoring':True}
         bundle['payload']['waivers']=[{'id':'TEST-ONLY-EXPIRED-WAIVER','scope':'synthetic-test-only',

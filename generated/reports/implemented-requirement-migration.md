@@ -8,7 +8,7 @@ This report is advisory. It inventories active artifacts and proposes mappings; 
 - Active artifact records: 551
 - Requirements with candidates: 824
 - Requirements without candidates: 43
-- Confirmed register entries: 19
+- Confirmed register entries: 20
 
 ## Source status
 
