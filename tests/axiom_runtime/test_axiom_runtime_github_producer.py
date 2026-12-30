@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import zipfile
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -203,6 +203,64 @@ class GitHubProducerTests(unittest.TestCase):
         facts = self.registry.profile_facts(self.repo, dict(run_id='45', attempt=2, revision='a'*40))
         self.assertEqual(facts['jobs'], [dict(id='112', name=self.job['name'], status='completed')])
         self.assertFalse(facts['blocking_authorized'])
+
+    def changing_artifacts(self, position, change):
+        request = self.request
+        reads = []
+
+        def changed(method, url, **kwargs):
+            result = request(method, url, **kwargs)
+            if 'artifacts' in result:
+                reads.append(url)
+                if len(reads) == position:
+                    return {'artifacts': change(result['artifacts'])}
+            return result
+        return patch.object(self, 'request', changed), reads
+
+    def test_selected_archive_must_still_match_at_final_read(self):
+        batch = self.run_inputs(audit=True)
+        changes = {
+            'removed': lambda rows: rows[:-1],
+            'duplicate': lambda rows: rows + [rows[-1]],
+            'expired': lambda rows: rows[:-1] + [dict(rows[-1], expired=True)],
+            'renamed': lambda rows: rows[:-1] + [dict(rows[-1], name='other')],
+            'digest': lambda rows: rows[:-1] + [dict(rows[-1], digest='sha256:' + '0' * 64)],
+            'size': lambda rows: rows[:-1] + [dict(rows[-1], size_in_bytes=1)],
+            'missing size': lambda rows: rows[:-1] + [
+                {k: v for k, v in rows[-1].items() if k != 'size_in_bytes'}],
+        }
+        for case, change in changes.items():
+            mutation, reads = self.changing_artifacts(4, change)
+            with self.subTest(case=case), mutation:
+                for _, stream, _ in batch:
+                    stream.seek(0)
+                with self.assertRaisesRegex(RuntimeFault, 'producer_upload_artifact_mismatch'):
+                    self.attest(batch)
+                self.assertEqual(len(reads), 4)
+                self.sign.assert_not_called()
+
+    def test_single_archive_size_is_checked_on_every_read_and_only_for_issuance(self):
+        for position in range(1, 5):
+            mutation, _ = self.changing_artifacts(position, lambda rows: [dict(rows[0], size_in_bytes=1)])
+            with self.subTest(position=position), mutation:
+                with self.assertRaisesRegex(RuntimeFault, 'producer_upload_artifact_mismatch'):
+                    self.issue()
+                self.sign.assert_not_called()
+        self.artifact['expired'] = True
+        facts = self.registry.profile_facts(self.repo, dict(run_id='45', attempt=2, revision='a'*40))
+        self.assertTrue(facts['artifacts'][0]['expired'])
+
+    def test_new_unrelated_artifact_at_final_read_does_not_change_selected_receipts(self):
+        mutation, reads = self.changing_artifacts(4, lambda rows: [dict(rows[0], id=88, name='other')] + rows)
+        with mutation:
+            self.check_files(None)
+        self.assertEqual(len(reads), 4)
+
+    def test_adapter_without_artifact_confirmation_cannot_issue(self):
+        with patch.object(GitHubActionsAdapter, 'for_required_artifacts', None, create=True):
+            with self.assertRaisesRegex(RuntimeFault, 'ci_artifact_confirmation_unsupported'):
+                self.issue()
+        self.sign.assert_not_called()
 
     def test_run_and_upload_contradictions_stop_before_signing(self):
         for row, key, wrong in ((self.run, 'event', 'pull_request'), (self.run, 'head_branch', 'other'),

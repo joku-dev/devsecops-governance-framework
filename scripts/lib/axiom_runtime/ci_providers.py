@@ -95,6 +95,15 @@ class GitHubActionsAdapter:
         self.transport = transport
         self.artifact_transport = artifact_transport or HTTPSArtifactTransport()
         self._required_jobs = {}
+        self._required_artifacts = {}
+
+    def for_required_artifacts(self, artifacts):
+        """Bind witnessed IDs to (name, provider digest, byte count) for this issuance only."""
+        if not artifacts or type(artifacts) is not dict:
+            raise RuntimeFault('producer_upload_artifact_mismatch')
+        scoped = copy(self)
+        scoped._required_artifacts = artifacts.copy()
+        return scoped
 
     def for_successful_job(self, job):
         """Keep the signing precondition off the shared adapter and stored CI records."""
@@ -169,13 +178,22 @@ class GitHubActionsAdapter:
                 jobs.append(job)
             if confirmed != self._required_jobs.keys():
                 raise RuntimeFault('ci_job_success_unconfirmed', 409)
+            pending = self._required_artifacts.copy()
             for row in client.pages(route + '/actions/runs/' + selector['run_id'] + '/artifacts', field='artifacts'):
                 run = row['workflow_run']
                 if (_native_id(run['id']) != selector['run_id'] or _native_id(run['repository_id']) != profile['native_id']
                         or run['head_sha'] != selector['revision']):
                     raise RuntimeFault('ci_artifact_binding_mismatch', 409)
-                artifacts.append(CIArtifact(_native_id(row['id']), row['name'], None,
+                identity = _native_id(row['id'])
+                if identity in self._required_artifacts:
+                    actual = (row.get('name'), row.get('digest'), row.get('size_in_bytes'))
+                    if (row.get('expired') is not False or type(actual[2]) is not int
+                            or pending.pop(identity, None) != actual):
+                        raise RuntimeFault('producer_upload_artifact_mismatch')
+                artifacts.append(CIArtifact(identity, row['name'], None,
                     selector['run_id'], selector['revision'], row['expired'], row.get('digest')))
+            if pending:
+                raise RuntimeFault('producer_upload_artifact_mismatch')
         except (KeyError, TypeError):
             raise RuntimeFault('ci_provider_response_invalid', 502) from None
         return CICatalog(observation, tuple(jobs), tuple(artifacts))

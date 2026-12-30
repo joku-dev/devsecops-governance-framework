@@ -121,6 +121,11 @@ files = attest_run(
 
 The adapter inspects one archive at a time and uses one common observation
 of the run. All catalog reads must confirm all six originating jobs.
+Each catalog read, including the final one, must also contain every selected
+archive ID exactly once with its witnessed name, SHA-256, byte count and
+unexpired status. If the adapter cannot confirm these fields, stop issuance
+and reconcile the provider records with the witnessed uploads. This check
+uses the existing reads and leaves ordinary diagnostic collection unchanged.
 The signer receives its first request only after the last upload and all
 statement inputs have passed. A signer failure or cancellation can leave
 external signing activity. Reconcile that activity before retrying. No

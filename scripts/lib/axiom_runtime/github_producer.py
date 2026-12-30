@@ -91,14 +91,17 @@ def _origin(upload):
     return CIJob(upload.job_id, job_name, 'completed')
 
 
-def _observed(registry, uploads, cancelled):
+def _observed(registry, verified, cancelled):
+    uploads = [row[0] for row in verified]
     upload = uploads[0]
     repo = dict(provider='github', instance='https://github.com',
                 native_id=upload.repository_id, path=upload.repository_path)
     selector = dict(run_id=upload.run_id, attempt=upload.attempt, revision=upload.source_revision)
     jobs = tuple(_origin(item) for item in uploads)
     required = dict(required_successful_job=jobs[0]) if len(jobs) == 1 else dict(required_successful_jobs=jobs)
-    facts = registry.profile_facts(repo, selector, cancelled=cancelled, **required)
+    artifacts = {item.artifact_id: (item.artifact_name, 'sha256:' + item.archive_sha256, size)
+                 for item, _, _, _, size in verified}
+    facts = registry.profile_facts(repo, selector, cancelled=cancelled, required_artifacts=artifacts, **required)
     ci, run = facts.get('ci', {}), facts.get('run', {})
     head_repo = run.get('head_repository') or {}
     workflow = '.github/workflows/l1-measured-evidence.yml'
@@ -209,7 +212,7 @@ def _issue(registry, batch, limits, issuer, key_id, public_key, sign, cancelled)
         _check(cancelled)
         verified.append((upload, *_verify(upload, stream, digests, limits, cancelled)))
     _check(cancelled)
-    repo, facts = _observed(registry, [row[0] for row in batch], cancelled)
+    repo, facts = _observed(registry, verified, cancelled)
     issued = datetime.now(timezone.utc).isoformat()
     requests = {}
     for upload, service, members, actual, size in verified:

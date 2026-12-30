@@ -11,6 +11,15 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### 30. Dezember 2026 · Prüfung der Archive vor der Signaturanfrage
+
+Für O16 und O17 auf `feat/axiom-v2.1` prüft der lokale Änderungsvorschlag
+[GCR-354](../../governance/change-requests/GCR-2026-354-v2.1-producer-catalog.md)
+die bezeugten Archive bis zum letzten Katalogabruf. Ausgangspunkt ist
+`300ddd46` im [Entwurf 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450).
+Die reale Beobachtung, die autorisierte Signatur und die Prüfung auf
+Wiederholungen im Consumer-Ablauf bleiben offen.
+
 ### 30. Dezember 2026 · Aktuelle und historische Zuordnungen
 
 Auf `feat/axiom-v2.1` ersetzt `RTA-000020` den früheren Eintrag `RTA-000005`.
