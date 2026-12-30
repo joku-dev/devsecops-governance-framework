@@ -56,6 +56,11 @@ export function assessmentLineage(job: RuntimeJob, repository: string): string |
   return `Repository-Modell · Quellenzuordnung ${status}. ${mapped} von ${total} ${unit} mit registrierter Zuordnung. ${limit} Die Zuordnung erteilt keine Freigabe.`;
 }
 
+export function validAssessmentScope(job: RuntimeJob, repository: string): boolean {
+  const summary = assessmentLineage(job, repository);
+  return !!summary && summary !== unavailable;
+}
+
 const itemStatus = {
   pass: 'Erfüllt', fail: 'Nicht erfüllt', not_applicable: 'Nicht anwendbar', not_tested: 'Nicht geprüft',
   not_individually_assessed: 'Nicht einzeln bewertet',
@@ -81,9 +86,8 @@ const bounded = (value: unknown): value is string => typeof value === 'string' &
 // The count remains usable for older jobs. Drill-down requires the original
 // submission and the same binding on the completed, report-only assessment.
 export function lineageRequest(job: RuntimeJob, repository: string) {
-  const summary = assessmentLineage(job, repository);
   const assessment = job.result?.evaluation;
-  if (!summary || summary === unavailable || !record(assessment) || !record(assessment.binding) ||
+  if (!validAssessmentScope(job, repository) || !record(assessment) || !record(assessment.binding) ||
       assessment.binding.version !== 2 || !record(assessment.binding.lineage)) return null;
   try {
     const { binding, domain } = assessment;

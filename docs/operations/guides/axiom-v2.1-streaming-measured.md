@@ -519,6 +519,21 @@ Historical stream/queue snapshots bind the stored report bytes and full native
 parent graph; restoring them does not render a new report against current policy.
 See [GCR-2026-204](../../governance/change-requests/GCR-2026-204-v2.1-native-assessment-report-candidates.md).
 
+## Inspect architecture findings in the Control Center
+
+In **Letzte Aufträge**, open **Architekturbefunde und Empfehlungen ansehen**
+on a completed architecture assessment. Expand a finding to read its saved
+recommendation, suggested action and required evidence types. The count
+shows how many findings have a matching recommendation. **Keine Zuordnung**
+marks a gap in the recorded result. The application uses the suggestions
+saved with that gate and does not consult the current catalog.
+
+The panel checks the selected repository, revision, submitted binding,
+gate results and totals. If those disagree, return to the stored input and
+assessment to investigate. The view is report-only. Required evidence
+types do not establish that evidence was provided. Ownership, deadlines,
+consent, execution, exceptions, closure and reopening require separate records.
+
 ## General DevSecOps and architecture reports
 
 The additive general profile uses the same native proposal lifecycle with a

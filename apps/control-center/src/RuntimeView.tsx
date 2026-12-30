@@ -18,6 +18,7 @@ import type { ProposalReview, RuntimeJob, RuntimeJobKind, RuntimeRepository, Run
 import { validateHistoryCaptureResult, validateLinkedAssurance, joinedStandaloneProfile, joinedMeasuredProfile, joinedConsolidatedProfile, joinedReportProfile, joinedManualProfile } from './runtime-types.ts';
 import type { AssuranceContracts, AssuranceReferenceKind, AssuranceReference, AssuranceReferencePage, AssuranceMemberPage, LinkedAssurance, NativeManualJoinedHistory } from './runtime-types.ts';
 import { NativeResultView } from './NativeResultView.tsx';
+import { ArchitectureFindings } from './ArchitectureFindings.tsx';
 import { AssessmentLineage } from './AssessmentLineage.tsx';
 import './runtime.scss';
 
@@ -725,7 +726,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
   const [session, setSession] = useState<RuntimeSession | null>(null);
   const [repositories, setRepositories] = useState<RuntimeRepository[]>([]);
   const [selected, setSelected] = useState('');
-  const [jobs, setJobs] = useState<RuntimeJob[]>([]);
+  const [receivedJobs, setJobs] = useState<RuntimeJob[]>([]);
   const [evidence, setEvidence] = useState<Record<string, unknown>[]>([]);
   const [kind, setKind] = useState<RuntimeJobKind>('intake_evidence');
   const [reference, setReference] = useState('');
@@ -756,6 +757,9 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
   const requestKey = useRef({ signature: '', key: '' });
   const roles = session?.repository_roles[selected] || [];
   const selectedRepo = repositories.find(repo => repositoryIdentity(repo) === selected);
+  // Do not display a prior poll's job (including its raw result) under another repository.
+  const jobs = selectedRepo && roles.some(role => ['viewer', 'operator', 'reviewer'].includes(role))
+    ? receivedJobs.filter(job => job.repository_id === selected) : [];
   const canOperate = roles.includes('operator');
   const canReview = roles.includes('reviewer') && !session?.service_identity;
 
@@ -920,6 +924,8 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
         <section><h3>Letzte Aufträge</h3>{!jobs.length && <p role="status">Keine Aufträge erfasst.</p>}
           <div className="runtime-job-list">{jobs.map(job => <article key={job.id} className="runtime-job"><div><strong>{runtimeJobLabels[job.kind as RuntimeJobKind] || job.kind}</strong><p role="status">{jobStateLabel(job.state)}</p>{job.recovery && <p role="status">{recoveryStateLabel(job.recovery)}</p>}<code>{job.id}</code></div>
             <AssessmentLineage job={job} repository={selected} session={session} scope={scope} />
+            {!error && selectedRepo?.path && (!scope || scope.isCurrent()) &&
+              <ArchitectureFindings job={job} repository={selected} path={selectedRepo.path} session={session} />}
             {job.error && <p>Fehlercode: <code>{job.error}</code></p>}
             <div className="runtime-actions">
               <Button kind="ghost" size="sm" disabled={busy} onClick={() => action(async () => setEvents((await runtimeApi.events(job.id)).events))}>Verlauf öffnen</Button>

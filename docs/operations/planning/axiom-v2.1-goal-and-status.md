@@ -11,6 +11,16 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### 31. Dezember 2026 · Vom Architekturbefund zur Empfehlung
+
+Auf `feat/axiom-v2.1` ergänzt [GCR-355](../../governance/change-requests/GCR-2026-355-v2.1-architecture-findings.md)
+den Bedienweg für O20. Das Control Center zeigt pro Befund die gespeicherten
+Empfehlungen und die benötigten Belegarten. Eine fehlende Zuordnung bleibt
+sichtbar. Empfehlungen belegen keine Zustimmung oder Ausführung. Die
+reale Abnahme für den Scanbefund 010 bei ha-CPsWMS bleibt offen.
+Ausgangsstand ist lokal `58c6ae92`. Der [Entwurf PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+steht bei der Vorbereitung auf `300ddd46`.
+
 ### 30. Dezember 2026 · Prüfung der Archive vor der Signaturanfrage
 
 Für O16 und O17 auf `feat/axiom-v2.1` prüft der lokale Änderungsvorschlag
