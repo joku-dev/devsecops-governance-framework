@@ -1,5 +1,9 @@
 # AXIOM auf einer Linux-VM installieren
 
+**AXIOM V2.1** · [Native Installation, Betrieb und Wiederherstellung](axiom-v2.1-betrieb.md) · [Bedienung der geschützten Runtime](axiom-v2.1-bedienung.md)
+
+Die folgenden Hinweise zur bisherigen Workbench beziehungsweise zur öffentlichen Projektion gelten jeweils nur für das dort beschriebene Betriebsprofil.
+
 ## Umfang und Voraussetzungen
 
 Das IaC-Profil installiert die vorhandene Engine und die private Workbench auf

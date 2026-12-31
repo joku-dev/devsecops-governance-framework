@@ -1,6 +1,762 @@
 # Technische Funktionsliste des Repositories
 
-## Aktuelles Inventar — 15. November 2026
+## AXIOM V2.1 · Inventar der Integration
+
+Vergleich `4f6f5bbc` → `86cd3d95` vom 31. Dezember 2026. Zu den 275 bisherigen Pfaden kamen 117 Python-Dateien, ein Shell-Skript sowie die Workflows `axiom-runtime.yml`, `axiom-full-qualification.yml` und `control-center.yml` hinzu. Kein Pfad entfiel. Der folgende, mit `--update-inventory` erzeugte Bestand erfasst die im Abschnitt zur Zählung definierten Pfade. [Wöchentliche Prüfung](documentation-after-merge.md#inventar-prufen) und [fachliche Zuordnung](repository-function-catalog.md) ergänzen die Dateiliste.
+
+<!-- TRACKED_INVENTORY:start -->
+**396 Dateien**
+
+<details><summary>Python · 326</summary>
+<pre>scripts/adapt_document_consistency_provider_response.py
+scripts/assess_governance_repository_security.py
+scripts/axiom_lifecycle_review.py
+scripts/axiom_measurements.py
+scripts/axiom_runtime.py
+scripts/check_lifecycle_personal_channel.py
+scripts/check_public_artifact_hygiene.py
+scripts/check_repo_governance_integration.py
+scripts/check_repository_onboarding_readiness.py
+scripts/ci/axiom_preview.py
+scripts/ci/axiom_test_plan.py
+scripts/collect_architecture_release_input.py
+scripts/collect_devsecops_release_input.py
+scripts/collect_vulnerability_scan_evidence.py
+scripts/consumer_intake.py
+scripts/control_evaluation.py
+scripts/deploy_vm.py
+scripts/dispatch_governance_agents.py
+scripts/evaluate_agent_reviews.py
+scripts/evaluate_document_consistency_semantic_report.py
+scripts/export_repository_sbom.py
+scripts/generate_agent_usage_snapshot.py
+scripts/generate_architecture_governance_report.py
+scripts/generate_architecture_results_index.py
+scripts/generate_architecture_source_replacement_assessment.py
+scripts/generate_architecture_traceability_csv.py
+scripts/generate_automation_report.py
+scripts/generate_axiom_functional_coverage.py
+scripts/generate_blocking_mode_alignment.py
+scripts/generate_blocking_readiness.py
+scripts/generate_control_coverage_report.py
+scripts/generate_control_evaluation_report.py
+scripts/generate_devsecops_governance_report.py
+scripts/generate_document_consistency_review_manifest.py
+scripts/generate_document_consistency_review_model.py
+scripts/generate_document_control_matrix.py
+scripts/generate_end_to_end_governance_report.py
+scripts/generate_evidence_agent_provenance_index.py
+scripts/generate_governance_change_impact_report.py
+scripts/generate_governance_compliance_result.py
+scripts/generate_governance_graph.py
+scripts/generate_governance_lifecycle_exceptions.py
+scripts/generate_governance_lifecycle_index.py
+scripts/generate_governance_lifecycle_overview.py
+scripts/generate_governance_lifecycle_pilot.py
+scripts/generate_governance_lifecycle_viewer.py
+scripts/generate_governance_traceability_csv.py
+scripts/generate_harmonized_requirements_maturity_report.py
+scripts/generate_implemented_requirement_migration.py
+scripts/generate_intake_health.py
+scripts/generate_lifecycle_pilot_actions.py
+scripts/generate_lifecycle_pilot_validation.py
+scripts/generate_multi_consumer_readiness.py
+scripts/generate_open_gap_report.py
+scripts/generate_operations_report.py
+scripts/generate_personal_channel_evidence.py
+scripts/generate_personal_channel_probe.py
+scripts/generate_pipeline_baseline_report.py
+scripts/generate_pipeline_evidence.py
+scripts/generate_platform_context.py
+scripts/generate_portable_candidate_index.py
+scripts/generate_portfolio_onboarding_status.py
+scripts/generate_pra_requirement_platform_review.py
+scripts/generate_replay_triage_report.py
+scripts/generate_repository_results_index.py
+scripts/generate_source_document_intake_review_briefs.py
+scripts/generate_source_document_intake_status.py
+scripts/generate_source_document_process_status.py
+scripts/generate_source_document_requirement_delta.py
+scripts/generate_source_lineage_report.py
+scripts/generate_status_viewer.py
+scripts/generate_traceability_csv.py
+scripts/generate_typed_evidence_results_index.py
+scripts/governance_runtime.py
+scripts/import_harmonized_requirements_workbook.py
+scripts/install_validation_opa.py
+scripts/intake_architecture_github_actions_run.py
+scripts/intake_ci_artifact_bundle.py
+scripts/intake_evidence_trust_github_actions_run.py
+scripts/intake_github_actions_run.py
+scripts/intake_governance_lifecycle_action.py
+scripts/intake_governance_lifecycle_observation.py
+scripts/intake_governance_result.py
+scripts/intake_ha_container_trust.py
+scripts/intake_lifecycle_pilot_action.py
+scripts/intake_lifecycle_pilot_run.py
+scripts/intake_measured_l1.py
+scripts/intake_measured_security.py
+scripts/intake_portable_evidence.py
+scripts/intake_staging_deployment_evidence.py
+scripts/lib/__init__.py
+scripts/lib/agent_codex.py
+scripts/lib/agent_evaluation.py
+scripts/lib/agent_execution.py
+scripts/lib/agent_receipts.py
+scripts/lib/agent_review.py
+scripts/lib/agent_review_status.py
+scripts/lib/agent_routing.py
+scripts/lib/architecture_evidence.py
+scripts/lib/axiom_measurements/__init__.py
+scripts/lib/axiom_measurements/capture.py
+scripts/lib/axiom_measurements/core.py
+scripts/lib/axiom_measurements/core_scope.py
+scripts/lib/axiom_measurements/diagnostics.py
+scripts/lib/axiom_measurements/usage.py
+scripts/lib/axiom_runtime/__init__.py
+scripts/lib/axiom_runtime/application.py
+scripts/lib/axiom_runtime/archive_streaming.py
+scripts/lib/axiom_runtime/assessments.py
+scripts/lib/axiom_runtime/assurance_archive_support.py
+scripts/lib/axiom_runtime/assurance_history.py
+scripts/lib/axiom_runtime/assurance_history_jobs.py
+scripts/lib/axiom_runtime/assurance_history_sources.py
+scripts/lib/axiom_runtime/assurance_join_jobs.py
+scripts/lib/axiom_runtime/assurance_join_mapping.py
+scripts/lib/axiom_runtime/assurance_links.py
+scripts/lib/axiom_runtime/assurance_native_history.py
+scripts/lib/axiom_runtime/assurance_proofs.py
+scripts/lib/axiom_runtime/assurance_replay_groups.py
+scripts/lib/axiom_runtime/assurance_replay_index.py
+scripts/lib/axiom_runtime/backups.py
+scripts/lib/axiom_runtime/bootstrap.py
+scripts/lib/axiom_runtime/ci.py
+scripts/lib/axiom_runtime/ci_artifacts.py
+scripts/lib/axiom_runtime/ci_original_jobs.py
+scripts/lib/axiom_runtime/ci_profile_facts.py
+scripts/lib/axiom_runtime/ci_providers.py
+scripts/lib/axiom_runtime/consolidated_assurance.py
+scripts/lib/axiom_runtime/consolidated_jobs.py
+scripts/lib/axiom_runtime/contracts.py
+scripts/lib/axiom_runtime/crypto.py
+scripts/lib/axiom_runtime/document_review.py
+scripts/lib/axiom_runtime/domain_report_parents.py
+scripts/lib/axiom_runtime/domain_reports.py
+scripts/lib/axiom_runtime/evidence.py
+scripts/lib/axiom_runtime/evidence_assurance.py
+scripts/lib/axiom_runtime/evidence_assurance_jobs.py
+scripts/lib/axiom_runtime/evidence_context.py
+scripts/lib/axiom_runtime/github_producer.py
+scripts/lib/axiom_runtime/github_review_reader.py
+scripts/lib/axiom_runtime/http_deadlines.py
+scripts/lib/axiom_runtime/jobs.py
+scripts/lib/axiom_runtime/lifecycle_view.py
+scripts/lib/axiom_runtime/measured_action.py
+scripts/lib/axiom_runtime/measured_assurance.py
+scripts/lib/axiom_runtime/measured_case.py
+scripts/lib/axiom_runtime/measured_jobs.py
+scripts/lib/axiom_runtime/native_joined_reports.py
+scripts/lib/axiom_runtime/native_report_jobs.py
+scripts/lib/axiom_runtime/native_reports.py
+scripts/lib/axiom_runtime/native_result_intake.py
+scripts/lib/axiom_runtime/native_result_reads.py
+scripts/lib/axiom_runtime/native_tls.py
+scripts/lib/axiom_runtime/operator_backups.py
+scripts/lib/axiom_runtime/original_custody.py
+scripts/lib/axiom_runtime/original_intake.py
+scripts/lib/axiom_runtime/original_jobs.py
+scripts/lib/axiom_runtime/original_operator.py
+scripts/lib/axiom_runtime/originals.py
+scripts/lib/axiom_runtime/package_source_identity.py
+scripts/lib/axiom_runtime/package_update_requests.py
+scripts/lib/axiom_runtime/package_updates.py
+scripts/lib/axiom_runtime/packaging.py
+scripts/lib/axiom_runtime/permissions.py
+scripts/lib/axiom_runtime/producer_context.py
+scripts/lib/axiom_runtime/proposal_references.py
+scripts/lib/axiom_runtime/provider_fact_jobs.py
+scripts/lib/axiom_runtime/providers.py
+scripts/lib/axiom_runtime/recovery.py
+scripts/lib/axiom_runtime/review_snapshots.py
+scripts/lib/axiom_runtime/scm_reviews.py
+scripts/lib/axiom_runtime/scm_sources.py
+scripts/lib/axiom_runtime/snapshot_closure.py
+scripts/lib/axiom_runtime/snapshots.py
+scripts/lib/axiom_runtime/source_case_context.py
+scripts/lib/axiom_runtime/source_case_reads.py
+scripts/lib/axiom_runtime/source_jobs.py
+scripts/lib/axiom_runtime/source_lifecycle.py
+scripts/lib/axiom_runtime/source_lineage.py
+scripts/lib/axiom_runtime/sources.py
+scripts/lib/axiom_runtime/store.py
+scripts/lib/axiom_runtime/streaming_snapshots.py
+scripts/lib/collection_attempts.py
+scripts/lib/consolidated_l1.py
+scripts/lib/consumer_github.py
+scripts/lib/consumer_intake.py
+scripts/lib/consumer_intake_store.py
+scripts/lib/consumer_lifecycle_next_step.py
+scripts/lib/consumer_publisher.py
+scripts/lib/consumer_view.py
+scripts/lib/container_typed_evidence.py
+scripts/lib/control_evidence_assurance.py
+scripts/lib/demo_scenarios.py
+scripts/lib/document_consistency_view.py
+scripts/lib/documentation_reconciliation.py
+scripts/lib/evidence_attestation.py
+scripts/lib/evidence_trust.py
+scripts/lib/explicit_requirement_blocks_v2.py
+scripts/lib/explicit_requirements.py
+scripts/lib/governance_lifecycle/__init__.py
+scripts/lib/governance_lifecycle/adapter.py
+scripts/lib/governance_lifecycle/architecture_archive.py
+scripts/lib/governance_lifecycle/architecture_candidates.py
+scripts/lib/governance_lifecycle/candidate_output.py
+scripts/lib/governance_lifecycle/candidates.py
+scripts/lib/governance_lifecycle/closure.py
+scripts/lib/governance_lifecycle/consumer_acceptance.py
+scripts/lib/governance_lifecycle/consumer_actions.py
+scripts/lib/governance_lifecycle/consumer_admission.py
+scripts/lib/governance_lifecycle/consumer_contracts.py
+scripts/lib/governance_lifecycle/consumer_evidence.py
+scripts/lib/governance_lifecycle/contracts.py
+scripts/lib/governance_lifecycle/decisions.py
+scripts/lib/governance_lifecycle/demo_paths.py
+scripts/lib/governance_lifecycle/devsecops_candidates.py
+scripts/lib/governance_lifecycle/exceptions.py
+scripts/lib/governance_lifecycle/ha_github.py
+scripts/lib/governance_lifecycle/kernel.py
+scripts/lib/governance_lifecycle/live_admission.py
+scripts/lib/governance_lifecycle/live_evidence.py
+scripts/lib/governance_lifecycle/live_preparation.py
+scripts/lib/governance_lifecycle/measured_action.py
+scripts/lib/governance_lifecycle/measured_case.py
+scripts/lib/governance_lifecycle/operating_acceptance.py
+scripts/lib/governance_lifecycle/personal_probe.py
+scripts/lib/governance_lifecycle/pilot_actions.py
+scripts/lib/governance_lifecycle/review.py
+scripts/lib/governance_lifecycle/store.py
+scripts/lib/governance_lifecycle/synthetic.py
+scripts/lib/governance_lifecycle/synthetic_actions.py
+scripts/lib/governance_lifecycle/synthetic_exceptions.py
+scripts/lib/governance_requirement_lifecycle_view.py
+scripts/lib/identifiers.py
+scripts/lib/json_io.py
+scripts/lib/measured_l1.py
+scripts/lib/measured_security.py
+scripts/lib/measured_security_view.py
+scripts/lib/native_manual_domain_result.py
+scripts/lib/native_manual_joined_result.py
+scripts/lib/native_manual_measured_result.py
+scripts/lib/native_manual_result.py
+scripts/lib/native_result_view.py
+scripts/lib/package_update_work.py
+scripts/lib/portable/__init__.py
+scripts/lib/portable/adapters.py
+scripts/lib/portable/contracts.py
+scripts/lib/portable/runtime.py
+scripts/lib/portable_intake/__init__.py
+scripts/lib/portable_intake/assurance.py
+scripts/lib/portable_intake/bundle.py
+scripts/lib/portable_intake/candidate_index.py
+scripts/lib/portable_intake/controller.py
+scripts/lib/portable_intake/operations.py
+scripts/lib/portable_intake/publisher.py
+scripts/lib/portable_intake/store.py
+scripts/lib/portable_intake/transport.py
+scripts/lib/private_credentials.py
+scripts/lib/readiness_projection.py
+scripts/lib/release_integrity.py
+scripts/lib/replay_projection.py
+scripts/lib/requirement_artifacts.py
+scripts/lib/requirement_derivation.py
+scripts/lib/requirement_journey_view.py
+scripts/lib/requirement_lifecycle.py
+scripts/lib/requirement_owner.py
+scripts/lib/requirement_publication.py
+scripts/lib/result_ledger.py
+scripts/lib/runtime_package.py
+scripts/lib/safe_archive.py
+scripts/lib/secure_http.py
+scripts/lib/source_case_support.py
+scripts/lib/source_document_text.py
+scripts/lib/staging_deployment.py
+scripts/lib/viewer_app.py
+scripts/lib/viewer_experience.py
+scripts/lib/viewer_technical.py
+scripts/lib/vm_deployment.py
+scripts/lib/workbench_impact.py
+scripts/manage_requirement_lifecycle.py
+scripts/migrate_axiom_assurance_state.py
+scripts/observe_provider_assurance.py
+scripts/package_axiom_runtime.py
+scripts/package_governance_runtime.py
+scripts/portable_consumer_intake.py
+scripts/preflight_lifecycle_live_evidence.py
+scripts/prepare_collection_attempt_retry.py
+scripts/prepare_document_consistency_semantic_catalog_run.py
+scripts/prepare_lifecycle_architecture_candidates.py
+scripts/prepare_lifecycle_devsecops_candidates.py
+scripts/prepare_lifecycle_pilot_action.py
+scripts/publish_consumer_lifecycle.py
+scripts/publish_document_consistency_projection.py
+scripts/publish_documentation_refresh.py
+scripts/publish_operational_update.py
+scripts/publish_self_security_refresh.py
+scripts/publish_typed_evidence_assurance_update.py
+scripts/publishing/build_executive_whitepaper.py
+scripts/qualify_axiom_measurements.py
+scripts/reconcile_documentation_after_merge.py
+scripts/record_agent_review.py
+scripts/record_collection_attempt.py
+scripts/record_evidence_agent_provenance.py
+scripts/record_intake_event.py
+scripts/render_governance_documents.py
+scripts/report_agent_review_status.py
+scripts/run_agent_reviews.py
+scripts/run_consumer_lifecycle.py
+scripts/run_demo.py
+scripts/run_governance_lifecycle_action_demo.py
+scripts/run_governance_lifecycle_closure_demo.py
+scripts/run_governance_lifecycle_exception_demo.py
+scripts/run_governance_lifecycle_synthetic_demo.py
+scripts/run_lifecycle_pilot_update.py
+scripts/serve_governance_workbench.py
+scripts/simulate_consumer_scale.py
+scripts/validate_ci_artifact_bundle.py
+scripts/validate_document_consistency_review.py
+scripts/validate_document_consistency_review_operations.py
+scripts/validate_document_consistency_semantic_review.py
+scripts/validate_evidence_agent_provenance.py
+scripts/validate_governance_lifecycle_contracts.py
+scripts/validate_governance_lifecycle_ledger.py
+scripts/validate_governance_repo.py
+scripts/validate_requirement_lifecycle.py
+scripts/validate_runtime_governance.py
+scripts/verify_evidence_attestation.py</pre>
+</details>
+
+<details><summary>Shell · 6</summary>
+<pre>scripts/bootstrap_source_document_intake_env.sh
+scripts/bootstrap_validation_env.sh
+scripts/deploy_vm.sh
+scripts/start_governance_workbench.sh
+scripts/validate_all.sh
+scripts/validate_axiom_runtime.sh</pre>
+</details>
+
+<details><summary>Web · 9</summary>
+<pre>scripts/publishing/build_executive_presentation.mjs
+scripts/publishing/build_repository_presentation.mjs
+scripts/templates/governance-lifecycle-viewer.html
+scripts/workbench/app.js
+scripts/workbench/consumer-view.js
+scripts/workbench/index.html
+scripts/workbench/requirement-review.js
+scripts/workbench/style.css
+scripts/workbench/workspace-navigation.js</pre>
+</details>
+
+<details><summary>Workflows · 40</summary>
+<pre>.github/workflows/agent-review-status.yml
+.github/workflows/architecture-baseline-l1-v0.1.0.yml
+.github/workflows/axiom-full-qualification.yml
+.github/workflows/axiom-runtime.yml
+.github/workflows/codeql.yml
+.github/workflows/consumer-lifecycle-guard.yml
+.github/workflows/consumer-lifecycle-update.yml
+.github/workflows/control-center.yml
+.github/workflows/dependency-review.yml
+.github/workflows/devsecops-baseline-l1-v1.0.0.yml
+.github/workflows/devsecops-baseline-l1-v1.1.0.yml
+.github/workflows/devsecops-baseline-l1-v1.1.1.yml
+.github/workflows/devsecops-baseline-l1-v1.1.2.yml
+.github/workflows/devsecops-baseline-l1-v1.1.3.yml
+.github/workflows/devsecops-baseline-l1-v1.2.0.yml
+.github/workflows/devsecops-baseline-l1-v1.2.1.yml
+.github/workflows/devsecops-baseline-reusable.yml
+.github/workflows/devsecops-portable-v1.yml
+.github/workflows/doc-as-code-preview.yml
+.github/workflows/documentation-refresh.yml
+.github/workflows/governance-ci-v2.yml
+.github/workflows/governance-ci.yml
+.github/workflows/governance-operations.yml
+.github/workflows/governance-repository-security.yml
+.github/workflows/intake-architecture-result.yml
+.github/workflows/intake-evidence-trust.yml
+.github/workflows/intake-governance-result.yml
+.github/workflows/lifecycle-pilot-update.yml
+.github/workflows/portable-capacity.yml
+.github/workflows/portfolio-status.yml
+.github/workflows/publish-docs.yml
+.github/workflows/refresh-governance-repository-security.yml
+.github/workflows/repository-sbom.yml
+.github/workflows/requirement-lifecycle.yml
+.github/workflows/retry-collection-attempt.yml
+.github/workflows/runtime-package.yml
+.github/workflows/source-document-intake.yml
+.github/workflows/viewer-ui.yml
+.github/workflows/vm-installation.yml
+.github/workflows/workbench-ui.yml</pre>
+</details>
+
+<details><summary>OPA · 15</summary>
+<pre>policies/opa/access_control.rego
+policies/opa/architecture_integration_readiness.rego
+policies/opa/architecture_operation_readiness.rego
+policies/opa/architecture_readiness.rego
+policies/opa/architecture_release_readiness.rego
+policies/opa/artifact_integrity.rego
+policies/opa/artifact_signing.rego
+policies/opa/branch_protection.rego
+policies/opa/dependency_source_control.rego
+policies/opa/devsecops_release_readiness.rego
+policies/opa/iac_required.rego
+policies/opa/pipeline_security_gates.rego
+policies/opa/sbom_required.rego
+policies/opa/vulnerability_gate.rego
+policies/opa/waiver_validity.rego</pre>
+</details>
+<!-- TRACKED_INVENTORY:end -->
+
+### Weitere Implementierungsbereiche
+
+| Bereich außerhalb dieser Zählung | Aufgabe |
+| --- | --- |
+| `apps/control-center/src/` | Browseransichten für gespeicherte Ergebnisse, Quellenvergleich, Maßnahmen und Paketwechsel |
+| `services/control-center-api/axiom_control_center/` | Getrennte Zugriffsprüfung für öffentliche Projektion und Runtime, Sitzung und API |
+| `infra/ansible/runtime.yml` | Prüfung des Archivs, native Dienstinstallation, kontrollierter Wechsel und Zustandsprüfung |
+| `tests/native_linux/` | Qualifikation auf entbehrlichen Testsystemen |
+
+Die folgende PR-Pfadliste enthält auch Änderungen an vorhandenen Dateien außerhalb der Zählung.
+
+## Abgleich nach der Integration
+
+<!-- DOCS_REFRESH_INVENTORY:start -->
+### PR #450: feat: AXIOM V2.1 runtime and controlled package updates (`86cd3d95df3a`)
+
+- `.agents/routing/governance-agent-routing.yaml`
+- `.github/workflows/axiom-full-qualification.yml`
+- `.github/workflows/axiom-runtime.yml`
+- `.github/workflows/control-center.yml`
+- `.github/workflows/dependency-review.yml`
+- `.github/workflows/doc-as-code-preview.yml`
+- `.github/workflows/documentation-refresh.yml`
+- `.github/workflows/publish-docs.yml`
+- `.github/workflows/requirement-lifecycle.yml`
+- `.github/workflows/source-document-intake.yml`
+- `.github/workflows/vm-installation.yml`
+- `apps/control-center/.gitignore`
+- `apps/control-center/README.md`
+- `apps/control-center/index.html`
+- `apps/control-center/package-lock.json`
+- `apps/control-center/package.json`
+- `apps/control-center/playwright.config.ts`
+- `apps/control-center/src/App.tsx`
+- `apps/control-center/src/ArchitectureFindings.tsx`
+- `apps/control-center/src/AssessmentLineage.tsx`
+- `apps/control-center/src/AssuranceRun.tsx`
+- `apps/control-center/src/ControlView.tsx`
+- `apps/control-center/src/GitHubReviews.tsx`
+- `apps/control-center/src/LifecycleView.tsx`
+- `apps/control-center/src/MeasuredCaseView.tsx`
+- `apps/control-center/src/MeasuredEvidenceDetails.tsx`
+- `apps/control-center/src/NativeManualMeasuredResultView.tsx`
+- `apps/control-center/src/NativeManualResultView.tsx`
+- `apps/control-center/src/NativeResultView.tsx`
+- `apps/control-center/src/PackageUpdateView.tsx`
+- `apps/control-center/src/ProposalReferencesView.tsx`
+- `apps/control-center/src/RuntimeView.tsx`
+- `apps/control-center/src/SourceCaseView.tsx`
+- `apps/control-center/src/api.ts`
+- `apps/control-center/src/architecture-findings.ts`
+- `apps/control-center/src/assessment-lineage.ts`
+- `apps/control-center/src/assurance-run.ts`
+- `apps/control-center/src/github-review-types.ts`
+- `apps/control-center/src/lifecycle.ts`
+- `apps/control-center/src/measured-case.ts`
+- `apps/control-center/src/native-manual-domain-result-types.ts`
+- `apps/control-center/src/native-manual-measured-result-types.ts`
+- `apps/control-center/src/native-manual-result-types.ts`
+- `apps/control-center/src/native-report-bytes.ts`
+- `apps/control-center/src/package-update-types.ts`
+- `apps/control-center/src/proposal-reference-types.ts`
+- `apps/control-center/src/runtime-api.ts`
+- `apps/control-center/src/runtime-types.ts`
+- `apps/control-center/src/runtime.scss`
+- `apps/control-center/src/session.ts`
+- `apps/control-center/src/source-case-types.ts`
+- `apps/control-center/src/styles.scss`
+- `apps/control-center/src/types.ts`
+- `apps/control-center/src/useSession.ts`
+- `apps/control-center/tests/architecture-findings.test.ts`
+- `apps/control-center/tests/architecture-fixture.ts`
+- `apps/control-center/tests/assurance-joins.test.ts`
+- `apps/control-center/tests/browser-server.mjs`
+- `apps/control-center/tests/browser/architecture-findings.spec.ts`
+- `apps/control-center/tests/browser/github-reviews.spec.ts`
+- `apps/control-center/tests/browser/identity.spec.ts`
+- `apps/control-center/tests/browser/lifecycle.spec.ts`
+- `apps/control-center/tests/browser/lineage.spec.ts`
+- `apps/control-center/tests/browser/measured-case.spec.ts`
+- `apps/control-center/tests/browser/shared-runtime.spec.ts`
+- `apps/control-center/tests/github-reviews.test.ts`
+- `apps/control-center/tests/integration.mjs`
+- `apps/control-center/tests/lifecycle.test.ts`
+- `apps/control-center/tests/lineage-fixture.ts`
+- `apps/control-center/tests/lineage.test.ts`
+- `apps/control-center/tests/measured-case.test.ts`
+- `apps/control-center/tests/measured-run-fixture.ts`
+- `apps/control-center/tests/native-manual-domain-result.test.ts`
+- `apps/control-center/tests/native-manual-measured-result.test.ts`
+- `apps/control-center/tests/native-manual-result.test.ts`
+- `apps/control-center/tests/native-report.test.ts`
+- `apps/control-center/tests/native-result-fixture.ts`
+- `apps/control-center/tests/native-result.test.ts`
+- `apps/control-center/tests/package-update.test.ts`
+- `apps/control-center/tests/proposal-references.test.ts`
+- `apps/control-center/tests/runtime.test.ts`
+- `apps/control-center/tests/session-integration.mjs`
+- `apps/control-center/tests/session.test.ts`
+- `apps/control-center/tests/source-case.test.ts`
+- `config/axiom-artifact-signing-pair.json`
+- `config/axiom-v2.1-functional-coverage.json`
+- `config/axiom-v2.1-functional-inventory.reference.json`
+- `config/requirement-owner-authority.json`
+- `infra/ansible/prepare.yml`
+- `infra/ansible/runtime.yml`
+- `infra/ansible/templates/runtime.service.j2`
+- `model/requirements/derivation-approvals/15c4e21aa3a3f970dcff19a9c0811616e41b8051b4f6843ac66e9378d59a53f1.json`
+- `model/requirements/owner-authorities/00000001.json`
+- `model/requirements/requirement-to-artifact-register.yaml`
+- `pipeline-baseline/templates/bamboo/README.md`
+- `policies/opa/artifact_signing.rego`
+- `schemas/axiom-consolidated-l1-assurance.schema.json`
+- `schemas/axiom-domain-report-projection.schema.json`
+- `schemas/axiom-measured-l1-assurance.schema.json`
+- `schemas/axiom-native-assurance-proof.schema.json`
+- `schemas/axiom-native-manual-domain-result.schema.json`
+- `schemas/axiom-native-manual-joined-result.schema.json`
+- `schemas/axiom-native-manual-measured-result.schema.json`
+- `schemas/axiom-native-manual-result.schema.json`
+- `schemas/axiom-native-report-projection.schema.json`
+- `schemas/axiom-native-result-view.schema.json`
+- `schemas/axiom-producer-context-statement.schema.json`
+- `schemas/axiom-proposal-reference-page.schema.json`
+- `schemas/axiom-runtime-package-update.schema.json`
+- `schemas/axiom-source-case-support.schema.json`
+- `schemas/axiom-v2.1-functional-coverage.schema.json`
+- `schemas/governance-compliance-result.schema.json`
+- `schemas/requirement-artifact-register.schema.json`
+- `schemas/requirement-derivation-approval.schema.json`
+- `schemas/requirement-lifecycle-case.schema.json`
+- `schemas/requirement-owner-approval.schema.json`
+- `schemas/requirement-owner-authority.schema.json`
+- `schemas/requirement-owner-config.schema.json`
+- `schemas/requirement-policy-derivation.schema.json`
+- `schemas/requirement-policy-equivalence-review.schema.json`
+- `scripts/assess_governance_repository_security.py`
+- `scripts/axiom_lifecycle_review.py`
+- `scripts/axiom_measurements.py`
+- `scripts/axiom_runtime.py`
+- `scripts/check_public_artifact_hygiene.py`
+- `scripts/check_repository_onboarding_readiness.py`
+- `scripts/ci/axiom_preview.py`
+- `scripts/ci/axiom_test_plan.py`
+- `scripts/control_evaluation.py`
+- `scripts/generate_architecture_results_index.py`
+- `scripts/generate_automation_report.py`
+- `scripts/generate_axiom_functional_coverage.py`
+- `scripts/generate_blocking_readiness.py`
+- `scripts/generate_control_coverage_report.py`
+- `scripts/generate_control_evaluation_report.py`
+- `scripts/generate_document_consistency_review_model.py`
+- `scripts/generate_end_to_end_governance_report.py`
+- `scripts/generate_governance_compliance_result.py`
+- `scripts/generate_governance_lifecycle_overview.py`
+- `scripts/generate_governance_lifecycle_viewer.py`
+- `scripts/generate_implemented_requirement_migration.py`
+- `scripts/generate_intake_health.py`
+- `scripts/generate_multi_consumer_readiness.py`
+- `scripts/generate_open_gap_report.py`
+- `scripts/generate_portfolio_onboarding_status.py`
+- `scripts/generate_pra_requirement_platform_review.py`
+- `scripts/generate_replay_triage_report.py`
+- `scripts/generate_repository_results_index.py`
+- `scripts/generate_source_document_process_status.py`
+- `scripts/generate_status_viewer.py`
+- `scripts/import_harmonized_requirements_workbook.py`
+- `scripts/intake_architecture_github_actions_run.py`
+- `scripts/intake_ci_artifact_bundle.py`
+- `scripts/lib/agent_codex.py`
+- `scripts/lib/agent_execution.py`
+- `scripts/lib/architecture_evidence.py`
+- `scripts/lib/axiom_measurements/__init__.py`
+- `scripts/lib/axiom_measurements/capture.py`
+- `scripts/lib/axiom_measurements/core.py`
+- `scripts/lib/axiom_measurements/core_scope.py`
+- `scripts/lib/axiom_measurements/diagnostics.py`
+- `scripts/lib/axiom_measurements/usage.py`
+- `scripts/lib/axiom_runtime/__init__.py`
+- `scripts/lib/axiom_runtime/application.py`
+- `scripts/lib/axiom_runtime/archive_streaming.py`
+- `scripts/lib/axiom_runtime/assessments.py`
+- `scripts/lib/axiom_runtime/assurance_archive_support.py`
+- `scripts/lib/axiom_runtime/assurance_history.py`
+- `scripts/lib/axiom_runtime/assurance_history_jobs.py`
+- `scripts/lib/axiom_runtime/assurance_history_sources.py`
+- `scripts/lib/axiom_runtime/assurance_join_jobs.py`
+- `scripts/lib/axiom_runtime/assurance_join_mapping.py`
+- `scripts/lib/axiom_runtime/assurance_links.py`
+- `scripts/lib/axiom_runtime/assurance_native_history.py`
+- `scripts/lib/axiom_runtime/assurance_proofs.py`
+- `scripts/lib/axiom_runtime/assurance_replay_groups.py`
+- `scripts/lib/axiom_runtime/assurance_replay_index.py`
+- `scripts/lib/axiom_runtime/backups.py`
+- `scripts/lib/axiom_runtime/bootstrap.py`
+- `scripts/lib/axiom_runtime/ci.py`
+- `scripts/lib/axiom_runtime/ci_artifacts.py`
+- `scripts/lib/axiom_runtime/ci_original_jobs.py`
+- `scripts/lib/axiom_runtime/ci_profile_facts.py`
+- `scripts/lib/axiom_runtime/ci_providers.py`
+- `scripts/lib/axiom_runtime/consolidated_assurance.py`
+- `scripts/lib/axiom_runtime/consolidated_jobs.py`
+- `scripts/lib/axiom_runtime/contracts.py`
+- `scripts/lib/axiom_runtime/crypto.py`
+- `scripts/lib/axiom_runtime/document_review.py`
+- `scripts/lib/axiom_runtime/domain_report_parents.py`
+- `scripts/lib/axiom_runtime/domain_reports.py`
+- `scripts/lib/axiom_runtime/evidence.py`
+- `scripts/lib/axiom_runtime/evidence_assurance.py`
+- `scripts/lib/axiom_runtime/evidence_assurance_jobs.py`
+- `scripts/lib/axiom_runtime/evidence_context.py`
+- `scripts/lib/axiom_runtime/github_producer.py`
+- `scripts/lib/axiom_runtime/github_review_reader.py`
+- `scripts/lib/axiom_runtime/http_deadlines.py`
+- `scripts/lib/axiom_runtime/jobs.py`
+- `scripts/lib/axiom_runtime/lifecycle_view.py`
+- `scripts/lib/axiom_runtime/measured_action.py`
+- `scripts/lib/axiom_runtime/measured_assurance.py`
+- `scripts/lib/axiom_runtime/measured_case.py`
+- `scripts/lib/axiom_runtime/measured_jobs.py`
+- `scripts/lib/axiom_runtime/native_joined_reports.py`
+- `scripts/lib/axiom_runtime/native_report_jobs.py`
+- `scripts/lib/axiom_runtime/native_reports.py`
+- `scripts/lib/axiom_runtime/native_result_intake.py`
+- `scripts/lib/axiom_runtime/native_result_reads.py`
+- `scripts/lib/axiom_runtime/native_tls.py`
+- `scripts/lib/axiom_runtime/operator_backups.py`
+- `scripts/lib/axiom_runtime/original_custody.py`
+- `scripts/lib/axiom_runtime/original_intake.py`
+- `scripts/lib/axiom_runtime/original_jobs.py`
+- `scripts/lib/axiom_runtime/original_operator.py`
+- `scripts/lib/axiom_runtime/originals.py`
+- `scripts/lib/axiom_runtime/package_source_identity.py`
+- `scripts/lib/axiom_runtime/package_update_requests.py`
+- `scripts/lib/axiom_runtime/package_updates.py`
+- `scripts/lib/axiom_runtime/packaging.py`
+- `scripts/lib/axiom_runtime/permissions.py`
+- `scripts/lib/axiom_runtime/producer_context.py`
+- `scripts/lib/axiom_runtime/proposal_references.py`
+- `scripts/lib/axiom_runtime/provider_fact_jobs.py`
+- `scripts/lib/axiom_runtime/providers.py`
+- `scripts/lib/axiom_runtime/recovery.py`
+- `scripts/lib/axiom_runtime/review_snapshots.py`
+- `scripts/lib/axiom_runtime/scm_reviews.py`
+- `scripts/lib/axiom_runtime/scm_sources.py`
+- `scripts/lib/axiom_runtime/snapshot_closure.py`
+- `scripts/lib/axiom_runtime/snapshots.py`
+- `scripts/lib/axiom_runtime/source_case_context.py`
+- `scripts/lib/axiom_runtime/source_case_reads.py`
+- `scripts/lib/axiom_runtime/source_jobs.py`
+- `scripts/lib/axiom_runtime/source_lifecycle.py`
+- `scripts/lib/axiom_runtime/source_lineage.py`
+- `scripts/lib/axiom_runtime/sources.py`
+- `scripts/lib/axiom_runtime/store.py`
+- `scripts/lib/axiom_runtime/streaming_snapshots.py`
+- `scripts/lib/collection_attempts.py`
+- `scripts/lib/consolidated_l1.py`
+- `scripts/lib/consumer_publisher.py`
+- `scripts/lib/container_typed_evidence.py`
+- `scripts/lib/control_evidence_assurance.py`
+- `scripts/lib/demo_scenarios.py`
+- `scripts/lib/document_consistency_view.py`
+- `scripts/lib/documentation_reconciliation.py`
+- `scripts/lib/evidence_attestation.py`
+- `scripts/lib/evidence_trust.py`
+- `scripts/lib/explicit_requirement_blocks_v2.py`
+- `scripts/lib/governance_lifecycle/architecture_archive.py`
+- `scripts/lib/governance_lifecycle/candidate_output.py`
+- `scripts/lib/governance_lifecycle/demo_paths.py`
+- `scripts/lib/governance_lifecycle/ha_github.py`
+- `scripts/lib/governance_lifecycle/measured_action.py`
+- `scripts/lib/governance_lifecycle/measured_case.py`
+- `scripts/lib/governance_lifecycle/review.py`
+- `scripts/lib/governance_requirement_lifecycle_view.py`
+- `scripts/lib/measured_l1.py`
+- `scripts/lib/native_manual_domain_result.py`
+- `scripts/lib/native_manual_joined_result.py`
+- `scripts/lib/native_manual_measured_result.py`
+- `scripts/lib/native_manual_result.py`
+- `scripts/lib/native_result_view.py`
+- `scripts/lib/package_update_work.py`
+- `scripts/lib/portable_intake/candidate_index.py`
+- `scripts/lib/portable_intake/operations.py`
+- `scripts/lib/portable_intake/publisher.py`
+- `scripts/lib/readiness_projection.py`
+- `scripts/lib/replay_projection.py`
+- `scripts/lib/requirement_artifacts.py`
+- `scripts/lib/requirement_derivation.py`
+- `scripts/lib/requirement_journey_view.py`
+- `scripts/lib/requirement_lifecycle.py`
+- `scripts/lib/requirement_owner.py`
+- `scripts/lib/requirement_publication.py`
+- `scripts/lib/source_case_support.py`
+- `scripts/lib/source_document_text.py`
+- `scripts/lib/staging_deployment.py`
+- `scripts/lib/viewer_app.py`
+- `scripts/lib/workbench_impact.py`
+- `scripts/manage_requirement_lifecycle.py`
+- `scripts/migrate_axiom_assurance_state.py`
+- `scripts/package_axiom_runtime.py`
+- `scripts/portable_consumer_intake.py`
+- `scripts/prepare_lifecycle_architecture_candidates.py`
+- `scripts/prepare_lifecycle_devsecops_candidates.py`
+- `scripts/publish_document_consistency_projection.py`
+- `scripts/publish_documentation_refresh.py`
+- `scripts/publishing/build_executive_whitepaper.py`
+- `scripts/qualify_axiom_measurements.py`
+- `scripts/reconcile_documentation_after_merge.py`
+- `scripts/render_governance_documents.py`
+- `scripts/run_demo.py`
+- `scripts/run_governance_lifecycle_action_demo.py`
+- `scripts/run_governance_lifecycle_closure_demo.py`
+- `scripts/run_governance_lifecycle_exception_demo.py`
+- `scripts/run_governance_lifecycle_synthetic_demo.py`
+- `scripts/validate_axiom_runtime.sh`
+- `scripts/validate_ci_artifact_bundle.py`
+- `scripts/validate_governance_lifecycle_contracts.py`
+- `scripts/validate_governance_repo.py`
+- `scripts/validate_requirement_lifecycle.py`
+- `scripts/workbench/app.js`
+- `services/control-center-api/axiom_control_center/__init__.py`
+- `services/control-center-api/axiom_control_center/app.py`
+- `services/control-center-api/axiom_control_center/auth.py`
+- `services/control-center-api/axiom_control_center/auth_config.py`
+- `services/control-center-api/axiom_control_center/identity.py`
+- `services/control-center-api/axiom_control_center/measured_case_view.py`
+- `services/control-center-api/axiom_control_center/runtime_api.py`
+- `services/control-center-api/axiom_control_center/runtime_auth.py`
+- `services/control-center-api/axiom_control_center/shared_identity.py`
+- `services/control-center-api/axiom_control_center/source.py`
+- `services/control-center-api/requirements-dev.lock`
+- `services/control-center-api/requirements-runtime.lock`
+- `services/control-center-api/requirements-runtime.txt`
+- `services/control-center-api/requirements.lock`
+- `services/control-center-api/requirements.txt`
+<!-- DOCS_REFRESH_INVENTORY:end -->
+
+## Historisches Inventar — 15. November 2026
 
 Quellstand `4f6f5bbc2614760a35fe9d79602bcf5b19bc6e74`: **209 Python-Dateien**,
 **5 Shell-Dateien**, **9 weitere Skript-/Workbench-Dateien**, **37 Workflows**
@@ -220,12 +976,12 @@ Umfang: **165 Python-Dateien**, **4 Shell-Dateien**, **7 weitere Skript-/Workben
 zusätzlich die öffentlichen Viewer-Assets; Modelle, Schemas, Vorlagen und Tests
 werden als Verzeichnisse unten eingeordnet.
 
-<!-- DOCS_REFRESH_INVENTORY:start -->
+
 Der [konsolidierte Abgleich](../status/repository-documentation-reconciliation-2026-11-07.md) deckt die
 14 offenen Dokumentationsentwürfe ab. Frühere Inventare und Implementierungsnotizen
 bleiben im [Quellstand vor diesem Abgleich](https://github.com/joku-dev/devsecops-governance-framework/blob/ae423f34f75451b70b1ebffc71ea3683e4763c52/docs/operations/guides/repository-technical-function-inventory.md)
 nachlesbar. Deren P2-Fließtextableitung beschreibt nicht das heutige Verhalten.
-<!-- DOCS_REFRESH_INVENTORY:end -->
+
 
 ## Python-Skripte und Bibliotheksmodule
 

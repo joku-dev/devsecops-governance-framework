@@ -1,5 +1,9 @@
 # Current Governance Platform State
 
+**AXIOM V2.1 · 31. Dezember 2026** · [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450) ist als [`86cd3d95`](https://github.com/joku-dev/devsecops-governance-framework/commit/86cd3d95df3a0ff9e64d371032a77999be33f256) in `main` integriert. Die technische Integration lässt Betriebsabnahme, reale IdP-Anbindung und Freigabe für eine konkrete Umgebung offen. Das [Repository-Release v0.3.0](https://github.com/joku-dev/devsecops-governance-framework/releases/tag/v0.3.0-public-adoption) wurde am 21. Dezember veröffentlicht.
+
+[Native installation and operation](../guides/axiom-v2.1-betrieb.md) describes the integrated software. The observations below concern earlier installations. No current private VM state was verified during this reconciliation.
+
 ## Host alignment and diagnostic replay, 15 November 2026
 
 After the earlier deployment observation below, the maintainer authorized a

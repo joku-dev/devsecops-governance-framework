@@ -1,8 +1,9 @@
 name: Documentation Refresh
 
 on:
-  pull_request_target:
-    types: [closed]
+  schedule:
+    - cron: '17 6 * * 1'
+  push:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -28,14 +29,60 @@ on:
         type: string
 
 permissions:
-  contents: write
-  pull-requests: write
-  actions: write
+  contents: read
 
 jobs:
-  prepare-documentation-pr:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+  check-inventory:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/reconcile_documentation_after_merge.py --check-inventory
+
+  resolve:
+    if: github.event_name != 'schedule' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pr: ${{ steps.lookup.outputs.pr }}
+    steps:
+      - name: Identify exactly one merged PR for this main push
+        if: github.event_name == 'push'
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          FORCED: ${{ github.event.forced }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$FORCED" == false && "$BEFORE" =~ ^[0-9a-f]{40}$ && "$AFTER" == "$GITHUB_SHA" ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          number=$(gh api --paginate "$repo/commits/$AFTER/pulls" |
+            jq -esr --arg sha "$AFTER" --arg repo "$GITHUB_REPOSITORY" '
+              [ .[][] | select(.merged_at and .merge_commit_sha == $sha
+                and .base.ref == "main" and .base.repo.full_name == $repo) ]
+              | if length == 1 then .[0].number else error("Unclear merge. Verify range manually.") end')
+          [[ "$number" =~ ^[1-9][0-9]*$ ]]
+          pr=$(gh api "$repo/pulls/$number" |
+            jq -ec --arg sha "$AFTER" --arg repo "$GITHUB_REPOSITORY" --argjson n "$number" '
+              select(.merged == true and .number == $n and .merge_commit_sha == $sha
+                and .base.ref == "main" and .base.repo.full_name == $repo)
+              | {number,title,body,commits,changed_files}')
+          printf 'pr=%s\n' "$pr" >> "$GITHUB_OUTPUT"
+
+  prepare-documentation-pr:
+    needs: resolve
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
     steps:
       - name: Check out trusted main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,13 +105,13 @@ jobs:
         id: context
         env:
           EVENT_NAME: ${{ github.event_name }}
-          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          EVENT_MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-          EVENT_CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
-          EVENT_PR_COMMITS: ${{ github.event.pull_request.commits }}
-          EVENT_PR_NUMBER: ${{ github.event.pull_request.number }}
-          EVENT_PR_TITLE: ${{ github.event.pull_request.title }}
-          EVENT_PR_BODY: ${{ github.event.pull_request.body }}
+          EVENT_BASE_SHA: ${{ github.event.before }}
+          EVENT_MERGE_SHA: ${{ github.event.after }}
+          EVENT_CHANGED_FILES: ${{ fromJSON(needs.resolve.outputs.pr || '{}').changed_files }}
+          EVENT_PR_COMMITS: ${{ fromJSON(needs.resolve.outputs.pr || '{}').commits }}
+          EVENT_PR_NUMBER: ${{ fromJSON(needs.resolve.outputs.pr || '{}').number }}
+          EVENT_PR_TITLE: ${{ fromJSON(needs.resolve.outputs.pr || '{}').title }}
+          EVENT_PR_BODY: ${{ fromJSON(needs.resolve.outputs.pr || '{}').body }}
           INPUT_BASE_SHA: ${{ inputs.base_sha }}
           INPUT_MERGE_SHA: ${{ inputs.merge_sha }}
           INPUT_PR_NUMBER: ${{ inputs.pull_number }}
@@ -87,6 +134,7 @@ jobs:
             if git rev-parse --verify --quiet "${EVENT_MERGE_SHA}^2" >/dev/null; then
               # A merge commit records the previous main tip as its first parent.
               base="$(git rev-parse "${EVENT_MERGE_SHA}^1")"
+              [[ "$EVENT_BASE_SHA" == "$base" ]] || { echo "::error::Multiple changes on main. Verify manually."; exit 1; }
             else
               # A squash adds one commit. A rebase may add the entire PR.
               # Never guess the start by walking back from a linear tip.

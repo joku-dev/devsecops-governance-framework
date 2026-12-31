@@ -46,7 +46,9 @@ cleanup of an unrelated temporary file. See [GCR-350](../../governance/change-re
 
 ## Local operator interface
 
-The existing `scripts/axiom_runtime.py` command supports these actions:
+For a required [offline transition to schema4](native-assurance-proofs.md#schema4-and-explicit-offline-transition), use `package-update-schema-preview`, bind the reviewed `preview_digest` to `package-update-migrate-schema` and follow the blocked successor procedure. This is a separate entry path from an ordinary plan. Never migrate as a generic retry.
+
+The existing `scripts/axiom_runtime.py` command supports these ordinary actions.
 
 | Action | Required private request fields |
 | --- | --- |

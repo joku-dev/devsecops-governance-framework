@@ -7,7 +7,8 @@
 | Document type | Current-state system architecture, organized with arc42 |
 | Status | Explanatory as-built description; implementation, engineering proof and live activation are distinguished |
 | Effective date | 2026-07-17; original document identity retained |
-| Last implementation review | 2026-11-15, source `adc4643bb7a5c962e4efb1525298ad9e652c73d2` |
+| V2.1 integration review | 2026-12-31, `86cd3d95`, [native system, deployment and data flow](#axiom-v21) |
+| Earlier implementation review | 2026-11-15, source `adc4643bb7a5c962e4efb1525298ad9e652c73d2` |
 | Operating observation | 2026-11-15: Mac and Proxmox VM aligned to `adc4643`; legacy collector engine retained |
 | Requirement journey explanation | `GCR-2026-161`; existing five-phase reading guide retained |
 | Owner | Governance Platform Maintainers |
@@ -25,6 +26,69 @@ is the entry point for later dated observations.
 **Read the three states separately:** implemented source, locally/isolated
 verified behavior, and actually activated operation. A merged adapter is not a
 live provider acceptance. A private candidate is not an accepted Git result.
+
+## AXIOM V2.1
+
+The following views describe the integrated source of [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450). They take precedence for the native runtime. The dated Workbench and collector observations below describe separate installations. The merge does not attest to a production deployment.
+
+### System context
+
+```text
+Public readers ──► Static Viewer / snapshot projection ◄── Published records
+                                                           ▲
+                                             Separate acceptance and publication
+                                                           │
+Operators, reviewers ──► Protected Control Center ──► Runtime API
+                                   │                      │
+                             Browser login           Job + receipt
+                                   │                      │
+                              OIDC provider          Worker ──► SCM / CI adapters
+```
+
+*Local operator commands use the runtime services directly. Credentials and private recovery paths stay on the operator host. Browser identity uses a shared callback with separate snapshot and runtime grants. Published results have their own acceptance path.*
+
+### Components and trust boundaries
+
+```text
+apps/control-center                      services/control-center-api
+  RuntimeView / LifecycleView ──HTTPS──► session, CSRF, repository grants
+  SourceCaseView / PackageUpdateView            │
+                                                ▼
+scripts/axiom_runtime.py ───────────────► scripts/lib/axiom_runtime
+  serve / worker / local operations        │ jobs, policy, evidence
+                                          ├── SQL state and receipts
+                                          ├── Private originals and integrity checks
+                                          └── Provider adapters and evaluation
+```
+
+The API admits requests within the active repository. The worker rechecks authority before effects, including the reviewer role for source reviews. A stored job and its result have different meanings. Snapshot access, Runtime roles and independent human approvals are distinct. See [identity](../../operations/guides/axiom-v2-runtime-platforms.md#one-browser-identity-for-v21-workspaces) and [the operating profile](../../operations/guides/axiom-v2.1-local-operating-profile.md).
+
+### Deployment
+
+```text
+Trusted controller ── verify signed archive against independent registry
+          │
+          ├── macOS: release + external Python 3.13 environment
+          │           ├─ API (loopback)   ┌─ SQLite for local reference
+          │           └─ worker ─────────┴─ private state / originals
+          │
+          └── Ubuntu: Ansible → paired systemd services (API and worker)
+                      ├─ PostgreSQL on host or managed externally
+                      └─ private configuration, state and originals
+```
+
+Each instance keeps its own configuration and state outside the package. Shared operation uses PostgreSQL. Native TLS credentials belong to the API. Workbench services, test identities and archived snapshots do not migrate implicitly. The [operator guide](../../operations/guides/axiom-v2.1-betrieb.md) covers startup, restore and the guarded switch from A to B.
+
+### Data flow and failure handling
+
+```text
+Selected repository + source revision + CI run
+      → capture original → check identity and digest → retain evidence
+      → assess selected model → store report and job events
+      → authorized retrieval → human review → separate decision
+```
+
+A missing source link or inconsistent job association leaves the evidence question open. A stored report preserves the model and inputs of its original assessment. Reading the report does not re-evaluate it against the current catalog. A delivery, exception, closure or release requires its own authority. Recovery must preserve the evidence chain and reconcile uncertain work before admission. [Worked journeys](../../operations/guides/axiom-v2.1-bedienung.md) show how to inspect these boundaries.
 
 ## 1. Introduction and Goals
 
@@ -498,7 +562,7 @@ operation in an existing VM, CI jobs and static publication. The same source
 line and evaluator serve these environments; no permanent VM fork is required.
 
 Kubernetes remains deferred. Measured event volume, latency, isolation and
-availability needs may motivate workers or external immutable evidence storage.
+availability needs may motivate additional worker capacity or external immutable evidence storage.
 Any future deployment must preserve versioned contracts, immutable identities,
 history, source ownership and human decision boundaries. The
 [capacity profile](../../operations/guides/portable-capacity-profile.md)

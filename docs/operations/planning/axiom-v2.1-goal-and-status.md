@@ -1,5 +1,11 @@
 # AXIOM V2.1 — verbindliches Goal und Entwicklungsstand
 
+## Integration vom 31. Dezember 2026
+
+**AXIOM V2.1 · 31. Dezember 2026** · [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450) ist als [`86cd3d95`](https://github.com/joku-dev/devsecops-governance-framework/commit/86cd3d95df3a0ff9e64d371032a77999be33f256) in `main` integriert. Die technische Integration lässt Betriebsabnahme, reale IdP-Anbindung und Freigabe für eine konkrete Umgebung offen. Das [Repository-Release v0.3.0](https://github.com/joku-dev/devsecops-governance-framework/releases/tag/v0.3.0-public-adoption) wurde am 21. Dezember veröffentlicht.
+
+Der letzte PR-Stand `38b0311a` und der Merge haben denselben Git-Baum. Die Angaben zum Entwurf und zu offenen Läufen in früheren Einträgen gelten für deren damalige Revisionen. [Technische Prüfungen](../guides/axiom-v2-runtime-platforms.md#verification-status), fachliche Abnahmen und reale Nutzung bleiben getrennt. Der Merge schließt das Goal nicht automatisch ab.
+
 ## 16. Dezember 2026 — Lieferumfang des Kernprodukts
 
 Für `AXIOM-V2.1-FUNCTIONAL-PARITY-001` gilt die am 16. Dezember beschlossene

@@ -16,6 +16,47 @@ from scripts import reconcile_documentation_after_merge as refresh
 
 
 class DocumentationRefreshTests(unittest.TestCase):
+    def test_read_only_schedule_and_exact_push_context(self):
+        path = Path(refresh.__file__).resolve().parents[1] / ".github/workflows/documentation-refresh.yml"
+        workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+        self.assertEqual(set(workflow["on"]), {"push", "workflow_dispatch", "schedule"})
+        self.assertEqual(workflow["on"]["push"]["branches"], ["main"])
+        self.assertEqual(workflow["permissions"], {"contents": "read"})
+        jobs = workflow["jobs"]
+        scheduled = jobs["check-inventory"]
+        self.assertEqual(scheduled["if"], "github.event_name == 'schedule'")
+        self.assertNotIn("permissions", scheduled)
+        self.assertIn("--check-inventory", scheduled["steps"][-1]["run"])
+        lookup = jobs["resolve"]
+        self.assertEqual(lookup["permissions"], {"contents": "read", "pull-requests": "read"})
+        self.assertIn("github.event_name != 'schedule'", lookup["if"])
+        self.assertIn("refs/heads/main", lookup["if"])
+        prepare = jobs["prepare-documentation-pr"]
+        self.assertEqual(prepare["needs"], "resolve")
+        env = next(step for step in prepare["steps"] if step.get("id") == "context")["env"]
+        self.assertEqual(env["EVENT_BASE_SHA"], "${{ github.event.before }}")
+        self.assertEqual(env["EVENT_MERGE_SHA"], "${{ github.event.after }}")
+        for field in ("commits", "changed_files", "number", "title", "body"):
+            self.assertIn("${{ fromJSON(needs.resolve.outputs.pr || '{}')." + field + " }}", env.values())
+
+    def test_inventory_detects_renames_and_preserves_history(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            git = self._repo(root)
+            inv = root / "inventory.md"
+            (root / "scripts/lib").mkdir(parents=True)
+            (root / "scripts/lib/a.py").touch()
+            git("add", "scripts")
+            with patch.object(refresh, "ROOT", root), patch.object(refresh, "INVENTORY", inv):
+                self.assertEqual(refresh.inventory_command(True), 1)
+                self.assertEqual(inv.read_text(), "Existing content\n")
+                self.assertEqual(refresh.inventory_command(False), 0)
+                self.assertEqual(refresh.inventory_command(True), 0)
+                git("mv", "scripts/lib/a.py", "scripts/lib/b.py")
+                self.assertEqual(refresh.inventory_command(True), 1)
+                self.assertTrue(inv.read_text().startswith("Existing content\n"))
+                self.assertIn("scripts/lib/a.py", inv.read_text())
+
     def test_summary_extracts_and_sanitizes_bullets(self) -> None:
         body = """## Summary
 - Add `scripts/new_feature.py` for [bounded processing](https://example.test).
@@ -125,7 +166,7 @@ class DocumentationRefreshTests(unittest.TestCase):
         step = next(s for s in steps if s.get("id") == "context")
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "outputs"
-            env = dict(os.environ, GITHUB_OUTPUT=str(output), EVENT_NAME="pull_request_target",
+            env = dict(os.environ, GITHUB_OUTPUT=str(output), EVENT_NAME="push",
                        EVENT_BASE_SHA=base, EVENT_MERGE_SHA=tip, EVENT_PR_NUMBER="42",
                        EVENT_PR_COMMITS=str(commits), EVENT_CHANGED_FILES=str(files),
                        EVENT_PR_TITLE="Synthetic", EVENT_PR_BODY="Synthetic")
@@ -137,8 +178,8 @@ class DocumentationRefreshTests(unittest.TestCase):
                 self.assertFalse(output.exists())
                 return
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(step["env"]["EVENT_PR_COMMITS"], "${{ github.event.pull_request.commits }}")
-            self.assertEqual(step["env"]["EVENT_CHANGED_FILES"], "${{ github.event.pull_request.changed_files }}")
+            self.assertIn("needs.resolve.outputs.pr", step["env"]["EVENT_PR_COMMITS"])
+            self.assertIn("needs.resolve.outputs.pr", step["env"]["EVENT_CHANGED_FILES"])
             return dict(line.split("=", 1) for line in output.read_text().splitlines())
 
     def test_automatic_range_keeps_earlier_rebased_implementation_and_squash(self):
@@ -165,7 +206,8 @@ class DocumentationRefreshTests(unittest.TestCase):
             self._context(root, first, tip, 2, files=2, expect_success=False)
             merge = git("commit-tree", "HEAD^{tree}", "-p", first, "-p", tip, "-m", "Synthetic merge")
             git("update-ref", "HEAD", merge)
-            self.assertEqual(self._context(root, base, merge, 2)["base"], first)
+            self._context(root, base, merge, 2, expect_success=False)
+            self.assertEqual(self._context(root, first, merge, 2)["base"], first)
 
     def test_automatic_range_rejects_missing_stale_and_unrelated_event_data(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,5 +1,9 @@
 # Portable VM update and recovery
 
+**AXIOM V2.1** · [Native Installation, Betrieb und Wiederherstellung](axiom-v2.1-betrieb.md) · [Bedienung der geschützten Runtime](axiom-v2.1-bedienung.md)
+
+Die folgenden Hinweise zur bisherigen Workbench beziehungsweise zur öffentlichen Projektion gelten jeweils nur für das dort beschriebene Betriebsprofil.
+
 ## Recorded target update, 15 November 2026
 
 The authorized Proxmox update from `edf1623` to the full Main commit

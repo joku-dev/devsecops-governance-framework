@@ -1,5 +1,9 @@
 # Reading Compass For New Team Members
 
+**AXIOM V2.1 · 31. Dezember 2026** · [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450) ist als [`86cd3d95`](https://github.com/joku-dev/devsecops-governance-framework/commit/86cd3d95df3a0ff9e64d371032a77999be33f256) in `main` integriert. Die technische Integration lässt Betriebsabnahme, reale IdP-Anbindung und Freigabe für eine konkrete Umgebung offen. Das [Repository-Release v0.3.0](https://github.com/joku-dev/devsecops-governance-framework/releases/tag/v0.3.0-public-adoption) wurde am 21. Dezember veröffentlicht.
+
+[Installation und Betrieb](operations/guides/axiom-v2.1-betrieb.md) · [Control Center bedienen](operations/guides/axiom-v2.1-bedienung.md) · [Architektur](governance/architecture/governance-as-code-system-architecture.md#axiom-v21) · [Funktionskatalog](operations/guides/repository-function-catalog.md) · [Technisches Inventar](operations/guides/repository-technical-function-inventory.md)
+
 ## Purpose
 
 This reading compass helps new team members understand the repository without having to read every document in order.

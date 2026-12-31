@@ -1,20 +1,26 @@
 # DevSecOps Governance Framework
 
-Aktueller Abgleich: [Implementierung und VM-Betrieb, 15. November 2026](operations/status/repository-documentation-reconciliation-2026-11-15.md).
-Für den praktischen Einstieg: [Workbench](operations/guides/governance-review-workbench.md),
+**AXIOM V2.1 · 31. Dezember 2026** · [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450) ist als [`86cd3d95`](https://github.com/joku-dev/devsecops-governance-framework/commit/86cd3d95df3a0ff9e64d371032a77999be33f256) in `main` integriert. Die technische Integration lässt Betriebsabnahme, reale IdP-Anbindung und Freigabe für eine konkrete Umgebung offen. Das [Repository-Release v0.3.0](https://github.com/joku-dev/devsecops-governance-framework/releases/tag/v0.3.0-public-adoption) wurde am 21. Dezember veröffentlicht.
+
+[Installation und Betrieb](operations/guides/axiom-v2.1-betrieb.md) · [Control Center bedienen](operations/guides/axiom-v2.1-bedienung.md) · [Architektur](governance/architecture/governance-as-code-system-architecture.md#axiom-v21) · [Funktionskatalog](operations/guides/repository-function-catalog.md) · [Technisches Inventar](operations/guides/repository-technical-function-inventory.md)
+
+## Bisherige Workbench und Viewer
+
+[Implementierung und VM-Betrieb am 15. November 2026](operations/status/repository-documentation-reconciliation-2026-11-15.md).
+[Workbench](operations/guides/governance-review-workbench.md),
 [Mac und Linux-VM parallel](operations/guides/linux-vm-installation.md),
 [Portabilität und offene Abnahmen](operations/planning/platform-portability-acceptance.md).
 
 [Governance Workspace öffnen](https://joku-dev.github.io/devsecops-governance-framework/generated/viewer/app/index.html) · [Bedienung und Datenherkunft](operations/guides/governance-viewer-app.md)
 
-Aktueller Funktionsumfang: [detaillierter Katalog mit 22 Bereichen](operations/guides/repository-function-catalog.md)
-und [vollständige technische Funktionsliste](operations/guides/repository-technical-function-inventory.md).
+## Governance und Nachweise
+
 Der [GitHub-Lifecycle-Pilot](operations/status/governance-lifecycle-current-state.md)
 ist seit der persönlichen LD-07-Abnahme und den geprüften Merges #92/#93 am
 13. September 2026 aktiv, manuell und report-only.
 
 The [v0.3.0 adoption/operations statement](releases/v0.3.0-public-adoption.md)
-contains prepared assets. The [release index](releases/index.md) records the
+accompanies the published repository release. The [release index](releases/index.md) records the
 dated publication readback and distinguishes release tags from consumer pins.
 The merged portable runtime is not a newly published baseline.
 

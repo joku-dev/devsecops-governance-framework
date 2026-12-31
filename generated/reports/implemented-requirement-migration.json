@@ -2359,7 +2359,7 @@
       "path": ".github/workflows/documentation-refresh.yml",
       "type": "workflows",
       "artifact_id": null,
-      "sha256": "42379d6944bffdcd1c099c2407628ae50b505e4d013cd4f9d9da8b13643e74e6",
+      "sha256": "9de8837e779f9aad970483e3f0863d72f3b2920b401ea921c2ac042b4ed613f6",
       "source_basis": null
     },
     {

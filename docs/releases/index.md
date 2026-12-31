@@ -1,5 +1,9 @@
 # Releases
 
+## Repository release · 21 December 2026
+
+[GitHub published v0.3.0-public-adoption](https://github.com/joku-dev/devsecops-governance-framework/releases/tag/v0.3.0-public-adoption). The [release statement](v0.3.0-public-adoption.md) describes the adoption scope. Historical L1 v1.1.2 is excluded from the integrity assurance. The [V2.1 merge](https://github.com/joku-dev/devsecops-governance-framework/pull/450) on 31 December is a subsequent integration. Consumer pins, released policy packages and operational approval remain separate. The dated tables below preserve earlier observations.
+
 ## Publication recheck — 15 November 2026
 
 The live GitHub Releases API still lists only v0.2.0 and v0.1.0; the matching
@@ -54,13 +58,13 @@ The currently documented release set in the repository is:
 - `Architecture L1 baseline v0.1.0`
 - `Public adoption release v0.1.0`
 - `Operational pilot repository release v0.2.0`
-- `Operational assurance repository release v0.3.0` (prepared, unpublished)
+- [Operational assurance repository release v0.3.0](https://github.com/joku-dev/devsecops-governance-framework/releases/tag/v0.3.0-public-adoption) (published 21 December 2026)
 
-The latest baseline packages and prepared repository statement are:
+The latest listed baseline packages and published repository statement are listed below.
 
 - `L1 baseline v1.2.1` (`l1-baseline-v1.2.1`, directly SSH-signed and published)
 - `Architecture L1 baseline v0.1.0`
-- `Operational assurance repository release v0.3.0` (prepared, unpublished)
+- [Operational assurance repository release v0.3.0](v0.3.0-public-adoption.md) (published 21 December 2026)
 
 The latest DevSecOps patch release is
 [L1 baseline v1.2.1](l1-baseline-v1.2.1.md), with its
@@ -69,8 +73,7 @@ report-only validation continues before ECV-01 can be reassessed.
 
 The working source still remains in `model/`, while approved frozen release packages are published under `releases/`.
 
-The operational-pilot tag is directly SSH-signed. The prepared
-operational-assurance statement requires a directly signed tag before publication. The three older
+The operational-pilot tag is directly SSH-signed. The operational-assurance release also requires a directly signed tag. The three older
 unsigned baseline/adoption tags are preserved under their original identities
 and covered by the signed retrospective release-integrity statement. Future
 release tags require direct signatures. See the
@@ -84,7 +87,7 @@ To understand how releases should evolve and how downstream repositories should 
 ## Baseline Packages And Repository Release Statements
 
 - `Release publication checklist`: `release-publication-checklist.md`
-- [Prepared operational assurance statement v0.3.0](v0.3.0-public-adoption.md)
+- [Published operational assurance statement v0.3.0](v0.3.0-public-adoption.md)
 - [Operational pilot repository release v0.2.0](v0.2.0-public-adoption.md)
 - `Public adoption release v0.1.0`: `v0.1.0-public-adoption.md`
 - `L1 baseline v1.0.0`: `l1-baseline-v1.0.0.md`

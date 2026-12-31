@@ -1,5 +1,9 @@
 # AXIOM Control Center: read-only pilot
 
+**AXIOM V2.1** · [Native Installation, Betrieb und Wiederherstellung](axiom-v2.1-betrieb.md) · [Bedienung der geschützten Runtime](axiom-v2.1-bedienung.md)
+
+Die folgenden Hinweise zur bisherigen Workbench beziehungsweise zur öffentlichen Projektion gelten jeweils nur für das dort beschriebene Betriebsprofil.
+
 This guide describes the public-snapshot projection. The protected V2.1 runtime
 has a separate durable job boundary for actual original intake, provider capture
 and assessment; use the [streaming/measured guide](axiom-v2.1-streaming-measured.md)
