@@ -268,6 +268,31 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(len(self.store.jobs('not_accepted')), 25)
         publisher.request.assert_not_called()
 
+    def test_batch_and_jobs_retry_together_after_merged_pr_task_failure(self):
+        reader, publisher = Mock(), Mock()
+        reader.pages.return_value = [[]]
+        reader.request.return_value = [{'number': 8, 'html_url': 'https://github.com/o/r/pull/8'}]
+        self.store.discover(intake.CONSUMER, run())
+        self.store.update(self.store.jobs()[0], state='verified', snapshot=json.dumps(fixture()),
+                          snapshot_path='status/results/x/10.json')
+        consumer_publisher.publish(self.store, ROOT, reader, publisher, 'a' * 40)
+        batch = self.store.active_batch()
+        reader.request.return_value = {'state': 'closed', 'merged_at': '2026-11-15T10:00:00Z'}
+        self.store.db.execute("""CREATE TEMP TRIGGER fail_job BEFORE UPDATE ON jobs
+                                 BEGIN SELECT RAISE(ABORT, 'job failure'); END""")
+        try:
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'job failure'):
+                consumer_publisher.publish(self.store, ROOT, reader, publisher, 'a' * 40)
+            self.assertEqual(self.store.active_batch(), batch)
+            self.assertEqual(len(self.store.jobs('batched')), 1)
+        finally:
+            self.store.db.execute('DROP TRIGGER fail_job')
+        consumer_publisher.publish(self.store, ROOT, reader, publisher, 'a' * 40)
+        self.assertIsNone(self.store.active_batch())
+        self.assertEqual(len(self.store.jobs('accepted_pending_sync')), 1)
+        self.assertEqual(self.store.db.execute('SELECT state FROM batches').fetchone()[0], 'merged')
+        publisher.request.assert_not_called()
+
     def test_no_second_active_batch(self):
         with self.store.db:
             self.store.db.execute("INSERT INTO batches(id,base,state,manifest) VALUES ('one','abc','open','[]')")

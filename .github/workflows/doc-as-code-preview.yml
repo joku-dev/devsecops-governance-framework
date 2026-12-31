@@ -32,6 +32,9 @@ jobs:
       - name: Build publication exports
         uses: ./doc-as-code
 
+      - name: Check publication against the checkout
+        run: python3 doc-as-code/scripts/stage_publication.py preview
+
       - name: Summarize requirement changes
         if: ${{ github.event_name == 'pull_request' }}
         shell: bash

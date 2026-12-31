@@ -17,14 +17,16 @@ from pathlib import Path
 
 import yaml
 
+from lib.document_consistency_view import PUBLIC_SNAPSHOT, project_public
+from lib.requirement_artifacts import effective_artifact_entries
+
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTER = ROOT / "model/documents/source-document-register.yaml"
-INTAKE_STATUS = ROOT / "generated/reports/source-document-intake-status.json"
 REQUIREMENT_DELTA = ROOT / "generated/reports/source-document-requirement-delta.json"
 AUTHORITY_LEDGER = ROOT / "model/requirements/requirement-authority-ledger.yaml"
 LIFECYCLE_CASES = ROOT / "model/requirements/lifecycle-cases"
-DCR_PROJECTION = ROOT / "status/document-consistency-public-projection.json"
+DCR_PROJECTION = ROOT / PUBLIC_SNAPSHOT
 DCR_ROLLOUT = ROOT / "model/governance/document-consistency/rollout-decision-v2.json"
 ARTIFACT_REGISTER = ROOT / "model/requirements/requirement-to-artifact-register.yaml"
 OUT_JSON = ROOT / "generated/reports/source-document-process-status.json"
@@ -107,9 +109,10 @@ def requirement_lifecycle_summary(approved_source_ids: set[str]) -> dict:
 def build_report() -> dict:
     register = load_yaml(REGISTER)
     documents = register.get("documents", [])
-    intake = load_json(INTAKE_STATUS)
     delta = load_json(REQUIREMENT_DELTA)
-    dcr = load_json(DCR_PROJECTION)
+    # The saved freshness describes the original review. Recheck the register
+    # and tracked sources. A missing snapshot must not load a pilot example.
+    dcr = project_public(ROOT) if DCR_PROJECTION.is_file() else {}
     rollout = load_json(DCR_ROLLOUT)
     artifact_register = load_yaml(ARTIFACT_REGISTER)
     approved = [item for item in documents if item.get("status") == "approved"]
@@ -157,10 +160,7 @@ def build_report() -> dict:
     dcr_scope_matches_approved = bool(dcr_source_ids) and set(dcr_source_ids) == approved_ids
 
     artifact_entries = artifact_register.get("entries", [])
-    effective_artifact_entries = [
-        item for item in artifact_entries
-        if item.get("decision", {}).get("status") == "effective"
-    ]
+    effective_entries = effective_artifact_entries(artifact_entries)
     authorized_source_hashes = []
     for item in sorted(approved, key=lambda source: source["id"]):
         source_path = ROOT / item["source_path"]
@@ -267,8 +267,8 @@ def build_report() -> dict:
         {
             "id": "governance_implementation",
             "title": "Freigegebene Anforderungen auf Governance-Artefakte abbilden",
-            "status": "in_progress" if effective_artifact_entries else "not_started",
-            "counts": {"effective_requirement_artifact_links": len(effective_artifact_entries), "all_links": len(artifact_entries)},
+            "status": "in_progress" if effective_entries else "not_started",
+            "counts": {"effective_requirement_artifact_links": len(effective_entries), "all_links": len(artifact_entries)},
             "next_action": "Nur durch menschliche Entscheidung autorisierte Anforderungen in Controls, Plattformmodelle und OPA ableiten.",
         },
     ]
@@ -292,7 +292,7 @@ def build_report() -> dict:
             "lifecycle": lifecycle_counts,
             "inferred_candidate_count": inventory_summary.get("inferred_candidate_count", 0),
             "consistency_findings_open": len(unresolved_dcr_findings),
-            "effective_requirement_artifact_links": len(effective_artifact_entries),
+            "effective_requirement_artifact_links": len(effective_entries),
             "baseline_status": baseline["status"],
         },
         "phases": phases,

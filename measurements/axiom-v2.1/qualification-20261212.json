@@ -1,0 +1,524 @@
+{
+  "schema_version": "axiom-measurement-installation-qualification/1",
+  "qualified_at": "2026-12-12T11:27:03.171001+00:00",
+  "source_base_commit": "27569d5835129a7ca3b6ea1aa41f4b7b0ecf0045",
+  "tested_working_source_sha256": {
+    "scripts/axiom_measurements.py": "51f76fded10ff31cce6faef6b98f89ebaa4b71a9c05ee146b6121ae752f482be",
+    "scripts/lib/axiom_measurements/__init__.py": "bdf70552fb45647751935a2228e599da5f2dd1349452f92fb48b0d51f8ab9d7b",
+    "scripts/lib/axiom_measurements/core.py": "c4d357bce08f64ac4f2a275081afb45ea2ebe44305358cf791aae2e6410d7392",
+    "scripts/lib/axiom_measurements/capture.py": "daa50f47fd12ca4a8bb6060535f980e802781b0afdba78b9ee3f2fae3ee93575",
+    "scripts/lib/axiom_measurements/usage.py": "01110dd2a8e89910c6e0a2a2331f4578903410b719f7526b9bc3c4e4d8c7b39b",
+    "scripts/lib/agent_execution.py": "72d2e0e8c7f1bc62fa4b19b753c4d1c7babf2ad99f9b3ed79532d60b39f61fb9",
+    "scripts/lib/agent_codex.py": "0ff1d756b86e805216cd5ed667e4b56f6b772e8c0fbaede98ea80567acab5d9e",
+    "tests/test_axiom_measurements.py": "12a13f977926814ac3e6c4bff611e2f46980d8b99df02d914c1b2aaa67f636a4",
+    "tests/agent_harness/test_agent_execution.py": "133cf1d7fbb6143d21894ef80648e476e56809433fd9970619dd98e6565d2efa"
+  },
+  "executor": "one coordinator applying role lenses; no new subagent or human review",
+  "method": "axiom-measurement-infrastructure/1.0",
+  "original_skill_validation": "not_run_unavailable",
+  "product_or_goal_acceptance": false,
+  "original_files_unchanged": {
+    "AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.md": "ef864b1c120b3a93653189c2e91657eca049a86bb530ad1c5779dcd5e53f603c",
+    "AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json": "2375c9836096dc6d27c2d6819f0ae78996b52131f0836ec649ee5c146e6a57d5"
+  },
+  "MC": {
+    "MC-01": {
+      "status": "implemented_with_original_skill_dependency",
+      "evidence": "32/65/210 identities preserved; original skill check unavailable"
+    },
+    "MC-02": {
+      "status": "implemented_with_documented_capture_boundary",
+      "evidence": "live 14/27 export preserved; no criterion credit from counts"
+    },
+    "MC-03": {
+      "status": "implemented_with_documented_capture_boundary",
+      "evidence": "explicit start/block/unblock/candidate/verify/reopen, then continuation"
+    },
+    "MC-04": {
+      "status": "implemented_with_documented_capture_boundary",
+      "evidence": "actual synthetic process pass and timeout; unit suite covers cancellation, hard recorder death and response errors"
+    },
+    "MC-05": {
+      "status": "implemented_with_documented_capture_boundary",
+      "evidence": "same capture imported twice counted once; failed partial usage retained"
+    },
+    "MC-06": {
+      "status": "implemented_with_original_skill_dependency",
+      "evidence": "both endpoints repeat identically; fixed UTC zero periods"
+    },
+    "MC-07": {
+      "status": "implemented_with_documented_capture_boundary",
+      "evidence": "blocked readiness archived; unsupported numbers refused; open forecast observation retained"
+    }
+  },
+  "validation": {
+    "mandatory": {
+      "command": "./scripts/validate_all.sh",
+      "actual_exit": 0,
+      "tests": 1273,
+      "skips": 0,
+      "seconds": 185.647
+    },
+    "targeted": {
+      "command": "python3 -B -m unittest tests.test_axiom_measurements tests.agent_harness.test_agent_execution",
+      "actual_exit": 0,
+      "tests": 25,
+      "skips": 0
+    },
+    "documentation": {
+      "command": "mkdocs build --strict",
+      "actual_exit": 0
+    },
+    "supplemental_commands": [
+      {
+        "command": [
+          "./scripts/bootstrap_validation_env.sh"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.342
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_repository_results_index.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.026
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_architecture_results_index.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.025
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_typed_evidence_results_index.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.026
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_source_document_intake_status.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.166
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_source_document_intake_review_briefs.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.285
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_source_document_requirement_delta.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.153
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_governance_change_impact_report.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.104
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_status_viewer.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 1.509
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/run_demo.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 7.638
+      }
+    ],
+    "synthetic_journey": {
+      "schema_version": "axiom-measurement-qualification/1",
+      "synthetic_fixture": true,
+      "real_model_calls": 0,
+      "original_skill_validation": "not_run_unavailable",
+      "cli_steps": [
+        {
+          "action": "init",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "e1dce162f533bc6765e85d83fb3508b4105b3500db43c2232d771395c56f11cf"
+        },
+        {
+          "action": "profile-inputs",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "ec02e87e6c776ea0d19c69a9084c3c6c8a8441c97462c7999ef0458ff37b2da4"
+        },
+        {
+          "action": "audit",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "action": "regime",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "4889a15128cc625bd1f35a05d2e805df4ff10bf8198aa96126da39f1525702e1"
+        },
+        {
+          "action": "event",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "4889a15128cc625bd1f35a05d2e805df4ff10bf8198aa96126da39f1525702e1"
+        },
+        {
+          "action": "event",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "4889a15128cc625bd1f35a05d2e805df4ff10bf8198aa96126da39f1525702e1"
+        },
+        {
+          "action": "event",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "4889a15128cc625bd1f35a05d2e805df4ff10bf8198aa96126da39f1525702e1"
+        },
+        {
+          "action": "event",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "4889a15128cc625bd1f35a05d2e805df4ff10bf8198aa96126da39f1525702e1"
+        },
+        {
+          "action": "evidence",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "4889a15128cc625bd1f35a05d2e805df4ff10bf8198aa96126da39f1525702e1"
+        },
+        {
+          "action": "evidence",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "4889a15128cc625bd1f35a05d2e805df4ff10bf8198aa96126da39f1525702e1"
+        },
+        {
+          "action": "event",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "4889a15128cc625bd1f35a05d2e805df4ff10bf8198aa96126da39f1525702e1"
+        },
+        {
+          "action": "event",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "4889a15128cc625bd1f35a05d2e805df4ff10bf8198aa96126da39f1525702e1"
+        },
+        {
+          "action": "run",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "a1540e7b79ed6f86c6522d12870f1469fe625166cfe352da241d75ec5e81aaff"
+        },
+        {
+          "action": "run",
+          "actual_exit": 124,
+          "expected_exit": 124,
+          "log_sha256": "08f289ea8dd92afc0e629c52a831b592b846fd834a7e20430587b34efa7a1400"
+        },
+        {
+          "action": "import-codex",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "368552875addba75f1119a5fe675b6ae6362bd34bc708967c29590c2bd943730"
+        },
+        {
+          "action": "import-codex",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "368552875addba75f1119a5fe675b6ae6362bd34bc708967c29590c2bd943730"
+        },
+        {
+          "action": "collect-ci",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "f9e84628d771975ba0e13ab97afc8ee4c7649caa31d8c7680ade774912b6febb"
+        },
+        {
+          "action": "checkpoint",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "eeeb7df816278d048d2864d81ce48ced4910dca1163de66628a938121c0f57ea"
+        },
+        {
+          "action": "checkpoint",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "eeeb7df816278d048d2864d81ce48ced4910dca1163de66628a938121c0f57ea"
+        },
+        {
+          "action": "forecast",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "4889a15128cc625bd1f35a05d2e805df4ff10bf8198aa96126da39f1525702e1"
+        },
+        {
+          "action": "forecast",
+          "actual_exit": 2,
+          "expected_exit": 2,
+          "log_sha256": "1a702bde896083efbfaa6c5e342f77fba9dcef55630f3b82844871c99c72bc8c"
+        },
+        {
+          "action": "observe",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "4889a15128cc625bd1f35a05d2e805df4ff10bf8198aa96126da39f1525702e1"
+        },
+        {
+          "action": "calibration",
+          "actual_exit": 0,
+          "expected_exit": 0,
+          "log_sha256": "1596d7f5341e02b3b6ccdb34caddb0f385bf01bd5ccde4aee4f923f4e63fc0ec"
+        }
+      ],
+      "usage": {
+        "aggregation_levels": {
+          "turn": {
+            "observations": 3,
+            "observed_partial_sums": {
+              "input_tokens": 27,
+              "output_tokens": 6,
+              "cached_input_tokens": 4,
+              "cache_write_input_tokens": null,
+              "reasoning_output_tokens": null
+            },
+            "unknown_counts": {
+              "input_tokens": 0,
+              "output_tokens": 1,
+              "cached_input_tokens": 1,
+              "cache_write_input_tokens": 3,
+              "reasoning_output_tokens": 3
+            },
+            "complete_for_observed_units": false
+          },
+          "leaf": {
+            "observations": 0,
+            "observed_partial_sums": {
+              "input_tokens": null,
+              "output_tokens": null,
+              "cached_input_tokens": null,
+              "cache_write_input_tokens": null,
+              "reasoning_output_tokens": null
+            },
+            "unknown_counts": {
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "reasoning_output_tokens": 0
+            },
+            "complete_for_observed_units": false
+          },
+          "cumulative": {
+            "observations": 0,
+            "observed_partial_sums": {
+              "input_tokens": null,
+              "output_tokens": null,
+              "cached_input_tokens": null,
+              "cache_write_input_tokens": null,
+              "reasoning_output_tokens": null
+            },
+            "unknown_counts": {
+              "input_tokens": 0,
+              "output_tokens": 0,
+              "cached_input_tokens": 0,
+              "cache_write_input_tokens": 0,
+              "reasoning_output_tokens": 0
+            },
+            "complete_for_observed_units": false
+          }
+        },
+        "launch_count": 2,
+        "terminal_count": 2,
+        "open_execution_ids": [],
+        "executions_without_usage": [],
+        "attempt_counts": {
+          "completed": 2,
+          "failed": 1
+        },
+        "unallocated_overhead_observations": 1,
+        "observation_counts_by_allocation": {
+          "AX21-O27": 2,
+          "unallocated_overhead": 1
+        },
+        "synthetic_observations": 3,
+        "scope_contains_synthetic_data": true,
+        "summed_execution_wall_seconds": 0.7897500991821289,
+        "union_execution_wall_seconds": 0.7897500991821289,
+        "execution_wall_is_not_active_agent_or_human_effort": true,
+        "captured_counter_coverage_is_not_project_call_coverage": true,
+        "full_project_total": null,
+        "token_volume_coverage_percent": null,
+        "cache_is_input_subset_reasoning_is_output_subset": true,
+        "turns_are_not_leaf_calls": true,
+        "cumulative_observations_excluded_from_additive_totals": true
+      },
+      "profiles": {
+        "local": {
+          "outcomes": 29,
+          "milestone_ready": false
+        },
+        "full": {
+          "outcomes": 32,
+          "milestone_ready": false
+        }
+      },
+      "first_start_unknown_preserved": true,
+      "zero_complete_periods": 2,
+      "blocked_token_reasons": [
+        "scope_weights_proposed_not_agreed",
+        "v0.2_already_started_or_evidenced_remaining_work",
+        "v0.2_remaining_not_entirely_unstarted",
+        "complete_launch_terminal_inventory_not_established",
+        "complete_observed_leaf_call_usage_not_established",
+        "complete_start_cohort_including_failed_open_cases_not_established",
+        "v0.2_remaining_has_observed_usage"
+      ],
+      "MC": {
+        "MC-01": "32/65/210 identities preserved; original skill check unavailable",
+        "MC-02": "live 14/27 export preserved; no criterion credit from counts",
+        "MC-03": "explicit start/block/unblock/candidate/verify/reopen, then continuation",
+        "MC-04": "actual synthetic process pass and timeout; unit suite covers cancellation, hard recorder death and response errors",
+        "MC-05": "same capture imported twice counted once; failed partial usage retained",
+        "MC-06": "both endpoints repeat identically; fixed UTC zero periods",
+        "MC-07": "blocked readiness archived; unsupported numbers refused; open forecast observation retained"
+      },
+      "calibration_claim": "not_established"
+    }
+  },
+  "reference_audit": {
+    "counts": {
+      "local_file_present": 241,
+      "missing_external_file": 61,
+      "unresolved_relative_reference": 2,
+      "external_execution_or_document_reference_not_authenticated_by_import": 26,
+      "resolved_pinned_git_blob": 623
+    },
+    "invalid_pinned_line_ranges": 0,
+    "changed_pinned_paths": [
+      "docs/operations/planning/axiom-v2.1-goal-and-status.md",
+      "scripts/lib/agent_codex.py",
+      "scripts/lib/agent_execution.py",
+      "tests/agent_harness/test_agent_execution.py"
+    ],
+    "missing_external_references": [
+      "/home/agent/.codex/skills/remote-skills/skill-6b1d018e5e048191964412e1b8e3b36b/references/adapters.md",
+      "/home/agent/.codex/skills/remote-skills/skill-6b1d018e5e048191964412e1b8e3b36b/references/codex-usage.md",
+      "/home/agent/.codex/skills/remote-skills/skill-6b1d018e5e048191964412e1b8e3b36b/references/data-contract.md",
+      "/home/agent/.codex/skills/remote-skills/skill-6b1d018e5e048191964412e1b8e3b36b/references/history.md",
+      "/home/agent/.codex/skills/remote-skills/skill-6b1d018e5e048191964412e1b8e3b36b/references/token-forecast.md",
+      "/workspace/scratch/456e33d226ec/axiom_assessment/sources/ci-current-audit.json",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/current_audit_refresh.json",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Gesamt_Messsnapshot_2026-12-12.json",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Lokal_Messsnapshot_2026-12-12.json",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/capture_plan/current_state",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/coverage_and_atomicity_review",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O01-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O01-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O02-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O02-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O03-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O03-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O04-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O04-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O05-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O05-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O06-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O06-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O07-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O07-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O09-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O10-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O10-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O11-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O11-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O12-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O12-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O13-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O13-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O14-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O14-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O15-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O16-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O17-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O18-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O18-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O19-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O19-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O20-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O21-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O21-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O22-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O22-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O25-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O25-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O26-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O26-C2",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/criterion_assessments/AX21-O27-C1",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/profiles/full",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/profiles/local",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/scope_history",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/deliverables/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json#/weighting",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/evidence_registry_ci.json",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/functional_mapping_review.json",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/goal_decomposition.json",
+      "/workspace/scratch/456e33d226ec/axiom_v21_baseline/sources/operations-test-sources.json"
+    ],
+    "unresolved_relative_references": [
+      "current_audit_refresh.json",
+      "scripts/lib/governance_lifecycle"
+    ],
+    "directory_note": "scripts/lib/governance_lifecycle exists as a directory; the file-reference audit does not authenticate a directory as a file. current_audit_refresh.json is absent.",
+    "historical_tree_is_current_working_tree": false,
+    "no_old_pass_promoted_to_current": true
+  },
+  "preservation": {
+    "protected_pilot_fingerprints_verified": 24,
+    "released_files_unchanged": 201,
+    "generated_metadata_restored": 20,
+    "separate_user_baseline_not_staged": true
+  },
+  "raw_private_evidence_sha256": {
+    ".axiom-measurements/verification-01/delivery-execution.json": "a6f090c47be99d2b331963157c106316656639236461f29f3bef5b39949bb4ca",
+    ".axiom-measurements/verification-01/validate-all-delivery.log": "5f86e566f87d39de09b6e60959737dba8c16fb345b3ad2db3e068d3116f667c5",
+    ".axiom-measurements/verification-01/targeted-final.log": "651a299c26fb43c3e3c3540a2271e4b89766b567afbe4d0a958c0375beb5ef37",
+    ".axiom-measurements/verification-01/docs.log": "a71a36469f5df0705bdf91c5781a656b6722ce54f45d2ca19ed99ca0410ac2f3",
+    ".axiom-measurements/verification-01/supplement-execution.json": "984f60e19df9984fa39e7b21c3f201d09f24956cc2d5a4f006dc914b0b3faa27",
+    ".axiom-measurements/verification-01/METADATA_RESTORATION_DELIVERY.json": "d094911b9e46916289ff855d4afacb46ed6e3e743817e4e88ce4220f663ed934",
+    ".axiom-measurements/SYNTHETIC-qualification-delivery/qualification.json": "eac41a7e4def64d09b20a5c7f933ecfc361c4968efae7c0dc1680caed141f5c4",
+    ".axiom-measurements/SYNTHETIC-qualification-delivery/reference-audit.json": "dd1a6d875740fc73a3d8f031c926c0353bb47f32c663534a246fe5c9f532ef65"
+  },
+  "open_dependencies": [
+    "Original measure-development-progress 0.2.0 scripts/schema and consistency validation unavailable",
+    "External historical scratch/snapshot references unavailable",
+    "No automatic current IDE/chat/web/collaboration telemetry; no historical active effort or usage reconstruction",
+    "Explicit CI exports and inspected criterion mappings required",
+    "Client version/leaf call inventory and human capacity unknown unless observed and supplied",
+    "No supported v0.2 residual-token forecast for started AXIOM work; empirical calibration not established",
+    "Native package, VM, real provider/IdP and whole Goal qualification remain separate"
+  ]
+}

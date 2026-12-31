@@ -9,6 +9,8 @@ import re
 
 import yaml
 
+from .requirement_artifacts import terminal_artifact_entries
+
 
 class ImpactProjection:
     def __init__(self, root):
@@ -75,6 +77,7 @@ class ImpactProjection:
 
     def _project(self, source, source_hash, requirements, registered):
         result = {}
+        mappings = terminal_artifact_entries(self.mappings)
         exact_sources = [s for s in registered if s.get('id') == source.get('id')]
         source_bound = (len(exact_sources) == 1 and exact_sources[0] == source
                         and source.get('status') == 'approved'
@@ -125,7 +128,7 @@ class ImpactProjection:
                 continue
             ref = f'{rid}@rev{revision}'
             item.update(requirement_ref=ref, lifecycle_path=case_path, decision_ref=canonical.get('decision_ref'))
-            for mapping in self.mappings:
+            for mapping in mappings:
                 if mapping.get('requirement_ref') != ref:
                     continue
                 artifact, adoption = mapping.get('artifact') or {}, mapping.get('decision') or {}

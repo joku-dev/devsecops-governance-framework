@@ -1,0 +1,552 @@
+name: AXIOM runtime portability
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact source commit; empty uses the selected workflow ref
+        type: string
+        default: ''
+      qualification_mode:
+        type: choice
+        options: [full, release]
+        default: full
+      candidate_artifact_sha256:
+        description: SHA256 of candidate.tar.gz inside the Actions artifact
+        type: string
+        default: ''
+      candidate_artifact_id:
+        description: Same-repository artifact ID; required for release
+        type: string
+        default: ''
+      candidate_trust_registry:
+        description: Reviewed repository-relative public trust profile; required for release
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      source_sha:
+        required: true
+        type: string
+      qualification_mode:
+        type: string
+        default: full
+      candidate_artifact_sha256:
+        type: string
+        default: ''
+      candidate_artifact_id:
+        type: string
+        default: ''
+      candidate_trust_registry:
+        type: string
+        default: ''
+    outputs:
+      candidate_binding:
+        value: ${{ jobs.native-installation.outputs.candidate_binding }}
+      candidate_packet_id:
+        value: ${{ jobs.github-artifact-qualification.outputs.candidate_packet_id }}
+  # Always reach the planner, including unknown/package/shared input roots.
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test-plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      source_sha: ${{ steps.select.outputs.source_sha }}
+      plan: ${{ steps.select.outputs.plan }}
+      matrix: ${{ steps.select.outputs.matrix }}
+      runtime: ${{ steps.select.outputs.runtime }}
+      postgres: ${{ steps.select.outputs.postgres }}
+      update: ${{ steps.select.outputs.update }}
+      long_vm: ${{ steps.select.outputs.long_vm }}
+      full_matrix: ${{ steps.select.outputs.full_matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        name: Resolve exact source and conservatively select required tests
+        env:
+          REQUESTED_SOURCE_SHA: ${{ inputs.source_sha || '' }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          QUALIFICATION_MODE: ${{ inputs.qualification_mode || 'full' }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_artifact_sha256 || '' }}
+          CANDIDATE_ARTIFACT_ID: ${{ inputs.candidate_artifact_id || '' }}
+          CANDIDATE_TRUST_PROFILE: ${{ inputs.candidate_trust_registry || '' }}
+        run: python3 scripts/ci/axiom_test_plan.py plan --family runtime
+  native:
+    needs: test-plan
+    if: ${{ needs.test-plan.outputs.runtime == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.test-plan.outputs.matrix) }}
+    name: native (${{ matrix.os }}, ${{ matrix.python }})
+    runs-on: ${{ matrix.runner }}
+    concurrency:
+      group: axiom-${{ needs.test-plan.outputs.full_matrix == 'true' && 'qualification' || 'development' }}-${{ needs.test-plan.outputs.full_matrix == 'true' && github.run_id || github.event.pull_request.number || github.run_id }}-${{ matrix.os }}-${{ matrix.python }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && needs.test-plan.outputs.full_matrix != 'true' }}
+    env:
+      PYTHONPATH: scripts:services/control-center-api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.test-plan.outputs.source_sha }}
+          persist-credentials: false
+          # Signed-pair tests archive the pinned A revision, not only PR HEAD.
+          fetch-depth: 0
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
+      - name: Prepare the checksum-pinned OPA toolchain
+        run: |
+          PYTHON_BIN=python VALIDATION_VENV="$RUNNER_TEMP/axiom-validation" ./scripts/bootstrap_validation_env.sh
+          # Expose only OPA; the validation venv must not replace runtime Python.
+          mkdir -p "$RUNNER_TEMP/axiom-opa-bin"
+          ln -s "$RUNNER_TEMP/axiom-validation/bin/opa" "$RUNNER_TEMP/axiom-opa-bin/opa"
+          echo "$RUNNER_TEMP/axiom-opa-bin" >> "$GITHUB_PATH"
+      - name: Complete runtime suite
+        if: ${{ matrix.full }}
+        run: python -m unittest discover -s tests/axiom_runtime
+        env:
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+      - name: Complete API suite
+        if: ${{ matrix.full }}
+        run: python -m unittest discover -s services/control-center-api/tests
+        env:
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+      - name: Compatibility smoke only; full suite runs in full qualification
+        if: ${{ !matrix.full }}
+        run: python scripts/ci/axiom_test_plan.py smoke
+      - name: State the executed matrix scope
+        if: always()
+        env:
+          FULL_SUITE: ${{ matrix.full }}
+          SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+        run: echo "Source $SOURCE_SHA; complete runtime/API=$FULL_SUITE; otherwise crypto/bootstrap smoke" >> "$GITHUB_STEP_SUMMARY"
+
+  postgres:
+    needs: test-plan
+    if: ${{ needs.test-plan.outputs.postgres == 'true' }}
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+        env:
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: axiom_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+      # Only the exclusive four-database schema4 fixture needs a separate
+      # maintenance profile. The main service retains PostgreSQL defaults.
+      schema4:
+        image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+        env:
+          POSTGRES_PASSWORD: local-schema4-test-only
+          POSTGRES_DB: axiom_test
+          POSTGRES_INITDB_ARGS: --set=cluster_name=axiom_schema4_syn --set=autovacuum=off
+        ports: ['127.0.0.1:5433:5432']
+        options: --health-cmd "pg_isready -U postgres -d axiom_test" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PYTHONPATH: scripts:services/control-center-api
+      AXIOM_RUNTIME_TEST_POSTGRES_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/axiom_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.test-plan.outputs.source_sha }}
+          persist-credentials: false
+          # Signed-pair tests archive the pinned A revision, not only PR HEAD.
+          fetch-depth: 0
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - run: python -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
+      - name: Prepare checksum-pinned OPA for actual general-domain PostgreSQL reports
+        run: |
+          PYTHON_BIN=python VALIDATION_VENV="$RUNNER_TEMP/axiom-validation" ./scripts/bootstrap_validation_env.sh
+          mkdir -p "$RUNNER_TEMP/axiom-opa-bin"
+          ln -s "$RUNNER_TEMP/axiom-validation/bin/opa" "$RUNNER_TEMP/axiom-opa-bin/opa"
+          echo "$RUNNER_TEMP/axiom-opa-bin" >> "$GITHUB_PATH"
+      - run: python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_jobs.py
+      - run: python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_sessions.py
+      - name: Prepare disposable snapshot source and target databases
+        run: |
+          python - <<'PYDB'
+          import json, os
+          from pathlib import Path
+          import psycopg
+          from psycopg.conninfo import make_conninfo
+          base = os.environ['AXIOM_RUNTIME_TEST_POSTGRES_DSN']
+          with psycopg.connect(base, autocommit=True) as db:
+              db.execute('CREATE DATABASE snapshot_source')
+              db.execute('CREATE DATABASE snapshot_target')
+              db.execute('CREATE DATABASE runtime_test')
+              # Proof successor cleanup verifies this dedicated role by name.
+              db.execute("CREATE ROLE proof_owner WITH LOGIN CREATEDB PASSWORD 'local-test-proof-only'")
+              db.execute('CREATE DATABASE assurance_proof_test OWNER proof_owner')
+          settings = {key: make_conninfo(base, dbname=name) for key, name in (
+              ('source_dsn', 'snapshot_source'), ('target_dsn', 'snapshot_target'), ('runtime_dsn', 'runtime_test'))}
+          path = Path(os.environ['RUNNER_TEMP']) / 'axiom-streaming-test.json'
+          path.write_text(json.dumps(settings)); path.chmod(0o600)
+          PYDB
+      - name: Qualify Source2 owner-policy graph through API and fresh PostgreSQL restore
+        run: |
+          python - <<'PYBRIDGE'
+          import sys, unittest
+          sys.path.insert(0, 'tests/axiom_runtime')
+          suite = unittest.defaultTestLoader.loadTestsFromName(
+              'test_axiom_runtime_source_bridge_postgresql.SourceBridgePostgreSQLTests')
+          if suite.countTestCases() != 1:
+              raise RuntimeError('source_bridge_postgres_case_missing')
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if (not result.wasSuccessful() or result.testsRun != 1 or result.skipped
+                  or result.expectedFailures):
+              raise SystemExit(1)
+          PYBRIDGE
+        env:
+          AXIOM_STREAM_SNAPSHOT_TEST_CONFIG: ${{ runner.temp }}/axiom-streaming-test.json
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+          AXIOM_SOURCE_BRIDGE_OPERATING_EVIDENCE_DIR: ${{ runner.temp }}/source-bridge-postgres-evidence
+      - name: Retain synthetic Source2 operating observations
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: synthetic-source-bridge-postgresql
+          path: ${{ runner.temp }}/source-bridge-postgres-evidence/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Qualify real PostgreSQL capture, restore and transaction fencing
+        run: |
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_snapshots.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_operating_lease.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_streaming_snapshots.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_original_operator.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_ci_original_capacity.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_recovery.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_consolidated_postgresql.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_native_report_postgresql.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_domain_report_postgresql.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_proposal_references_postgres.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_native_result_restore.py
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_native_domain_restore.py
+          python scripts/ci/axiom_test_plan.py measured-postgres
+          python -m unittest discover -s tests/axiom_runtime -p test_axiom_runtime_package_update_postgresql.py
+        env:
+          AXIOM_SNAPSHOT_TEST_POSTGRES_SOURCE_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_source
+          AXIOM_SNAPSHOT_TEST_POSTGRES_TARGET_DSN: postgresql://postgres:local-test-only@127.0.0.1:5432/snapshot_target
+          AXIOM_MEASURED_PR: ${{ github.event_name == 'pull_request' && !inputs.source_sha && !inputs.qualification_mode && needs.test-plan.outputs.full_matrix == 'false' }}
+          AXIOM_STREAM_SNAPSHOT_TEST_CONFIG: ${{ runner.temp }}/axiom-streaming-test.json
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+
+      - name: Qualify native PostgreSQL assurance proofs and schema successors
+        run: |
+          python -m unittest -v test_axiom_runtime_assurance_proof_postgresql.NativePostgreSQLAssuranceProofTests test_axiom_runtime_assurance_schema_migration.PostgreSQLSchemaSuccessorTests
+        env:
+          PYTHONPATH: scripts:services/control-center-api:tests/axiom_runtime
+          AXIOM_PROOF_TEST_POSTGRES_DSN: postgresql://proof_owner:local-test-proof-only@127.0.0.1:5432/assurance_proof_test
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+
+      - name: Qualify explicit schema4 accepted history and producer compatibility
+        run: |
+          python - <<'PYSCHEMA4'
+          import json, os, secrets, sys, unittest
+          from pathlib import Path
+          import psycopg
+          from psycopg import sql
+          from psycopg.conninfo import make_conninfo
+          from schema4_ci_service import require_isolated_service
+          from schema4_postgres_fixture import load
+          from schema4_postgres_observation import start_observation
+
+          # Manual qualification may check out an older source than the workflow.
+          # The runner belongs here and selects the existing class in that source.
+          def run_mapping_guards():
+              # Load after provisioning. The fixture evaluates its skip condition at import.
+              suite = unittest.defaultTestLoader.loadTestsFromName(
+                  'test_axiom_runtime_schema4_postgres_fixture.ActualNativePostgresMappingGuards')
+              if suite.countTestCases() != 3:
+                  raise RuntimeError('schema4_ci_expected_three_mapping_guards')
+              result = unittest.TextTestRunner(verbosity=2).run(suite)
+              if (result.testsRun != 3 or not result.wasSuccessful()
+                      or result.skipped or result.expectedFailures):
+                  raise RuntimeError('schema4_ci_mapping_guards_incomplete')
+
+          # Separate fresh least-privilege domain; the original fourteen proof
+          # and successor cases above retain their existing resource contract.
+          owner = 'axiom_schema4_test_owner'
+          nonce = secrets.token_hex(16)
+          claim = 'AXIOM exclusive schema4 SYN test ' + nonce
+          kinds = ('main', 'proof', 'restore', 'package')
+          names = {kind: 'axiom_schema4_test_' + kind + '_' + nonce[:8] for kind in kinds}
+          password = secrets.token_urlsafe(32)
+          base = os.environ['AXIOM_SCHEMA4_CI_DSN']
+          try:
+              with psycopg.connect(base, autocommit=True, connect_timeout=5) as db:
+                  require_isolated_service(db)
+                  print('SYN schema4 isolated PostgreSQL 17: autovacuum=off fsync=on synchronous_commit=on', flush=True)
+                  # Check every name before the first mutation. Existing resources
+                  # are never adopted, reset or altered by this setup.
+                  if db.execute('SELECT 1 FROM pg_roles WHERE rolname=%s', (owner,)).fetchone():
+                      raise RuntimeError('schema4_ci_role_already_exists')
+                  if db.execute('SELECT 1 FROM pg_database WHERE datname=ANY(%s)', (list(names.values()),)).fetchone():
+                      raise RuntimeError('schema4_ci_database_already_exists')
+                  db.execute(sql.SQL('CREATE ROLE {} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD {}').format(sql.Identifier(owner), sql.Literal(password)))
+                  for name in names.values():
+                      db.execute(sql.SQL('CREATE DATABASE {} OWNER {}').format(sql.Identifier(name), sql.Identifier(owner)))
+                      db.execute(sql.SQL('COMMENT ON DATABASE {} IS {}').format(sql.Identifier(name), sql.Literal(claim)))
+          except psycopg.Error:
+              raise RuntimeError('schema4_ci_setup_refused') from None
+          # The setup-admin connection is closed before the owner-only checks.
+          private = Path(os.environ['RUNNER_TEMP']) / ('axiom-schema4-ci-' + nonce)
+          private.mkdir(mode=0o700)
+          path = private / 'postgres-private.json'
+          settings = {'schema_version': 1, 'owner': owner, 'nonce': nonce[:8], 'claim': claim,
+              **{kind + '_dsn': make_conninfo(base, user=owner, password=password, dbname=name) for kind, name in names.items()}}
+          with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), 'w') as stream:
+              json.dump(settings, stream)
+          os.environ['AXIOM_SCHEMA4_TEST_POSTGRES_CONFIG'] = str(path)
+          status = 1
+          postflight_ok = False
+          observation = None
+          try:
+              observation = start_observation(
+                  Path(os.environ['RUNNER_TEMP']) / 'schema4-diagnostic-safe',
+                  os.environ.get('AXIOM_SCHEMA4_DIAGNOSTIC_SOURCE_SHA', ''), os.environ.get('GITHUB_WORKFLOW_SHA', ''),
+                  base, names, nonce, claim, expected_port=5433)
+              load(empty=True)
+              suite = unittest.defaultTestLoader.loadTestsFromNames([
+                  'test_axiom_runtime_assurance_history_postgresql.NativePostgreSQLAssuranceHistoryTests',
+                  'test_axiom_runtime_producer_semantic_claim.ProducerSemanticClaimPostgreSQLTests'])
+              if suite.countTestCases() != 12:
+                  raise RuntimeError('schema4_ci_expected_twelve_cases')
+              result = unittest.TextTestRunner(verbosity=2, resultclass=observation.result_class()).run(suite)
+              if (result.testsRun == 12 and result.wasSuccessful() and not result.skipped
+                      and not result.expectedFailures):
+                  run_mapping_guards()
+                  status = 0
+          finally:
+              # Runs even on test failure; never hides it or drops a foreign
+              # table. Strict mapping checks owner/claim/layout/zero clients.
+              try:
+                  load(empty=True)
+                  postflight_ok = True
+              except Exception:
+                  print('schema4_ci_postflight_refused', file=sys.stderr)
+              try:
+                  path.unlink()
+              finally:
+                  if observation is not None:
+                      observation.finish()
+          raise SystemExit(status if postflight_ok else 1)
+          PYSCHEMA4
+        env:
+          PYTHONPATH: scripts:services/control-center-api:tests/axiom_runtime
+          AXIOM_RUNTIME_TEST_OPA: ${{ runner.temp }}/axiom-validation/bin/opa
+          AXIOM_SCHEMA4_CI_DSN: postgresql://postgres:local-schema4-test-only@127.0.0.1:5433/axiom_test
+          AXIOM_SCHEMA4_DIAGNOSTIC_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+      - name: Retain bounded synthetic schema4 backend diagnostics
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: synthetic-schema4-backend-diagnostics
+          path: |
+            ${{ runner.temp }}/schema4-diagnostic-safe/binding.json
+            ${{ runner.temp }}/schema4-diagnostic-safe/admin.jsonl
+            ${{ runner.temp }}/schema4-diagnostic-safe/lifecycle.jsonl
+            ${{ runner.temp }}/schema4-diagnostic-safe/summary.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  native-installation:
+    needs: [test-plan, github-artifact-qualification]
+    outputs:
+      candidate_binding: ${{ steps.rc-install.outputs.binding }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            ubuntu: '24.04'
+            architecture: x86_64
+          - os: ubuntu-24.04-arm
+            ubuntu: '24.04'
+            architecture: aarch64
+          - os: ubuntu-26.04
+            ubuntu: '26.04'
+            architecture: x86_64
+          - os: ubuntu-26.04-arm
+            ubuntu: '26.04'
+            architecture: aarch64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.test-plan.outputs.source_sha }}
+          persist-credentials: false
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: Separate hash-locked runtime and Ansible controllers
+        run: |
+          python -m venv "$RUNNER_TEMP/native-runtime"
+          "$RUNNER_TEMP/native-runtime/bin/pip" install --require-hashes -r services/control-center-api/requirements-runtime.lock
+          python -m venv "$RUNNER_TEMP/native-ansible"
+          "$RUNNER_TEMP/native-ansible/bin/pip" install --require-hashes -r requirements-deployment.lock
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+          cache-dependency-path: apps/control-center/package-lock.json
+      - name: Build the packaged Control Center
+        working-directory: apps/control-center
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+      - name: Check existing-candidate admission with actual signatures
+        run: |
+          "$RUNNER_TEMP/native-runtime/bin/python" -m unittest discover -s tests/native_linux -p 'test*candidate*.py' -v
+      - name: Receive the admitted RC from this exact run
+        if: ${{ inputs.qualification_mode == 'release' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.github-artifact-qualification.outputs.candidate_packet_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/rc-input
+      - name: Independently reverify received RC and configured roots
+        if: ${{ inputs.qualification_mode == 'release' }}
+        env:
+          CANDIDATE_ARTIFACT_ID: ${{ inputs.candidate_artifact_id }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_artifact_sha256 }}
+          CANDIDATE_TRUST_PROFILE: ${{ inputs.candidate_trust_registry }}
+          SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          CANDIDATE_DIR: ${{ runner.temp }}/rc-input
+        run: '"$RUNNER_TEMP/native-runtime/bin/python" scripts/ci/axiom_test_plan.py use-candidate'
+      - name: Qualify signed installation and real systemd API/worker operation
+        env:
+          RELEASE_MODE: ${{ inputs.qualification_mode }}
+        run: |
+          candidate_args=()
+          if [ "$RELEASE_MODE" = release ]; then
+            candidate_args=(--candidate-archive "$CANDIDATE_ARCHIVE" --candidate-archive-sha512 "$CANDIDATE_SHA512" --candidate-trust-registry "$CANDIDATE_REGISTRY")
+          fi
+          sudo "$RUNNER_TEMP/native-runtime/bin/python" tests/native_linux/qualify.py "${candidate_args[@]}" \
+            --disposable-machine-id "$(cat /etc/machine-id)" \
+            --expected-ubuntu-version '${{ matrix.ubuntu }}' \
+            --expected-architecture '${{ matrix.architecture }}' \
+            --ansible-playbook "$RUNNER_TEMP/native-ansible/bin/ansible-playbook" \
+            --web-dist "$GITHUB_WORKSPACE/apps/control-center/dist" \
+            --output "$RUNNER_TEMP/native-installation.json"
+      - name: Bind actual installed RC summary
+        id: rc-install
+        if: ${{ inputs.qualification_mode == 'release' }}
+        env:
+          SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_artifact_sha256 }}
+          CANDIDATE_DIR: ${{ runner.temp }}/rc-input
+          CANDIDATE_SUMMARY: ${{ runner.temp }}/native-installation.json
+          CANDIDATE_UBUNTU: ${{ matrix.ubuntu }}
+          CANDIDATE_ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          sudo python3 - "$CANDIDATE_SUMMARY" "$(id -u)" <<'PYREAD'
+          import os,stat,sys
+          fd=os.open(sys.argv[1],os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+          try:
+              info=os.fstat(fd)
+              assert stat.S_ISREG(info.st_mode) and info.st_uid==0 and info.st_nlink==1
+              os.fchown(fd,int(sys.argv[2]),-1); os.fchmod(fd,0o600)
+          finally: os.close(fd)
+          PYREAD
+          "$RUNNER_TEMP/native-runtime/bin/python" scripts/ci/axiom_test_plan.py candidate-result --family install
+
+  github-artifact-qualification:
+    needs: test-plan
+    outputs:
+      candidate_packet_id: ${{ steps.rc-upload.outputs.artifact-id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.test-plan.outputs.source_sha }}
+          persist-credentials: false
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - run: python -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
+      - name: Read existing public review metadata through the actual CI adapter
+        run: python tests/ci_artifacts/qualify_github.py
+        env:
+          AXIOM_TEST_GITHUB_TOKEN: ${{ github.token }}
+      - name: Admit exact release candidate against reviewed public trust
+        id: rc-prepare
+        if: ${{ inputs.qualification_mode == 'release' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_ARTIFACT_ID: ${{ inputs.candidate_artifact_id }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_artifact_sha256 }}
+          CANDIDATE_TRUST_PROFILE: ${{ inputs.candidate_trust_registry }}
+          SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha }}
+          CANDIDATE_ZIP: ${{ runner.temp }}/candidate.zip
+          CANDIDATE_METADATA: ${{ runner.temp }}/candidate-metadata.json
+          CANDIDATE_DIR: ${{ runner.temp }}/rc-input
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$CANDIDATE_ARTIFACT_ID" > "$CANDIDATE_METADATA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$CANDIDATE_ARTIFACT_ID/zip" > "$CANDIDATE_ZIP"
+          python scripts/ci/axiom_test_plan.py prepare-candidate
+      - name: Retain immutable admitted RC bytes for this run
+        id: rc-upload
+        if: ${{ inputs.qualification_mode == 'release' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: rc-input-${{ github.run_id }}-${{ needs.test-plan.outputs.source_sha }}
+          path: ${{ runner.temp }}/rc-input/
+          if-no-files-found: error
+
+  runtime-checks:
+    if: ${{ always() }}
+    needs: [test-plan, native, postgres, native-installation, github-artifact-qualification]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.test-plan.outputs.source_sha || github.sha }}
+          persist-credentials: false
+      - name: Verify and record checked-out source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.test-plan.outputs.source_sha || github.sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
+      - name: Reject failed, cancelled or missing required qualification
+        env:
+          TEST_PLAN: ${{ needs.test-plan.outputs.plan || '{}' }}
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: python3 scripts/ci/axiom_test_plan.py check --family runtime

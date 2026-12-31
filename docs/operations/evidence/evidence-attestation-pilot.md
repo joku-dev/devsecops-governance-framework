@@ -50,16 +50,19 @@ python3 scripts/verify_evidence_attestation.py \
   --output /tmp/evidence-attestation-assessment.json
 ```
 
-The verifier checks:
+Read the assessment JSON even when the command exits successfully. A
+failed check is a report-only finding. The example verifies the signature
+and the registered issuer, key and repository scope. The command takes its
+expected context and subject from the signed statement itself. It cannot
+establish which artifact was collected or independently confirm the run.
 
-1. issuer, key, and repository scope exist in the pilot registry
-2. the Ed25519 signature is valid for the canonical statement
-3. subject identifier and digest match collected evidence
-4. repository, commit, run, run attempt, and artifact match authoritative
-   collection context
-
-Tampering, an unknown key, a different context, or a different digest produces
-a visible failed assessment. Findings remain report-only.
+For a separate comparison, pass the independently collected repository,
+commit, run, attempt and artifact name as `expected_context` and the
+collected subject identifier, algorithm and digest as `expected_subject`
+to `assess_attestation`. A valid signature may accompany a failed comparison.
+The [native proof job](../guides/native-assurance-proofs.md) resolves the
+originals and their capture context from prior jobs. Pilot keys grant no
+production authority.
 
 ## Files And Boundaries
 

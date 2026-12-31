@@ -1,0 +1,11 @@
+# Optional third overlay for a private issuer CA. TLS verification stays enabled.
+services:
+  api:
+    environment:
+      AXIOM_OIDC_CA_FILE: /run/secrets/oidc_ca
+    secrets:
+      - oidc_ca
+
+secrets:
+  oidc_ca:
+    file: ${AXIOM_OIDC_CA_PATH:?Set an absolute path to the PEM trust bundle}

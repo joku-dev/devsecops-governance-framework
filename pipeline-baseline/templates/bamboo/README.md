@@ -23,7 +23,7 @@ placeholder template; archived/tagged releases and legacy CLI entrypoints stay
 unchanged. Existing adoptions must explicitly migrate agent paths, profile,
 evidence bindings and output names. The old `governance.*`/`bitbucket.*` variables
 are not the new interface. See the
-[portable runtime guide](../../../../docs/operations/adapters/portable-governance-runtime.md).
+[portable runtime guide](../../../docs/operations/adapters/portable-governance-runtime.md).
 
 The former 12.1.9 assumption is historical, not an installed-version claim.
 Validate Specs import and native API behavior on the actual Bamboo/Bitbucket DC

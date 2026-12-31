@@ -35,6 +35,7 @@ jobs:
         run: |
           dependency_paths=(
             'requirements*.txt' '**/requirements*.txt'
+            'requirements*.lock' '**/requirements*.lock'
             'pyproject.toml' '**/pyproject.toml'
             'poetry.lock' '**/poetry.lock'
             'Pipfile' '**/Pipfile' 'Pipfile.lock' '**/Pipfile.lock'
@@ -70,7 +71,11 @@ jobs:
             if [ "$diff_exit_code" -ne 1 ]; then
               exit "$diff_exit_code"
             fi
-            echo 'changed=true' >> "$GITHUB_OUTPUT"
+            {
+              echo 'changed=true'
+              echo "base_sha=$BASE_COMMIT"
+              echo "head_sha=$HEAD_COMMIT"
+            } >> "$GITHUB_OUTPUT"
             echo 'Dependency manifest change detected; native dependency review is mandatory.'
           fi
       - name: Review dependency changes
@@ -78,5 +83,5 @@ jobs:
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
           fail-on-severity: high
-          base-ref: ${{ github.event.pull_request.base.sha || inputs.base_ref || 'main' }}
-          head-ref: ${{ github.event.pull_request.head.sha || inputs.head_ref || github.sha }}
+          base-ref: ${{ steps.dependency-scope.outputs.base_sha }}
+          head-ref: ${{ steps.dependency-scope.outputs.head_sha }}

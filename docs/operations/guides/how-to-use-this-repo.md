@@ -135,6 +135,15 @@ python3 scripts/generate_control_evaluation_report.py \
 python3 scripts/generate_status_viewer.py
 ```
 
+For a required Word export, run `python3 scripts/render_governance_documents.py
+--require-docx` with Pandoc available. `--document-id ID` selects a known policy
+or directive. Unknown IDs, converter failures, timeouts and failed DOCX readback
+refuse the command. The selected batch is prepared before existing outputs are
+replaced. Without Pandoc the default permits Markdown/HTML only when no old DOCX
+would be left alongside fresh text. File replacement is not a multi-file
+crash-atomic transaction. Rendering neither approves a source nor changes its
+recorded status.
+
 Important outputs:
 
 - `generated/xlsx/traceability_matrix.csv`

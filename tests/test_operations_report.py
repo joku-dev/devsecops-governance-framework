@@ -129,12 +129,31 @@ class OperationsReportTests(unittest.TestCase):
         self.observation["intake_health"]["summary"]["collection_attempts"]["permanent"] = 1
         self.assertEqual(self.check("Collection recovery")["status"], "attention")
 
+    def test_configured_heartbeats_have_scheduled_triggers(self):
+        for name in self.config["scheduled_workflows"]:
+            with self.subTest(workflow=name):
+                path = ROOT / ".github" / "workflows" / name
+                # Keep the Actions key "on" as a string under YAML 1.1.
+                workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+                self.assertTrue(any(entry.get("cron") for entry in workflow["on"].get("schedule", [])))
+
+    def test_security_refresh_failure_is_visible_despite_successful_pr_check(self):
+        runs = self.observation["workflow_runs"]
+        runs["governance-repository-security.yml"] = [dict(self.run, event="pull_request")]
+        refresh = "refresh-governance-repository-security.yml"
+        runs[refresh] = [dict(self.run, id=456, event="schedule", conclusion="failure")]
+        check = self.check(refresh)
+        self.assertEqual(check["status"], "attention")
+        self.assertIn("Run 456", check["detail"])
+        self.assertNotIn("overdue", check["detail"])
+        self.assertFalse(any(self.report()["decision_boundary"].values()))
+
     def test_self_security_findings_do_not_inherit_job_success(self):
         self.observation["security"]["criteria"][0]["status"] = "fail"
         self.observation["security"]["observation"]["api_errors"] = ["HTTP 403"]
         self.assertEqual(self.check("GRS-001: Protected")["status"], "attention")
         self.assertEqual(self.check("Security API observations")["status"], "unknown")
-        self.assertEqual(self.check("governance-repository-security.yml")["status"], "ok")
+        self.assertEqual(self.check("refresh-governance-repository-security.yml")["status"], "ok")
 
     def test_expected_classic_protection_404_is_not_itself_an_access_gap(self):
         observed = self.observation["security"]["observation"]
@@ -169,7 +188,12 @@ class OperationsReportTests(unittest.TestCase):
                 observed = collect(self.config, Path(directory), self.now)
         self.assertIsNone(observed["pull_requests"])
         self.assertTrue(any(error["source"] == "pull_requests" for error in observed["errors"]))
-        self.assertTrue(any("event=schedule" in args[-1] for args in calls))
+        refresh_calls = [args[-1] for args in calls if "governance-repository-security.yml" in args[-1]]
+        self.assertEqual(len(refresh_calls), 1)
+        path, query = refresh_calls[0].split("?")
+        self.assertTrue(path.endswith("/workflows/refresh-governance-repository-security.yml/runs"))
+        self.assertIn("event=schedule", query.split("&"))
+        self.assertIn("branch=main", query.split("&"))
         self.assertTrue(any("event=push" in args[-1] for args in calls))
         self.assertTrue(all(args[0] == "gh" and args[1] in ("api", "pr") for args in calls))
 

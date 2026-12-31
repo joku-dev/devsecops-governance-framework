@@ -47,16 +47,72 @@ const routeMemory = new Map();
 const documentListView = {query:'', status:'', focus:'devsecops'};
 const reviewViews = new Map();
 function tell(text,error=false) { const target=$('review-page').hidden?$('page-message'):$('detail-message');target.classList.toggle('form-error',error);target.classList.toggle('info',!error);target.textContent=text;target.hidden=false; $('message').textContent = text; $('message').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('message').hidden = true, 7000); }
-async function api(path, payload) {
+// A route change may keep a save alive. A session change invalidates every pending response.
+let sessionVersion = 0;
+class SessionEnded extends Error {}
+function checkSession(version) {
+  if (version !== sessionVersion) throw new SessionEnded();
+}
+function reportError(error) {
+  if (!(error instanceof SessionEnded)) tell(error.message, true);
+}
+function clearSession() {
+  sessionVersion++;
+  routeVersion++;
+  state = activeDraft = activeSource = null;
+  reviewViews.clear();
+  routeMemory.clear();
+  Object.assign(documentListView, {query:'', status:'', focus:'devsecops'});
+  intakeDraft = emptyIntake();
+  intakeStep = 1;
+  clearTimeout(toastTimer);
+  for (const id of ['content', 'detail-content', 'comparison-content', 'page-message', 'detail-message', 'message']) {
+    $(id).textContent = '';
+  }
+  for (const id of ['workspace', 'review-page', 'page-message', 'detail-message', 'message']) $(id).hidden = true;
+  if ($('detail').open) $('detail').close();
+  $('key').value = '';
+  $('login').hidden = false;
+}
+async function request(path, options, download = false) {
+  const version = sessionVersion;
+  try {
+    const response = await fetch(path, options);
+    checkSession(version);
+    if (response.status === 401 && path !== '/api/login') {
+      if (path === '/api/logout') return;
+      if (state) {
+        clearSession();
+        $('message').textContent = 'Sitzung abgelaufen. Bitte melde dich erneut an.';
+        $('message').hidden = false;
+      }
+      throw new SessionEnded();
+    }
+    const data = download && response.ok ? await response.blob() : await response.json();
+    checkSession(version);
+    if (!response.ok) throw new Error(data.error || 'Aktion fehlgeschlagen');
+    return data;
+  } catch (error) {
+    checkSession(version);
+    throw error;
+  }
+}
+function api(path, payload) {
   const options = payload === undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':state?.csrf || ''},body:JSON.stringify(payload)};
-  const response = await fetch(path, options); const data = await response.json();
-  if (!response.ok) { if(response.status === 401) { $('workspace').hidden = true; $('login').hidden = false; } throw new Error(data.error || 'Aktion fehlgeschlagen'); }
-  return data;
+  if (path === '/api/logout') clearSession();
+  return request(path, options);
 }
 async function refresh(redraw=true){
  captureWorkspace();
- state=await api('/api/state');$('login').hidden=true;$('workspace').hidden=false;
- if(redraw)await applyRoute(true);
+ const next = await api('/api/state');
+ const replaced = state && state.csrf !== next.csrf;
+ if (replaced) clearSession();
+ state = next;
+ $('login').hidden = true;
+ $('workspace').hidden = false;
+ if (redraw || replaced) await applyRoute(true);
+ // Stop callers from continuing an earlier session's upload or draft navigation.
+ if (replaced) throw new SessionEnded();
 }
 function captureWorkspace(){
  captureItemNote();
@@ -136,7 +192,7 @@ function continueDraft(id){
 }
 function pill(status){return `<span class="pill ${e(status)}">${e(labels[status] || status)}</span>`;}
 function heading(kicker,title,text,action=''){return `<div class="intro"><div><p class="eyebrow">${e(kicker)}</p><h1>${e(title)}</h1><p class="muted">${e(text)}</p></div>${action}</div>`;}
-function bind(id,event,fn){const el=$(id); if(el) el.addEventListener(event,async ev=>{try{await fn(ev);}catch(error){tell(error.message,true);}});}
+function bind(id,event,fn){const el=$(id); if(el) el.addEventListener(event,async ev=>{try{await fn(ev);}catch(error){reportError(error);}});}
 function navigate(next){return navigateRoute({page:next});}
 function docOptions(includeEmpty=false){return (includeEmpty?'<option value="">Neue, eigenständige Quelle</option>':'')+state.documents.map(d=>`<option value="${e(d.id)}">${e(d.title)} · ${e(d.id)}</option>`).join('');}
 function nextAction(d){const draft=workspaceTools.sourceDraft(d.id,state.drafts);return draft?workspaceTools.nextTask(draft).label:'Prüfung beginnen';}
@@ -241,11 +297,12 @@ function intake(){
   ev.preventDefault();captureIntake();const error=validateIntake(intakeStep,d,state.documents);if(error){showIntakeError(error);return;}
   if(intakeStep<3){intakeStep++;intake();$('intake-step-title').focus();return;}
   const button=$('upload-button');button.disabled=true;button.textContent='Dokument wird vorbereitet …';
+  const version=sessionVersion;
   try{
-   const buffer=new Uint8Array(await d.file.arrayBuffer());let binary='';for(let i=0;i<buffer.length;i+=8192)binary+=String.fromCharCode(...buffer.subarray(i,i+8192));
+   const buffer=new Uint8Array(await d.file.arrayBuffer());checkSession(version);let binary='';for(let i=0;i<buffer.length;i+=8192)binary+=String.fromCharCode(...buffer.subarray(i,i+8192));
    const draft=await api('/api/drafts',{filename:d.file.name,content_base64:btoa(binary),metadata:{id:d.sourceId,title:d.title.trim(),version:d.version.trim(),owner:d.owner.trim(),governance_domains:d.domains,replacement_for:d.mode==='replacement'?d.replacement:''}});
    intakeDraft=emptyIntake();intakeStep=1;await refresh(false);await showDraft(draft.draft_id);tell(`Dokument vorbereitet: ${draft.requirements.length} gekennzeichnete Anforderungen gefunden.`);
-  }catch(error){showIntakeError({message:error.message});}finally{if($('upload-button')){$('upload-button').disabled=false;$('upload-button').textContent='Dokument vorbereiten →';}}
+  }catch(error){if(version===sessionVersion)showIntakeError({message:error.message});}finally{if(version===sessionVersion&&$('upload-button')){$('upload-button').disabled=false;$('upload-button').textContent='Dokument vorbereiten →';}}
  });
 }
 function review(){
@@ -388,11 +445,12 @@ function mountRequirementReview(data,key,editable){
    if(activeDraft?.draft_id===data.draft_id){activeDraft=rememberDraft(updated);if($('item-note-form')?.dataset.reviewKey===key&&currentRoute.tab==='requirements'){if(view.selected===selected.id){const next=visible.slice(visible.indexOf(selected)+1).find(r=>!reviewTools.latestNotes(updated.notes).has(r.id));if(next){view.selected=next.id;routeSelection(next.id);}}renderDraft('requirements',false);}}
    tell('Einschätzung gespeichert. Die formale Entscheidung bleibt im anschließenden Review.');
   }catch(error){
-   try{const fresh=await api('/api/drafts/'+data.draft_id);rememberDraft(fresh);if(activeDraft?.draft_id===data.draft_id){captureItemNote();activeDraft=fresh;renderDraft(currentRoute.tab,false);}}catch(_){}
+   if(error instanceof SessionEnded)return;
+   try{const fresh=await api('/api/drafts/'+data.draft_id);rememberDraft(fresh);if(activeDraft?.draft_id===data.draft_id){captureItemNote();activeDraft=fresh;renderDraft(currentRoute.tab,false);}}catch(reload){if(reload instanceof SessionEnded)return;}
    throw error;
   }finally{
    view.saving.delete(selected.id);const form=$('item-note-form');
-   if(form?.dataset.reviewKey===key){$('item-fields').disabled=!!activeDraft?.stale||!!activeDraft?.pr||view.saving.has(form.dataset.subject);$('save-item-note').textContent='Speichern und weiter →';$('item-save-status').textContent=view.saving.has(form.dataset.subject)?'Speichern läuft.':view.unsaved[form.dataset.subject]?'Ungespeicherte Eingaben':'Bereit für deine Prüfnotiz';}
+   if(reviewViews.get(key)===view&&form?.dataset.reviewKey===key){$('item-fields').disabled=!!activeDraft?.stale||!!activeDraft?.pr||view.saving.has(form.dataset.subject);$('save-item-note').textContent='Speichern und weiter →';$('item-save-status').textContent=view.saving.has(form.dataset.subject)?'Speichern läuft.':view.unsaved[form.dataset.subject]?'Ungespeicherte Eingaben':'Bereit für deine Prüfnotiz';}
   }
  });
  bind('add-document-question','click',()=>{renderDraft('notes');$('note-subject').value='source';$('note-rationale').focus();});
@@ -440,8 +498,8 @@ function renderDraft(tab,capture=true){
   bind('note-form','submit',async ev=>{
    ev.preventDefault();if(d.stale||d.pr||noteView.savingGeneral)return;captureItemNote();noteView.savingGeneral=true;$('general-note-fields').disabled=true;$('general-save-status').textContent='Speichern läuft.';
    try {const updated=await api('/api/drafts/'+d.draft_id+'/notes',noteView.generalNote);captureItemNote();rememberDraft(updated);delete noteView.generalNote;noteView.savingGeneral=false;if(activeDraft?.draft_id===d.draft_id){activeDraft=rememberDraft(updated);if($('note-form')?.dataset.reviewKey==='draft:'+d.draft_id)renderDraft('notes',false);}tell('Prüfnotiz gespeichert.');}
-   catch(error){try{const fresh=await api('/api/drafts/'+d.draft_id);rememberDraft(fresh);if(activeDraft?.draft_id===d.draft_id){captureItemNote();activeDraft=fresh;renderDraft(currentRoute.tab,false);}}catch(_){}throw error;}
-   finally {noteView.savingGeneral=false;if($('note-form')?.dataset.reviewKey==='draft:'+d.draft_id){$('general-note-fields').disabled=!!activeDraft?.stale||!!activeDraft?.pr;$('general-save-status').textContent=noteView.generalNote?'Ungespeicherte Eingaben':'Bereit für deine Prüfnotiz';}}
+   catch(error){if(error instanceof SessionEnded)return;try{const fresh=await api('/api/drafts/'+d.draft_id);rememberDraft(fresh);if(activeDraft?.draft_id===d.draft_id){captureItemNote();activeDraft=fresh;renderDraft(currentRoute.tab,false);}}catch(reload){if(reload instanceof SessionEnded)return;}throw error;}
+   finally {noteView.savingGeneral=false;if(reviewViews.get('draft:'+d.draft_id)===noteView&&$('note-form')?.dataset.reviewKey==='draft:'+d.draft_id){$('general-note-fields').disabled=!!activeDraft?.stale||!!activeDraft?.pr;$('general-save-status').textContent=noteView.generalNote?'Ungespeicherte Eingaben':'Bereit für deine Prüfnotiz';}}
   });
  }
  if(tab==='packet'){
@@ -451,13 +509,13 @@ function renderDraft(tab,capture=true){
   body.innerHTML=`<h2>${handoffTitle}</h2><div class="notice">Das Paket enthält private Quelldaten und Vorschläge. Vor einem PR prüfen, ob diese Inhalte in das Zielrepo dürfen. Der PR bleibt ein Draft und wird nicht durch die App gemergt.</div><h3>Vorbereitung zur Übergabe</h3>${source?preparationSummary(d)+handoffQuestions(d):''}<h3>Das enthält dein Review-Paket</h3><p>${d.kind==='source_candidate'?'Originaldatei · Vorschlag für das Quellenregister · Änderungsbeschreibung · Prüfnotizen':source?'Unveränderte registrierte Originaldatei · Änderungsbeschreibung · Prüfnotizen':'Liste der ausgewählten Dokumente mit Dateinachweisen · Änderungsbeschreibung · Prüfnotizen'}</p><details class="technical-details"><summary>Technische Paketdaten und weiterführende Prüfungen</summary><p class="hash">Basis-Commit: ${e(d.context.commit)}<br>Register: ${e(d.context.register_sha256)}</p><p class="muted">Das Paket startet keine inhaltliche Konsistenzprüfung. Dafür sind ein festgelegter Prüfumfang und eine gesonderte Laufentscheidung erforderlich.</p></details><div class="actions"><button id="export-packet" ${d.stale||packetView.exporting?'disabled':''}>${packetView.exporting?'Paket wird geladen …':'Review-Paket herunterladen'}</button></div>${safePR?`<p class="actions"><a href="${e(link)}" target="_blank" rel="noopener noreferrer">Draft-PR öffnen →</a></p>`:!d.pr&&state.pr_enabled?`<form id="pr-form"><div class="checks actions"><label><input id="publish-confirm" type="checkbox" required>Ich habe die Inhalte geprüft und möchte sie im Repository als Draft-PR veröffentlichen.</label></div><div class="actions"><button id="pr-button" ${d.stale||packetView.publishing?'disabled':''}>${packetView.publishing?'Draft-PR wird vorbereitet …':'Draft-PR erstellen'}</button></div></form>`:'<p class="muted actions">Die direkte PR-Erstellung ist hier nicht aktiviert. Lade das Review-Paket herunter und gib es über euren üblichen Review-Weg weiter.</p>'}`;
   bind('export-packet','click',async()=>{
    if(d.stale||packetView.exporting)return;packetView.exporting=true;$('export-packet').disabled=true;$('export-packet').textContent='Paket wird geladen …';
-   try{const r=await fetch('/api/drafts/'+d.draft_id+'/packet');if(!r.ok){const error=await r.json();throw new Error(error.error);}const url=URL.createObjectURL(await r.blob());const a=document.createElement('a');a.href=url;a.download=`AXIOM-${d.draft_id}.zip`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);tell('Review-Paket heruntergeladen.');}
-   finally{packetView.exporting=false;if(activeDraft?.draft_id===d.draft_id&&$('export-packet')){$('export-packet').disabled=!!activeDraft.stale;$('export-packet').textContent='Review-Paket herunterladen';}}
+   try{const blob=await request('/api/drafts/'+d.draft_id+'/packet',{},true);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`AXIOM-${d.draft_id}.zip`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);tell('Review-Paket heruntergeladen.');}
+   finally{packetView.exporting=false;if(reviewViews.get('draft:'+d.draft_id)===packetView&&activeDraft?.draft_id===d.draft_id&&$('export-packet')){$('export-packet').disabled=!!activeDraft.stale;$('export-packet').textContent='Review-Paket herunterladen';}}
   });
   bind('pr-form','submit',async ev=>{
    ev.preventDefault();if(d.stale||d.pr||packetView.publishing)return;packetView.publishing=true;const confirmation=$('publish-confirm').checked;$('pr-button').disabled=true;$('pr-button').textContent='Draft-PR wird vorbereitet …';
    try{await api('/api/drafts/'+d.draft_id+'/pr',{confirm_publication:confirmation});const updated=await api('/api/drafts/'+d.draft_id);rememberDraft(updated);if(activeDraft?.draft_id===d.draft_id){captureItemNote();activeDraft=rememberDraft(updated);renderDraft(currentRoute.tab,false);}tell('Draft-PR erstellt. Die formale Freigabe erfolgt im Repository.');}
-   finally{packetView.publishing=false;if(activeDraft?.draft_id===d.draft_id&&$('pr-button')){$('pr-button').disabled=!!activeDraft.stale;$('pr-button').textContent='Draft-PR erstellen';}}
+   finally{packetView.publishing=false;if(reviewViews.get('draft:'+d.draft_id)===packetView&&activeDraft?.draft_id===d.draft_id&&$('pr-button')){$('pr-button').disabled=!!activeDraft.stale;$('pr-button').textContent='Draft-PR erstellen';}}
   });
  }
  const order=source?(d.target?['requirements','delta','packet']:['requirements','packet']):['requirements','notes','packet'];
@@ -469,13 +527,30 @@ function renderDraft(tab,capture=true){
 function render(){return applyRoute();}
 if(typeof document!=='undefined'){
  bind('skip-to-workspace','click',event=>{event.preventDefault();$('main-content').focus();});
- bind('login-form','submit',async ev=>{ev.preventDefault();await api('/api/login',{key:$('key').value});$('key').value='';await refresh();});
- bind('refresh','click',async()=>{await refresh();tell('Aktueller Checkout geladen.');});
- bind('logout','click',async()=>{await api('/api/logout',{});state=null;activeDraft=null;activeSource=null;reviewViews.clear();routeMemory.clear();documentListView.query='';documentListView.status='';documentListView.focus='devsecops';intakeDraft=emptyIntake();intakeStep=1;$('detail-content').textContent='';$('comparison-content').textContent='';$('content').textContent='';$('workspace').hidden=true;$('login').hidden=false;if($('detail').open)$('detail').close();});
+ bind('login-form','submit',async ev=>{
+  ev.preventDefault();
+  const button = $('login-form').querySelector('button');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+   await api('/api/login',{key:$('key').value});
+   clearSession();
+   await refresh();
+  } finally { button.disabled = false; }
+ });
+ bind('refresh','click',async()=>{await refresh();if(state)tell('Aktueller Checkout geladen.');});
+ bind('logout','click',async()=>{
+  const button = $('login-form').querySelector('button');
+  button.disabled = true;
+  try { await api('/api/logout',{}); }
+  catch (error) {
+   if (!(error instanceof SessionEnded)) tell('Die Abmeldung am Server konnte nicht bestätigt werden. Schließe die Workbench und beende den lokalen Dienst.',true);
+  } finally { button.disabled = false; }
+ });
  bind('close-detail','click',()=>{if($('detail').open)$('detail').close();});
- document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page).catch(error=>tell(error.message,true))));
- document.addEventListener('click',async ev=>{const start=ev.target.closest('[data-start-source]'),source=ev.target.closest('[data-source]'),draft=ev.target.closest('[data-draft]'),resume=ev.target.closest('[data-continue-draft]'),note=ev.target.closest('[data-note-subject]'),phase=ev.target.closest('[data-process-target]');try{if(start)await beginSourceReview(start.dataset.startSource);if(source)await showSource(source.dataset.source);if(draft)await showDraft(draft.dataset.draft);if(resume)await continueDraft(resume.dataset.continueDraft);if(note){renderDraft('notes');$('note-subject').value=note.dataset.noteSubject;$('note-rationale').focus();}if(phase)await navigate(phase.dataset.processTarget);}catch(error){tell(error.message,true);}});
- window.addEventListener('hashchange',()=>applyRoute().catch(error=>tell(error.message,true)));
+ document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page).catch(reportError)));
+ document.addEventListener('click',async ev=>{const start=ev.target.closest('[data-start-source]'),source=ev.target.closest('[data-source]'),draft=ev.target.closest('[data-draft]'),resume=ev.target.closest('[data-continue-draft]'),note=ev.target.closest('[data-note-subject]'),phase=ev.target.closest('[data-process-target]');try{if(start)await beginSourceReview(start.dataset.startSource);if(source)await showSource(source.dataset.source);if(draft)await showDraft(draft.dataset.draft);if(resume)await continueDraft(resume.dataset.continueDraft);if(note){renderDraft('notes');$('note-subject').value=note.dataset.noteSubject;$('note-rationale').focus();}if(phase)await navigate(phase.dataset.processTarget);}catch(error){reportError(error);}});
+ window.addEventListener('hashchange',()=>applyRoute().catch(reportError));
  window.addEventListener('beforeunload',event=>{if(state&&hasUnsavedWork()){event.preventDefault();event.returnValue='';}});
  window.addEventListener('resize',syncReadingLayout);
  refresh().catch(()=>{});

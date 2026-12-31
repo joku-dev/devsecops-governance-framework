@@ -5,6 +5,11 @@
 Implementation candidate, 3 December 2026. Related change:
 [GCR-2026-187](../../governance/change-requests/GCR-2026-187-control-center-foundation.md).
 
+The foundation was subsequently merged in PR #446 at
+`7bddab2681723ba9762700fc8fd08db07e5bb286`. The follow-up
+[identity ADR](control-center-identity-adr.md) adds explicit public/OIDC profiles
+and repository authorization; statements below describe the foundation's scope.
+
 The maintainer requested the first implementation in the existing AXIOM repository.
 This decision records a technical application boundary. It does not approve new
 governance sources, change released controls, accept scanner findings, activate a

@@ -1,4 +1,4 @@
-import type { ControlResponse, RepositoriesResponse, RepositoryResponse } from './types.ts';
+import type { ControlResponse, RepositoriesResponse, RepositoryResponse, SessionResponse } from './types.ts';
 
 export class ApiError extends Error {
   readonly status: number | null;
@@ -11,6 +11,18 @@ export class ApiError extends Error {
 
 const object = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === 'string';
+
+export function parseSession(value: unknown): SessionResponse {
+  const invalidSession = () => new ApiError('Der Anmeldestatus konnte nicht sicher gelesen werden. Es werden keine Repository-Daten angezeigt.');
+  if (!object(value) || (value.runtime_enabled !== undefined && typeof value.runtime_enabled !== 'boolean') || (value.mode !== 'public' && value.mode !== 'oidc')) throw invalidSession();
+  if (value.authenticated === false && value.user === null && value.csrf_token === null && value.expires_at === null) return value as SessionResponse;
+  if (value.mode !== 'oidc' || value.authenticated !== true || !object(value.user)
+    || !text(value.user.issuer) || !value.user.issuer || !text(value.user.subject) || !value.user.subject
+    || !text(value.user.display_name) || !Array.isArray(value.user.roles) || !value.user.roles.every(text)
+    || !text(value.csrf_token) || !value.csrf_token || !text(value.expires_at)
+    || !Number.isFinite(Date.parse(value.expires_at))) throw invalidSession();
+  return value as SessionResponse;
+}
 
 function validMeta(value: unknown): boolean {
   return object(value) && value.api_version === '1' && value.mode === 'public_snapshot'
@@ -85,10 +97,10 @@ export function repositoryPath(repositoryId: string): string {
   return `/api/v1/repositories/${parts.map(encodeURIComponent).join('/')}`;
 }
 
-async function request(path: string, signal?: AbortSignal): Promise<unknown> {
+async function requestResponse(path: string, signal?: AbortSignal, options?: RequestInit): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(path, { signal, headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    response = await fetch(path, { ...options, signal, headers: { Accept: 'application/json', ...options?.headers }, credentials: 'same-origin', cache: 'no-store' });
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') throw error;
     throw new ApiError('Die AXIOM-API ist nicht erreichbar. Verbindung und Dienst prüfen.');
@@ -97,15 +109,25 @@ async function request(path: string, signal?: AbortSignal): Promise<unknown> {
     const messages: Record<number, string> = {
       401: 'Für diese Daten ist eine Anmeldung erforderlich.',
       403: 'Für diesen Prüfgegenstand liegt keine Zugriffsberechtigung vor.',
-      404: 'Der angeforderte Prüfgegenstand ist in diesem Datenstand nicht vorhanden.',
+      404: 'Der angeforderte Prüfgegenstand ist nicht verfügbar oder für diese Sitzung nicht freigegeben.',
       503: 'Der gespeicherte Datenstand konnte nicht gültig bereitgestellt werden. Es wird kein Ergebnis daraus abgeleitet.',
     };
     throw new ApiError(messages[response.status] || `Die Daten konnten nicht geladen werden (HTTP ${response.status}).`, response.status);
   }
+  return response;
+}
+
+async function request(path: string, signal?: AbortSignal): Promise<unknown> {
+  const response = await requestResponse(path, signal);
   try { return await response.json(); } catch { throw invalid(); }
 }
 
 export const api = {
+  async session(signal?: AbortSignal) { return parseSession(await request('/api/v1/auth/session', signal)); },
+  async logout(csrfToken: string, signal?: AbortSignal) {
+    const response = await requestResponse('/api/v1/auth/logout', signal, { method: 'POST', headers: { 'X-CSRF-Token': csrfToken } });
+    if (response.status !== 204) throw new ApiError('Die Abmeldung wurde vom Dienst nicht bestätigt.');
+  },
   async repositories(signal?: AbortSignal) { return parseRepositories(await request('/api/v1/repositories', signal)); },
   async repository(id: string, signal?: AbortSignal) { return parseRepository(await request(repositoryPath(id), signal), id); },
   async control(id: string, controlId: string, signal?: AbortSignal) {

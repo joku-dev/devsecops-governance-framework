@@ -143,33 +143,84 @@ def dependency_observation(source_files, source):
     }
 
 
+def _covers_main(detail, effective, required_rules):
+    """Resolve the default-branch alias only against rules observed on main."""
+    conditions = detail.get('conditions')
+    refs = conditions.get('ref_name') if isinstance(conditions, dict) else None
+    if detail.get('target') != 'branch' or not isinstance(refs, dict):
+        return False
+    include = refs.get('include')
+    if not isinstance(include, list) or not all(isinstance(ref, str) for ref in include):
+        return False
+    exclude = refs.get('exclude')
+    if not isinstance(exclude, list) or not all(isinstance(ref, str) for ref in exclude):
+        return False
+    if 'refs/heads/main' in exclude or '~ALL' in exclude:
+        return False
+    if 'refs/heads/main' in include and not exclude:
+        return True
+    if not {'refs/heads/main', '~DEFAULT_BRANCH'}.intersection(include):
+        return False
+    # Do not approximate GitHub's pattern matching for other exclusions.
+    # rules.json is the response for rules/branches/main, not a ruleset listing.
+    if (not isinstance(effective, dict) or effective.get('http_status') != 200
+            or not isinstance(effective.get('data'), list)):
+        return False
+    applied = {rule['type'] for rule in effective['data']
+               if isinstance(rule, dict) and isinstance(rule.get('type'), str)
+               and type(rule.get('ruleset_id')) is int and rule['ruleset_id'] == detail['id']}
+    return required_rules.issubset(applied)
+
+
 def main_ruleset(platform):
     listing = platform['rulesets.json']
     details = platform['ruleset-details.json']
     if listing.get('http_status') != 200 or not isinstance(listing.get('data'), list) or not isinstance(details, list):
         return None
-    by_id = {row.get('data', {}).get('id'): row for row in details}
-    for summary in listing['data']:
-        ruleset_id = summary.get('id')
-        response = by_id.get(ruleset_id, {})
-        if response.get('http_status') != 200:
+    by_id = {}
+    for row in details:
+        if not isinstance(row, dict) or not isinstance(row.get('data'), dict):
             continue
-        detail = response.get('data', {})
-        includes = set(detail.get('conditions', {}).get('ref_name', {}).get('include', []))
-        rules = {rule.get('type'): rule for rule in detail.get('rules', [])}
-        checks = {item.get('context') for item in rules.get('required_status_checks', {}).get(
-            'parameters', {}).get('required_status_checks', [])}
-        required_rules = {'deletion', 'non_fast_forward', 'pull_request', 'required_status_checks'}
-        if (detail.get('enforcement') == 'active'
-                and ('refs/heads/main' in includes or '~DEFAULT_BRANCH' in includes)
-                and not detail.get('bypass_actors') and required_rules.issubset(rules)
-                and REQUIRED_CHECKS.issubset(checks)):
+        identifier = row['data'].get('id')
+        if type(identifier) is int and identifier > 0:
+            # Conflicting or duplicate details cannot be resolved by list order.
+            by_id[identifier] = row if identifier not in by_id else None
+    required_rules = {'deletion', 'non_fast_forward', 'pull_request', 'required_status_checks'}
+    for summary in listing['data']:
+        if not isinstance(summary, dict) or type(summary.get('id')) is not int:
+            continue
+        ruleset_id = summary.get('id')
+        response = by_id.get(ruleset_id)
+        if not response or response.get('http_status') != 200:
+            continue
+        detail = response['data']
+        # GitHub can omit the bypass list for a read-only caller. An absent
+        # or malformed value is not proof that the list is empty.
+        if (detail.get('enforcement') != 'active' or detail.get('bypass_actors') != []
+                or not _covers_main(detail, platform.get('rules.json'), required_rules)):
+            continue
+        entries = detail.get('rules')
+        if not isinstance(entries, list):
+            continue
+        rules = {rule['type']: rule for rule in entries
+                 if isinstance(rule, dict) and isinstance(rule.get('type'), str)}
+        if len(rules) != len(entries) or not required_rules.issubset(rules):
+            continue
+        status = rules['required_status_checks'].get('parameters')
+        review = rules['pull_request'].get('parameters', {})
+        if not isinstance(status, dict) or not isinstance(review, dict):
+            continue
+        contexts = status.get('required_status_checks')
+        if not isinstance(contexts, list) or not all(
+                isinstance(item, dict) and isinstance(item.get('context'), str) for item in contexts):
+            continue
+        checks = {item['context'] for item in contexts}
+        if REQUIRED_CHECKS.issubset(checks):
             return {
                 'id': ruleset_id,
                 'name': detail.get('name'),
                 'required_checks': sorted(checks),
-                'required_approvals': rules['pull_request'].get('parameters', {}).get(
-                    'required_approving_review_count'),
+                'required_approvals': review.get('required_approving_review_count'),
             }
     return None
 

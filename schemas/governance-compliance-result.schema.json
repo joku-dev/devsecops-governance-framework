@@ -12,7 +12,11 @@
   ],
   "properties": {
     "schema_version": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "1.0.0",
+        "2.0.0"
+      ]
     },
     "governance_repo": {
       "type": "string"
@@ -25,13 +29,20 @@
     },
     "status": {
       "type": "string",
-      "enum": ["pass", "fail"]
+      "enum": [
+        "pass",
+        "fail"
+      ]
     },
     "checks": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["check_id", "description", "status"],
+        "required": [
+          "check_id",
+          "description",
+          "status"
+        ],
         "properties": {
           "check_id": {
             "type": "string"
@@ -41,7 +52,10 @@
           },
           "status": {
             "type": "string",
-            "enum": ["pass", "fail"]
+            "enum": [
+              "pass",
+              "fail"
+            ]
           },
           "details": {
             "type": "string"
@@ -53,13 +67,24 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["artifact_id", "path", "status"],
+        "required": [
+          "artifact_id",
+          "path",
+          "status"
+        ],
         "properties": {
-          "artifact_id": { "type": "string" },
-          "path": { "type": "string" },
+          "artifact_id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
           "status": {
             "type": "string",
-            "enum": ["present", "missing"]
+            "enum": [
+              "present",
+              "missing"
+            ]
           }
         }
       }
@@ -70,22 +95,48 @@
         "validator": {
           "type": "object",
           "properties": {
-            "status": { "type": "string", "enum": ["pass", "fail"] },
-            "command": { "type": "string" }
+            "status": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            },
+            "command": {
+              "type": "string"
+            }
           }
         },
         "unit_tests": {
           "type": "object",
           "properties": {
-            "status": { "type": "string", "enum": ["pass", "fail"] },
-            "command": { "type": "string" }
+            "status": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail",
+                "skipped",
+                "incomplete"
+              ]
+            },
+            "command": {
+              "type": "string"
+            }
           }
         },
         "opa_check": {
           "type": "object",
           "properties": {
-            "status": { "type": "string", "enum": ["pass", "fail"] },
-            "command": { "type": "string" }
+            "status": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail"
+              ]
+            },
+            "command": {
+              "type": "string"
+            }
           }
         }
       }
@@ -94,17 +145,35 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["policy_id", "status", "deny_count"],
+        "required": [
+          "policy_id",
+          "status",
+          "deny_count"
+        ],
         "properties": {
-          "policy_id": { "type": "string" },
-          "status": { "type": "string", "enum": ["pass", "fail"] },
-          "deny_count": { "type": "integer", "minimum": 0 }
+          "policy_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail"
+            ]
+          },
+          "deny_count": {
+            "type": "integer",
+            "minimum": 0
+          }
         }
       }
     },
     "control_evaluations": {
       "type": "object",
-      "required": ["summary", "controls"],
+      "required": [
+        "summary",
+        "controls"
+      ],
       "properties": {
         "summary": {
           "type": "object",
@@ -118,13 +187,34 @@
             "tested_controls"
           ],
           "properties": {
-            "total_controls": { "type": "integer", "minimum": 0 },
-            "pass": { "type": "integer", "minimum": 0 },
-            "fail": { "type": "integer", "minimum": 0 },
-            "not_tested": { "type": "integer", "minimum": 0 },
-            "not_applicable": { "type": "integer", "minimum": 0 },
-            "applicable_controls": { "type": "integer", "minimum": 0 },
-            "tested_controls": { "type": "integer", "minimum": 0 }
+            "total_controls": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pass": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "fail": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "not_tested": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "not_applicable": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "applicable_controls": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "tested_controls": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         },
         "controls": {
@@ -139,18 +229,384 @@
               "message"
             ],
             "properties": {
-              "control_id": { "type": "string" },
-              "level": { "type": "string" },
-              "verification_method": { "type": "string" },
+              "control_id": {
+                "type": "string"
+              },
+              "level": {
+                "type": "string"
+              },
+              "verification_method": {
+                "type": "string"
+              },
               "status": {
                 "type": "string",
-                "enum": ["pass", "fail", "not_tested", "not_applicable"]
+                "enum": [
+                  "pass",
+                  "fail",
+                  "not_tested",
+                  "not_applicable"
+                ]
               },
-              "message": { "type": "string" }
+              "message": {
+                "type": "string"
+              }
             }
           }
         }
       }
     }
-  }
+  },
+  "$defs": {
+    "unitSummary": {
+      "type": "object",
+      "required": [
+        "tests",
+        "failures",
+        "errors",
+        "skipped",
+        "expected_failures",
+        "unexpected_successes",
+        "reported_status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tests": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "failures": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "expected_failures": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "unexpected_successes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "reported_status": {
+          "enum": [
+            "OK",
+            "FAILED",
+            "NO TESTS RAN"
+          ]
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": "2.0.0"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "execution"
+        ],
+        "properties": {
+          "checks": {
+            "minItems": 1
+          },
+          "execution": {
+            "required": [
+              "validator",
+              "unit_tests",
+              "opa_check"
+            ],
+            "properties": {
+              "unit_tests": {
+                "required": [
+                  "status",
+                  "command",
+                  "scope",
+                  "executed",
+                  "exit_code",
+                  "summary",
+                  "reason"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "status": {
+                          "const": "skipped"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "executed": {
+                          "const": false
+                        },
+                        "exit_code": {
+                          "type": "null"
+                        },
+                        "summary": {
+                          "type": "null"
+                        },
+                        "reason": {
+                          "const": "unit_tests_skipped"
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "executed": {
+                          "const": true
+                        },
+                        "exit_code": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "status": {
+                          "const": "pass"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "exit_code": {
+                          "const": 0
+                        },
+                        "reason": {
+                          "const": "unit_tests_passed"
+                        },
+                        "summary": {
+                          "type": "object",
+                          "properties": {
+                            "failures": {
+                              "const": 0
+                            },
+                            "errors": {
+                              "const": 0
+                            },
+                            "skipped": {
+                              "const": 0
+                            },
+                            "expected_failures": {
+                              "const": 0
+                            },
+                            "unexpected_successes": {
+                              "const": 0
+                            },
+                            "tests": {
+                              "minimum": 1
+                            },
+                            "reported_status": {
+                              "const": "OK"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "status": {
+                          "const": "incomplete"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "exit_code": {
+                          "const": 0
+                        },
+                        "reason": {
+                          "enum": [
+                            "unit_tests_no_cases",
+                            "unit_tests_incomplete",
+                            "unit_tests_summary_unavailable"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "status": {
+                          "const": "fail"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "reason": {
+                          "enum": [
+                            "unit_tests_failed",
+                            "unit_tests_result_inconsistent"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ],
+                "properties": {
+                  "scope": {
+                    "const": "governance_repository"
+                  },
+                  "executed": {
+                    "type": "boolean"
+                  },
+                  "exit_code": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "summary": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/unitSummary"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "enum": [
+                      "unit_tests_passed",
+                      "unit_tests_failed",
+                      "unit_tests_skipped",
+                      "unit_tests_no_cases",
+                      "unit_tests_incomplete",
+                      "unit_tests_summary_unavailable",
+                      "unit_tests_result_inconsistent"
+                    ]
+                  }
+                }
+              },
+              "validator": {
+                "required": [
+                  "status",
+                  "command"
+                ]
+              },
+              "opa_check": {
+                "required": [
+                  "status",
+                  "command"
+                ]
+              }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "pass"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "execution": {
+                  "properties": {
+                    "validator": {
+                      "properties": {
+                        "status": {
+                          "const": "pass"
+                        }
+                      }
+                    },
+                    "unit_tests": {
+                      "properties": {
+                        "status": {
+                          "const": "pass"
+                        }
+                      }
+                    },
+                    "opa_check": {
+                      "properties": {
+                        "status": {
+                          "const": "pass"
+                        }
+                      }
+                    }
+                  }
+                },
+                "checks": {
+                  "items": {
+                    "properties": {
+                      "status": {
+                        "const": "pass"
+                      }
+                    }
+                  }
+                },
+                "policy_evaluations": {
+                  "items": {
+                    "properties": {
+                      "status": {
+                        "const": "pass"
+                      }
+                    }
+                  }
+                },
+                "control_evaluations": {
+                  "properties": {
+                    "summary": {
+                      "properties": {
+                        "fail": {
+                          "const": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "else": {
+        "properties": {
+          "execution": {
+            "properties": {
+              "unit_tests": {
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "pass",
+                      "fail"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

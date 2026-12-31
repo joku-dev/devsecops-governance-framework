@@ -2,6 +2,11 @@
 """Run an isolated synthetic FAIL/consent/remediation/PASS/closure/reopening pilot."""
 import argparse
 from pathlib import Path
+import sys
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from generate_governance_lifecycle_index import DEFAULT_PROFILE
 from generate_governance_lifecycle_pilot import generate
@@ -9,6 +14,7 @@ from lib.governance_lifecycle.adapter import strict_json
 from lib.governance_lifecycle.contracts import require
 from lib.governance_lifecycle.kernel import project
 from lib.governance_lifecycle.store import append_action, append_closure, append_observation, load_transactions
+from lib.governance_lifecycle.demo_paths import check_demo_paths
 from lib.governance_lifecycle.synthetic import synthetic_packet
 from lib.governance_lifecycle.synthetic_actions import closure_packet, decision_packet, remediation_packet
 
@@ -16,9 +22,8 @@ PILOT_AS_OF = "2026-09-13T14:20:00Z"
 
 
 def run_closure_demo(ledger, output, report):
+    check_demo_paths(ledger, output, report)
     require(not load_transactions(ledger), "Closure demo requires an empty ledger; no accepted history is reset")
-    for path in (output, report):
-        require(not path.resolve().is_relative_to(ledger.resolve()), "Output must be outside immutable history")
     profile = strict_json(DEFAULT_PROFILE.read_bytes())
     def observation(result, observed, recorded, run, revision):
         packet = synthetic_packet(profile, result=result, observed_at=f"2026-09-13T{observed}:00Z",

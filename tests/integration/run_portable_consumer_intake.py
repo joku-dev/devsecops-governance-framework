@@ -14,13 +14,22 @@ from jinja2 import Environment,StrictUndefined
 ROOT=Path(__file__).resolve().parents[2]
 
 
-def run(*args,check=True):
-    result=subprocess.run(args,check=False,capture_output=True,text=True)
+def run(*args,check=True,umask=-1):
+    result=subprocess.run(args,check=False,capture_output=True,text=True,umask=umask)
     if check and result.returncode:
         # This harness is restricted to disposable hosts and freshly generated fake keys.
         print(result.stdout[-4000:]);print(result.stderr[-4000:],file=sys.stderr)
         raise subprocess.CalledProcessError(result.returncode,args,result.stdout,result.stderr)
     return result
+
+
+def init_public_fixture(source):
+    # Only Git's child processes create public metadata. Walking .git after
+    # commit races with background maintenance removing objects/maintenance.lock.
+    run('git','init','--template=','-q',str(source),umask=0o022)
+    run('git','-C',str(source),'-c','user.name=Synthetic fixture','-c','user.email=fixture@localhost',
+        '-c','maintenance.auto=false','-c','commit.gpgsign=false','commit','--allow-empty','-qm',
+        'Synthetic disposable service fixture',umask=0o022)
 
 
 def migration_smoke(source,runtime,temporary):
@@ -88,11 +97,7 @@ def main():
         shutil.copytree(ROOT/directory,source/directory,ignore=shutil.ignore_patterns('__pycache__'))
     for path in source.rglob('*'):path.chmod(0o755 if path.is_dir() else 0o644)
     source.chmod(0o755)
-    run('git','init','--template=','-q',str(source))
-    run('git','-C',str(source),'-c','user.name=Synthetic fixture','-c','user.email=fixture@localhost',
-        '-c','commit.gpgsign=false','commit','--allow-empty','-qm','Synthetic disposable service fixture')
-    for path in (source/'.git').rglob('*'):path.chmod(0o755 if path.is_dir() else 0o644)
-    (source/'.git').chmod(0o755)
+    init_public_fixture(source)
     private,view=temporary/'private',temporary/'view';private.mkdir(mode=0o700);view.mkdir(mode=0o750)
     run('chown','axiom-intake:axiom-intake',str(private));run('chown','axiom-intake:axiom',str(view));view.chmod(0o2750)
     credentials=temporary/'credentials';credentials.mkdir(mode=0o700)

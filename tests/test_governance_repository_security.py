@@ -93,6 +93,99 @@ class GovernanceRepositorySecurityTests(unittest.TestCase):
             )
         )
 
+    def run_assessment(self, observation, *flags, expected=0):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "input.json").write_text(json.dumps(observation))
+            result = subprocess.run(
+                [sys.executable, "-B", str(ROOT / "scripts/assess_governance_repository_security.py"),
+                 "--observation", "input.json", "--output-json", "out/report.json",
+                 "--output-md", "out/report.md", *flags],
+                cwd=root, capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, expected, result.stderr)
+            report = json.loads((root / "out/report.json").read_text())
+            markdown = (root / "out/report.md").read_text()
+            self.assertEqual(markdown, render_markdown(report))
+            self.assertFalse(report["enforcement_change_authorized"])
+            self.assertFalse(report["decision_boundary"]["blocks_pull_requests"])
+            return report, markdown
+
+    def test_assessment_cli_writes_both_reports_for_secure_input(self):
+        report, markdown = self.run_assessment(self.observation)
+        self.assertEqual(report["overall_status"], "pass")
+        self.assertIn("GRS-009", markdown)
+
+    def test_missing_codeql_reports_a_finding_and_only_explicit_strict_mode_fails(self):
+        observation = copy.deepcopy(self.observation)
+        observation["security_features"]["codeql_workflow_present"] = False
+        report, markdown = self.run_assessment(observation)
+        self.assertEqual(report["overall_status"], "findings")
+        failures = [item["key"] for item in report["criteria"] if item["status"] == "fail"]
+        self.assertEqual(failures, ["code_scanning_configured"])
+        self.assertRegex(markdown, r"GRS-009[^\n]*\bfail\b")
+        self.assertEqual(self.run_assessment(observation, "--fail-on-findings", expected=1),
+                         (report, markdown))
+
+    def test_codeql_analyzes_both_languages_under_the_required_check(self):
+        workflow = yaml.load((ROOT / ".github/workflows/codeql.yml").read_text(), Loader=yaml.BaseLoader)
+        self.assertEqual(set(workflow["on"]), {"pull_request", "workflow_dispatch", "push", "schedule"})
+        self.assertEqual(workflow["on"]["push"]["branches"], ["main"])
+        self.assertEqual(workflow["permissions"],
+                         {"actions": "read", "contents": "read", "security-events": "write"})
+        job = workflow["jobs"]["analyze"]
+        self.assertEqual(job["name"], "Analyze Python")
+        checkout, init, analyze = job["steps"]
+        for entry in (job, checkout, init, analyze):
+            self.assertNotIn("continue-on-error", entry)
+            self.assertNotIn("if", entry)
+        self.assertRegex(checkout["uses"], r"^actions/checkout@[a-f0-9]{40}$")
+        self.assertRegex(init["uses"], r"^github/codeql-action/init@[a-f0-9]{40}$")
+        self.assertEqual(analyze["uses"], init["uses"].replace("/init@", "/analyze@"))
+        languages = {name.strip() for name in init["with"]["languages"].split(",")}
+        self.assertEqual(languages, {"python", "javascript-typescript"})
+
+    def test_mutable_codeql_action_fails_pinning_even_with_scanning_present(self):
+        path = Path(".github/workflows/codeql.yml")
+        text = (ROOT / path).read_text()
+        action = "github/codeql-action/analyze"
+        pinned = yaml.load(text, Loader=yaml.BaseLoader)["jobs"]["analyze"]["steps"][-1]["uses"]
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / path
+            target.parent.mkdir(parents=True)
+            with patch("assess_governance_repository_security.ROOT", Path(directory)):
+                target.write_text(text)
+                self.assertEqual(scan_workflows()["third_party_unpinned_refs"], [])
+                target.write_text(text.replace(pinned, action + "@v4"))
+                findings = scan_workflows()["third_party_unpinned_refs"]
+        self.assertEqual(findings, [{"workflow": str(path), "action": action, "ref": "v4"}])
+        observation = copy.deepcopy(self.observation)
+        observation["actions"]["third_party_unpinned_refs"] = findings
+        results = {item["key"]: item["status"] for item in assess(self.model, observation)["criteria"]}
+        self.assertEqual(results["third_party_actions_sha_pinned"], "fail")
+        self.assertEqual(results["code_scanning_configured"], "pass")
+
+    def test_read_only_assessment_uploads_the_json_and_summary_report(self):
+        path = ROOT / ".github/workflows/governance-repository-security.yml"
+        workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+        self.assertEqual(workflow["permissions"], {"contents": "read"})
+        self.assertEqual(set(workflow["jobs"]), {"governance-repository-security"})
+        job = workflow["jobs"]["governance-repository-security"]
+        self.assertNotIn("permissions", job)
+        steps = job["steps"]
+        assessment, upload = steps[-2:]
+        self.assertEqual([step for step in steps if "GH_TOKEN" in step.get("env", {})], [assessment])
+        self.assertEqual(assessment["env"]["GH_TOKEN"], "${{ github.token }}")
+        base = "generated/reports/governance-repository-security"
+        self.assertEqual(assessment["run"].splitlines(), [
+            "python scripts/assess_governance_repository_security.py",
+            f'cat {base}.md >> "$GITHUB_STEP_SUMMARY"',
+        ])
+        self.assertRegex(upload["uses"], r"^actions/upload-artifact@[a-f0-9]{40}$")
+        self.assertEqual(upload["with"]["name"], "governance-repository-security")
+        self.assertEqual(upload["with"]["path"].splitlines(), [base + ".json", base + ".md"])
+        self.assertNotIn("publish_self_security_refresh", path.read_text())
+
     def test_model_is_schema_valid_and_report_only(self):
         schema = json.loads(
             (ROOT / "schemas/governance-repository-security-model.schema.json").read_text(encoding="utf-8")

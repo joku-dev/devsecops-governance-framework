@@ -1,0 +1,165 @@
+{
+  "decision_id": "AXIOM-V2.1-CORE-20261216",
+  "decision_date": "2026-12-16",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "branch": "feat/axiom-v2.1",
+  "authority": "Maintainer decision to adopt the proposed V2.1 core and follow-up releases on 16 December 2026.",
+  "goal_document": "docs/operations/planning/axiom-v2.1-goal-and-status.md",
+  "status": "approved_scope_only",
+  "reference_revision": "ebbc660b7151bbdc8128c8c7a701e40b84f974a2",
+  "previous_baseline": {
+    "id": "AXIOM-V2.1-MEASUREMENT-1.0",
+    "path": "measurements/axiom-v2.1/baseline/AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json",
+    "sha256": "2375c9836096dc6d27c2d6819f0ae78996b52131f0836ec649ee5c146e6a57d5"
+  },
+  "frozen_inventory": {
+    "path": "config/axiom-v2.1-functional-inventory.reference.json",
+    "sha256": "543b0524fd11173845d0be5d4a2320d5183238ba8c255c167e34074ef872b727"
+  },
+  "inventory": {
+    "reference": {
+      "areas": 22,
+      "entrypoints": 135,
+      "ci_workflows": 37,
+      "operating_workflows": 16,
+      "total": 210
+    },
+    "v2.1_core": {
+      "areas": 22,
+      "entrypoints": 127,
+      "ci_workflows": 37,
+      "operating_workflows": 16,
+      "total": 202
+    }
+  },
+  "deferred_entrypoints": [
+    {
+      "ids": [
+        "EP-005",
+        "EP-053",
+        "EP-054"
+      ],
+      "reason": "Pilot-specific personal GitHub channel, template and evidence. Keep authority, consent and revocation checks in shared services."
+    },
+    {
+      "ids": [
+        "EP-048",
+        "EP-049"
+      ],
+      "reason": "Historical pilot reports. Preserve action status, evidence, traceability and necessary governance reports."
+    },
+    {
+      "ids": [
+        "EP-103",
+        "EP-104",
+        "EP-105"
+      ],
+      "reason": "Executive and repository communications are optional for operation. Plan for V2.3."
+    }
+  ],
+  "retained_open_entrypoints_at_reference": {
+    "consolidate": [
+      "EP-082",
+      "EP-083",
+      "EP-120"
+    ],
+    "retain": [
+      "EP-092",
+      "EP-097",
+      "EP-114"
+    ]
+  },
+  "scope_rules": [
+    "Preserve all reference IDs and historical decisions. Exclude historical pilot data from the default package. Keep checkout validation and required semantics.",
+    "Verify retained effects through services and adapters with positive and negative evidence. Deferral does not waive an underlying required capability.",
+    "Keep the private VM excluded. Keep isolated signed macOS and Linux qualification, OIDC, role and session controls, HTTPS, migration, backup, restore and recovery."
+  ],
+  "measurement_transition": {
+    "status": "new_baseline_and_separate_store_required_before_scoring",
+    "unchanged_ids": "Carry all other outcome and criterion IDs forward with their existing requirements, weights and conditionality. Reassess applicability for the new scope. Preserve the local profile and original full profile as distinct historical records.",
+    "retained_in_full_core": [
+      "AX21-O08-C1",
+      "AX21-O08-C2",
+      "AX21-O16-C1",
+      "AX21-O16-C2",
+      "AX21-O17-C1",
+      "AX21-O17-C2",
+      "AX21-O19-C1",
+      "AX21-O19-C2",
+      "AX21-O19-C3-FULL",
+      "AX21-O21-C1",
+      "AX21-O21-C2",
+      "G03-C1",
+      "G03-C2",
+      "G05-C2",
+      "H01-C1"
+    ],
+    "scope_by_criterion": [
+      {
+        "ids": [
+          "G02-C1",
+          "G02-C2"
+        ],
+        "effect": "Account for all 210 reference items. Distinguish eight explicit boundaries from 202 in-scope items, executed evidence and acceptance."
+      },
+      {
+        "ids": [
+          "AX21-O29-C1",
+          "AX21-O29-C2"
+        ],
+        "effect": "Retain required documentation and reports and their negative cases. Apply the explicit pilot and publication boundaries."
+      },
+      {
+        "ids": [
+          "AX21-O30-C1",
+          "AX21-O30-C2"
+        ],
+        "effect": "Qualify GitHub SCM through the runtime, with actual access, review, readback and negative cases."
+      },
+      {
+        "ids": [
+          "AX21-O31-C1",
+          "AX21-O31-C2"
+        ],
+        "effect": "Qualify GitHub Actions with GitHub SCM, actual job, attempt, artifact and evidence bindings and negative cases. Retain independent provider contracts."
+      },
+      {
+        "ids": [
+          "AX21-O32-C1",
+          "AX21-O32-C2"
+        ],
+        "effect": "Defer enterprise IdP and enterprise transport qualification to V2.2. Preserve O21, isolated HTTPS and identity refusal checks."
+      },
+      {
+        "ids": [
+          "G06-C2"
+        ],
+        "effect": "Require the named GitHub and GitHub Actions combination, versions and isolated identity and transport profile. Defer enterprise combinations to V2.2."
+      }
+    ],
+    "no_automatic_credit": true,
+    "existing_snapshots_unchanged": true
+  },
+  "real_consumer": {
+    "repository": "joku-dev/ha-CPsWMS",
+    "control": "DSCB-L1-REQ-010",
+    "mode": "report_only",
+    "authorization_granted": false
+  },
+  "follow_up": {
+    "V2.2": [
+      "GitLab and additional CI providers and combinations",
+      "Enterprise IdP, trust roots, certificates and transport",
+      "Extended approval paths and separate conditional post-quantum transport qualification"
+    ],
+    "V2.3": [
+      "EP-103",
+      "EP-104",
+      "EP-105",
+      "Production OSCAL import under a separate commission",
+      "Additional enterprise extensions"
+    ]
+  },
+  "production_approval": false,
+  "completion_claim": false
+}

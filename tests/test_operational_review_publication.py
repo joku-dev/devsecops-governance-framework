@@ -68,6 +68,43 @@ class OperationalPublicationTests(unittest.TestCase):
             self.assertTrue(endpoint.endswith(f"/{workflow}/dispatches"))
             self.assertEqual(payload, {"ref": "automation/portfolio/123-1"})
 
+    def consumer_proposal(self):
+        from publish_consumer_lifecycle import publish as propose
+        return propose(self.root, scope="consumer-lifecycle", repository="owner/repo",
+                       run_id="321", attempt="2", api=self.api)
+
+    def test_consumer_review_dispatches_guard_for_the_proposed_branch_only(self):
+        path = "status/governance-consumer-lifecycle.json"
+        self.write(path, '{"synthetic":true}\n')
+        self.write("generated/reports/unrelated.json", '{"noise":true}\n')
+        with patch("lib.governance_lifecycle.consumer_acceptance.validate_publication") as validate:
+            self.consumer_proposal()
+        validate.assert_called_once_with(self.root, self.base)
+        branch = "automation/consumer-lifecycle/321-2"
+        self.assertEqual(self.git("ls-remote", "origin", "refs/heads/main").split()[0], self.base)
+        proposed = self.git("ls-remote", "origin", "refs/heads/" + branch).split()[0]
+        self.assertEqual(self.git("diff", "--name-only", self.base, proposed).splitlines(), [path])
+        endpoint, pr = self.calls[0]
+        self.assertEqual(endpoint, "repos/owner/repo/pulls")
+        self.assertEqual((pr["head"], pr["base"]), (branch, "main"))
+        self.assertIn(proposed, pr["body"])
+        checks = ("governance-ci", "codeql", "governance-repository-security", "consumer-lifecycle-guard")
+        self.assertCountEqual(self.calls[1:], [
+            (f"repos/owner/repo/actions/workflows/{name}.yml/dispatches", {"ref": branch})
+            for name in checks
+        ])
+
+    def test_consumer_publication_stops_before_push_when_verification_fails(self):
+        self.write("status/governance-consumer-lifecycle.json", '{"synthetic":true}\n')
+        with patch("lib.governance_lifecycle.consumer_acceptance.validate_publication",
+                   side_effect=ValueError("Stale consumer evidence")) as validate:
+            with self.assertRaisesRegex(ValueError, "Stale consumer evidence"):
+                self.consumer_proposal()
+        validate.assert_called_once_with(self.root, self.base)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.git("ls-remote", "--heads", "origin").split(), [self.base, "refs/heads/main"])
+        self.assertEqual(self.git("branch", "--show-current").strip(), "main")
+
     def test_lifecycle_pilot_requires_acceptance_gate_and_only_pushes_review_branch(self):
         self.write("status/governance-lifecycle-live.json", '{"official_state":false}\n')
         with patch('lib.governance_lifecycle.operating_acceptance.validate_publication',side_effect=ValueError('Operating acceptance absent')):

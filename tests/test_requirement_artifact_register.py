@@ -1,4 +1,5 @@
 import hashlib
+import json
 import sys
 import tempfile
 import unittest
@@ -6,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import generate_pra_requirement_platform_review as review
 import validate_requirement_lifecycle as validator
 
 
@@ -56,6 +58,21 @@ class RequirementArtifactRegisterTests(unittest.TestCase):
     def test_accepts_exact_active_authorized_revision_and_hash(self):
         self.assertEqual(self.validate(entry(self.digest)), [])
 
+    def test_decision_target_binding_keeps_legacy_and_historical_revisions_valid(self):
+        requirements = {'GRQ-000001':{'active_revision':2,'revisions':[{'revision':1},{'revision':2}]}}
+        for bound in (False, True):
+            decision = {'disposition':'approve','classification':'change','target_requirement_id':'GRQ-000001'}
+            if bound: decision['target_requirement_revision'] = 1
+            errors = []
+            validator.validate_decision_target(decision,requirements,'SYNTHETIC',errors)
+            self.assertEqual(errors,[])
+        for change in ({'target_requirement_revision':3},{'target_requirement_revision':True},
+                       {'target_requirement_revision':1,'disposition':'reject'},
+                       {'target_requirement_revision':1,'target_requirement_id':'GRQ-999999'}):
+            errors = []
+            validator.validate_decision_target({**decision,**change},requirements,'SYNTHETIC',errors)
+            self.assertEqual(len(errors),1)
+
     def test_rejects_unknown_or_inactive_revision(self):
         errors = self.validate(entry(self.digest, requirement_ref="GRQ-000001@rev2"))
         self.assertTrue(any("unknown or inactive" in item for item in errors))
@@ -95,6 +112,54 @@ class RequirementArtifactRegisterTests(unittest.TestCase):
                 {"SRC-1": "DOC-1"},
             )
         self.assertTrue(any("legacy adoption" in item for item in errors))
+
+
+class PlatformReviewTests(unittest.TestCase):
+    def test_absent_candidates_preserve_recorded_decisions_without_similarity_scores(self):
+        reference = review.build()
+        migration = json.loads(review.CANDIDATES.read_text(encoding="utf-8"))
+        for row in migration["requirement_candidates"]:
+            if row["source_id"] == reference["source"]["source_id"]:
+                row["mapping_candidates"] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "migration.json"
+            path.write_text(json.dumps(migration), encoding="utf-8")
+            with patch.object(review, "CANDIDATES", path):
+                report = review.build()
+
+        summary = report["summary"]
+        self.assertGreater(summary["requirements"], 0)
+        self.assertEqual(summary["without_platform_candidates"], summary["requirements"])
+        self.assertEqual(summary["with_platform_candidates"], 0)
+        self.assertIsNone(summary["top_similarity_min"])
+        self.assertIsNone(summary["top_similarity_max"])
+        self.assertEqual(report["status"], reference["status"])
+        for row, original in zip(report["requirements"], reference["requirements"], strict=True):
+            self.assertEqual(row["platform_candidates"], [])
+            for key in ("proposal_id", "requirement_decision", "platform_equivalence_decision"):
+                self.assertEqual(row[key], original[key])
+        self.assertIn("| Lowest top similarity | — |", review.render(report))
+        self.assertIn("| Highest top similarity | — |", review.render(report))
+
+    def test_platform_review_excludes_superseded_decisions(self):
+        source = review.build()["requirements"][0]["source_requirement_id"]
+        old = entry("a" * 64, artifact_type="platform")
+        old["source_requirement_refs"] = [source]
+        current = dict(old, id="RTA-000002", supersedes=[old["id"]],
+                       decision=dict(old["decision"], kind="derivation"))
+        with tempfile.TemporaryDirectory() as directory:
+            register = Path(directory) / "synthetic-register.json"
+            register.write_text(json.dumps({"entries": [current, old]}))
+            with patch.object(review, "ARTIFACT_REGISTER", register):
+                row = review.build()["requirements"][0]
+        self.assertEqual(row["platform_equivalence_decision"]["register_entries"], [current["id"]])
+
+    def test_zero_similarity_is_a_measured_score(self):
+        report = review.build()
+        report["summary"].update(top_similarity_min=0.0, top_similarity_max=0.0)
+        rendered = review.render(report)
+        self.assertIn("| Lowest top similarity | 0.0000 |", rendered)
+        self.assertIn("| Highest top similarity | 0.0000 |", rendered)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,11 @@
 """Reproduce CLG-02 then append synthetic CLG-03 consent, progress and withdrawal."""
 import argparse
 from pathlib import Path
+import sys
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.governance_lifecycle.adapter import json_bytes, strict_json
 from lib.governance_lifecycle.contracts import require

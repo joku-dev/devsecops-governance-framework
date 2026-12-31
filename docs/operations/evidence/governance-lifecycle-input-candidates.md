@@ -89,6 +89,19 @@ metadata says `mainline`, the output remains `trust_status: unverified`,
 push/main, push/branch, pull request, manual and release remain distinct.
 No current clock, network lookup or implicit context reconstruction is used.
 
+## Choose a diagnostic destination
+
+For an installed package, choose a writable directory outside the installation.
+The two commands suppress bytecode generation in the package. Local examples
+can be regenerated in a source checkout. A new diagnostic file is private to
+the operator. A successful rerun with local inputs replaces an existing writable
+regular output atomically. Use a separate output for each report you want to keep.
+
+Both adapters reject output symlinks, hard links and paths that identify either
+input. An interrupted write leaves the previous result intact. The direct
+GitHub capture requires a new output name and refuses a concurrent capture
+at the same path. These file checks do not authenticate the producer.
+
 ## Reproduce the synthetic examples
 
 ```bash

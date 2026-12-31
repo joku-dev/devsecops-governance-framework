@@ -1,0 +1,564 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/schemas/axiom-native-report-projection.schema.json",
+  "title": "Redacted recorded native L1 candidate, without authority promotion",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "record_type": {
+      "const": "axiom-native-assessment-candidate"
+    },
+    "export_profile": {
+      "const": "ha-cpswms-l1-native-report-v1"
+    },
+    "export_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "projection": {
+      "const": "redacted_recorded_assessment"
+    },
+    "source_kind": {
+      "enum": [
+        "assess_measured",
+        "assess_consolidated"
+      ]
+    },
+    "source_profile": {
+      "enum": [
+        "ha-cpswms-l1-measured-v2",
+        "ha-cpswms-l1-staging-consolidated-v1"
+      ]
+    },
+    "source_scope": {
+      "enum": [
+        "selected_measured",
+        "container_verified"
+      ]
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "const": "github"
+        },
+        "instance": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "native_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$"
+        },
+        "path": {
+          "const": "joku-dev/ha-CPsWMS"
+        }
+      },
+      "required": [
+        "provider",
+        "instance",
+        "native_id",
+        "path"
+      ]
+    },
+    "parent_result_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "assessment_content_digest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha512"
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        }
+      },
+      "required": [
+        "algorithm",
+        "value"
+      ]
+    },
+    "native_result_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "recorded_assessed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "recorded_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "branch": {
+          "const": "main"
+        },
+        "event": {
+          "const": "push"
+        }
+      },
+      "required": [
+        "id",
+        "attempt",
+        "commit",
+        "branch",
+        "event"
+      ]
+    },
+    "context_authority": {
+      "const": "recorded_assessment"
+    },
+    "baseline_ref": {
+      "const": "l1-baseline-v1.1.3"
+    },
+    "baseline_binding_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "technical_controls": {
+          "const": 16
+        },
+        "assurance_rows": {
+          "const": 16
+        },
+        "measured_original_count": {
+          "enum": [
+            94,
+            105
+          ]
+        },
+        "staging_original_count": {
+          "enum": [
+            0,
+            13
+          ]
+        },
+        "compose_original_count": {
+          "enum": [
+            0,
+            1
+          ]
+        }
+      },
+      "required": [
+        "technical_controls",
+        "assurance_rows",
+        "measured_original_count",
+        "staging_original_count",
+        "compose_original_count"
+      ]
+    },
+    "technical": {
+      "type": "array",
+      "minItems": 16,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "control_id": {
+            "$ref": "#/$defs/controlId"
+          },
+          "assessment": {
+            "$ref": "#/$defs/assessment"
+          }
+        },
+        "required": [
+          "control_id",
+          "assessment"
+        ]
+      }
+    },
+    "assurance": {
+      "type": "array",
+      "minItems": 16,
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/assurance"
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "technical": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "measured": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "partial": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "findings": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "gap": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "measured",
+            "partial",
+            "findings",
+            "gap"
+          ]
+        },
+        "coverage": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "complete": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "partial": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "missing": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "complete",
+            "partial",
+            "missing"
+          ]
+        },
+        "recorded_effective_levels": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "unverified": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "integrity_verified": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "provenance_verified": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "attested": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "unverified",
+            "integrity_verified",
+            "provenance_verified",
+            "attested"
+          ]
+        }
+      },
+      "required": [
+        "technical",
+        "coverage",
+        "recorded_effective_levels"
+      ]
+    },
+    "scope_unknown_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "enforcement": {
+      "const": "report-only"
+    },
+    "governance_acceptance": {
+      "const": false
+    },
+    "blocking_authorized": {
+      "const": false
+    },
+    "official_compliance_result": {
+      "const": false
+    },
+    "production_approval": {
+      "const": false
+    },
+    "risk_acceptance": {
+      "const": false
+    },
+    "producer_authority": {
+      "const": false
+    },
+    "freshness_renewed": {
+      "const": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "record_type",
+    "export_profile",
+    "export_id",
+    "projection",
+    "source_kind",
+    "source_profile",
+    "source_scope",
+    "repository",
+    "parent_result_digest",
+    "assessment_content_digest",
+    "native_result_digest",
+    "recorded_assessed_at",
+    "recorded_context",
+    "context_authority",
+    "baseline_ref",
+    "baseline_binding_digest",
+    "coverage",
+    "technical",
+    "assurance",
+    "summary",
+    "scope_unknown_count",
+    "enforcement",
+    "governance_acceptance",
+    "blocking_authorized",
+    "official_compliance_result",
+    "production_approval",
+    "risk_acceptance",
+    "producer_authority",
+    "freshness_renewed"
+  ],
+  "$defs": {
+    "controlId": {
+      "type": "string",
+      "pattern": "^DSCB-L1-REQ-0(0[1-9]|1[0-6])$"
+    },
+    "assessment": {
+      "enum": [
+        "measured",
+        "partial",
+        "findings",
+        "gap"
+      ]
+    },
+    "result": {
+      "enum": [
+        "pass",
+        "fail",
+        "not_evaluated"
+      ]
+    },
+    "freshness": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "result": {
+          "$ref": "#/$defs/result"
+        },
+        "recorded_evaluated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "recorded_produced_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "age_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "maximum_age_seconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      },
+      "required": [
+        "result",
+        "recorded_evaluated_at"
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "enum": [
+            "present",
+            "missing"
+          ]
+        },
+        "required": {
+          "const": true
+        },
+        "content_integrity": {
+          "$ref": "#/$defs/result"
+        },
+        "provenance": {
+          "$ref": "#/$defs/result"
+        },
+        "replay": {
+          "$ref": "#/$defs/result"
+        },
+        "custody": {
+          "$ref": "#/$defs/result"
+        },
+        "attestation": {
+          "$ref": "#/$defs/result"
+        },
+        "recorded_effective_level": {
+          "enum": [
+            "unverified",
+            "integrity_verified",
+            "provenance_verified",
+            "attested"
+          ]
+        },
+        "freshness": {
+          "$ref": "#/$defs/freshness"
+        }
+      },
+      "required": [
+        "ordinal",
+        "status",
+        "required",
+        "content_integrity",
+        "provenance",
+        "replay",
+        "custody",
+        "attestation",
+        "recorded_effective_level",
+        "freshness"
+      ]
+    },
+    "assurance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "control_id": {
+          "$ref": "#/$defs/controlId"
+        },
+        "assessment": {
+          "$ref": "#/$defs/assessment"
+        },
+        "coverage": {
+          "enum": [
+            "complete",
+            "partial",
+            "missing"
+          ]
+        },
+        "content_integrity": {
+          "$ref": "#/$defs/result"
+        },
+        "provenance": {
+          "$ref": "#/$defs/result"
+        },
+        "replay": {
+          "$ref": "#/$defs/result"
+        },
+        "custody": {
+          "$ref": "#/$defs/result"
+        },
+        "attestation": {
+          "$ref": "#/$defs/result"
+        },
+        "recorded_effective_level": {
+          "enum": [
+            "unverified",
+            "integrity_verified",
+            "provenance_verified",
+            "attested"
+          ]
+        },
+        "freshness": {
+          "$ref": "#/$defs/freshness"
+        },
+        "decision_context": {
+          "enum": [
+            "mainline",
+            "release",
+            "runtime"
+          ]
+        },
+        "subject_binding": {
+          "enum": [
+            "commit",
+            "repository_state",
+            "artifact",
+            "release_candidate",
+            "pipeline_run",
+            "runtime_environment"
+          ]
+        },
+        "missing_scope_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      },
+      "required": [
+        "control_id",
+        "assessment",
+        "coverage",
+        "content_integrity",
+        "provenance",
+        "replay",
+        "custody",
+        "attestation",
+        "recorded_effective_level",
+        "freshness",
+        "decision_context",
+        "subject_binding",
+        "missing_scope_count",
+        "evidence"
+      ]
+    }
+  }
+}

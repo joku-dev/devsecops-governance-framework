@@ -11,6 +11,8 @@ import re
 
 import yaml
 
+from lib.requirement_artifacts import effective_artifact_entries
+
 
 ROOT = Path(__file__).resolve().parents[1]
 CASE = ROOT / "model/requirements/lifecycle-cases/RLC-PRA-STD-REQ-001-MIGRATION.json"
@@ -68,8 +70,8 @@ def build() -> dict:
     allocations = load_yaml(ALLOCATIONS)["mappings"]
     register = load_yaml(ARTIFACT_REGISTER)
     register_by_source: dict[str, list[dict]] = defaultdict(list)
-    for entry in register["entries"]:
-        if entry["artifact"]["type"] == "platform" and entry["decision"]["status"] == "effective":
+    for entry in effective_artifact_entries(register["entries"]):
+        if entry["artifact"]["type"] == "platform":
             for source_ref in entry["source_requirement_refs"]:
                 register_by_source[source_ref].append(entry)
     allocation_by_control = {row["control"]: row for row in allocations}
@@ -163,8 +165,8 @@ def build() -> dict:
             ),
             "form_assessments": dict(sorted(forms.items())),
             "recommendations": dict(sorted(recommendations.items())),
-            "top_similarity_min": min(similarities),
-            "top_similarity_max": max(similarities),
+            "top_similarity_min": min(similarities, default=None),
+            "top_similarity_max": max(similarities, default=None),
         },
         "decision_rules": {
             "requirement_classifications": ["new", "duplicate", "extend", "change", "supersede", "conflict"],
@@ -174,6 +176,10 @@ def build() -> dict:
         },
         "requirements": rows,
     }
+
+
+def format_similarity(score: float | None) -> str:
+    return "—" if score is None else f"{score:.4f}"
 
 
 def render(report: dict) -> str:
@@ -190,8 +196,8 @@ def render(report: dict) -> str:
         f"| With explicit DSCB references | {summary['with_explicit_control_refs']} |",
         f"| Requirements decided | {summary['decided_requirements']} |",
         f"| Effective platform mappings | {summary['effective_platform_mappings']} |",
-        f"| Lowest top similarity | {summary['top_similarity_min']:.4f} |",
-        f"| Highest top similarity | {summary['top_similarity_max']:.4f} |", "",
+        f"| Lowest top similarity | {format_similarity(summary['top_similarity_min'])} |",
+        f"| Highest top similarity | {format_similarity(summary['top_similarity_max'])} |", "",
         "## Required decisions", "",
         "For every row, the Platform Owner must record two independent decisions:", "",
         "1. Requirement disposition and classification: approve or reject with `new`, `duplicate`, `extend`, `change`, `supersede`, or `conflict`.",

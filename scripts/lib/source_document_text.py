@@ -18,6 +18,10 @@ class SourceDocumentExtractionError(ValueError):
     """Raised when a source cannot be extracted without guessing."""
 
 
+class PdfParserUnavailable(SourceDocumentExtractionError):
+    """The worker cannot load the optional PDF parser."""
+
+
 @dataclass(frozen=True)
 class SourceLine:
     number: int
@@ -118,7 +122,7 @@ def _extract_pdf(path: Path) -> ExtractedSourceDocument:
     try:
         from pypdf import PdfReader
     except ModuleNotFoundError as exc:
-        raise SourceDocumentExtractionError(
+        raise PdfParserUnavailable(
             "PDF extraction requires the optional source-document intake environment (pypdf)"
         ) from exc
     try:

@@ -2330,7 +2330,7 @@
       "artifact_name": "l1-control-coverage",
       "artifact_digest_available": true,
       "source_file": "status/typed-evidence-results/joku-dev__ha-CPsWMS/2026-10-02T19-56-16Z-run-36997124065-sbom.json",
-      "official_latest": false,
+      "official_latest": true,
       "recorded_result": "pass",
       "recalculated_result": "pass",
       "classification": "new_evidence",

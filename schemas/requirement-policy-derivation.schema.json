@@ -1,0 +1,94 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "review_id",
+    "decided_at",
+    "scope",
+    "decision_ref",
+    "evidence_paths",
+    "mappings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "review_id": {
+      "type": "string",
+      "pattern": "^OPA-[A-Z0-9-]+$"
+    },
+    "decided_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "decision_ref": {
+      "type": "string",
+      "pattern": "^docs/governance/change-requests/[^/]+\\.md$"
+    },
+    "evidence_paths": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "mappings": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requirement_ref",
+          "control_id",
+          "policy_path",
+          "candidate_path",
+          "basis",
+          "limitations"
+        ],
+        "properties": {
+          "requirement_ref": {
+            "type": "string",
+            "pattern": "^GRQ-[0-9]{6}@rev[1-9][0-9]*$"
+          },
+          "control_id": {
+            "type": "string",
+            "pattern": "^DSCB-(L1|L2|L3|GOV)-REQ-[0-9]{3}$"
+          },
+          "policy_path": {
+            "type": "string",
+            "pattern": "^policies/opa/.+\\.rego$"
+          },
+          "candidate_path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "basis": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limitations": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Policy derivation review input"
+}

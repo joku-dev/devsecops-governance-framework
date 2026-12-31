@@ -1,0 +1,511 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:axiom:governance-domain-native-report:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "record_type": {
+      "const": "axiom-domain-assessment-candidate"
+    },
+    "export_profile": {
+      "const": "governance-domain-native-report-v1"
+    },
+    "export_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "source_kind": {
+      "const": "assess_evidence"
+    },
+    "domain": {
+      "enum": [
+        "devsecops",
+        "architecture"
+      ]
+    },
+    "source_profile": {
+      "enum": [
+        "released-l1",
+        "repository-model"
+      ]
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": [
+            "github",
+            "gitlab"
+          ]
+        },
+        "instance": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "native_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
+      "required": [
+        "provider",
+        "instance",
+        "native_id",
+        "path"
+      ]
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+    },
+    "context_authority": {
+      "const": "declared_input"
+    },
+    "source_evidence_trust": {
+      "const": "unverified"
+    },
+    "parent_result_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "result_content_digest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "sha512"
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        }
+      },
+      "required": [
+        "algorithm",
+        "value"
+      ]
+    },
+    "evaluation_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "input_binding_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "authority": {
+          "enum": [
+            "released_snapshot",
+            "repository_source_snapshot_not_released_baseline"
+          ]
+        },
+        "source_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        }
+      },
+      "required": [
+        "id",
+        "authority",
+        "source_digest"
+      ]
+    },
+    "controls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "control_id": {
+            "type": "string",
+            "pattern": "^DSCB-(L[123]|GOV)-REQ-[0-9]{3}$"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "not_tested",
+              "not_applicable"
+            ]
+          }
+        },
+        "required": [
+          "control_id",
+          "status"
+        ]
+      },
+      "maxItems": 46
+    },
+    "policies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,80}$"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "error"
+            ]
+          },
+          "deny_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "deny_count"
+        ]
+      },
+      "maxItems": 32
+    },
+    "release_gate": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "const": "devsecops_release_readiness"
+            },
+            "status": {
+              "enum": [
+                "pass",
+                "findings"
+              ]
+            },
+            "finding_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "id",
+            "status",
+            "finding_count"
+          ]
+        }
+      ]
+    },
+    "gates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "architecture_readiness",
+              "integration_readiness",
+              "operation_readiness",
+              "release_readiness"
+            ]
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "findings"
+            ]
+          },
+          "finding_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "remediation_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^REM-[A-Z0-9-]{1,80}$"
+            },
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "finding_count",
+          "remediation_ids"
+        ]
+      },
+      "maxItems": 4
+    },
+    "advice": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "severity": {
+            "const": "info"
+          },
+          "evidence_type": {
+            "enum": [
+              "threat_model",
+              "interface_contract",
+              "deployment_manifest",
+              "model_based_architecture"
+            ]
+          },
+          "coarse_type": {
+            "enum": [
+              "security_evidence",
+              "release_compatibility_declaration",
+              "deployment_evidence",
+              "solution_baseline"
+            ]
+          }
+        },
+        "required": [
+          "severity",
+          "evidence_type",
+          "coarse_type"
+        ]
+      },
+      "maxItems": 4
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "requirement_id": {
+            "type": "string",
+            "pattern": "^ARCH-L[123]-REQ-[0-9]{3}$"
+          },
+          "status": {
+            "const": "not_individually_assessed"
+          }
+        },
+        "required": [
+          "requirement_id",
+          "status"
+        ]
+      },
+      "maxItems": 11
+    },
+    "summary": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "total_controls": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "pass": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "fail": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "not_tested": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "not_applicable": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "applicable_controls": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "tested_controls": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "total_controls",
+            "pass",
+            "fail",
+            "not_tested",
+            "not_applicable",
+            "applicable_controls",
+            "tested_controls"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "gate_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "passed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "with_findings": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "finding_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "gate_count",
+            "passed",
+            "with_findings",
+            "finding_count"
+          ]
+        }
+      ]
+    },
+    "enforcement": {
+      "const": "report-only"
+    },
+    "governance_acceptance": {
+      "const": false
+    },
+    "blocking_authorized": {
+      "const": false
+    },
+    "official_compliance_result": {
+      "const": false
+    },
+    "production_approval": {
+      "const": false
+    },
+    "risk_acceptance": {
+      "const": false
+    },
+    "producer_authority": {
+      "const": false
+    },
+    "freshness_renewed": {
+      "const": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "record_type",
+    "export_profile",
+    "export_id",
+    "source_kind",
+    "domain",
+    "source_profile",
+    "repository",
+    "revision",
+    "context_authority",
+    "source_evidence_trust",
+    "parent_result_digest",
+    "result_content_digest",
+    "evaluation_digest",
+    "input_binding_digest",
+    "baseline",
+    "controls",
+    "policies",
+    "release_gate",
+    "gates",
+    "advice",
+    "requirements",
+    "summary",
+    "enforcement",
+    "governance_acceptance",
+    "blocking_authorized",
+    "official_compliance_result",
+    "production_approval",
+    "risk_acceptance",
+    "producer_authority",
+    "freshness_renewed"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "domain": {
+            "const": "devsecops"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "controls": {
+            "minItems": 16
+          },
+          "gates": {
+            "maxItems": 0
+          },
+          "advice": {
+            "maxItems": 0
+          },
+          "requirements": {
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "controls": {
+            "maxItems": 0
+          },
+          "policies": {
+            "maxItems": 0
+          },
+          "release_gate": {
+            "type": "null"
+          },
+          "gates": {
+            "minItems": 4
+          },
+          "requirements": {
+            "minItems": 4
+          }
+        }
+      }
+    }
+  ]
+}

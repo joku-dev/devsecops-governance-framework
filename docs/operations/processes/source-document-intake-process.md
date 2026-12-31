@@ -200,7 +200,14 @@ python3 scripts/generate_source_document_process_status.py
 ```
 
 The generator produces `generated/reports/source-document-process-status.json`
-and `.md`. It joins the existing source intake report, requirement extraction,
+and `.md`. It checks the saved public consistency review against the current register and
+tracked requirements files using the same projection as the Workbench. A changed
+register or source makes the review stale. Missing review data or unavailable
+tracking leaves freshness unknown. Both states block the consistency phase.
+The historical projection remains unchanged. Current inputs alone cannot
+establish exhaustive semantic coverage.
+
+The report joins the source register, requirement extraction,
 existing lifecycle cases, the explicit-only intake inventory, Document Consistency Review (DCR),
 and requirement-to-artifact links. The viewer presents all phases and their
 current status together.

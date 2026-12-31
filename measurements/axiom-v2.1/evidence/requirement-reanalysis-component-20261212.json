@@ -1,0 +1,49 @@
+{
+  "schema_version": "axiom-requirement-reanalysis-component-qualification/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-216",
+  "source_base_commit": "ffe3e4d02a2f146063d31092cdf7418351612395",
+  "working_candidate": true,
+  "candidate_source_sha256": {
+    "scripts/manage_requirement_lifecycle.py": "e422a6045106de6aff7204be89642f0963b4dae75117ca1ec3820032dd3156f9",
+    "tests/test_requirement_lifecycle_operator.py": "a67c9719a58b7453d9f65c28d1a363abd7d8e24919b9e5dfc5c39c0ff131d2a7"
+  },
+  "targeted": {
+    "tests": 46,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "seconds": 3.227,
+    "log_sha256": "18434edfac6b8137a20f55732429d1e4cb83949e76eab9245c440847912d227f"
+  },
+  "actual_preceding_source_red": {
+    "tests": 2,
+    "failures": 2,
+    "errors": 0,
+    "log_sha256": "cb46d8bcbe1e1d79e39645956c588ea317c3a99ee48a9773afce5590854c8957"
+  },
+  "synthetic_fixture": true,
+  "actual_CLI_subprocesses": true,
+  "real_model_calls": 0,
+  "assertions": [
+    "activated/decided case bytes preserved despite new catalog/candidate context",
+    "mixed case preserves decided proposal while pending analysis changes",
+    "open source drift refuses without publishing updates",
+    "rejected historical case bytes preserved without admitting later unapproved source",
+    "count output distinguishes analyzed and preserved"
+  ],
+  "outcome_id": "AX21-O08",
+  "criterion_completion_credit": false,
+  "real_repository_source_decisions_or_policy_changed": false,
+  "human_acceptance": false,
+  "whole_Goal_complete": false,
+  "original_measurement_skill_validation": "not_run_unavailable",
+  "open_boundaries": [
+    "trusted owner identity mapping and authorization not established",
+    "complete owner-to-effective-policy journey remains open",
+    "no new signed installed-package or real target qualification"
+  ],
+  "descriptive_definitions": 451,
+  "inventory_subjects": 210,
+  "accepted_subjects": 0
+}

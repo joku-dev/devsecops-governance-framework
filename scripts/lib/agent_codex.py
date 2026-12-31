@@ -26,23 +26,28 @@ def codex_command(root,adapter,directory):
 
 
 def observations(path):
+    from .axiom_measurements.usage import Normalizer
     model,usage=None,None
     if not path.exists():
         return model,usage
     if path.stat().st_size > 10*1024*1024:
         raise ValueError('Provider event stream exceeds 10 MiB')
+    normalizer=Normalizer({'capture_id':'legacy', 'execution_id':'legacy', 'overhead_reason':'legacy_projection'})
+    seen={}
     for line in path.read_text().splitlines():
         try:
             event=json.loads(line)
         except json.JSONDecodeError:
             continue
-        if event.get('type') in ('thread.started','turn.started') and isinstance(event.get('model'),str):
-            model=event['model']
-        if event.get('type')=='turn.completed' and isinstance(event.get('usage'),dict):
-            values=event['usage']
-            if all(type(values.get(k)) is int and values[k]>=0
-                   for k in ('input_tokens','cached_input_tokens','output_tokens')):
-                usage=usage or {k:0 for k in ('input_tokens','cached_input_tokens','output_tokens')}
-                for key in usage:
-                    usage[key]+=values[key]
+        row=normalizer.accept(line); model=normalizer.model
+        if row:
+            previous=seen.get(row['unit_id'])
+            if previous is not None and previous!=row:
+                raise ValueError('conflicting duplicate usage unit')
+            seen[row['unit_id']]=row
+    if seen:
+        usage={}
+        for key in ('input_tokens','cached_input_tokens','output_tokens'):
+            values=[r['counters'][key] for r in seen.values() if r['counters'][key] is not None]
+            usage[key]=sum(values) if values else None
     return model,usage

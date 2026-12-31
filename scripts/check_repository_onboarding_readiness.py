@@ -10,6 +10,11 @@ import json
 import subprocess
 import sys
 
+if __package__:
+    from .check_repo_governance_integration import iter_ci_files
+else:
+    from check_repo_governance_integration import iter_ci_files
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,38 +51,52 @@ def make_check(check_id: str, title: str, status: str, evidence: list[str], reco
     }
 
 
+def unique_fields(pairs: list[tuple[str, object]]) -> dict:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate integration scanner field")
+    return fields
+
+
+def verified_scanner_checks(payload: object, target_repo: Path, exit_code: int) -> list[dict] | None:
+    if (not isinstance(payload, dict) or payload.get("schema_version") != "1.0.0"
+            or payload.get("target_repo") != target_repo.name):
+        return None
+    required = {"governance_ci_file_present", "governance_reference_present", "governance_commands_present"}
+    checks = payload.get("checks")
+    if not isinstance(checks, list) or len(checks) != len(required):
+        return None
+    for row in checks:
+        if (not isinstance(row, dict) or not isinstance(row.get("check_id"), str)
+                or row["check_id"] not in required or row.get("status") not in ("pass", "fail")
+                or not isinstance(row.get("description"), str) or not row["description"].strip()
+                or not isinstance(row.get("details"), str)):
+            return None
+        required.remove(row["check_id"])
+    passed = all(row["status"] == "pass" for row in checks)
+    if payload.get("status") != ("pass" if passed else "fail") or exit_code != (0 if passed else 1):
+        return None
+    return checks
+
+
 def run_integration_scanner(target_repo: Path) -> dict:
-    result = subprocess.run(
-        [
-            sys.executable,
-            str(ROOT / "scripts" / "check_repo_governance_integration.py"),
-            "--target-repo",
-            str(target_repo),
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if not result.stdout.strip():
-        return {
-            "status": "fail",
-            "checks": [],
-            "details": result.stderr.strip() or "No scanner output.",
-        }
-    payload = json.loads(result.stdout)
-    return {
-        "status": payload.get("status", "fail"),
-        "checks": payload.get("checks", []),
-        "details": "Central integration scanner completed.",
-    }
+    try:
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "check_repo_governance_integration.py"),
+             "--target-repo", str(target_repo)],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        payload = json.loads(result.stdout, object_pairs_hook=unique_fields)
+        checks = verified_scanner_checks(payload, target_repo, result.returncode)
+    except (OSError, ValueError, RecursionError):
+        checks = None
+    if checks is None:
+        return {"status": "error", "checks": []}
+    return {"status": payload["status"], "checks": checks}
 
 
 def assess_repository(target_repo: Path, repository_id: str) -> dict:
-    workflow_files = collect_files(
-        target_repo,
-        [".github/workflows/*.yml", ".github/workflows/*.yaml", "*.gitlab-ci.yml", "Jenkinsfile"],
-    )
+    workflow_files = sorted(iter_ci_files(target_repo))
     workflow_text = "\n".join(read_text(path) for path in workflow_files)
     governance_docs = collect_files(target_repo, ["docs/governance/*.md", "docs/governance/*.json"])
     security_docs = collect_files(target_repo, ["docs/security/*.md", "docs/security/*.json", ".factory/security/*"])
@@ -164,13 +183,23 @@ def assess_repository(target_repo: Path, repository_id: str) -> dict:
     )
 
     integration = run_integration_scanner(target_repo)
-    integration_status = "pass" if integration["status"] == "pass" else "warn"
-    integration_recommendation = (
-        "Continue report-only L1 branch runs, publish a released baseline pin before production use, "
-        "and move to block-on-error only after branch protection is ready."
-        if integration_status == "pass"
-        else "Add the reusable L1 workflow in report-only mode, then record the first branch run."
-    )
+    if integration["status"] == "error":
+        integration_status = "fail"
+        integration_recommendation = "Resolve the integration scanner error and repeat the assessment."
+        recommended_next_step = integration_recommendation
+    elif integration["status"] == "fail":
+        integration_status = "warn"
+        integration_recommendation = "Add the reusable L1 workflow in report-only mode, then record the first branch run."
+        recommended_next_step = "Create a report-only central L1 baseline branch run."
+    else:
+        integration_status = "pass"
+        integration_recommendation = (
+            "Continue report-only L1 branch runs, publish a released baseline pin before production use, "
+            "and move to block-on-error only after branch protection is ready."
+        )
+        recommended_next_step = (
+            "Continue report-only central L1 runs and prepare branch protection before block-on-error enforcement."
+        )
     checks.append(
         make_check(
             "central_baseline_integration",
@@ -195,12 +224,6 @@ def assess_repository(target_repo: Path, repository_id: str) -> dict:
         status = "ready_with_gaps"
     else:
         status = "ready"
-
-    recommended_next_step = (
-        "Continue report-only central L1 runs and prepare branch protection before block-on-error enforcement."
-        if integration_status == "pass"
-        else "Create a report-only central L1 baseline branch run."
-    )
 
     return {
         "schema_version": "1.0.0",

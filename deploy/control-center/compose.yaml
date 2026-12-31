@@ -5,6 +5,8 @@ services:
     build:
       context: ../..
       dockerfile: deploy/control-center/Dockerfile.api
+    environment:
+      AXIOM_AUTH_MODE: public
     init: true
     read_only: true
     cap_drop: [ALL]

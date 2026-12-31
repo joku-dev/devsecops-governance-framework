@@ -1,0 +1,144 @@
+name: AXIOM full qualification
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Repository ref; release mode requires exact 40-hex commit
+        default: feat/axiom-v2.1
+        type: string
+        required: true
+      qualification_mode:
+        type: choice
+        options: [full, release]
+        default: full
+        required: true
+      candidate_artifact_sha256:
+        description: SHA256 of candidate.tar.gz; runtime job verifies actual downloaded bytes
+        type: string
+        default: ''
+      candidate_artifact_id:
+        description: Existing same-repository Actions artifact ID; required for release
+        type: string
+        default: ''
+      candidate_trust_registry:
+        description: Reviewed repository-relative public trust profile; required for release
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: axiom-full-qualification-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    outputs:
+      source_sha: ${{ steps.identity.outputs.source_sha }}
+      mode: ${{ steps.identity.outputs.mode }}
+      digest: ${{ steps.identity.outputs.digest }}
+      artifact_id: ${{ steps.identity.outputs.artifact_id }}
+      trust_profile: ${{ steps.identity.outputs.trust_profile }}
+    steps:
+      - name: Validate finite request before source checkout
+        env:
+          REQUEST: ${{ inputs.source_ref || 'feat/axiom-v2.1' }}
+          MODE: ${{ inputs.qualification_mode || 'full' }}
+          DIGEST: ${{ inputs.candidate_artifact_sha256 || '' }}
+          ARTIFACT_ID: ${{ inputs.candidate_artifact_id || '' }}
+          TRUST_PROFILE: ${{ inputs.candidate_trust_registry || '' }}
+        run: |
+          python3 - <<'PY'
+          import os,re
+          mode=os.environ['MODE']; digest=os.environ['DIGEST']
+          for name in ('REQUEST','MODE','DIGEST','ARTIFACT_ID','TRUST_PROFILE'):
+              assert not any(ord(c)<32 or ord(c)==127 for c in os.environ[name])
+          assert mode in ('full','release')
+          assert re.fullmatch('[A-Za-z0-9_][A-Za-z0-9_./-]*',os.environ['REQUEST'])
+          assert not digest or re.fullmatch('[0-9a-f]{64}',digest)
+          assert not os.environ['ARTIFACT_ID'] or re.fullmatch('[1-9][0-9]*',os.environ['ARTIFACT_ID'])
+          profile=os.environ['TRUST_PROFILE']
+          assert not profile or (re.fullmatch('(config|model)/[A-Za-z0-9_./-]+',profile)
+              and all(part not in ('','.','..') for part in profile.split('/')))
+          if mode=='release':
+              assert re.fullmatch('[0-9a-f]{40}',os.environ['REQUEST'])
+              assert re.fullmatch('[0-9a-f]{64}',digest)
+              assert re.fullmatch('[1-9][0-9]*',os.environ['ARTIFACT_ID'])
+              assert profile
+          PY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source_ref || 'feat/axiom-v2.1' }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve once; record workflow and tested-source identities separately
+        id: identity
+        env:
+          MODE: ${{ inputs.qualification_mode || 'full' }}
+          DIGEST: ${{ inputs.candidate_artifact_sha256 || '' }}
+          ARTIFACT_ID: ${{ inputs.candidate_artifact_id || '' }}
+          TRUST_PROFILE: ${{ inputs.candidate_trust_registry || '' }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          python3 - <<'PY'
+          import json,os,subprocess
+          sha=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],text=True).strip()
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write('source_sha='+sha+'\nmode='+os.environ['MODE']+'\ndigest='+os.environ['DIGEST']+'\nartifact_id='+os.environ['ARTIFACT_ID']+'\ntrust_profile='+os.environ['TRUST_PROFILE']+'\n')
+          print(json.dumps({'source_sha':sha,'source_tree':tree,'workflow_sha':os.environ['WORKFLOW_SHA'],'artifact_binding':'pending_runtime_byte_verification','candidate_artifact_sha256':os.environ['DIGEST']}))
+          PY
+  runtime:
+    needs: resolve
+    uses: ./.github/workflows/axiom-runtime.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      source_sha: ${{ needs.resolve.outputs.source_sha }}
+      qualification_mode: ${{ needs.resolve.outputs.mode }}
+      candidate_artifact_sha256: ${{ needs.resolve.outputs.digest }}
+      candidate_artifact_id: ${{ needs.resolve.outputs.artifact_id }}
+      candidate_trust_registry: ${{ needs.resolve.outputs.trust_profile }}
+  vm:
+    needs: resolve
+    if: ${{ needs.resolve.outputs.mode != 'release' }}
+    uses: ./.github/workflows/vm-installation.yml
+    with:
+      source_sha: ${{ needs.resolve.outputs.source_sha }}
+      qualification_mode: ${{ needs.resolve.outputs.mode }}
+      candidate_artifact_sha256: ${{ needs.resolve.outputs.digest }}
+      candidate_artifact_id: ${{ needs.resolve.outputs.artifact_id }}
+      candidate_trust_registry: ${{ needs.resolve.outputs.trust_profile }}
+  # Release VM consumers wait for the real admitted RC packet; ordinary full
+  # source qualification keeps runtime and VM execution parallel.
+  vm-release:
+    needs: [resolve, runtime]
+    if: ${{ needs.resolve.outputs.mode == 'release' }}
+    uses: ./.github/workflows/vm-installation.yml
+    with:
+      source_sha: ${{ needs.resolve.outputs.source_sha }}
+      qualification_mode: release
+      candidate_artifact_sha256: ${{ needs.resolve.outputs.digest }}
+      candidate_artifact_id: ${{ needs.resolve.outputs.artifact_id }}
+      candidate_trust_registry: ${{ needs.resolve.outputs.trust_profile }}
+      candidate_packet_id: ${{ needs.runtime.outputs.candidate_packet_id }}
+  qualification-execution:
+    if: ${{ always() }}
+    needs: [resolve, runtime, vm, vm-release]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.resolve.outputs.source_sha || github.sha }}
+          persist-credentials: false
+      - name: Record actual source and workflow identities
+        env:
+          REQUESTED_SOURCE_SHA: ${{ needs.resolve.outputs.source_sha || github.sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ci/axiom_test_plan.py record-source
+      - name: Require actual success and joined installed/update RC identity
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: python3 scripts/ci/axiom_test_plan.py check-qualification

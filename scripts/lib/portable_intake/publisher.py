@@ -125,8 +125,24 @@ def active_batch(queue):
 
 def update_batch(queue,batch_id,**fields):
     if not set(fields)<={'state','commit_sha','change_id','url'}:raise ValueError('invalid_batch_update')
-    with queue.db:
+    task_state = {'not_accepted': 'not_accepted', 'reviewed': 'reviewed_candidate'}.get(fields.get('state'))
+    # A terminal batch is no longer visible to active_batch on restart.
+    # Commit the remote identity and its frozen tasks together, or retry both.
+    with queue.store.transaction():
+        if task_state:
+            batch = active_batch(queue)
+            if not batch or batch['id'] != batch_id:
+                raise AccessFailure('portable_inactive_batch')
+            expected = json.loads(batch['manifest'])['tasks']
+            rows = queue.db.execute('SELECT key,state FROM native_tasks WHERE batch=?', (batch_id,)).fetchall()
+            if (not expected or sorted(expected) != sorted(row['key'] for row in rows)
+                    or any(row['state'] != 'batched' for row in rows)):
+                raise AccessFailure('portable_frozen_tasks_changed')
         queue.db.execute('UPDATE portable_batches SET '+','.join(k+'=?' for k in fields)+' WHERE id=?',(*fields.values(),batch_id))
+        if task_state:
+            changed = queue.db.execute('UPDATE native_tasks SET state=? WHERE batch=?', (task_state, batch_id))
+            if changed.rowcount != len(expected):
+                raise AccessFailure('portable_frozen_tasks_changed')
 
 
 def reject_legacy_activity(queue,scm,installed):
@@ -206,24 +222,21 @@ def reconcile(queue,batch,scm):
         raise AccessFailure('portable_remote_publication_conflict')
     state='accepted_pending_sync' if change['state']=='merged' else 'not_accepted' if change['state']=='closed' else 'open'
     update_batch(queue,batch['id'],state=state,change_id=change['id'],url=change['url'])
-    if state=='not_accepted':
-        with queue.db:queue.db.execute("UPDATE native_tasks SET state='not_accepted' WHERE batch=?",(batch['id'],))
     return True
 
 
-def publish(queue,profiles,routing,node_id,scm,*,installed,workspace_factory,base,target,at):
+def publish(queue,profiles,routing,node_id,scm,*,installed,workspace_factory,base,target,at,installed_context=None):
     """Caller holds worker.lock. Explicit invocation is not a routing/credential bypass."""
     batch=active_batch(queue)
     if batch and batch['state']=='accepted_pending_sync':
         with tempfile.TemporaryDirectory(prefix='sync-',dir=queue.store.root) as scratch:
             workspace=workspace_factory(Path(scratch)/'checkout');workspace.prepare(base)
-            require_compatible(installed,workspace.root)
+            require_compatible(installed,workspace.root,installed_context=installed_context)
             files=json.loads(batch['manifest'])['files']
             if any(not (workspace.root/path).is_file() or (workspace.root/path).is_symlink()
                    or safe_path(workspace.root,path).read_text()!=content for path,content in files.items()):
                 raise AccessFailure('portable_accepted_sync_required')
             update_batch(queue,batch['id'],state='reviewed')
-            with queue.db:queue.db.execute("UPDATE native_tasks SET state='reviewed_candidate' WHERE batch=?",(batch['id'],))
         return None
     if batch and reconcile(queue,batch,scm):return active_batch(queue)
     reject_legacy_activity(queue,scm,installed)
@@ -234,7 +247,7 @@ def publish(queue,profiles,routing,node_id,scm,*,installed,workspace_factory,bas
     with tempfile.TemporaryDirectory(prefix='proposal-',dir=queue.store.root) as scratch:
         workspace=workspace_factory(Path(scratch)/'checkout')
         workspace.prepare(batch['base'] if batch else base)
-        require_compatible(installed,workspace.root)
+        require_compatible(installed,workspace.root,installed_context=installed_context)
         if batch and batch['state']=='accepted_pending_sync':
             # Reconcile against current central HEAD, never rebuild against another base.
             raise AccessFailure('portable_accepted_sync_required')

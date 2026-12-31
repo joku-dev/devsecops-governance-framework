@@ -3,13 +3,14 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from collections import Counter
 import json
 
 import yaml
 
 from lib.identifiers import slugify_repository
+from lib.readiness_projection import recorded_mode
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,6 +51,18 @@ def expected_results_path(domain: str, repository_id: str) -> str:
         "typed_evidence": "status/typed-evidence-results",
     }
     return f"{roots[domain]}/{slugify_repository(repository_id)}/"
+
+
+def isolated_source(source, expected: str) -> bool:
+    """Require a canonical local result path below its consumer namespace."""
+    if not isinstance(source, str) or not source or any(
+        character in source for character in ("\\", "%", "?", "#")
+    ) or any(ord(character) < 32 or ord(character) == 127 for character in source):
+        return False
+    path, root = PurePosixPath(source), PurePosixPath(expected)
+    return (not path.is_absolute() and path.as_posix() == source
+            and not any(part in (".", "..") for part in path.parts)
+            and path.is_relative_to(root) and len(path.parts) > len(root.parts))
 
 
 def add_check(checks: list[dict], check_id: str, passed: bool, reason: str, refs: list[str]) -> None:
@@ -112,16 +125,35 @@ def build_report(
     for domain, repositories in indexed.items():
         if not set(repositories).issubset(registered):
             isolation_ok = False
-        for repository_id, item in repositories.items():
+        rows = indexes[domain].get("repositories", [])
+        # Inspect the original rows: a later duplicate must not erase a foreign
+        # or otherwise invalid earlier source from this isolation assessment.
+        if len(rows) != len(repositories):
+            isolation_ok = False
+        for item in rows:
+            repository_id = item.get("repository_id", "")
+            if not isinstance(repository_id, str) or not repository_id or repository_id not in registered:
+                isolation_ok = False
+                continue
             expected = expected_results_path(domain, repository_id)
-            latest_source = item.get("latest_result", {}).get("source_file", "")
-            if item.get("results_path") != expected or not latest_source.startswith(expected):
+            projections = [item.get("latest_result")]
+            for field in ("history", "latest_results"):
+                entries = item.get(field, [])
+                if not isinstance(entries, list):
+                    isolation_ok = False
+                    continue
+                projections.extend(entries)
+            if item.get("results_path") != expected or any(
+                not isinstance(result, dict)
+                or not isolated_source(result.get("source_file"), expected)
+                for result in projections
+            ):
                 isolation_ok = False
     add_check(
         checks,
         "result_storage_isolated",
         isolation_ok,
-        "Every indexed result and latest source remains inside its consumer-specific status path.",
+        "Every index row has an unambiguous consumer identity and canonical latest, typed-latest and historical sources inside its consumer-specific status path.",
         [
             "status/repository-results-index.json",
             "status/architecture-results-index.json",
@@ -165,7 +197,7 @@ def build_report(
         repository_id = event.get("repository_id", "")
         source_file = event.get("_source_file", "")
         expected_prefix = f"status/intake-events/{slugify_repository(repository_id)}/"
-        if repository_id not in registered or not source_file.startswith(expected_prefix):
+        if repository_id not in registered or not isolated_source(source_file, expected_prefix):
             event_isolation_ok = False
     add_check(
         checks,
@@ -194,7 +226,7 @@ def build_report(
     for repository_id in sorted(registered):
         repository_rows.append({
             "repository_id": repository_id,
-            "governance_mode": integration_by_id[repository_id].get("governance_mode", "unknown"),
+            "governance_mode": recorded_mode(integration_by_id[repository_id].get("governance_mode")),
             "devsecops_result": repository_id in indexed.get("devsecops", {}),
             "architecture_result": repository_id in indexed.get("architecture", {}),
             "typed_evidence_result": repository_id in indexed.get("typed_evidence", {}),

@@ -19,10 +19,11 @@ No historical snapshot, latest-result pointer, Trust level, or enforcement behav
 | `devsecops` | `joku-dev/ai-native-engineering-factory` | `34503074356` | `pass` | `pass` | `cross_repository_reuse` | `investigate_cross_repository_provenance` |
 | `architecture` | `joku-dev/governance-framework-demo-consumer` | `34778861076` | `pass` | `pass` | `new_evidence` | `none` |
 | `devsecops` | `joku-dev/governance-framework-demo-consumer` | `34778861276` | `pass` | `pass` | `deterministic_report_reuse` | `none` |
-| `typed_evidence` | `joku-dev/governance-framework-demo-consumer` | `34778861276` | `pass` | `pass` | `new_evidence` | `none` |
+| `typed_evidence (vulnerability_scan)` | `joku-dev/governance-framework-demo-consumer` | `34778861276` | `pass` | `pass` | `new_evidence` | `none` |
 | `architecture` | `joku-dev/ha-CPsWMS` | `36997124090` | `pass` | `pass` | `new_evidence` | `none` |
 | `devsecops` | `joku-dev/ha-CPsWMS` | `36997125273` | `pass` | `pass` | `new_evidence` | `none` |
-| `typed_evidence` | `joku-dev/ha-CPsWMS` | `36997124065` | `pass` | `pass` | `compatible_reuse` | `none` |
+| `typed_evidence (sbom)` | `joku-dev/ha-CPsWMS` | `36997124065` | `pass` | `pass` | `new_evidence` | `none` |
+| `typed_evidence (vulnerability_scan)` | `joku-dev/ha-CPsWMS` | `36997124065` | `pass` | `pass` | `compatible_reuse` | `none` |
 
 ## Classification Counts
 

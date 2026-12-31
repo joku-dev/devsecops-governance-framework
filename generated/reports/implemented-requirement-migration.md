@@ -5,10 +5,11 @@ This report is advisory. It inventories active artifacts and proposes mappings; 
 ## Summary
 
 - Source requirements: 867
-- Active artifact records: 508
+- Active artifact records: 551
 - Requirements with candidates: 824
 - Requirements without candidates: 43
-- Confirmed register entries: 19
+- Currently effective mappings: 19
+- All register entries including history: 20
 
 ## Source status
 

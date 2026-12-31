@@ -818,6 +818,14 @@ Readiness-Befunde und Hinweise auf notwendige Entscheidungen.
 `scripts/generate_blocking_mode_alignment.py`,
 `status/application-repository-integrations.yaml`, `model/enforcement/`.
 
+Die beiden lokalen Prüfungen durchsuchen dieselben CI-Dateien nach
+Hinweisen auf die Einbindung. Ein gültiges Scanner-Ergebnis mit Befunden
+(Exitcode 1) ergibt für die zentrale Integration eine Warnung. Bei
+`scanner_status=error` ist die Prüfung ausgefallen oder das Ergebnis
+widersprüchlich. Der Onboarding-Bericht meldet dann `not_ready` und der
+Befehl endet mit Exitcode 1. Die Ursache beheben und die Prüfung wiederholen.
+Der Befund ändert weder den Betriebsmodus noch die Repository-Einstellungen.
+
 Die [Consumer-Scale-Simulation](../planning/consumer-scale-capacity-assessment.md)
 misst zusätzlich die isolierte Index-, Portfolio- und Viewer-Verarbeitung für
 synthetische 300- und 1.500-Consumer-Szenarien. Sie verwendet temporäre Daten

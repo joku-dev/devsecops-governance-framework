@@ -6,8 +6,14 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 
-from generate_governance_lifecycle_overview import validate_overview
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from lib.governance_lifecycle.demo_paths import check_projection_paths
+from generate_governance_lifecycle_overview import projection_for_output, validate_overview
 from lib.governance_lifecycle.contracts import ROOT, require, schema_validator
 
 TEMPLATE = ROOT / "scripts/templates/governance-lifecycle-viewer.html"
@@ -36,10 +42,9 @@ def render_viewer(overview):
 def generate(repo=ROOT, *, output=None):
     root = Path(repo)
     path = Path(output) if output else root / OUTPUT
-    for protected in ("governance/lifecycle", "model", "status", "scripts", "schemas"):
-        require(not path.resolve().is_relative_to((root / protected).resolve()), "Viewer output cannot overwrite its inputs")
-    require(path.resolve() != (root / "generated/viewer/status-viewer.html").resolve(), "Official status viewer is separate")
-    html = render_viewer(validate_overview(root))
+    check_projection_paths(root, (path, OUTPUT))
+    html = render_viewer(projection_for_output(root))
+    check_projection_paths(root, (path, OUTPUT))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(html, encoding="utf-8")
     return html

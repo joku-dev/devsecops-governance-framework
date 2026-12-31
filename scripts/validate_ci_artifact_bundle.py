@@ -86,19 +86,13 @@ def validate_devsecops(root: Path, errors: list[str]) -> None:
 
 
 def validate_architecture(root: Path, errors: list[str]) -> None:
-    release_input = require_json(root, "architecture-release-input.json", errors)
-    report = require_json(root, "architecture-governance-report.json", errors)
+    from lib.architecture_evidence import architecture_summary, read_architecture_bundle
 
-    if release_input:
-        validate_schema(release_input, ROOT / "schemas" / "architecture-release-candidate.schema.json", errors)
-
-    if report:
-        summary = report.get("summary")
-        gates = report.get("gates")
-        if not isinstance(summary, dict):
-            errors.append("architecture-governance-report.json must contain a summary object")
-        if not isinstance(gates, list):
-            errors.append("architecture-governance-report.json must contain a gates array")
+    try:
+        bundle = read_architecture_bundle(root)
+        architecture_summary(bundle.release, bundle.report)
+    except (OSError, ValueError) as error:
+        errors.append(str(error))
 
 
 def main() -> int:

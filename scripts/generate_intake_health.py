@@ -141,6 +141,7 @@ def build_payload(
     indexes: dict[str, dict],
     as_of: datetime,
     window_days: int = DEFAULT_WINDOW_DAYS,
+    conflicts: list[dict] | None = None,
 ) -> dict:
     if window_days < 1:
         raise ValueError("window_days must be at least 1")
@@ -151,7 +152,9 @@ def build_payload(
         for event in events
         if window_start <= parse_timestamp(event["completed_at"]) <= as_of
     ]
-    lifecycle = project_collection_attempt_lifecycle(attempts, snapshots)
+    lifecycle = project_collection_attempt_lifecycle(
+        attempts, snapshots, events=events, conflicts=conflicts, as_of=as_of
+    )
     lifecycle_counts = {
         state: sum(item.get("lifecycle", {}).get("state") == state for item in lifecycle)
         for state in ("open", "resolved", "permanent")
@@ -198,11 +201,13 @@ def main() -> int:
         domain: load_json(path) if path.exists() else {"repositories": []}
         for domain, path in INDEXES.items()
     }
+    conflicts = load_json_files(CONFLICTS_ROOT)
     payload = build_payload(
         events=load_json_files(EVENTS_ROOT),
         attempts=load_json_files(ATTEMPTS_ROOT),
         snapshots=snapshots,
-        intake_conflict_count=len(list(CONFLICTS_ROOT.rglob("*.json"))) if CONFLICTS_ROOT.exists() else 0,
+        intake_conflict_count=len(conflicts),
+        conflicts=conflicts,
         indexes=indexes,
         as_of=as_of,
         window_days=args.window_days,

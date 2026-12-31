@@ -1,6 +1,7 @@
 """Native fixtures exercise the publisher state machine; no remote writes."""
 from copy import deepcopy
 import json
+import sqlite3
 from pathlib import Path
 import sys
 import unittest
@@ -152,6 +153,80 @@ class PublisherTests(unittest.TestCase):
         self.ready()
         with self.assertRaisesRegex(AccessFailure,'legacy_publication'):
             freeze(self.queue,[self.profile],self.routing,NODE,base=SHA,target='main',at=NOW,committed_root=self.committed)
+
+    def assert_terminal_retry(self, attempt, expected_batch, expected_task):
+        before = active_batch(self.queue)
+        db = self.queue.db
+        db.execute("""CREATE TEMP TRIGGER fail_task BEFORE UPDATE OF state ON native_tasks
+                      WHEN OLD.state='batched' BEGIN SELECT RAISE(ABORT, 'task failure'); END""")
+        try:
+            with self.assertRaisesRegex(sqlite3.IntegrityError, 'task failure'):
+                attempt()
+            self.assertFalse(db.in_transaction)
+            self.assertEqual(active_batch(self.queue), before)
+            self.assertEqual(db.execute('SELECT state FROM native_tasks').fetchone()[0], 'batched')
+        finally:
+            db.execute('DROP TRIGGER fail_task')
+        attempt()
+        self.assertIsNone(active_batch(self.queue))
+        row = db.execute('SELECT state,manifest FROM portable_batches WHERE id=?', (before['id'],)).fetchone()
+        self.assertEqual(tuple(row), (expected_batch, before['manifest']))
+        self.assertEqual(db.execute('SELECT state FROM native_tasks').fetchone()[0], expected_task)
+
+    def test_closed_change_rolls_back_batch_and_remote_identity_on_task_error(self):
+        batch = self.frozen()
+        update_batch(self.queue, batch['id'], commit_sha=SHA)
+        class SCM:
+            def changes(inner, source, target):
+                return [{'id':'closed-8', 'sha':SHA, 'state':'closed', 'url':'https://scm.example/mr/8'}]
+        self.assert_terminal_retry(lambda: reconcile(self.queue, active_batch(self.queue), SCM()),
+                                   'not_accepted', 'not_accepted')
+        self.assertEqual(self.queue.db.execute('SELECT change_id FROM portable_batches').fetchone()[0], 'closed-8')
+
+    def test_merged_change_rechecks_committed_files_after_task_error(self):
+        batch = self.frozen()
+        update_batch(self.queue, batch['id'], commit_sha=SHA, state='accepted_pending_sync')
+        path = self.committed / path_for(self.document)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(canonical_text(self.document))
+        preparations = []
+        class Workspace:
+            root = self.committed
+            def prepare(inner, base):
+                preparations.append(base)
+        def sync():
+            publish(self.queue, [], {}, NODE, None, installed=ROOT,
+                    workspace_factory=lambda path: Workspace(), base=SHA, target='main', at=NOW)
+        with patch('lib.portable_intake.publisher.require_compatible'):
+            self.assert_terminal_retry(sync, 'reviewed', 'reviewed_candidate')
+        self.assertEqual(preparations, [SHA, SHA])
+
+    def test_propose_returning_existing_closed_change_also_finishes_tasks(self):
+        self.ready()
+        class Workspace:
+            root = self.committed
+            def prepare(inner, base): pass
+            def commit(inner, files, message, at): return SHA
+            def push(inner, source, sha): pass
+        class SCM:
+            profile = {'provider':'gitlab'}
+            def changes(inner, *, prefixes): return []
+            def propose(inner, source, target, sha, title, body):
+                return {'id':'closed-9', 'sha':sha, 'state':'closed', 'url':'https://scm.example/mr/9'}
+        with patch('lib.portable_intake.publisher.require_compatible'):
+            self.assertIsNone(publish(self.queue, [self.profile], self.routing, NODE, SCM(),
+                installed=ROOT, workspace_factory=lambda path: Workspace(), base=SHA, target='main', at=NOW))
+        self.assertEqual(self.queue.db.execute('SELECT state FROM native_tasks').fetchone()[0], 'not_accepted')
+        row = self.queue.db.execute('SELECT state,change_id FROM portable_batches').fetchone()
+        self.assertEqual(tuple(row), ('not_accepted', 'closed-9'))
+
+    def test_terminal_change_refuses_replaced_task_even_with_same_count(self):
+        batch = self.frozen()
+        with self.queue.db:
+            self.queue.db.execute('UPDATE native_tasks SET key=? WHERE batch=?', ('changed', batch['id']))
+        with self.assertRaisesRegex(AccessFailure, 'portable_frozen_tasks_changed'):
+            update_batch(self.queue, batch['id'], state='not_accepted')
+        self.assertEqual(active_batch(self.queue), batch)
 
     def test_terminal_native_changes_are_not_reopened(self):
         batch=self.frozen();update_batch(self.queue,batch['id'],commit_sha=SHA)

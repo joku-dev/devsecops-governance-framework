@@ -200,6 +200,22 @@ bestehenden 16 Kontrollen in `model/controls/dscb-l1.yaml`, führt keine neuen
 Anforderungen ein und ersetzt weder OPA noch die freigegebene Baseline.
 Änderungen an der Bedeutung dieses Profils benötigen eine neue Profil-/Vertragsversion.
 
+Für neue Einlieferungen zu DSCB-L1-REQ-003 muss die Detailantwort des
+aktiven Branch-Regelsatzes eindeutig zugeordnet sein und ausdrücklich
+`"bypass_actors": []` enthalten. [GitHub](https://docs.github.com/en/rest/repos/rules#get-a-repository-ruleset)
+kann das Feld bei eingeschränkten Berechtigungen weglassen. Dann bleibt
+offen, ob Ausnahmen bestehen. Ein direkter Einschluss von `refs/heads/main`
+ohne Ausschlüsse belegt die Zuordnung. Für `~DEFAULT_BRANCH` oder weitere
+Ausschlussmuster müssen die effektiven Regeln für `main` in `rules.json`
+alle vier Regeltypen derselben Regelsatz-ID bestätigen. Ein ausdrücklicher
+Ausschluss von `main` oder allen Branches verhindert den Nachweis.
+
+Fehlt der vollständige Nachweis, liefert der Erzeuger `main_ruleset: null`.
+Bei HTTP 200 für den klassischen Branchschutz bleibt der Nachweis teilweise
+belegt, sonst fehlt er. Ein widersprüchlicher positiver Bericht scheitert
+bei der Eingangsprüfung. Eine spätere API-Antwort darf die Rohdaten des
+ursprünglichen Laufs nicht ergänzen. Gespeicherte Bewertungen bleiben erhalten.
+
 | Anzeige | Bedeutung |
 |---|---|
 | Technisch belegt | Der beschriebene technische Teil wurde zentral nachgeprüft; keine vollständige Kontroll- oder Release-Freigabe |

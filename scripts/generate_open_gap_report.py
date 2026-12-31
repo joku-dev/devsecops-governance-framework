@@ -10,6 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / "model"
 CSV_OUT = ROOT / "generated" / "xlsx" / "open_gap_report.csv"
 MD_OUT = ROOT / "generated" / "reports" / "open-gap-report.md"
+CSV_COLUMNS = (
+    "gap_id", "category", "severity", "subject", "location", "summary", "recommended_action",
+)
 
 
 def load_yaml(path: Path):
@@ -117,7 +120,7 @@ def main() -> int:
 
     CSV_OUT.parent.mkdir(parents=True, exist_ok=True)
     with CSV_OUT.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+        writer = csv.DictWriter(handle, fieldnames=CSV_COLUMNS)
         writer.writeheader()
         writer.writerows(rows)
 

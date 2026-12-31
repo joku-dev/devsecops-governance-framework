@@ -272,8 +272,13 @@ class RepoValidationTests(unittest.TestCase):
                 "--output-file",
                 str(output),
             )
-            self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+            self.assertEqual(result.returncode, 1, msg=result.stdout + result.stderr)
             payload = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(payload["schema_version"], "2.0.0")
+            self.assertEqual(payload["status"], "fail")
+            self.assertEqual(payload["execution"]["unit_tests"]["status"], "skipped")
+            self.assertFalse(payload["execution"]["unit_tests"]["executed"])
+            self.assertIsNone(payload["execution"]["unit_tests"]["summary"])
             self.assertEqual(payload["governance_repo"], ROOT.name)
             self.assertIn("execution", payload)
             self.assertIn("policy_evaluations", payload)

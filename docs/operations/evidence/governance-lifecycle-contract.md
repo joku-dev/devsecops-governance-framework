@@ -248,3 +248,126 @@ schema failures are in `tests/fixtures/governance-lifecycle/invalid/`.
 `tests/fixtures/governance-lifecycle/resources/` holds the synthetic snapshots,
 acceptance statements, approval statements and work evidence. Their fixture URIs
 are resolved from an explicit in-memory mapping, never by network access.
+
+## Installed synthetic lifecycle checks
+
+Run these commands from the verified AXIOM V2.1 installation using its
+locked Python environment. Choose a fresh private directory outside the
+installation for every run. Use separate paths for the ledger, index and report.
+Names differing only in case or Unicode normalization are treated as the same
+name on both platforms. Only synthetic history is written.
+
+```sh
+work=$(mktemp -d)
+python3 -I scripts/validate_governance_lifecycle_contracts.py
+for scenario in synthetic action
+do
+  python3 -I "scripts/run_governance_lifecycle_${scenario}_demo.py" \
+    --ledger "$work/$scenario" --output "$work/$scenario.json"
+done
+for scenario in closure exception
+do
+  python3 -I "scripts/run_governance_lifecycle_${scenario}_demo.py" \
+    --ledger "$work/$scenario" --output "$work/$scenario.json" \
+    --report "$work/$scenario.md"
+done
+```
+
+These five commands suppress local bytecode writes. Eight named JSON files
+provide a frozen projection and seven synthetic resources. The commands
+exercise consent, history, closure, recurrence and exception handling with
+test identities. A successful demonstration grants no operating authority.
+
+The separate `validate_governance_lifecycle_ledger.py` command requires
+the complete source checkout with its recorded transactions. Use
+`python3 -B scripts/validate_governance_lifecycle_ledger.py --base-ref "$BASE_SHA"`
+there with an accepted Git base. The default installation excludes that history.
+Do not regenerate an official index to compensate for missing history.
+
+For V2.1 also run `python3 -B scripts/validate_governance_repo.py` in the
+checkout. It checks JSON types against replay for the synthetic, closure
+and exception indexes. An integer count of one must remain an integer.
+A Boolean or a floating-point replacement fails even if the protected
+ledger command accepts it. Whitespace and object key order may vary.
+
+### Export the synthetic overview and viewer
+
+From the same verified installation, use the external work directory above.
+The following commands build their own temporary histories independently of
+the earlier demo output.
+
+```sh
+python3 -I scripts/generate_governance_lifecycle_overview.py \
+  --as-of 2026-09-14T00:10:00Z --output "$work/overview.json" --report "$work/report.md"
+python3 -I scripts/generate_governance_lifecycle_viewer.py --output "$work/readonly.html"
+```
+
+Each command replays the action, closure and exception examples separately
+and checks the complete result against the packaged JSON and Markdown.
+An earlier timestamp limits the overview export only. The read-only viewer
+uses the packaged cutoff. A missing resource, mixed history or inconsistent
+reference stops the export. Keep the temporary directory outside the package.
+The manifest identifies the layout. Verify the signed package separately
+before use. Neither command validates a live pilot or publishes a result.
+
+## Review supplied lifecycle evidence
+
+Use `scripts/axiom_lifecycle_review.py` from the checkout or a verified
+installation with its Python dependencies and the pinned OPA on PATH.
+All operations are offline and report-only. Keep inputs, outputs and the
+temporary directory outside the installation. Use a private working
+directory with restrictive permissions. Histories can contain personal
+statements and complete evidence archives.
+
+Choose `grs-002` for repository review evidence or `operation-readiness`
+for the separate demo consumer. The latter re-evaluates the pinned architecture
+policy. Neither profile handles the ha-CPsWMS scan case. Use the existing
+governed provider and publication workflows for official changes.
+
+### Start or continue a review
+
+Set `REVIEW` to an external private directory. Supply the preflight directory
+produced by the matching collector, or its encoded capture object from a
+receipt. The following examples use a new GRS-002 review.
+
+```bash
+python3 -B scripts/axiom_lifecycle_review.py --profile grs-002 preflight \
+  --capture "$REVIEW/capture"
+python3 -B scripts/axiom_lifecycle_review.py --profile grs-002 observe \
+  --initial --capture "$REVIEW/capture" --output "$REVIEW/first.json"
+```
+
+Preflight replays the bytes. A new observation also checks freshness at the
+current time. Use `--initial` only for an explicitly new candidate. It cannot
+establish that an earlier operational history is absent. Preserve the
+returned `history_sha256` separately. For a supplied existing history obtain
+the expected digest independently from the custodian. Recomputing a digest
+from untrusted input cannot detect a substituted or truncated history.
+
+```bash
+python3 -B scripts/axiom_lifecycle_review.py --profile grs-002 refresh \
+  --history "$REVIEW/first.json" --history-sha256 "$EXPECTED_SHA256"
+python3 -B scripts/axiom_lifecycle_review.py --profile grs-002 prepare \
+  --history "$REVIEW/first.json" --history-sha256 "$EXPECTED_SHA256" \
+  --body "$REVIEW/body.json" --discussion-number "$DISCUSSION"
+python3 -B scripts/axiom_lifecycle_review.py --profile grs-002 action \
+  --history "$REVIEW/first.json" --history-sha256 "$EXPECTED_SHA256" \
+  --snapshot "$REVIEW/snapshot.json" --output "$REVIEW/second.json"
+```
+
+A history object has exactly four fields. Set `format` to
+`axiom-lifecycle-review/1`, `profile` to the selected name, `receipts` to the
+nonempty ordered list of complete observation transactions and `actions`
+to the ordered action transactions, including withdrawals. Supply an empty
+action list only if no actions were recorded. Each chain starts at sequence
+one. The digest covers the exact file bytes. A review file is limited to
+128 MiB. Keep previous versions for audit.
+
+`prepare` takes the action request's body and returns a draft in the
+`draft_request` field. `action` needs the complete bound snapshot from the
+independent statement capture process. A draft cannot stand in for it.
+For another observation, replace `--initial` with the two history arguments
+and use a new output file. A duplicate leaves the revision unchanged.
+A conflict requires clarification. A replayed closure describes only the
+supplied evidence. No command authenticates the provider, issues consent,
+executes a measure, updates official state or writes a dashboard.

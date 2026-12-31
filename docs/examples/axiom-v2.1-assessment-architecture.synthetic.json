@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "domain": "architecture",
+  "profile": "released-l1",
+  "repository": {
+    "provider": "github",
+    "instance": "https://github.com",
+    "native_id": "42",
+    "path": "team/service"
+  },
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "payload": {
+    "release_candidate": true,
+    "architecture": {
+      "marker_assessments": [
+        {
+          "id": "B1",
+          "score": 5
+        },
+        {
+          "id": "B2",
+          "score": 5
+        },
+        {
+          "id": "B3",
+          "score": 5
+        },
+        {
+          "id": "B4",
+          "score": 5
+        },
+        {
+          "id": "B5",
+          "score": 5
+        },
+        {
+          "id": "P0",
+          "score": 5
+        },
+        {
+          "id": "P1",
+          "score": 5
+        },
+        {
+          "id": "P2",
+          "score": 5
+        },
+        {
+          "id": "P3",
+          "score": 5
+        },
+        {
+          "id": "P7",
+          "score": 5
+        },
+        {
+          "id": "S0",
+          "score": 5
+        },
+        {
+          "id": "S1",
+          "score": 5
+        },
+        {
+          "id": "S2",
+          "score": 5
+        },
+        {
+          "id": "E3",
+          "score": 5
+        },
+        {
+          "id": "E5",
+          "score": 5
+        },
+        {
+          "id": "S4",
+          "score": 5
+        },
+        {
+          "id": "S7",
+          "score": 5
+        },
+        {
+          "id": "P4",
+          "score": 5
+        },
+        {
+          "id": "E6",
+          "score": 5
+        },
+        {
+          "id": "E7",
+          "score": 5
+        },
+        {
+          "id": "E8",
+          "score": 5
+        },
+        {
+          "id": "S3",
+          "score": 5
+        },
+        {
+          "id": "S5",
+          "score": 5
+        },
+        {
+          "id": "S6",
+          "score": 5
+        },
+        {
+          "id": "S8",
+          "score": 5
+        },
+        {
+          "id": "P5",
+          "score": 5
+        },
+        {
+          "id": "P6",
+          "score": 5
+        },
+        {
+          "id": "P8",
+          "score": 5
+        },
+        {
+          "id": "P9",
+          "score": 5
+        },
+        {
+          "id": "P10",
+          "score": 5
+        },
+        {
+          "id": "P13",
+          "score": 5
+        },
+        {
+          "id": "P11",
+          "score": 5
+        }
+      ],
+      "release_compatibility_declaration": {
+        "exists": true,
+        "baseline_version": "solution-baseline-2026.07",
+        "approved": true
+      },
+      "solution_baseline": {
+        "exists": true
+      },
+      "compatibility_evidence": {
+        "exists": true
+      },
+      "security_evidence": {
+        "exists": true
+      },
+      "deployment_evidence": {
+        "exists": true
+      },
+      "runtime_evidence": {
+        "exists": true
+      },
+      "review_evidence": {
+        "exists": true
+      },
+      "exception_evidence": {
+        "exists": true
+      },
+      "feedback_evidence": {
+        "exists": true
+      },
+      "exceptions": []
+    },
+    "target_repository": {
+      "path": "team/service",
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  }
+}

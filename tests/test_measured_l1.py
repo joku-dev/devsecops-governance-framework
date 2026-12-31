@@ -124,11 +124,11 @@ class MeasuredL1Tests(unittest.TestCase):
         self.assertEqual('partial',item['controls'][2]['assessment'])
         self.assertEqual(['gap','gap'],[item['controls'][n]['assessment'] for n in (12,13)])
 
-    def test_complete_main_ruleset_without_bypass_is_measured(self):
+    def main_protection(self):
         required = ['validate-ubuntu', 'validate-debian', 'DevSecOps Governance',
                     'Architecture Runtime Governance', 'L1 coverage report']
         detail = {
-            'id': 99, 'name': 'main protection', 'enforcement': 'active', 'bypass_actors': [],
+            'id': 99, 'name': 'main protection', 'target': 'branch', 'enforcement': 'active', 'bypass_actors': [],
             'conditions': {'ref_name': {'include': ['refs/heads/main'], 'exclude': []}},
             'rules': [
                 {'type': 'deletion'}, {'type': 'non_fast_forward'},
@@ -143,7 +143,80 @@ class MeasuredL1Tests(unittest.TestCase):
             'id': 99, 'name': 'main protection', 'required_checks': sorted(required),
             'required_approvals': 0,
         }
+        return detail
+
+    def test_complete_main_ruleset_without_bypass_is_measured(self):
+        self.main_protection()
+        item = self.normalized()
+        self.assertEqual('measured', item['controls'][2]['assessment'])
+        self.assertEqual(0, item['observations']['platform']['main_ruleset']['required_approvals'])
+
+    def test_missing_or_malformed_bypass_evidence_cannot_confirm_main_protection(self):
+        for value in (None, False, 0, '', {}, [{'actor_type': 'Team'}], 'absent'):
+            with self.subTest(value=value):
+                detail = self.main_protection()
+                if value == 'absent':
+                    del detail['bypass_actors']
+                else:
+                    detail['bypass_actors'] = value
+                self.change('platform', 'ruleset-details.json', [{'http_status': 200, 'data': detail}])
+                with self.assertRaisesRegex(ValueError, 'Producer main ruleset'):
+                    self.normalized()
+                self.report['main_ruleset'] = None
+                item = self.normalized()
+                self.assertIsNone(item['observations']['platform']['main_ruleset'])
+                self.assertEqual('gap', item['controls'][2]['assessment'])
+
+    def test_unavailable_bypass_list_with_classic_protection_is_only_partial(self):
+        detail = self.main_protection()
+        del detail['bypass_actors']
+        self.change('platform', 'ruleset-details.json', [{'http_status': 200, 'data': detail}])
+        self.change('platform', 'protection.json', {'http_status': 200, 'data': {}})
+        self.report['main_ruleset'] = None
+        self.assertEqual('partial', self.normalized()['controls'][2]['assessment'])
+
+    def test_ambiguous_or_inapplicable_main_ruleset_is_not_proof(self):
+        for case in ('excluded', 'pattern', 'unknown_exclusions', 'tag', 'wrong_branch',
+                     'default_only', 'duplicate', 'duplicate_rule', 'bad_id', 'bad_checks'):
+            with self.subTest(case=case):
+                detail = self.main_protection()
+                refs = detail['conditions']['ref_name']
+                if case == 'excluded':
+                    refs['exclude'] = ['refs/heads/main']
+                elif case == 'pattern':
+                    refs['exclude'] = ['refs/heads/m*']
+                elif case == 'unknown_exclusions':
+                    del refs['exclude']
+                elif case == 'tag':
+                    detail['target'] = 'tag'
+                elif case == 'wrong_branch':
+                    refs['include'] = ['refs/heads/main-fix']
+                elif case == 'default_only':
+                    refs['include'] = ['~DEFAULT_BRANCH']
+                elif case == 'duplicate_rule':
+                    detail['rules'].append({'type': 'pull_request'})
+                elif case == 'bad_id':
+                    detail['id'] = 99.0
+                elif case == 'bad_checks':
+                    detail['rules'][-1]['parameters']['required_status_checks'].append(None)
+                details = [{'http_status': 200, 'data': detail}]
+                if case == 'duplicate':
+                    details.insert(0, {'http_status': 200, 'data': dict(detail, bypass_actors=[{}])})
+                self.change('platform', 'ruleset-details.json', details)
+                with self.assertRaisesRegex(ValueError, 'Producer main ruleset'):
+                    self.normalized()
+
+    def test_default_branch_selector_needs_main_specific_evidence(self):
+        detail = self.main_protection()
+        detail['conditions']['ref_name']['include'] = ['~DEFAULT_BRANCH']
+        self.change('platform', 'ruleset-details.json', [{'http_status': 200, 'data': detail}])
+        effective = [dict(rule, ruleset_id=99) for rule in detail['rules']]
+        self.change('platform', 'rules.json', {'http_status': 200, 'data': effective})
         self.assertEqual('measured', self.normalized()['controls'][2]['assessment'])
+        effective[0]['ruleset_id'] = 98
+        self.change('platform', 'rules.json', {'http_status': 200, 'data': effective})
+        with self.assertRaisesRegex(ValueError, 'Producer main ruleset'):
+            self.normalized()
 
     def test_edited_raw_bytes_are_rejected(self):
         self.bundles['source'][0]['junit.xml'] += b' '
@@ -246,8 +319,17 @@ class MeasuredL1Tests(unittest.TestCase):
     def test_viewer_preserves_baseline_and_selects_measurements_by_source_time_attempt(self):
         first=self.normalized();later=deepcopy(first);later['run']['id']='43';later['run']['created_at']='2026-09-16T11:00:00Z'
         first['run']['created_at']='2026-09-16T12:00:00+02:00'
-        official={'status':'pass','commit_id':'a'*40,'trust':{'replay':'fail'}}
-        index={'repositories':[{'repository_id':REPOSITORY,'latest_result':official}]}
+        official = {
+            'status': 'pass', 'commit_id': 'a' * 40, 'trust': {'replay': 'fail'},
+            'pipeline_run_id': '42', 'generated_at': '2026-09-16T10:00:00Z',
+            'source_file': 'status/results/' + REPOSITORY.replace('/', '__') + '/run-42.json',
+        }
+        row = {'repository_id': REPOSITORY, 'latest_result': official}
+        index = {'repositories': [row]}
+        unbound = project(index, {'repositories': []}, [], [later, first])['repositories'][0]
+        self.assertIsNone(unbound['devsecops'])
+        self.assertEqual(later, unbound['l1_assessment'])
+        row['history'] = [dict(official, branch='main', pipeline_event='push')]
         data=project(index,{'repositories':[]},[],[later,first]);row=data['repositories'][0]
         self.assertEqual(official,row['devsecops']);self.assertEqual(later,row['l1_assessment'])
         self.assertEqual('fail',row['devsecops']['trust']['replay'])

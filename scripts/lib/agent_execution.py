@@ -19,6 +19,7 @@ from .agent_receipts import private_destination, write_private_artifact as _writ
 from .agent_codex import codex_command, load_adapter, observations
 from .agent_review import RESULT_SCHEMA, check_results, digest, fingerprint, git_output, results_template
 from .agent_routing import load_yaml
+from .axiom_measurements.capture import Capture, run_process
 
 
 def _current(root: Path, plan: dict):
@@ -58,6 +59,13 @@ def response_schema(task, specialists):
 
 def _execute_command(command, prompt, directory, timeout):
     """Keep raw provider streams private and terminate local descendants on timeout."""
+    context_file = directory / 'measurement-context.json'
+    if context_file.exists():
+        context = json.loads(context_file.read_text())
+        _, result = run_process(command, directory, context, timeout, prompt=prompt,
+            raw_stdout=directory/'events.jsonl', stderr=directory/'stderr.log',
+            cancel_file=context.get('cancellation_file'))
+        return result['exit_code'], result['timed_out'] or result['cancelled']
     out_fd = os.open(directory/'events.jsonl', os.O_WRONLY|os.O_CREAT|os.O_EXCL, 0o600)
     err_fd = os.open(directory/'stderr.log', os.O_WRONLY|os.O_CREAT|os.O_EXCL, 0o600)
     with os.fdopen(out_fd,'w') as out, os.fdopen(err_fd,'w') as err:
@@ -143,6 +151,17 @@ def run_reviews(root: Path, plan: dict, output: Path, *, execute=False, parallel
                  'process_started':False,
                  'adapter_digest':fingerprint(root,f".codex/agents/{task['role_id']}.toml"),
                  'specialist_result_digests':{r['role_id']:digest(r) for r in (specialist_results or [])}}
+        context = {'capture_id':trace['run_id'], 'execution_id':trace['run_id'],
+                   'parent_execution_id':manifest['run_id'], 'started_at':started,
+                   'source_revision':plan['head_commit'], 'role_id':task['role_id'],
+                   'requested_model':adapter['model'], 'outcome_id':None,
+                   'overhead_reason':'shared_role_review',
+                   'central_store':os.environ.get('AXIOM_MEASUREMENT_STORE'),
+                   'client_version':os.environ.get('AXIOM_MEASUREMENT_CLIENT_VERSION'),
+                   'cancellation_file':str(output/'cancel.requested')}
+        _write(directory/'measurement-context.json', context)
+        capture = Capture(directory, context)  # Durable launch roster, before Popen.
+        trace['result_validation_status'] = 'not_performed'
         review = deepcopy(next(r for r in results['reviews'] if r['role_id']==task['role_id']))
         review.update(execution_kind='subagent',executor=trace['run_id'],provider='codex',model=None)
         try:
@@ -151,21 +170,44 @@ def run_reviews(root: Path, plan: dict, output: Path, *, execute=False, parallel
             if timed_out or code != 0:
                 raise ValueError('Provider timed out or exited unsuccessfully; see private stderr/event streams')
             response_path = directory/'response.json'
+            trace['result_validation_status'] = 'size_check'
             if response_path.stat().st_size > 1024*1024:
                 raise ValueError('Provider response exceeds 1 MiB')
+            trace['result_validation_status'] = 'json_check'
             response = json.loads(response_path.read_text())
+            trace['result_validation_status'] = 'schema_check'
             Draft202012Validator(schema).validate(response)
+            trace['result_validation_status'] = 'scope_check'
             if sorted(response['reviewed_paths']) != sorted(task['scope']):
                 raise ValueError('Provider did not cover the complete role scope')
             review.update(response)
-            model,usage = observations(directory/'events.jsonl')
-            review['model'] = model
-            trace.update(observed_model=model,usage=usage,response_digest=hashlib.sha256(response_path.read_bytes()).hexdigest())
+            trace.update(result_validation_status='passed',response_digest=hashlib.sha256(response_path.read_bytes()).hexdigest())
         except Exception as exc:
             review.update(status='failed',summary='Required provider review failed; inspect private execution artifacts',
                           outputs={key:'Not completed; provider execution or response validation failed' for key in task['required_output']},
                           reviewed_paths=[],reviewed_roles=[],findings=[])
             trace['error_type'] = type(exc).__name__
+        finally:
+            # Recover received metadata on ALL validation/process paths, including
+            # nonzero exit, timeout, invalid JSON/schema and incomplete scope.
+            capture.reconcile(directory/'events.jsonl')
+            process_rows = capture.store.records('process_result')
+            actual = process_rows[-1] if process_rows else {
+                'exit_code':trace.get('exit_code'), 'timed_out':trace.get('timed_out',False),
+                'cancelled':False, 'process_started':trace.get('process_started',False),
+                'error_type':trace.get('error_type')}
+            trace.update(exit_code=actual['exit_code'],timed_out=actual['timed_out'],cancelled=actual['cancelled'],process_started=actual['process_started'])
+            captured = capture.store.records('usage')
+            trace['observed_model'] = next((r['observed_model'] for r in reversed(captured) if r['observed_model']),None)
+            counts = capture.summary()['aggregation_levels']['turn']
+            trace['usage'] = {k:counts['observed_partial_sums'][k] for k in ('input_tokens','cached_input_tokens','output_tokens')} if captured else None
+            trace['usage_metadata'] = capture.summary()
+            review['model'] = trace['observed_model']
+            capture.finish(code=actual['exit_code'],timed_out=actual['timed_out'],cancelled=actual['cancelled'],
+                           process_started=actual['process_started'],validation=trace['result_validation_status'],
+                           error_type=trace.get('error_type') or actual.get('error_type'))
+            trace['usage_metadata'] = capture.summary()
+            capture.publish(os.environ.get('AXIOM_MEASUREMENT_STORE'))
         trace.update(completed_at=datetime.now(timezone.utc).isoformat(),elapsed_seconds=time.monotonic()-begin)
         _write(directory/'trace.json',trace)
         attempt_traces[task['role_id']] = trace
@@ -173,8 +215,16 @@ def run_reviews(root: Path, plan: dict, output: Path, *, execute=False, parallel
         return review,trace
 
     try:
-        with ThreadPoolExecutor(max_workers=parallel_specialists) as pool:
+        pool = ThreadPoolExecutor(max_workers=parallel_specialists)
+        try:
             completed = list(pool.map(invoke,prepared[:-1]))
+        except BaseException:
+            # Worker captures poll this marker; the main thread does not wait
+            # for their full provider timeouts after Ctrl-C.
+            _write(output/'cancel.requested', {'cancelled_at':datetime.now(timezone.utc).isoformat()})
+            raise
+        finally:
+            pool.shutdown(wait=True, cancel_futures=True)
         for review,trace in completed:
             results['reviews'][next(i for i,r in enumerate(results['reviews']) if r['role_id']==review['role_id'])] = review
             manifest['roles'].append(trace)

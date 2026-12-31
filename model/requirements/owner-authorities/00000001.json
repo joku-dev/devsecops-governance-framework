@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "authority_id": "AXIOM-REQUIREMENT-OWNERS-00000001",
+  "repository_id": "joku-dev/devsecops-governance-framework",
+  "assignment_ref": "docs/governance/change-requests/GCR-2026-217-v2.1-source-owner-authorization.md",
+  "principals": [
+    {
+      "subject_id": "github-user:81616324",
+      "login": "joku-dev",
+      "groups": ["governance-owners", "devsecops-owners", "platform-owners", "architecture-owners"],
+      "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHd2vsaf28j4G3P/6+zCo8851n3RYsSAaFiYT8R27OqG",
+      "fingerprint": "SHA256:UamOE5DsJHZP8qHiN+XYBKLswHBes1pBvVmDY1nuliY",
+      "identity_source": "https://api.github.com/users/joku-dev/ssh_signing_keys#984596"
+    }
+  ]
+}

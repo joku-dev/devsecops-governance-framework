@@ -225,9 +225,17 @@ Browser Back/Forward retains document-list search/status filters, requirement
 filters, selection and unsaved inputs within this browser session. Navigation
 alone never saves a note. Reload opens the persisted local draft; unsaved inputs
 trigger the browser's leave-page warning. Source text, note text and filters are
-never written into routes, history state, localStorage or sessionStorage. Logout
-clears temporary inputs. A successful save updates the local draft even if the
-user navigated elsewhere during the request; it does not move the user back.
+never written into routes, history state, localStorage or sessionStorage.
+A successful save updates the local draft even if the user navigated elsewhere
+during the request. The current view stays in place.
+
+Save notes before signing out. Logout clears temporary inputs and private
+views immediately. The same cleanup runs when the API reports an expired
+session or a refresh detects a replacement session. The client discards late
+responses from the previous session, including packet downloads. It cannot
+cancel an operation already accepted by the server. Sign in again to check the
+saved draft before retrying. If the server cannot confirm logout, close the
+Workbench and stop the local service.
 
 Start and document-list actions resume a usable current preparation. They open
 the next requirement without a note first, then highlight unresolved

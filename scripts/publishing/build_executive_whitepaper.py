@@ -97,8 +97,6 @@ def main():
                     size=OxmlElement('w:sz');size.set(qn('w:val'),'18');props.append(size)
                 md.append(f"- [{source['id']}] [{source['title']}]({source['url']})")
     doc.core_properties.title=data['title'];doc.core_properties.subject=data['subtitle'];doc.core_properties.author='Projekt devsecops-governance-framework';doc.core_properties.keywords='Engineering Governance, Geschäftsführung, Testbetrieb'
-    doc.save(args.output/'engineering-governance-whitepaper.docx')
-    (args.content.parent/'whitepaper.md').write_text('\n\n'.join(md)+'\n')
     slide_md=['# Engineering Governance Präsentation für die Geschäftsführung',f"Quellstand: `{data['source_commit']}`. Vorgesehene Vortragsdauer etwa 15 Minuten."]
     for i,s in enumerate(data['slides'],1):
         slide_md += [f"## Folie {i} {s['title']}",s['lead']]
@@ -106,6 +104,12 @@ def main():
         if s.get('note'):slide_md.append(s['note'])
         if 'table' in s:slide_md.append('\n'.join(['| '+' | '.join(s['table'][0])+' |','|---|---|']+['| '+' | '.join(r)+' |' for r in s['table'][1:]]))
         slide_md += ['### Sprechernotizen',s['notes'],'Quellen: '+', '.join('['+r+']('+next(x['url'] for x in data['sources'] if x['id']==r)+')' for r in s['refs'])]
+    # Resolve every slide and source reference before replacing any preceding
+    # publication. A malformed presentation must not leave a new whitepaper
+    # beside the previous presentation. This is input validation ordering,
+    # not a multi-file crash-atomic publication protocol.
+    doc.save(args.output/'engineering-governance-whitepaper.docx')
+    (args.content.parent/'whitepaper.md').write_text('\n\n'.join(md)+'\n')
     (args.content.parent/'presentation.md').write_text('\n\n'.join(slide_md)+'\n')
     print(args.output/'engineering-governance-whitepaper.docx')
 

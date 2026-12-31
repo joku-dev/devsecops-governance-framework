@@ -44,8 +44,38 @@ def load_repository_security(root: Path):
     }
 
 
+def is_main_push(branch, event):
+    return branch == 'main' and event == 'push'
+
+
+def selected_history_entry(row):
+    """Match the exact index selection. A run number alone may cover multiple attempts."""
+    selected = row.get('latest_result')
+    identity = ('source_file', 'pipeline_run_id', 'commit_id', 'generated_at')
+    if not selected or not all(selected.get(key) for key in identity):
+        return None
+    # DevSecOps records the event and branch only in history. Architecture
+    # includes both in the selection too. Check every shared projected value.
+    matches = [entry for entry in row.get('history', [])
+               if all(entry.get(key) == selected[key] for key in identity)]
+    if len(matches) != 1:
+        return None
+    entry = matches[0]
+    if any(entry.get(key) != value for key, value in selected.items()):
+        return None
+    return entry
+
+
+def official_result(row):
+    """Preserve the index choice only when a main push supports it."""
+    entry = selected_history_entry(row)
+    if entry and is_main_push(entry.get('branch'), entry.get('pipeline_event')):
+        return row['latest_result']
+    return None
+
+
 def project(devsecops, architecture, snapshots, l1_snapshots=(), assurance_snapshots=(),
-            staging_snapshots=(), consolidated_l1_snapshots=()):
+            staging_snapshots=(), consolidated_l1_snapshots=(), native_candidates=()):
     repositories = {}
     for domain, index in [('devsecops', devsecops), ('architecture', architecture)]:
         for row in index['repositories']:
@@ -54,7 +84,7 @@ def project(devsecops, architecture, snapshots, l1_snapshots=(), assurance_snaps
                 'security': None, 'security_history': [],
             })
             # Never infer latest from history: manual/PR runs are not authoritative.
-            repo[domain] = row.get('latest_result')
+            repo[domain] = official_result(row)
     grouped = defaultdict(list)
     for item in snapshots:
         grouped[item['repository_id']].append(item)
@@ -131,7 +161,14 @@ def project(devsecops, architecture, snapshots, l1_snapshots=(), assurance_snaps
                     if service not in group['images']:
                         group['images'].append(service)
         repo['findings'] = sorted(groups.values(), key=lambda f: (f['severity'] != 'CRITICAL', f['id'], f['package']))
-    return {'version': 1, 'repositories': sorted(repositories.values(), key=lambda r: (r['id'] != 'joku-dev/ha-CPsWMS', r['id']))}
+    data = {'version': 1, 'repositories': sorted(repositories.values(), key=lambda r: (r['id'] != 'joku-dev/ha-CPsWMS', r['id']))}
+    # Supplied recorded candidates are separate from official/index selection.
+    # No schema or runtime-state IO occurs on the unchanged default path.
+    if native_candidates:
+        from lib.native_result_view import project_candidates
+        candidates = project_candidates(native_candidates)
+        if candidates: data['native_result_candidates'] = candidates
+    return data
 
 
 def requirement_journey_revision(root: Path):

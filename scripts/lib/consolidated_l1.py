@@ -35,68 +35,47 @@ def _same_subject(measured: dict, staging: dict) -> bool:
     )
 
 
-def build_consolidated(
-    measured: dict,
-    staging: dict,
-    *,
-    measured_source_file: str,
-    staging_source_file: str,
-) -> dict:
+def build_consolidated_core(measured, staging) -> dict:
     validate_measured(measured)
-    validate_staging(staging)
     if not _same_subject(measured, staging):
-        raise ValueError("Staging deployment does not match the measured run exactly")
-    staging_rows = {row["control_id"]: row for row in staging["controls"]}
+        raise ValueError('Staging deployment does not match the measured run exactly')
+    staging_rows = {row['control_id']: row for row in staging['controls']}
     if set(staging_rows) != STAGING_CONTROLS:
-        raise ValueError("Staging supplement has an unexpected control scope")
+        raise ValueError('Staging supplement has an unexpected control scope')
     controls = []
-    for source in measured["controls"]:
+    for source in measured['controls']:
         row = deepcopy(source)
-        supplement = staging_rows.get(row["control_id"])
+        supplement = staging_rows.get(row['control_id'])
         if supplement:
-            row["assessment"] = supplement["assessment"]
-            row["observation"] = supplement["observation"]
-            row["remaining"] = supplement["remaining"]
-            row["tools"] = sorted(set([*row["tools"], "Staging deployment evidence"]))
-            row["evidence_refs"] = [
-                *("measured:" + ref for ref in source["evidence_refs"]),
-                *("staging:" + ref for ref in supplement["evidence_refs"]),
-            ]
+            row['assessment'] = supplement['assessment']
+            row['observation'] = supplement['observation']
+            row['remaining'] = supplement['remaining']
+            row['tools'] = sorted(set([*row['tools'], 'Staging deployment evidence']))
+            row['evidence_refs'] = [*('measured:' + ref for ref in source['evidence_refs']), *('staging:' + ref for ref in supplement['evidence_refs'])]
         else:
-            row["evidence_refs"] = ["measured:" + ref for ref in row["evidence_refs"]]
+            row['evidence_refs'] = ['measured:' + ref for ref in row['evidence_refs']]
         controls.append(row)
-    result = {
-        "schema_version": "1.0.0",
-        "result_type": "consolidated-l1-assessment",
-        "profile": PROFILE,
-        "repository_id": measured["repository_id"],
-        "reference_baseline": measured["reference_baseline"],
-        "run": deepcopy(measured["run"]),
-        "verified_at": staging["verified_at"],
-        "enforcement": "report-only",
-        "official_compliance_result": False,
-        "production_approval": False,
-        "risk_acceptance": False,
-        "source_assessments": {
-            "measured": {
-                "source_file": measured_source_file,
-                "profile": measured["profile"],
-                "evidence_binding": measured["evidence_binding"],
-            },
-            "staging": {
-                "source_file": staging_source_file,
-                "evidence_binding": staging["evidence_binding"],
-                "effective_level": staging["trust"]["effective_level"],
-                "freshness": staging["trust"]["freshness"],
-                "replay": staging["trust"]["replay"],
-            },
-        },
-        "controls": controls,
-        "summary": {state: Counter(row["assessment"] for row in controls)[state] for state in STATES},
+    result = {'schema_version': '1.0.0', 'result_type': 'consolidated-l1-assessment', 'profile': PROFILE, 'repository_id': measured['repository_id'], 'reference_baseline': measured['reference_baseline'], 'run': deepcopy(measured['run']), 'verified_at': staging['verified_at'], 'enforcement': 'report-only', 'official_compliance_result': False, 'production_approval': False, 'risk_acceptance': False, 'controls': controls, 'summary': {state: Counter((row['assessment'] for row in controls))[state] for state in STATES}}
+    return result
+
+
+def build_consolidated(measured: dict, staging: dict, *, measured_source_file: str,
+                       staging_source_file: str) -> dict:
+    """Legacy source-file serialization over the one shared technical merge."""
+    validate_staging(staging)
+    result = build_consolidated_core(measured, staging)
+    result["source_assessments"] = {
+        "measured": {"source_file": measured_source_file, "profile": measured["profile"],
+                     "evidence_binding": measured["evidence_binding"]},
+        "staging": {"source_file": staging_source_file, "evidence_binding": staging["evidence_binding"],
+                    "effective_level": staging["trust"]["effective_level"],
+                    "freshness": staging["trust"]["freshness"], "replay": staging["trust"]["replay"]},
     }
     result["evidence_binding"] = binding(result)
     validate_snapshot(result)
     return result
+
+
 
 
 def validate_snapshot(item: dict) -> None:

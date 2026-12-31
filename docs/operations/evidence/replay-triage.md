@@ -39,6 +39,13 @@ Typed Evidence history. In chronological order it re-evaluates each replay
 relationship with the current ledger rules. It writes a new derived report; it
 never writes back to the source snapshots.
 
+For typed evidence, the projection follows each entry in `latest_results`.
+Older indexes with only `latest_result` still work. A fallback from another
+branch, a pull request or a manual run stays in the history. The indexed
+snapshot must itself record a push to `main`. The Markdown report and viewer
+distinguish the scan and SBOM for the same run by their indexed source paths.
+A replay conflict in either type counts independently.
+
 The report timestamp is deterministic: it uses the newest stored snapshot time,
 not the local execution time.
 

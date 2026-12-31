@@ -1,0 +1,1648 @@
+{
+  "synthetic": true,
+  "authorized": false,
+  "activated": false,
+  "source": "4eca8624ffbc5d70a2e7d6bd076441d0a4f90a36",
+  "opa_sha256": "b3f19f0ecf1ffcea9c36d29e43dfe3b718cd59fa12859fe86975b536889590e4",
+  "rows": [
+    {
+      "input": "053ef451c01c8a9adae1a76e4cf1e20a5729d7b22bda5f26df6ebcf2358a6e26",
+      "level": 1,
+      "release_candidate": false,
+      "signature_declared": false,
+      "keys_protected": false,
+      "baseline": "repository-model-1-0-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 14,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 32,
+          "applicable_controls": 14,
+          "tested_controls": 14
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 14,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 32,
+          "applicable_controls": 14,
+          "tested_controls": 14
+        }
+      }
+    },
+    {
+      "input": "8103cbb8cab9895ead7eb16ac4fe2aac6f5da403dde529329379ecc12cee1e4e",
+      "level": 1,
+      "release_candidate": false,
+      "signature_declared": false,
+      "keys_protected": true,
+      "baseline": "repository-model-1-0-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 14,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 32,
+          "applicable_controls": 14,
+          "tested_controls": 14
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 14,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 32,
+          "applicable_controls": 14,
+          "tested_controls": 14
+        }
+      }
+    },
+    {
+      "input": "1458ec96014bde0452286b4884a2d406ca3061a5417d12ab2c8ecf38fae3e7dd",
+      "level": 1,
+      "release_candidate": false,
+      "signature_declared": true,
+      "keys_protected": false,
+      "baseline": "repository-model-1-0-baseline",
+      "deny": [
+        "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+      ],
+      "original": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 14,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 32,
+          "applicable_controls": 14,
+          "tested_controls": 14
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 14,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 32,
+          "applicable_controls": 14,
+          "tested_controls": 14
+        }
+      }
+    },
+    {
+      "input": "556244abb8af236b37a86cf1f02be676b10884d3714da53b8a43cc5068e00a00",
+      "level": 1,
+      "release_candidate": false,
+      "signature_declared": true,
+      "keys_protected": true,
+      "baseline": "repository-model-1-0-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 14,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 32,
+          "applicable_controls": 14,
+          "tested_controls": 14
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 14,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 32,
+          "applicable_controls": 14,
+          "tested_controls": 14
+        }
+      }
+    },
+    {
+      "input": "653421a07d1f7ea984176783b0fce52c39430af6a9ec465d8b748714d0aefa81",
+      "level": 1,
+      "release_candidate": true,
+      "signature_declared": false,
+      "keys_protected": false,
+      "baseline": "repository-model-1-1-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 16,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 30,
+          "applicable_controls": 16,
+          "tested_controls": 16
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 16,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 30,
+          "applicable_controls": 16,
+          "tested_controls": 16
+        }
+      }
+    },
+    {
+      "input": "6689e281353ade130912bd5eedddb98836b45a44373764e64ebe376e8c2e9d23",
+      "level": 1,
+      "release_candidate": true,
+      "signature_declared": false,
+      "keys_protected": true,
+      "baseline": "repository-model-1-1-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 16,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 30,
+          "applicable_controls": 16,
+          "tested_controls": 16
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 16,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 30,
+          "applicable_controls": 16,
+          "tested_controls": 16
+        }
+      }
+    },
+    {
+      "input": "a2d750bb42ae6c584ab61114f849b794b1e2833a8ed683bcdafbfd0243e2e71d",
+      "level": 1,
+      "release_candidate": true,
+      "signature_declared": true,
+      "keys_protected": false,
+      "baseline": "repository-model-1-1-baseline",
+      "deny": [
+        "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+      ],
+      "original": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 16,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 30,
+          "applicable_controls": 16,
+          "tested_controls": 16
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 16,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 30,
+          "applicable_controls": 16,
+          "tested_controls": 16
+        }
+      }
+    },
+    {
+      "input": "6c6e05a02514d904a27134a6877aa57874ad4a86c13556c166bf20b9f791f348",
+      "level": 1,
+      "release_candidate": true,
+      "signature_declared": true,
+      "keys_protected": true,
+      "baseline": "repository-model-1-1-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 16,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 30,
+          "applicable_controls": 16,
+          "tested_controls": 16
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "not_applicable",
+          "DSCB-L2-REQ-008": "not_applicable"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 16,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 30,
+          "applicable_controls": 16,
+          "tested_controls": 16
+        }
+      }
+    },
+    {
+      "input": "2363c6b6136c07513c16490fbddeff46004ed779c78ce7df0afa44d3e1dcf1ea",
+      "level": 2,
+      "release_candidate": false,
+      "signature_declared": false,
+      "keys_protected": false,
+      "baseline": "repository-model-2-0-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 27,
+          "fail": 1,
+          "not_tested": 0,
+          "not_applicable": 18,
+          "applicable_controls": 28,
+          "tested_controls": 28
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 27,
+          "fail": 1,
+          "not_tested": 0,
+          "not_applicable": 18,
+          "applicable_controls": 28,
+          "tested_controls": 28
+        }
+      }
+    },
+    {
+      "input": "966edc00e4d5e2c5dca600166657855ec162b521223a4b3408a089789c82d8f1",
+      "level": 2,
+      "release_candidate": false,
+      "signature_declared": false,
+      "keys_protected": true,
+      "baseline": "repository-model-2-0-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 28,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 18,
+          "applicable_controls": 28,
+          "tested_controls": 28
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 28,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 18,
+          "applicable_controls": 28,
+          "tested_controls": 28
+        }
+      }
+    },
+    {
+      "input": "015c8681747616e25202d5b5b67ff824eaa885998a98ef89d753e5a938a40829",
+      "level": 2,
+      "release_candidate": false,
+      "signature_declared": true,
+      "keys_protected": false,
+      "baseline": "repository-model-2-0-baseline",
+      "deny": [
+        "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+      ],
+      "original": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 27,
+          "fail": 1,
+          "not_tested": 0,
+          "not_applicable": 18,
+          "applicable_controls": 28,
+          "tested_controls": 28
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 27,
+          "fail": 1,
+          "not_tested": 0,
+          "not_applicable": 18,
+          "applicable_controls": 28,
+          "tested_controls": 28
+        }
+      }
+    },
+    {
+      "input": "d2d699449f06b833599cb256b46bb50e56420ccfdd41a723a7975d77fb3822c5",
+      "level": 2,
+      "release_candidate": false,
+      "signature_declared": true,
+      "keys_protected": true,
+      "baseline": "repository-model-2-0-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 28,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 18,
+          "applicable_controls": 28,
+          "tested_controls": 28
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 28,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 18,
+          "applicable_controls": 28,
+          "tested_controls": 28
+        }
+      }
+    },
+    {
+      "input": "d07180f0aa4af3a576f05c0096278f9b36519aeac2c217a81f7d6a1beec24dbf",
+      "level": 2,
+      "release_candidate": true,
+      "signature_declared": false,
+      "keys_protected": false,
+      "baseline": "repository-model-2-1-baseline",
+      "deny": [
+        "DSCB-L2-REQ-007: Software artifacts must be cryptographically signed before release."
+      ],
+      "original": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-007: Software artifacts must be cryptographically signed before release."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "fail",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 28,
+          "fail": 2,
+          "not_tested": 0,
+          "not_applicable": 16,
+          "applicable_controls": 30,
+          "tested_controls": 30
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-007: Software artifacts must be cryptographically signed before release."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "fail",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 28,
+          "fail": 2,
+          "not_tested": 0,
+          "not_applicable": 16,
+          "applicable_controls": 30,
+          "tested_controls": 30
+        }
+      }
+    },
+    {
+      "input": "524287507b90c6d5e42719b5c5ae2745c3f8150bd82dc71cf47c5e6d08a4de82",
+      "level": 2,
+      "release_candidate": true,
+      "signature_declared": false,
+      "keys_protected": true,
+      "baseline": "repository-model-2-1-baseline",
+      "deny": [
+        "DSCB-L2-REQ-007: Software artifacts must be cryptographically signed before release."
+      ],
+      "original": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-007: Software artifacts must be cryptographically signed before release."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "fail",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 29,
+          "fail": 1,
+          "not_tested": 0,
+          "not_applicable": 16,
+          "applicable_controls": 30,
+          "tested_controls": 30
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-007: Software artifacts must be cryptographically signed before release."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "fail",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 29,
+          "fail": 1,
+          "not_tested": 0,
+          "not_applicable": 16,
+          "applicable_controls": 30,
+          "tested_controls": 30
+        }
+      }
+    },
+    {
+      "input": "7b557de198fdc462f7a4e44daad8658771492beaf957abd4e01228a39a5e492f",
+      "level": 2,
+      "release_candidate": true,
+      "signature_declared": true,
+      "keys_protected": false,
+      "baseline": "repository-model-2-1-baseline",
+      "deny": [
+        "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+      ],
+      "original": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 29,
+          "fail": 1,
+          "not_tested": 0,
+          "not_applicable": 16,
+          "applicable_controls": 30,
+          "tested_controls": 30
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 29,
+          "fail": 1,
+          "not_tested": 0,
+          "not_applicable": 16,
+          "applicable_controls": 30,
+          "tested_controls": 30
+        }
+      }
+    },
+    {
+      "input": "0924da91142628d1f722278433f3ac0b86d45a0c313f49ddbdb240b07692740c",
+      "level": 2,
+      "release_candidate": true,
+      "signature_declared": true,
+      "keys_protected": true,
+      "baseline": "repository-model-2-1-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 30,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 16,
+          "applicable_controls": 30,
+          "tested_controls": 30
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 30,
+          "fail": 0,
+          "not_tested": 0,
+          "not_applicable": 16,
+          "applicable_controls": 30,
+          "tested_controls": 30
+        }
+      }
+    },
+    {
+      "input": "ecc0476c97c84b5ef5d4a3a5aaee3272ba4c9622dc5f83dda6fc7f8d2f0a4e53",
+      "level": 3,
+      "release_candidate": false,
+      "signature_declared": false,
+      "keys_protected": false,
+      "baseline": "repository-model-3-0-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 27,
+          "fail": 1,
+          "not_tested": 11,
+          "not_applicable": 7,
+          "applicable_controls": 39,
+          "tested_controls": 28
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 27,
+          "fail": 1,
+          "not_tested": 11,
+          "not_applicable": 7,
+          "applicable_controls": 39,
+          "tested_controls": 28
+        }
+      }
+    },
+    {
+      "input": "9c97cc3c0be65e6daaaa9c99cc7a5b0b40d5f56cf8fc50f596bc1303dca201ba",
+      "level": 3,
+      "release_candidate": false,
+      "signature_declared": false,
+      "keys_protected": true,
+      "baseline": "repository-model-3-0-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 28,
+          "fail": 0,
+          "not_tested": 11,
+          "not_applicable": 7,
+          "applicable_controls": 39,
+          "tested_controls": 28
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 28,
+          "fail": 0,
+          "not_tested": 11,
+          "not_applicable": 7,
+          "applicable_controls": 39,
+          "tested_controls": 28
+        }
+      }
+    },
+    {
+      "input": "8f01243102daa86068c05dedb9feba0903a8fdead72698de8c7527c0a019b14d",
+      "level": 3,
+      "release_candidate": false,
+      "signature_declared": true,
+      "keys_protected": false,
+      "baseline": "repository-model-3-0-baseline",
+      "deny": [
+        "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+      ],
+      "original": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 27,
+          "fail": 1,
+          "not_tested": 11,
+          "not_applicable": 7,
+          "applicable_controls": 39,
+          "tested_controls": 28
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 27,
+          "fail": 1,
+          "not_tested": 11,
+          "not_applicable": 7,
+          "applicable_controls": 39,
+          "tested_controls": 28
+        }
+      }
+    },
+    {
+      "input": "5ddf424711418fe79d7c9d7cd5611d10a63da303273b2895bb93f9ba8adb1646",
+      "level": 3,
+      "release_candidate": false,
+      "signature_declared": true,
+      "keys_protected": true,
+      "baseline": "repository-model-3-0-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 28,
+          "fail": 0,
+          "not_tested": 11,
+          "not_applicable": 7,
+          "applicable_controls": 39,
+          "tested_controls": 28
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 28,
+          "fail": 0,
+          "not_tested": 11,
+          "not_applicable": 7,
+          "applicable_controls": 39,
+          "tested_controls": 28
+        }
+      }
+    },
+    {
+      "input": "340aad8c25e50d0b377a71651252d83e83e993b0c1ca3e71fe057728976e6b92",
+      "level": 3,
+      "release_candidate": true,
+      "signature_declared": false,
+      "keys_protected": false,
+      "baseline": "repository-model-3-1-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 29,
+          "fail": 1,
+          "not_tested": 11,
+          "not_applicable": 5,
+          "applicable_controls": 41,
+          "tested_controls": 30
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-007: Software artifacts must be cryptographically signed before release."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "fail",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 28,
+          "fail": 2,
+          "not_tested": 11,
+          "not_applicable": 5,
+          "applicable_controls": 41,
+          "tested_controls": 30
+        }
+      }
+    },
+    {
+      "input": "556098a0bf263eb2f7ce6744ba8a110620622a87f2cb5bc0f8a0388412fd2b24",
+      "level": 3,
+      "release_candidate": true,
+      "signature_declared": false,
+      "keys_protected": true,
+      "baseline": "repository-model-3-1-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 30,
+          "fail": 0,
+          "not_tested": 11,
+          "not_applicable": 5,
+          "applicable_controls": 41,
+          "tested_controls": 30
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-007: Software artifacts must be cryptographically signed before release."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "fail",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 29,
+          "fail": 1,
+          "not_tested": 11,
+          "not_applicable": 5,
+          "applicable_controls": 41,
+          "tested_controls": 30
+        }
+      }
+    },
+    {
+      "input": "392f7045842a431dbc5ed2771b5491901b987dbc891a0cbbc7872577434bc14e",
+      "level": 3,
+      "release_candidate": true,
+      "signature_declared": true,
+      "keys_protected": false,
+      "baseline": "repository-model-3-1-baseline",
+      "deny": [
+        "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+      ],
+      "original": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 29,
+          "fail": 1,
+          "not_tested": 11,
+          "not_applicable": 5,
+          "applicable_controls": 41,
+          "tested_controls": 30
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "fail",
+          "deny_count": 1,
+          "deny_messages": [
+            "DSCB-L2-REQ-008: Signing keys must be protected and managed according to enterprise security policies."
+          ]
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "fail"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "findings",
+        "summary": {
+          "total_controls": 46,
+          "pass": 29,
+          "fail": 1,
+          "not_tested": 11,
+          "not_applicable": 5,
+          "applicable_controls": 41,
+          "tested_controls": 30
+        }
+      }
+    },
+    {
+      "input": "938f4ff7ca8b910a454259d1e0e30a16266bf2d0190709e9f3ecae4c1015ac33",
+      "level": 3,
+      "release_candidate": true,
+      "signature_declared": true,
+      "keys_protected": true,
+      "baseline": "repository-model-3-1-baseline",
+      "deny": [],
+      "original": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 30,
+          "fail": 0,
+          "not_tested": 11,
+          "not_applicable": 5,
+          "applicable_controls": 41,
+          "tested_controls": 30
+        }
+      },
+      "proposed": {
+        "signing": {
+          "status": "pass",
+          "deny_count": 0,
+          "deny_messages": []
+        },
+        "controls": {
+          "DSCB-L2-REQ-007": "pass",
+          "DSCB-L2-REQ-008": "pass"
+        },
+        "gate": {
+          "id": "devsecops_release_readiness",
+          "status": "pass",
+          "findings": []
+        },
+        "decision": "no_findings_in_declared_input",
+        "summary": {
+          "total_controls": 46,
+          "pass": 30,
+          "fail": 0,
+          "not_tested": 11,
+          "not_applicable": 5,
+          "applicable_controls": 41,
+          "tested_controls": 30
+        }
+      }
+    }
+  ],
+  "invalid_inputs": [
+    {
+      "level": 2,
+      "problem": "missing-signature",
+      "method": "prepare_assessment",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 2,
+      "problem": "missing-signature",
+      "method": "assess",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 2,
+      "problem": "missing-exists",
+      "method": "prepare_assessment",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 2,
+      "problem": "missing-exists",
+      "method": "assess",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 2,
+      "problem": "text",
+      "method": "prepare_assessment",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 2,
+      "problem": "text",
+      "method": "assess",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 2,
+      "problem": "null",
+      "method": "prepare_assessment",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 2,
+      "problem": "null",
+      "method": "assess",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 2,
+      "problem": "number",
+      "method": "prepare_assessment",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 2,
+      "problem": "number",
+      "method": "assess",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 3,
+      "problem": "missing-signature",
+      "method": "prepare_assessment",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 3,
+      "problem": "missing-signature",
+      "method": "assess",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 3,
+      "problem": "missing-exists",
+      "method": "prepare_assessment",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 3,
+      "problem": "missing-exists",
+      "method": "assess",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 3,
+      "problem": "text",
+      "method": "prepare_assessment",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 3,
+      "problem": "text",
+      "method": "assess",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 3,
+      "problem": "null",
+      "method": "prepare_assessment",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 3,
+      "problem": "null",
+      "method": "assess",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 3,
+      "problem": "number",
+      "method": "prepare_assessment",
+      "code": "assessment_payload_schema_invalid"
+    },
+    {
+      "level": 3,
+      "problem": "number",
+      "method": "assess",
+      "code": "assessment_payload_schema_invalid"
+    }
+  ],
+  "released_l1_comparisons": 8
+}

@@ -162,21 +162,16 @@ def intake_devsecops(bundle_root: Path, args: object) -> Path:
 
 
 def intake_architecture(bundle_root: Path, args: object) -> Path:
-    release_input_path = find_file(bundle_root, "architecture-release-input.json")
-    report_path = find_file(bundle_root, "architecture-governance-report.json")
-    if not release_input_path:
-        raise FileNotFoundError("architecture-release-input.json not found in bundle")
-    if not report_path:
-        raise FileNotFoundError("architecture-governance-report.json not found in bundle")
+    from lib.architecture_evidence import architecture_summary, read_architecture_bundle
 
-    release_input = load_json(release_input_path)
-    report = load_json(report_path)
-    target = report.get("target", release_input.get("target_repository", {}))
+    bundle = read_architecture_bundle(bundle_root)
+    release_input, report = bundle.release, bundle.report
+    summary = architecture_summary(release_input, report)
+    target = report["target"]
     repo_id = args.repository_id or target.get("repository_id") or target.get("path", "unknown")
     run_id = args.pipeline_run_id or target.get("release_id", "unknown")
     created_at = args.generated_at or generated_at()
-    summary = report.get("summary", {})
-    finding_count = summary.get("finding_count", 0)
+    finding_count = summary["finding_count"]
 
     payload = {
         "schema_version": "1.0.0",
@@ -203,7 +198,7 @@ def intake_architecture(bundle_root: Path, args: object) -> Path:
         },
         "evidence": architecture_evidence_flags(release_input),
         "architecture_summary": summary,
-        "gates": report.get("gates", []),
+        "gates": report["gates"],
         "overall_status": "pass" if args.pipeline_status == "success" and finding_count == 0 else "findings",
         "notes": args.notes,
     }

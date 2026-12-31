@@ -1,0 +1,313 @@
+{
+  "schema_version": "axiom-native-history-qualification/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-213",
+  "qualified_at": "2026-12-12T12:34:58.272848+00:00",
+  "source_context": {
+    "actual_HEAD_during_local_runs": "1ea35e295814f6abae7e6b61e7f545ab570d38db",
+    "working_candidate": true,
+    "branch": "feat/axiom-v2.1",
+    "current_tested_candidate_files": {
+      "scripts/lib/axiom_runtime/native_result_intake.py": {
+        "sha256": "1588773516ec8394765b578f4393514dbfaea237d2a949c57c2035fc2fb1102c",
+        "mode": 420
+      },
+      "tests/axiom_runtime/test_axiom_runtime_native_domain_restore.py": {
+        "sha256": "2d7346c482e3df9e93fe14f31130b9d5fe2ab8508c092d8c718dee643af0312d",
+        "mode": 420
+      },
+      "tests/integration/run_package_update.py": {
+        "sha256": "767fb185d4ca76f48ea70081734912a090759576d8e23d256550e2a99dd705a7",
+        "mode": 420
+      },
+      "tests/test_runtime_package_update_deployment.py": {
+        "sha256": "a32cd6c4e05ede93460e55f65a2887ba02155a189f940444fb4f6d6132956a54",
+        "mode": 420
+      },
+      "docs/governance/change-requests/GCR-2026-213-v2.1-native-history-transactions.md": {
+        "sha256": "2086f860b099412f10078d4f04db78a0e8a9ab98a5092991800b513a4613275b",
+        "mode": 420
+      },
+      "docs/operations/planning/axiom-v2.1-goal-and-status.md": {
+        "sha256": "c8cada6b24a1f1e1ea729b5abb43e84ce10c10b67e6d235ce7fb347f6a272943",
+        "mode": 420
+      }
+    },
+    "not_claimed": "No checkout of a future commit or installed native successor package is claimed by these local runs."
+  },
+  "outcome_links": [
+    "AX21-O14",
+    "AX21-O26",
+    "AX21-O27"
+  ],
+  "criterion_completion_credit": false,
+  "local_scopes": {
+    "native_family": {
+      "modules": [
+        "test_axiom_runtime_native_domain_intake",
+        "test_axiom_runtime_native_domain_restore",
+        "test_axiom_runtime_native_result_intake",
+        "test_axiom_runtime_native_result_restore",
+        "test_axiom_runtime_native_result_reads",
+        "test_axiom_runtime_native_result_receipts"
+      ],
+      "tests": 87,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "seconds": 395.563,
+      "source_entries": 2365,
+      "source_bytes_modes_unchanged": true,
+      "passed": true,
+      "new_native_package_or_whole_goal_qualification": false,
+      "log_sha256": "5bb72c9a41e1d1127b3b0cc94df534b15aac7c618288028906390da90326dbdf"
+    },
+    "extended_pg_callbacks": {
+      "tests": 1,
+      "unit_seconds": 142.486,
+      "exit_code": 0,
+      "skips": 0,
+      "log_sha256": "4f093663717b02f1c1207419815242ef656bbb788ead2fd5489f0299b6fbb52e",
+      "synthetic_provider_data": true,
+      "real_model_calls": 0
+    },
+    "HTTP_readers": {
+      "tests": 11,
+      "unit_seconds": 115.766,
+      "exit_code": 0,
+      "skips": 0,
+      "log_sha256": "57fcfd53a622eeb297bc2deeafa9a4278a2f1a3ded7149f2dd8133aa7eabb4af",
+      "synthetic_provider_data": true,
+      "real_model_calls": 0
+    },
+    "deployment_diagnostics": {
+      "tests": 42,
+      "unit_seconds": 1.088,
+      "exit_code": 0,
+      "skips": 0,
+      "log_sha256": "b59a11efec4cdb9861481c935830e55bc5380860f28a0fadc7d046f37ff08c52",
+      "synthetic_provider_data": true,
+      "real_model_calls": 0
+    },
+    "mandatory": {
+      "commands": [
+        {
+          "command": [
+            "./scripts/bootstrap_validation_env.sh"
+          ],
+          "actual_exit": 0,
+          "seconds": 0.326
+        },
+        {
+          "command": [
+            "./scripts/validate_all.sh"
+          ],
+          "actual_exit": 0,
+          "seconds": 184.631
+        }
+      ],
+      "tests": 1277,
+      "skips": 0,
+      "log_sha256": "7caf173eee2b0a85d25f481a6483113d5b4780fd7174c596bdf6b9924eec4199"
+    },
+    "supplemental_commands": [
+      {
+        "command": [
+          "python3",
+          "scripts/generate_repository_results_index.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.039
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_architecture_results_index.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.026
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_typed_evidence_results_index.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.026
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_source_document_intake_status.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.166
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_source_document_intake_review_briefs.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.284
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_source_document_requirement_delta.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.153
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_governance_change_impact_report.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 0.118
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/generate_status_viewer.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 1.524
+      },
+      {
+        "command": [
+          "python3",
+          "scripts/run_demo.py"
+        ],
+        "actual_exit": 0,
+        "seconds": 7.782
+      }
+    ],
+    "documentation": {
+      "strict_exit": 0,
+      "log_sha256": "00566fcf31eedabb3bb9308888ea204edc2def3596fd8319007d95df1a6b44d2"
+    },
+    "scope_binding": {
+      "runtime_product_sources_unchanged_since_87_case_pass": true,
+      "changed_paths": [
+        "tests/axiom_runtime/test_axiom_runtime_native_domain_restore.py",
+        "tests/integration/run_package_update.py",
+        "tests/test_runtime_package_update_deployment.py"
+      ],
+      "extended_pg_case_exit": 0,
+      "extended_pg_case_seconds": 142.486,
+      "preserved_prior_test_body_sha256": "6ad53932c8e28e288ea5bc850c22faa725aea5269362ca7826fde687ca196680",
+      "actual_extra_checks": "real renewal failure -> fenced handler and outcome_unknown/held; injected handler monotonic deadline with real cancellation/PG lease checks",
+      "diagnostic_module_actual_tests": 42,
+      "whole_goal_complete": false
+    }
+  },
+  "backend_observation": {
+    "scope": "real PG observer plumbing; private sleep query is not product or native-package qualification",
+    "server_version": 170012,
+    "python_version": "3.13.18",
+    "driver_version": "3.3.9",
+    "observed_own_backends": 1,
+    "observer_stopped": true
+  },
+  "regressions": {
+    "R01": {
+      "status": "partial",
+      "evidence": "Actual ordinary queue-anchor PG negative and positive; package-update activated-phase anchor awaits installed successor."
+    },
+    "R02": {
+      "status": "partial",
+      "evidence": "Ordinary recovery blocked/admitted anchor tested; package-update admitted anchor awaits native chain."
+    },
+    "R03": {
+      "status": "component_pass",
+      "evidence": "Genuine run_one duplicate retains original record under admitted anchor."
+    },
+    "R04": {
+      "status": "component_pass",
+      "evidence": "Source/parent/events/claim readers and verify_originals exercised without an outer held anchor transaction."
+    },
+    "R05": {
+      "status": "component_pass",
+      "evidence": "Header/state/payload/result/event/receipt/source negatives, including raw tamper between list/current read before profile filter."
+    },
+    "R06": {
+      "status": "component_pass",
+      "evidence": "Pagination, profile cursor separation, dedup/conflict and scan/byte ceilings; actual SQL pre-materialization RED then GREEN."
+    },
+    "R07": {
+      "status": "component_pass",
+      "evidence": "Two PG history readers parallel with genuine handler and background renewal."
+    },
+    "R08": {
+      "status": "component_pass",
+      "evidence": "Real callback normal/cancel/renewal-failure checks; deadline uses explicitly injected handler monotonic offset, not a 90-second wall-time experiment. Unknown outcome remains held."
+    },
+    "R09": {
+      "status": "component_pass_native_pending",
+      "evidence": "Actual bounded child timeout/nonzero/spawn failure plus diagnostic/persistence/close failure tests. Own child reaped and process-group absence observed. Actual systemd cleanup and inspector observations require native successor."
+    },
+    "R10": {
+      "status": "pending",
+      "evidence": "Complete noGit installed A59 to newly signed B chain not yet executed for this fix."
+    },
+    "R11": {
+      "status": "component_pass",
+      "evidence": "SQLite/retained readers in 87-case family and11 genuine HTTP reader tests; native backend is reported separately."
+    }
+  },
+  "preserved_failed_attempts": {
+    "first_broad_attempt": {
+      "tests": 57,
+      "failures": 0,
+      "errors": 1,
+      "skips": 0,
+      "log_sha256": "219bb27157f540c701fce12a58740d7be406424dca38a22e1a22de563e8d2013",
+      "error": "Private runner missing repository root; receipt module not loaded; no success claimed."
+    },
+    "initial_SQLite_RED": {
+      "tests": 2,
+      "exit_code": 1,
+      "log_sha256": "efe63bb6d813f47125e13a2e6b0496d0cd6321cf88e201ae8f177b969dea1ac5"
+    },
+    "pre_materialization_RED": {
+      "tests": 1,
+      "exit_code": 1,
+      "log_sha256": "d8b1b644593ee9b536d45f56eab2ae279c0e47fc6a6edfcf08b9518e22d0c195"
+    },
+    "pre_materialization_GREEN": {
+      "tests": 1,
+      "exit_code": 0,
+      "log_sha256": "23d92e664cd83d1b4856f648e0a690746686d3a05e9425e53c5a4300f99a78b8"
+    },
+    "fixture_expectation_corrections": "Earlier held/unknown/duplicate-history assertions and source-bound helper mock attempts remain in private failure logs; no product gate was relaxed to satisfy them."
+  },
+  "predecessor_native_CI": {
+    "head": "1ea35e295814f6abae7e6b61e7f545ab570d38db",
+    "run_id": 48968785298,
+    "run_attempt": 1,
+    "job_id": 150614599251,
+    "job_conclusion": "failure",
+    "observed_timeout_seconds": 1800,
+    "outer_step": "B-retained-before-admit",
+    "inner_historical_stack_not_observed": true,
+    "artifact_id": 16615467262,
+    "artifact_name": "native-package-update-summary",
+    "archive_digest_from_GitHub_API": "sha256:27ae3a1f563e04890c9df3f54365e7be0e13a7c98fe3fe455364445517a39df7",
+    "artifact_original_binary_downloaded_in_this_turn": false,
+    "job_url": "https://github.com/joku-dev/devsecops-governance-framework/actions/runs/48968785298/job/150614599251"
+  },
+  "preservation": {
+    "protected_pilot_fingerprints_verified": 24,
+    "released_files_unchanged": 201,
+    "user_originals_unchanged": true,
+    "generator_metadata_exactly_restored": 24,
+    "restoration_proof_sha256": "fd23510e8423de3c9ebefd946b4ae07d5a60baf7d539208efcb48242a0ef1db5"
+  },
+  "review_execution": "one coordinator; no new independent subagent or human approval",
+  "original_measurement_skill_validation": "not_run_unavailable",
+  "whole_Goal_complete": false,
+  "human_acceptance": false,
+  "new_native_signed_package_qualified": false
+}

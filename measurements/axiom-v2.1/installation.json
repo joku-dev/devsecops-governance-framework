@@ -1,0 +1,35 @@
+{
+  "schema_version": "axiom-measurement-installation/1",
+  "baseline_id": "AXIOM-V2.1-MEASUREMENT-1.0",
+  "baseline_version": "1.0",
+  "original_files": {
+    "AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.md": "ef864b1c120b3a93653189c2e91657eca049a86bb530ad1c5779dcd5e53f603c",
+    "AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json": "2375c9836096dc6d27c2d6819f0ae78996b52131f0836ec649ee5c146e6a57d5"
+  },
+  "artifact_classification": "Development measurement definition and historical evidence, not governance source adoption",
+  "original_skill": {
+    "name": "measure-development-progress",
+    "version": "0.2.0",
+    "available": false,
+    "original_validation_performed": false,
+    "open_dependencies": [
+      "measure.py",
+      "history.py",
+      "forecast_tokens.py",
+      "import_codex_usage.py",
+      "original core-snapshot schema 0.1 and method consistency validator"
+    ]
+  },
+  "local_method": "axiom-measurement-infrastructure/1.0",
+  "stable_identity_counts": {
+    "outcomes": 32,
+    "technical_criteria": 65,
+    "inventory_subjects": 210
+  },
+  "authority": "proposed model; no goal, source, release, blocking or production acceptance",
+  "local_contracts": {
+    "profile_inputs": "axiom-measurement-input/1",
+    "codex_import": "axiom-codex-terminal-turn/1",
+    "compatibility_with_original_skill": "unvalidated; original scripts/schema unavailable"
+  }
+}

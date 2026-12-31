@@ -11,7 +11,8 @@ import json
 
 import yaml
 
-from lib.viewer_app import build as build_viewer_app
+from lib.replay_projection import replay_domains
+from lib.viewer_app import build as build_viewer_app, is_main_push, official_result, selected_history_entry
 from lib.collection_attempts import project_collection_attempt_lifecycle
 from lib.measured_security import load_snapshots
 from lib.measured_security_view import render as render_measured_security
@@ -728,7 +729,8 @@ def build_intake_health_section(health: dict) -> str:
     )
 
 
-def build_replay_triage_section(report: dict) -> str:
+def build_replay_triage_section(report: dict, typed_index: dict) -> str:
+    domains = replay_domains(typed_index)
     if not report:
         return ""
     summary = report.get("summary", {})
@@ -740,7 +742,7 @@ def build_replay_triage_section(report: dict) -> str:
         classification = assessment.get("classification", "not_evaluated")
         action = assessment.get("recommended_action", "none")
         rows.append([
-            escape(assessment.get("domain", "unknown")),
+            escape(domains.get(assessment.get("source_file"), assessment.get("domain", "unknown"))),
             f"<code>{escape(assessment.get('repository_id', 'unknown'))}</code>",
             f"<code>{escape(assessment.get('run_id', 'unknown'))}</code>",
             badge(recorded, "danger" if recorded == "fail" else "ok" if recorded == "pass" else "plain"),
@@ -801,23 +803,13 @@ def build_latest_repository_cards(results_index: dict) -> str:
     for repository in results_index.get("repositories", []):
         repo_id = repository.get("repository_id", "unknown")
         latest = repository.get("latest_result", {})
-        history = repository.get("history", [])
-        latest_history = next(
-            (
-                entry
-                for entry in reversed(history)
-                if entry.get("pipeline_run_id") == latest.get("pipeline_run_id")
-            ),
-            {},
-        )
+        latest_history = selected_history_entry(repository) or {}
         summary = latest.get("control_evaluation_summary", {})
         status = latest.get("status", "unknown")
         status_tone = "ok" if status == "pass" else "danger"
         run_id = latest.get("pipeline_run_id", "unknown")
         run_url = latest_history.get("pipeline_url", "")
-        latest_branch = latest_history.get("branch", "")
-        latest_event = latest_history.get("pipeline_event", "")
-        latest_scope = "Mainline" if latest_branch == "main" and latest_event == "push" else "Tracked"
+        latest_scope = "Mainline" if official_result(repository) else "Tracked"
         baseline = latest.get("governance_baseline_ref", "unknown")
         generated_at = latest.get("generated_at", "unknown")
         commit_id = latest.get("commit_id", "unknown")
@@ -845,11 +837,14 @@ def build_latest_repository_cards(results_index: dict) -> str:
         )
     if not cards:
         return ""
+    description = "Official latest main push result per downstream repository."
+    if any(not official_result(row) for row in results_index.get("repositories", [])):
+        description = "Mainline cards show pushes to main. Tracked cards show diagnostic results."
     return (
         "<section class=\"latest-results\">"
         "<div class=\"section-heading\">"
         "<h2>Latest Repository Results</h2>"
-        "<p>Official latest main push result per downstream repository.</p>"
+        f"<p>{description}</p>"
         "</div>"
         "<div class=\"latest-grid-cards\">"
         + "".join(cards)
@@ -868,9 +863,7 @@ def build_latest_architecture_cards(architecture_index: dict) -> str:
         status_label = "PASS" if status == "pass" else status.upper()
         run_id = latest.get("pipeline_run_id", "unknown")
         run_url = latest.get("pipeline_url", "")
-        latest_branch = latest.get("branch", "")
-        latest_event = latest.get("pipeline_event", "")
-        latest_scope = "Mainline" if latest_branch == "main" and latest_event == "push" else "Tracked"
+        latest_scope = "Mainline" if official_result(repository) else "Tracked"
         baseline = latest.get("architecture_baseline_ref", "unknown")
         generated_at = latest.get("generated_at", "unknown")
         commit_id = latest.get("commit_id", "unknown")
@@ -937,9 +930,11 @@ def build_repository_status_board(results_index: dict, architecture_index: dict)
             ),
             {},
         )
-        devsecops_latest = devsecops_repository.get("latest_result", {})
+        devsecops_latest = official_result(devsecops_repository) or {}
         devsecops_summary = devsecops_latest.get("control_evaluation_summary", {})
-        architecture_latest = architecture_by_repo.get(repo_id, {}).get("latest_result", {})
+        architecture_latest = official_result(architecture_by_repo.get(repo_id, {})) or {}
+        if not devsecops_latest and not architecture_latest:
+            continue
         architecture_summary = architecture_latest.get("architecture_summary", {})
         devsecops_trust = devsecops_latest.get("trust", {})
         architecture_trust = architecture_latest.get("trust", {})
@@ -948,11 +943,7 @@ def build_repository_status_board(results_index: dict, architecture_index: dict)
         architecture_status = architecture_latest.get("status", "not tracked")
         devsecops_run = devsecops_latest.get("pipeline_run_id", "")
         architecture_run = architecture_latest.get("pipeline_run_id", "")
-        devsecops_url = ""
-        for entry in devsecops_repository.get("history", []):
-            if entry.get("pipeline_run_id") == devsecops_run:
-                devsecops_url = entry.get("pipeline_url", "")
-                break
+        devsecops_url = (selected_history_entry(devsecops_repository) or {}).get("pipeline_url", "")
 
         control_text = (
             f"{devsecops_summary.get('pass', 0)}/{devsecops_summary.get('applicable_controls', 0)} controls"
@@ -1055,9 +1046,9 @@ def build_operational_cards(integration_status: dict, results_index: dict) -> st
     )
     baseline_refs = sorted(
         {
-            repository.get("latest_result", {}).get("governance_baseline_ref")
+            (official_result(repository) or {}).get("governance_baseline_ref")
             for repository in results_index.get("repositories", [])
-            if repository.get("latest_result", {}).get("governance_baseline_ref")
+            if (official_result(repository) or {}).get("governance_baseline_ref")
         }
     )
     central_baseline = ", ".join(baseline_refs) if baseline_refs else summary.get("central_baseline_repository", "unknown")
@@ -1163,7 +1154,7 @@ def build_runtime_governance_cards(
     latest_architecture = {}
     for repository in (architecture_index or {}).get("repositories", []):
         if repository.get("repository_id") == "joku-dev/ha-CPsWMS":
-            latest_architecture = repository.get("latest_result", {})
+            latest_architecture = (official_result(repository) or {})
             architecture_summary = latest_architecture.get("architecture_summary", architecture_summary)
             break
     devsecops_summary = (devsecops_report or {}).get("summary", {})
@@ -1269,7 +1260,7 @@ def build_repository_history_rows(results_index: dict) -> list[dict]:
                 scope = "manual"
                 scope_tone = "plain"
             else:
-                scope = "mainline" if branch_name == "main" else "branch"
+                scope = "mainline" if is_main_push(branch_name, pipeline_event) else "branch"
                 scope_tone = "ok" if scope == "mainline" else "warn"
             tested_controls = current_summary.get("tested_controls")
             pass_controls = current_summary.get("pass")
@@ -1770,9 +1761,15 @@ def main() -> int:
             snapshot = load_json(path)
             snapshot["_source_file"] = str(path.relative_to(ROOT))
             successful_collection_snapshots.append(snapshot)
+    intake_events = [
+        {**load_json(path), "_source_file": path.relative_to(ROOT).as_posix()}
+        for path in sorted((ROOT / "status" / "intake-events").rglob("*.json"))
+    ]
     collection_attempts = project_collection_attempt_lifecycle(
         collection_attempts,
         successful_collection_snapshots,
+        events=intake_events,
+        conflicts=intake_conflicts,
     )
     control_report_path = ROOT / "generated" / "control-evaluation-report.json"
     control_report = load_json(control_report_path) if control_report_path.exists() else None
@@ -1800,9 +1797,9 @@ def main() -> int:
     replay_triage = load_json(replay_triage_path) if replay_triage_path.exists() else {}
     latest_result_with_summary = None
     for repository in results_index.get("repositories", []):
-        latest_summary = repository.get("latest_result", {}).get("control_evaluation_summary", {})
+        latest_summary = (official_result(repository) or {}).get("control_evaluation_summary", {})
         if latest_summary:
-            latest_result_with_summary = repository.get("latest_result", {})
+            latest_result_with_summary = (official_result(repository) or {})
             break
     control_summary_source = latest_result_with_summary.get("control_evaluation_summary") if latest_result_with_summary else None
     control_cards_source = {"summary": control_summary_source} if control_summary_source else control_report
@@ -1882,14 +1879,18 @@ def main() -> int:
     for repository in results_index.get("repositories", []):
         repo_id = repository.get("repository_id", "unknown")
         integration = integration_lookup.get(repo_id, {})
-        latest_result = repository.get("latest_result", {})
+        latest_result = official_result(repository) or {}
         latest_branch_result = None
         for history_entry in reversed(repository.get("history", [])):
-            if history_entry.get("branch") != "main":
+            if (history_entry.get("pipeline_event") != "workflow_dispatch"
+                    and not is_main_push(history_entry.get("branch"), history_entry.get("pipeline_event"))):
                 latest_branch_result = history_entry
                 break
         tone = "ok" if latest_result.get("status") == "pass" and integration.get("status") == "operational" else "warn"
-        notes = integration.get("notes") or f"Latest mainline commit {latest_result.get('commit_id', 'unknown')} evaluated at {latest_result.get('generated_at', 'unknown')}."
+        notes = integration.get("notes") or (
+            f"Latest mainline commit {latest_result['commit_id']} evaluated at {latest_result['generated_at']}."
+            if latest_result else "No official push to main recorded."
+        )
         if latest_branch_result:
             notes += (
                 f" Latest branch/PR run: {latest_branch_result.get('pipeline_run_id', 'unknown')}"
@@ -1941,22 +1942,23 @@ def main() -> int:
             "passing_results", integration_status.get("summary", {}).get("successful_baseline_runs", 0)
         ),
         "latest_governance_baselines": [
-            repository.get("latest_result", {}).get("governance_baseline_ref")
+            (official_result(repository) or {}).get("governance_baseline_ref")
             for repository in results_index.get("repositories", [])
-            if repository.get("latest_result", {}).get("governance_baseline_ref")
+            if (official_result(repository) or {}).get("governance_baseline_ref")
         ],
             "repository_result_history_entries": sum(len(repository.get("history", [])) for repository in results_index.get("repositories", [])),
             "mainline_history_entries": sum(
                 1
                 for repository in results_index.get("repositories", [])
                 for entry in repository.get("history", [])
-                if entry.get("branch") == "main" and entry.get("pipeline_event") == "push"
+                if is_main_push(entry.get("branch"), entry.get("pipeline_event"))
             ),
             "branch_history_entries": sum(
                 1
                 for repository in results_index.get("repositories", [])
                 for entry in repository.get("history", [])
-                if entry.get("branch") != "main"
+                if entry.get("pipeline_event") != "workflow_dispatch"
+                and not is_main_push(entry.get("branch"), entry.get("pipeline_event"))
             ),
             "manual_history_entries": sum(
                 1
@@ -2134,7 +2136,7 @@ def main() -> int:
         else ""
     )
     typed_evidence_trust_html = build_evidence_trust_section(typed_evidence_index, results_index, architecture_index)
-    replay_triage_html = build_replay_triage_section(replay_triage)
+    replay_triage_html = build_replay_triage_section(replay_triage, typed_evidence_index)
     governance_graph_html = build_governance_graph_section(governance_graph)
     graph_script = governance_graph_script() if governance_graph_html else ""
     intake_conflicts_html = build_intake_conflicts_section(intake_conflicts)

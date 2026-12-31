@@ -6,11 +6,13 @@ from __future__ import annotations
 from pathlib import Path
 import json
 import subprocess
+import sys
 
 import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
 MODEL = ROOT / "model"
 
 POLICY_QUERIES = {
@@ -51,6 +53,58 @@ def load_json(path: Path):
         return json.load(handle)
 
 
+# Current repository-model scope, also used by the recorded report contract.
+REPOSITORY_CONTROL_COUNT = 46
+
+
+class ControlInventoryError(ValueError):
+    """The current repository model does not cover the declared control inventory."""
+
+
+def repository_controls(models, coverage):
+    """Validate a full-model selection before a job or report acquires any results.
+
+    Coverage supplies the independent ID roster, never the control decisions.
+    The four source levels belong to the repository profile only.
+    """
+    levels = {f"dscb-{level.lower()}.yaml": level for level in ("L1", "L2", "L3", "GOV")}
+    if models.keys() != levels.keys():
+        raise ControlInventoryError("Control inventory has missing or unexpected model files")
+    rows = coverage.get("coverage") if isinstance(coverage, dict) else None
+    if not isinstance(rows, list) or not all(isinstance(row, dict) and isinstance(row.get("control_id"), str)
+                                             for row in rows):
+        raise ControlInventoryError("Control inventory has invalid coverage rows")
+    expected = {row["control_id"] for row in rows}
+    if len(expected) != len(rows) or len(expected) != REPOSITORY_CONTROL_COUNT:
+        raise ControlInventoryError("Control inventory has an incomplete or duplicate coverage roster")
+
+    controls = []
+    for name in sorted(models):
+        data, level = models[name], levels[name]
+        requirements = data.get("requirements") if isinstance(data, dict) else None
+        if not isinstance(requirements, list) or not requirements or data.get("level") != level:
+            raise ControlInventoryError("Control inventory has an empty or mismatched level")
+        for requirement in requirements:
+            identity = requirement.get("id") if isinstance(requirement, dict) else None
+            if (not isinstance(identity, str) or not identity.startswith(f"DSCB-{level}-REQ-")
+                    or identity not in expected):
+                raise ControlInventoryError("Control inventory has an invalid or duplicate control ID")
+            expected.remove(identity)
+            controls.append({**requirement, "_level_file": level, "_source_file": f"model/controls/{name}"})
+    if expected:
+        raise ControlInventoryError("Control inventory is missing a declared control")
+    return controls
+
+
+def load_repository_controls(directory: Path):
+    try:
+        models = {path.name: load_yaml(path) for path in directory.glob("dscb-*.yaml")}
+        coverage = load_yaml(directory / "control-coverage.yaml")
+    except (OSError, UnicodeError, yaml.YAMLError) as error:
+        raise ControlInventoryError("Control inventory cannot be read") from error
+    return repository_controls(models, coverage), coverage["coverage"]
+
+
 def load_controls() -> list[dict]:
     controls = []
     for path in sorted((MODEL / "controls").glob("dscb-*.yaml")):
@@ -72,6 +126,23 @@ def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
 
 
 def evaluate_policies(input_path: Path) -> dict[str, dict]:
+    from lib.requirement_publication import Publication
+    reader = Publication(ROOT, read_only=True)
+    reader.path(reader.state / 'lock')
+    if reader.state.exists():
+        try:
+            with reader:
+                reader.require_clean()
+                return _evaluate_policies(input_path)
+        except BlockingIOError as exc:
+            raise ValueError('policy authoring writer is active; retry a quiescent workspace') from exc
+    result = _evaluate_policies(input_path)
+    if reader.state.exists():
+        raise ValueError('policy authoring state appeared during assessment; retry a quiescent workspace')
+    return result
+
+
+def _evaluate_policies(input_path: Path) -> dict[str, dict]:
     results = {}
     for policy_id, query in POLICY_QUERIES.items():
         result = run(
@@ -451,7 +522,7 @@ def evaluate_single_control(control: dict, payload: dict, policy_results: dict[s
 
 def generate_control_evaluation_report(input_path: Path) -> dict:
     payload = load_json(input_path)
-    controls = load_controls()
+    controls, _ = load_repository_controls(MODEL / "controls")
     policy_results = evaluate_policies(input_path)
     decisions = [evaluate_single_control(control, payload, policy_results) for control in controls]
     summary = {

@@ -63,6 +63,64 @@ class DocumentConsistencyReviewModelTests(unittest.TestCase):
         self.assertNotIn("controlled and repeatable software delivery", serialized)
         self.assertNotIn("All software components SHALL be traceable", serialized)
 
+    def test_generated_dscb_labels_have_one_definition_and_keep_line_references(self):
+        model = generate_model(ROOT, deepcopy(MANIFEST))
+        ids = [row["id"] for row in model["requirements"]]
+        self.assertEqual(len(ids), 46)
+        self.assertEqual(len(set(ids)), len(ids))
+        locations = [
+            item for source in model["sources"] for item in source["identifiers"]
+            if item["id"] == "DSCB-L1-REQ-010"
+        ]
+        self.assertTrue(locations)
+        self.assertTrue(all(item["kind"] == "reference" and item["line"] > 0 for item in locations))
+        self.assertEqual(self.rule(self.run_model(model), "DCR-001")["status"], "pass")
+
+    def synthetic_inventory(self, statements):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            manifest = deepcopy(MANIFEST)
+            entry = manifest["source_documents"][0]
+            entry.update(id="SYN-STD-REQ-001", source_path="docs/governance/source-documents/synthetic.md")
+            manifest.update(source_documents=[entry], source_count=1)
+            source = root / entry["source_path"]
+            source.parent.mkdir(parents=True)
+            source.write_text(
+                "| ID | Strength | Context | Requirement |\n|---|---|---|---|\n"
+                + "".join(f"| `SYN-STD-SRC-001-REQ-{index:03d}` | MUST | Test | {text} |\n"
+                          for index, text in enumerate(statements, 1)),
+                encoding="utf-8",
+            )
+            entry["content_sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
+            (root / "schemas").mkdir()
+            for name in ("document-consistency-review-manifest", "document-consistency-review-model"):
+                path = Path("schemas") / f"{name}.schema.json"
+                (root / path).write_bytes((ROOT / path).read_bytes())
+            model = generate_model(root, manifest)
+            return model, self.rule(self.run_model(model, manifest), "DCR-001")
+
+    def test_same_prefix_mentions_cannot_supply_missing_requirement_targets(self):
+        model, rule = self.synthetic_inventory([
+            "[SYN-L1-REQ-001] Check SYN-L1-REQ-002 and SYN-STD-SRC-001-REQ-009.",
+            "See SYN-L1-REQ-002 for details.",
+        ])
+        self.assertEqual([row["id"] for row in model["requirements"]], ["SYN-L1-REQ-001"])
+        self.assertEqual(rule["status"], "fail")
+        self.assertCountEqual(rule["details"], [
+            "relationship target is unresolved: SYN-L1-REQ-002",
+            "relationship target is unresolved: SYN-STD-SRC-001-REQ-009",
+        ])
+
+    def test_explicit_target_resolves_and_repeated_definition_still_fails(self):
+        rows = ["[SYN-L1-REQ-001] See SYN-L1-REQ-002.", "[SYN-L1-REQ-002] Keep records."]
+        model, rule = self.synthetic_inventory(rows)
+        self.assertEqual(rule["status"], "pass")
+        self.assertEqual(len(model["relationships"]), 1)
+        repeated, rule = self.synthetic_inventory(rows + ["[SYN-L1-REQ-002] Additional declaration."])
+        self.assertEqual(len(repeated["requirements"]), 3)
+        self.assertEqual(rule["status"], "fail")
+        self.assertEqual(rule["details"], ["duplicate ID: SYN-L1-REQ-002"])
+
     def test_generator_covers_should_rows_and_opaque_sections(self):
         source = ROOT / "docs/governance/source-documents/ARCH-SDD-SRC-001.requirements.md"
         requirements, _ = extract_requirement_rows("ARCH-SDD-REQ-001", source)

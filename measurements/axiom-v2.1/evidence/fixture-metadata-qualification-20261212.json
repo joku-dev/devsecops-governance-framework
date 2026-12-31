@@ -1,0 +1,123 @@
+{
+  "schema_version": "axiom-measurement-fixture-qualification/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-223",
+  "source_base_commit": "509c867ed94d755f8626e33d16836f515c142645",
+  "working_candidate": true,
+  "observed_at": "2026-12-12T20:09:44.216858+00:00",
+  "candidate_source_sha256": {
+    "scripts/lib/axiom_measurements/core.py": "ec37386349c38b7710c26388996e1324e90dad9a8c61b19e0d8e910f212ee8c5",
+    "tests/test_axiom_measurements.py": "892869845c728f6674866fa58f24c6b4d1930633e833ee218bf391dfd8e1ff28",
+    "docs/operations/agents/axiom-v2.1-measurement.md": "87579c097177555f6876bc9dac95274ddb9ca8620b445a9af59317994b5d32e0",
+    "docs/operations/planning/axiom-v2.1-goal-and-status.md": "48fcfe0b992ce078e066638229f1df014adc52cd5980643ef4a41649a128e83d",
+    "docs/governance/change-requests/GCR-2026-223-v2.1-measurement-fixture-boundaries.md": "342f9a9cc360f9106ae60ca1e5cc2f70cd1a8d7cb6bc99927ae23da292ed1ce7"
+  },
+  "baseline_original_bytes_preserved": {
+    "AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.md": "ef864b1c120b3a93653189c2e91657eca049a86bb530ad1c5779dcd5e53f603c",
+    "AXIOM_V2_1_Messbaseline_v1_0_2026-12-12.json": "2375c9836096dc6d27c2d6819f0ae78996b52131f0836ec649ee5c146e6a57d5"
+  },
+  "original_baseline_matches_user_copy": true,
+  "new_unit_test_definitions": 4,
+  "targeted_tests": 29,
+  "targeted_skips": 0,
+  "targeted_seconds": 28.512,
+  "targeted_log_sha256": "e821a3aeb758ec4afc412559e03b41279c8d68818a0c61210248112c8a6f6374",
+  "synthetic_probe": {
+    "cli_steps": 23,
+    "real_model_calls": 0,
+    "qualification_sha256": "0703fea6b14a1cedb3fc3999eee83e0cc6915cf4dc7a350d882391b197aba365",
+    "synthetic_fixture": true,
+    "profiles": {
+      "local": {
+        "outcomes": 29,
+        "milestone_ready": false
+      },
+      "full": {
+        "outcomes": 32,
+        "milestone_ready": false
+      }
+    },
+    "error_abort_cases": "Unit suite exercises nonzero exit, timeout, invalid response, actual SIGINT and hard recorder exit. CLI journey exercises successful process, timeout, failed partial import and refused numeric forecast.",
+    "calibration_claim": "not_established"
+  },
+  "reference_audit": {
+    "counts": {
+      "local_file_present": 241,
+      "missing_external_file": 61,
+      "unresolved_relative_reference": 2,
+      "external_execution_or_document_reference_not_authenticated_by_import": 26,
+      "resolved_pinned_git_blob": 623
+    },
+    "historical_tree": "0987bb6698c418f8cfff0c6fad242814425758bd",
+    "current_head_tree_equal": false,
+    "working_tree_identity_established": false,
+    "report_sha256": "11b6635c357516a0daecbd97aee8916c2c4355924c8b98486b7b9d58a31ad8d1",
+    "meaning": "Missing external/relative references remain unresolved dependencies; importing declarations does not authenticate remote execution or apply historical proof to current sources."
+  },
+  "classification_correction": {
+    "distinct_previous_executions": 2,
+    "original_records_retained": 8,
+    "corrective_records_appended": 8,
+    "new_executions": 0,
+    "new_work_events": 0,
+    "new_usage": 0,
+    "new_implementation_throughput": 0,
+    "audit_sha256": "0d04bae79ded34d426a74e9a63601dbf7afba7d6a1d18f01072d1ccf427674ba",
+    "applies_to_sha": "18e855de1b9a4197d011933d4e9525882be4d5c7",
+    "scope": "Actual isolated macOS manual CLI/API/worker with SQLite; separate actual hosted Ubuntu/systemd/PostgreSQL native A-B update. Test signer/identity/input data; Ubuntu provider/consent fixtures. Not production/owner/human acceptance or later source/package qualification.",
+    "correction_ids": [
+      "AX21-native-mac-18e855de-AX21-O23-C1-local-fixture-v1",
+      "AX21-native-mac-18e855de-AX21-O23-C2-local-fixture-v1",
+      "AX21-native-mac-18e855de-AX21-O23-C1-full-fixture-v1",
+      "AX21-native-mac-18e855de-AX21-O23-C2-full-fixture-v1",
+      "AX21-native-linux-update-18e855de-AX21-O27-C1-local-fixture-v1",
+      "AX21-native-linux-update-18e855de-AX21-O27-C2-local-fixture-v1",
+      "AX21-native-linux-update-18e855de-AX21-O27-C1-full-fixture-v1",
+      "AX21-native-linux-update-18e855de-AX21-O27-C2-full-fixture-v1"
+    ],
+    "original_receipt_sha256": [
+      "6f2ec815a2358d77a53128c938994fde27dc1fc710f6f9bb5cede7673a083a85",
+      "b477ad7b0d6372d586c18fb0f77bd39c9e0dd1f44ea4fe2dbc6596ef42095684"
+    ],
+    "current_source_criterion_credit": 0,
+    "new_package_execution_in_this_increment": false
+  },
+  "MC": {
+    "MC-01": {
+      "status": "implemented_with_original_skill_dependency",
+      "evidence": "32/65/210 identities preserved; original skill check unavailable"
+    },
+    "MC-02": {
+      "status": "implemented_with_documented_capture_boundary",
+      "evidence": "live 14/27 export preserved; no criterion credit from counts"
+    },
+    "MC-03": {
+      "status": "implemented_with_documented_capture_boundary",
+      "evidence": "explicit start/block/unblock/candidate/verify/reopen, then continuation"
+    },
+    "MC-04": {
+      "status": "implemented_with_documented_capture_boundary",
+      "evidence": "actual synthetic process pass and timeout; unit suite covers cancellation, hard recorder death and response errors"
+    },
+    "MC-05": {
+      "status": "implemented_with_documented_capture_boundary",
+      "evidence": "same capture imported twice counted once; failed partial usage retained"
+    },
+    "MC-06": {
+      "status": "implemented_with_original_skill_dependency",
+      "evidence": "both endpoints repeat identically; fixed UTC zero periods"
+    },
+    "MC-07": {
+      "status": "implemented_with_documented_capture_boundary",
+      "evidence": "blocked readiness archived; unsupported numbers refused; open forecast observation retained"
+    }
+  },
+  "measurement_record_vs_fixture_semantics": "Fabricated measurement self-tests remain synthetic. Observed product executions declare fixtures separately, subject to unchanged criterion/source applicability and strengthened contradiction guards.",
+  "original_skill_validation": "not_run_unavailable",
+  "statistical_calibration": "not_established",
+  "current_IDE_and_collaboration_usage": "not_captured_unknown",
+  "historical_active_effort": "unknown_not_zero",
+  "numeric_remaining_token_forecast": null,
+  "human_acceptance": false,
+  "whole_Goal_complete": false
+}

@@ -280,3 +280,165 @@ test('documents with no explicit requirements hand off for clarification rather 
   assert.doesNotMatch(ui.$('#draft-body').textContent,/Zur Übergabe vorbereitet/);
  }finally{ui.close();}
 });
+
+function deferredResponse(ui, path) {
+ const fetch = ui.window.fetch;
+ let resume;
+ const pending = new Promise(resolve => { resume = resolve; });
+ ui.window.fetch = async (url, request) => {
+  if (url !== path) return fetch(url, request);
+  ui.window.fetch = fetch;
+  const response = await fetch(url, request);
+  return pending.then(replacement => replacement || response);
+ };
+ return resume;
+}
+async function signInAgain(ui) {
+ ui.input('#key','synthetic');
+ ui.$('#login-form').dispatchEvent(new ui.window.Event('submit',{bubbles:true,cancelable:true}));
+ await until(()=>!ui.$('#workspace').hidden && ui.$('#detail-content h1'));
+}
+const settle = () => new Promise(resolve => setTimeout(resolve, 10));
+
+test('expired workspace clears private inputs, messages and output before another login',async()=>{
+ const ui=await workspace();
+ try{
+  ui.input('#item-rationale','Unsaved synthetic review');
+  for(const name of ['#message','#detail-message','#page-message','#comparison-content']){
+   ui.$(name).textContent='Temporary review';
+  }
+  const resume=deferredResponse(ui,'/api/state');
+  ui.click('#refresh');
+  resume({ok:false,status:401,json:async()=>({error:'Expired'})});
+  await until(()=>ui.$('#workspace').hidden);
+  assert.equal(ui.$('#login').hidden,false);
+  for(const name of ['#content','#detail-content','#comparison-content','#page-message','#detail-message']){
+   assert.equal(ui.$(name).textContent,'',name);
+  }
+  assert.doesNotMatch(ui.$('#message').textContent,/Temporary review/);
+  await signInAgain(ui);
+  assert.equal(ui.$('#item-rationale').value,'');
+  assert.equal(ui.dirty(),false);
+ }finally{ui.close();}
+});
+
+test('refresh started before logout cannot reopen the workspace',async()=>{
+ const ui=await workspace();
+ try{
+  const resume=deferredResponse(ui,'/api/state');
+  ui.click('#refresh');ui.click('#logout');
+  await until(()=>ui.$('#workspace').hidden);
+  resume();await settle();
+  assert.equal(ui.$('#workspace').hidden,true);
+  assert.equal(ui.$('#detail-content').textContent,'');
+  assert.equal(ui.$('#message').textContent,'');
+ }finally{ui.close();}
+});
+
+test('a late authentication error cannot end a newer session',async()=>{
+ const ui=await workspace();
+ try{
+  const resume=deferredResponse(ui,'/api/state');
+  ui.click('#refresh');ui.click('#logout');await settle();
+  await signInAgain(ui);
+  ui.input('#item-rationale','New session');
+  resume({ok:false,status:401,json:async()=>({error:'Expired'})});await settle();
+  assert.equal(ui.$('#workspace').hidden,false);
+  assert.equal(ui.$('#item-rationale').value,'New session');
+  assert.equal(ui.$('#message').hidden,true);
+ }finally{ui.close();}
+});
+
+test('packet authentication failure clears the workspace even without a JSON error body',async()=>{
+ const ui=await workspace();
+ try{
+  ui.click('[data-tab="packet"]');
+  const resume=deferredResponse(ui,'/api/drafts/'+id+'/packet');
+  ui.click('#export-packet');
+  resume({ok:false,status:401,json:async()=>{throw new Error('Empty response');}});
+  await settle();
+  assert.equal(ui.$('#workspace').hidden,true);
+  assert.equal(ui.$('#detail-content').textContent,'');
+  assert.equal(ui.calls.some(c=>c.download),false);
+ }finally{ui.close();}
+});
+
+test('logout while a packet body is loading discards the download',async()=>{
+ const ui=await workspace();
+ try{
+  ui.click('[data-tab="packet"]');
+  let finish;
+  const resume=deferredResponse(ui,'/api/drafts/'+id+'/packet');
+  ui.click('#export-packet');
+  resume({ok:true,status:200,blob:()=>new Promise(resolve=>{finish=resolve;})});
+  await until(()=>finish);ui.click('#logout');await until(()=>ui.$('#workspace').hidden);
+  finish(new ui.window.Blob(['synthetic']));await settle();
+  assert.equal(ui.calls.some(c=>c.download),false);
+  assert.equal(ui.$('#message').textContent,'');
+ }finally{ui.close();}
+});
+
+test('expired note submission never reloads the old draft',async()=>{
+ const ui=await workspace();
+ try{
+  ui.input('#item-reviewer','Synthetic');ui.input('#item-rationale','Unsaved note');
+  const before=ui.calls.length;
+  const original=ui.window.fetch;
+  ui.window.fetch=(url,request)=>url.endsWith('/notes')
+   ? Promise.resolve({ok:false,status:401,json:async()=>({error:'Expired'})})
+   : original(url,request);
+  ui.$('#item-note-form').dispatchEvent(new ui.window.Event('submit',{bubbles:true,cancelable:true}));
+  await until(()=>ui.$('#workspace').hidden);await settle();
+  assert.equal(ui.calls.length,before);
+  assert.equal(ui.$('#detail-content').textContent,'');
+ }finally{ui.close();}
+});
+
+test('late publication receipt cannot request the draft in another session',async()=>{
+ const ui=await workspace(undefined,{publication:true});
+ try{
+  ui.click('[data-tab="packet"]');ui.$('#publish-confirm').checked=true;
+  ui.$('#pr-form').dispatchEvent(new ui.window.Event('submit',{bubbles:true,cancelable:true}));
+  await until(()=>ui.calls.some(c=>c.url?.endsWith('/pr')));
+  ui.click('#logout');await settle();await signInAgain(ui);
+  const before=ui.calls.length;
+  ui.releasePublication();await until(()=>ui.drafts.get(id).pr);await settle();
+  assert.equal(ui.calls.length,before);
+  assert.equal(ui.$('#message').hidden,true);
+ }finally{ui.close();}
+});
+
+test('a replaced session token discards unsaved work on refresh',async()=>{
+ const ui=await workspace();
+ try{
+  ui.input('#item-rationale','Previous session');
+  const fetch=ui.window.fetch;
+  ui.window.fetch=async (path,options)=>{
+   const response=await fetch(path,options);
+   if(path!=='/api/state')return response;
+   const data=await response.json();
+   return {...response,json:async()=>({...data,csrf:'replacement'})};
+  };
+  ui.click('#refresh');
+  await until(()=>ui.calls.filter(c=>c.url==='/api/drafts/'+id).length===2);
+  await until(()=>ui.$('#item-rationale'));
+  assert.equal(ui.$('#item-rationale').value,'');
+  assert.equal(ui.dirty(),false);
+ }finally{ui.close();}
+});
+
+test('local logout clears the form before a failed server confirmation',async()=>{
+ const ui=await workspace();
+ try{
+  ui.input('#item-rationale','Previous session');
+  const resume=deferredResponse(ui,'/api/logout');
+  ui.click('#logout');
+  assert.equal(ui.$('#workspace').hidden,true);
+  assert.equal(ui.$('#detail-content').textContent,'');
+  assert.equal(ui.$('#login-form button').disabled,true);
+  resume({ok:false,status:503,json:async()=>({error:'Unavailable'})});
+  await until(()=>!ui.$('#login-form button').disabled);
+  assert.match(ui.$('#message').textContent,/nicht bestätigt/);
+  assert.equal(ui.dirty(),false);
+ }finally{ui.close();}
+});

@@ -1,0 +1,33 @@
+{
+  "schema_version": "2.0.0",
+  "governance_repo": "SYNTHETIC-governance-example",
+  "target_repo": "SYNTHETIC-target-example",
+  "timestamp": "2026-12-13T00:00:00Z",
+  "status": "fail",
+  "checks": [
+    {
+      "check_id": "SYNTHETIC-example-only",
+      "description": "Synthetic contract example, not an executed assessment.",
+      "status": "pass"
+    }
+  ],
+  "execution": {
+    "validator": {
+      "status": "pass",
+      "command": "SYNTHETIC example observation, not execution evidence"
+    },
+    "unit_tests": {
+      "status": "skipped",
+      "command": "python3 -m unittest discover -s tests",
+      "scope": "governance_repository",
+      "executed": false,
+      "exit_code": null,
+      "summary": null,
+      "reason": "unit_tests_skipped"
+    },
+    "opa_check": {
+      "status": "pass",
+      "command": "SYNTHETIC example observation, not execution evidence"
+    }
+  }
+}

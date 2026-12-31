@@ -1,0 +1,180 @@
+{
+  "schema_version": "axiom-word-navigation-qualification/1",
+  "goal_id": "AXIOM-V2.1-FUNCTIONAL-PARITY-001",
+  "change_request": "GCR-2026-222",
+  "source_base_commit": "18e855de1b9a4197d011933d4e9525882be4d5c7",
+  "working_candidate": true,
+  "observed_at": "2026-12-12T19:36:38.507167+00:00",
+  "outcome_ids": [
+    "AX21-O29"
+  ],
+  "criterion_ids": [
+    "AX21-O29-C1",
+    "AX21-O29-C2"
+  ],
+  "candidate_source_sha256": {
+    "doc-as-code/scripts/build_publication.py": "46c8df5eb2150be384cc5d136540359720fe3c2df622bc550abfdd6783b86a18",
+    "doc-as-code/action.yml": "6589eae7acf5d0af6d6be2db1c15961e56277cba12c04e159a509b2cdb62221b",
+    "doc-as-code/README.md": "19bd45d46cdf8c9c434449be16317fba5f888f869b5e882c1f85d3933d9337b9",
+    "doc-as-code/tests/check_docx_navigation.py": "d09c773d90cd63cfadc659027bf479f9be0d15ad22890a61acb25e99e83e98a5",
+    "tests/test_docx_navigation.py": "2e0c1d93fbd71ebfde5bf29dab434a5ec15b115327a5cadf130f4582962f0365",
+    "docs/governance/change-requests/GCR-2026-222-v2.1-populated-word-navigation.md": "15ec583716e2fb186e1d16042e96f2cd6b5a4b3fff1c1dd2eab983eb030030aa",
+    "docs/operations/planning/axiom-v2.1-goal-and-status.md": "621a392d4afb47f8e564a51e60a806fa43233d6f8f389783e9f731d1af11507b"
+  },
+  "publications": [
+    {
+      "name": "governance-requirement-catalog",
+      "manifest_sha256": "901b7ab2b65f5cc4e4e9a846378ce681492dd917c1a3cb42afac3092ecf6b575",
+      "source_count": 55,
+      "source_sha256": {
+        "docs/publishing/governance-requirement-catalog/chapters/01-authority.md": "5af1bc4fcbb815f946401aa5469e3f92f991314dc1a82c4d8170f12c953c62a5",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000001.md": "0a267911d72fd8dd57748dc9ce818f2a5b1905f2813e22fe28809460481dd8c4",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000002.md": "f215970fc84ebfb922bcb92306870f96a43feb8335d46bac409775cb95799503",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000003.md": "de61c835ad98a33a87f41c436579f50cef3b67eec017f67cb7e047bd9a957230",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000004.md": "6eb25dfd0199a08348c292c55b9efcfa8a73a38571320e9bdd6dc9a5ec7b437b",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000005.md": "ea061db41439fe37c9752ac4468ed41cdfe620777692f8a226db9738e5bd1c3c",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000006.md": "0c7627bca54f4166a8fb4cb899effecac197764943411f8fc8d16913268cbe6b",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000007.md": "086e0baf512c9ea11a4e48bf37d35c120d3e356746155828a0e673519d17453e",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000008.md": "15ef73c1a27209ef7cda4f31f82cfe1d7f43689a02fe918e630cbff8b9299663",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000009.md": "5e7549c0df250a16fbccafba6a7cc2d2cdb7dfc95173c12b269f854c885b0a32",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000010.md": "e2ca9af87c0272da8ff0102b51948f6eb9a4da6913ccc0bd39e6d10ab55158d0",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000011.md": "4d09fb860879de88bc47f32967ab38b3f465ed3df62a4ab623d0ecd1a590bb18",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000012.md": "a220d5e71538db819ec08127c0c48564d330c8de0984e29e2ada7a4bd83855c7",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000013.md": "dc0bf48e6271a51e1e09e50021c8c10a37d7f82d17c4d402879a7f996b49d3fc",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000014.md": "e970a14b602956b7366ef1ae469c551f67c38de18bd78c32c2da045d985eafe7",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000015.md": "506b679c3e9ed6c52bf459598ad6ef15ff3c7bf4e4495bf06461ecfccfa8a90c",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000016.md": "f7b58fdc018d084f9313261991d57bc3396029cac397afacb9a1ba116c1c8988",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000017.md": "244bb99a2fed0cb7192cd224de746cd265ae42acec8115b5330107270edde43f",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000018.md": "c5ef3212568b8b780570970a2580dd68986bb55228992bc2bf55397814382cff",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000019.md": "212c62284917ba6bdb83439f3ccbd5ee8ac0e8268ad5e8424044882d16105a48",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000020.md": "2c4bd1871179065e5b8b44fbc3db478d4bc46c8debf15a2d09e31ff5fbbbe0f0",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000021.md": "4a272405148418ce881907f4fef368d82bf512d2962e3bf816a92d385a338148",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000022.md": "7388141f4243fcacc6a848ba4e5d2ea76eff3db04cd86cfd20ccff8fd34b44a6",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000023.md": "c7fa121fa15474dadf887332fb5f99aa118a86ad476cab4d8a0cf49817801083",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000024.md": "f1eb41d102d767ab4f2c382c5329233bad7e70cc46d6fb722f97dc8ca0974371",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000025.md": "08bb6987c476c743bb363464d6ada6e3e40789446dfd6bf4a7b5ebb3315de9d5",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000026.md": "7dc73ceb660b0e92a63bc57d56a23abf3c658bb2e4c1fa0b1d97609a6f9d5f65",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000027.md": "2fbae242719c06e0d7a9bd45375c0e93c35ce916eaaa9409615e54de06c0e485",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000028.md": "fa72f379a7a3cd068d0fe5b2f3779cfe8b59049dd352a551fb309c6e74b14ad5",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000029.md": "dffb513d42de46f272494f5ed3935a791a55fca65b8f7f6985de72781a138eae",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000030.md": "bf23f4924fac346fe8c21800a8dc26be1a5d074180ee1a4a9af2115873bbbac0",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000031.md": "cc119e9943f868e95c73a2ba57bf4f6add52bc8f2292040640c38221e55b31c3",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000032.md": "761186cf70bd05e0fca7bb4b5cec5633ca9306f801a982979c950b487a5d4ed3",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000033.md": "9fddab121fa10c3396447e20c350beff18272841c64c5a15e6d90b6103c3e16c",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000034.md": "2d239a1816c3659aade732a6ad08f4b7d1879352bd4507f7a103f2dfad28d9a0",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000035.md": "2555cccaf0316f6dd66879945de5c1ce93e3c4732a2a77bcad130a31d455bdff",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000036.md": "8c0bad8273c79d6fbebe55ef8f954df4c5802555a3f8567fc64d85b479a8b551",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000037.md": "f91560ca361ebfd2a81a048c4ae8f8f89ec060857a178570b382a952468bf1f2",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000038.md": "a0049a11bea6598e3c468d05e0a45d378a15b6c572033221607479b3920cdeb8",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000039.md": "f093919d5c8185ddf739c3f48be378b5d795fc01c2f15688c0580348be276811",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000040.md": "4f7f5a1759c52ab73c099314b44f5e51244fc82f241e972acc53f7e88924c26e",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000041.md": "3080947103156ee10e23a3f9e98799654a13b5be2ddd2ab444e5cc99ea94d8a4",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000042.md": "6ea020d7e7c5a18c1221f440f60e3fefaf9372d7f24b8bf72ef516438b5d3e2b",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000043.md": "f4a401dbb775198669b02bb80338c371224b26b49d317d391e181ab8dda4fdbf",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000044.md": "fcace2992a5aecfc9b596630aa3451bfa2d94c9952814a2ac5725bec68246efe",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000045.md": "242c8dd95fc43c5b271504d0720fff6341c9cc516386f65338e6cfbef12ebe79",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000046.md": "3a450ea30c681d380749fe1a8928716bf055c0925a2d490183ec35871b3c6d0f",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000047.md": "d821c1ffbd76eb7403d4c3e660c754668d490b2badea9d8f79617cd135a1ad24",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000048.md": "cd13555578588029465044cd002a9e49d39b220496ca798fde2e5a074239e681",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000049.md": "f1aba5785f334b60147b1feabe9a424bffebf389b0c9cb413df7bf404a985e1b",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000050.md": "5b3f2588aa118c0a0d4bf9ea75a55417063766b9bae30043069b96afb5b06ce9",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000051.md": "3580a640ac62efc8369cccebe1bd20c2c8ad042f6827e6fdf95ab8606f3eb85f",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000052.md": "4f015ce5c2610c754e346f9da1f710241b02ca47da9963e09a82ce38fcdb38ec",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000053.md": "634d3f53491e519d95ec17e7b2e52bea2593a2a747541de58a0551c76c94e551",
+        "docs/publishing/governance-requirement-catalog/requirements/GRQ-000054.md": "291fb58575d48ce9ed20ccdf8dff2aa9dd8e8566b439a2d2a41090abbff4b8af"
+      },
+      "navigation": {
+        "profile": "linked-headings-no-page-numbers-v1",
+        "heading_links": 55,
+        "short_tables_kept_together": 54,
+        "desktop_field_refresh_required": false
+      },
+      "requirements": 54,
+      "initial_docx_sha256": "bd1e581492e8815705f161556427b3fa664d4c7ae929865919ff4a82bb3dc65e",
+      "final_docx_sha256": "b3e18e09048691c15d9cff0e274153014040ff157f4da91ee84028d7056bf393",
+      "all_original_body_paragraph_texts_equal": true,
+      "other_ZIP_members_byte_identical": true,
+      "render_exit": 0,
+      "render_seconds": 1.926,
+      "pages": 16
+    },
+    {
+      "name": "doc-as-code-pilot",
+      "manifest_sha256": "6e4a228254aac85539a560d47837417343cab29362b7d00173ee9959ecad8d8d",
+      "source_count": 9,
+      "source_sha256": {
+        "docs/publishing/doc-as-code-pilot/chapters/01-purpose.md": "b323aba212bbf610bb93fb8414c26e0d9ea9bd36f74b2d6ed3d5a0590cf1aaa4",
+        "docs/publishing/doc-as-code-pilot/requirements/DAC-REQ-001.md": "6316fa990b0faacfd5bcb5327410a20c2693da560c0754ba0d6380a3f3ebfdeb",
+        "docs/publishing/doc-as-code-pilot/requirements/DAC-REQ-002.md": "d7b2989455a247861c47377d43016ac128318012936417601ac2ca8482456bb9",
+        "docs/publishing/doc-as-code-pilot/requirements/DAC-REQ-003.md": "0849b223749a22b32ab68a595892a36f7adf1765a34346a40a74799cabebe017",
+        "docs/publishing/doc-as-code-pilot/requirements/DAC-REQ-004.md": "a18d238258ff8e0a5da0511d972ad0f3b8e79e93743927fedafb47288af5721f",
+        "docs/publishing/doc-as-code-pilot/requirements/DAC-REQ-005.md": "16c962ec5d7bdbb81e5b327223121bfb95515e276386a6d50090b4017d3fcb87",
+        "docs/publishing/doc-as-code-pilot/chapters/02-workflow.md": "891fb5a3f9ba3cc8f81e7707f4c70c3086a4d6b4f60cc567ac916abed853876c",
+        "docs/publishing/doc-as-code-pilot/chapters/03-local-build.md": "0d1acf03c5faea112f698ac71e597f8c8ce8052aae4938ce059669a8dbfbece0",
+        "docs/publishing/doc-as-code-pilot/chapters/04-boundaries.md": "f34bfe4008818618c6c1e5352242f7ae3ec7eceddee5835262adfd8a25b86030"
+      },
+      "navigation": {
+        "profile": "linked-headings-no-page-numbers-v1",
+        "heading_links": 9,
+        "short_tables_kept_together": 5,
+        "desktop_field_refresh_required": false
+      },
+      "requirements": 5,
+      "initial_docx_sha256": "b24b0a1717d69f72aa8ae4fd2752198affe15c89de12ccbf810987c3fcf5d79a",
+      "final_docx_sha256": "2d6811f161c6bd80dc2ebddc0d139837004a9a3b1c6322cfce17968a4c6a0a5a",
+      "all_original_body_paragraph_texts_equal": true,
+      "other_ZIP_members_byte_identical": true,
+      "render_exit": 0,
+      "render_seconds": 1.264,
+      "pages": 4
+    }
+  ],
+  "focused_checks": [
+    {
+      "command": [
+        "-m",
+        "unittest",
+        "tests.test_docx_navigation",
+        "tests.test_doc_as_code_publication",
+        "-v"
+      ],
+      "actual_exit": 0,
+      "seconds": 0.081,
+      "log_sha256": "14b9b98214a3d6fd5bca1feca78f467938c02da6c0d082ade68b235e92db5b57"
+    },
+    {
+      "command": [
+        "doc-as-code/tests/check_docx_navigation.py"
+      ],
+      "actual_exit": 0,
+      "seconds": 0.149,
+      "log_sha256": "561b3dbe08e9693f2644cd9a2854548bad8785955b926054192360f40830932c"
+    }
+  ],
+  "new_unit_test_definitions": 8,
+  "focused_unit_tests": 11,
+  "focused_unit_skips": 0,
+  "actual_pandoc_probe": "Synthetic headings/table; real Pandoc3.12 DOCX, preserved ZIP members/body and resolved anchors",
+  "actual_publication_content_synthetic": false,
+  "test_fixture_content_synthetic": true,
+  "all_pages_visually_inspected": 20,
+  "visual_receipt_sha256": "8bccea61638140e014c7de6ccbfb61083bc35550460f650fc05cd1c9392f89cf",
+  "raw_qualification_receipt_sha256": "23b909e2aae3ac8f137edfe6f5de5a53d8f4d106345f009cb4d1959d73709b0c",
+  "word_field_refresh_required": false,
+  "Word_GUI_behavior_claimed": false,
+  "locally_executed_builder_stages": [
+    "actual DOCX stage and postprocessor"
+  ],
+  "HTML_PDF_stages_executed_in_this_probe": false,
+  "HTML_PDF_commands_changed": false,
+  "normative_source_findings_preserved": [
+    "GRQ-000043 incomplete through clause",
+    "GRQ-000046 incomplete SHALL clause"
+  ],
+  "criterion_completion_credit": false,
+  "human_acceptance": false,
+  "whole_O29_complete": false,
+  "whole_Goal_complete": false,
+  "model_usage_and_active_historical_effort": "unknown, not zero",
+  "original_measurement_skill_validation": "not_run_unavailable"
+}

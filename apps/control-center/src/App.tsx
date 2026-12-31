@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Button, Dropdown, Header, HeaderName, InlineNotification, Search, Tab, TabList, TabPanel, TabPanels, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Theme } from '@carbon/react';
-import { api } from './api.ts';
+import { api, ApiError } from './api.ts';
+import { RuntimeView } from './RuntimeView.tsx';
 import { ControlView } from './ControlView.tsx';
 import { EmptyState, ErrorState, EvaluationCard, LoadingState, RunContext, SourceReference, StatusTag } from './components.tsx';
-import { dateTime, measuredStatus, parseRoute, resultStatus, routeHash } from './presentation.ts';
+import { dateTime, measuredStatus, parseRoute, routeHash } from './presentation.ts';
+import { loginErrorMessage } from './session.ts';
+import { useSession } from './useSession.ts';
 import type { Route } from './presentation.ts';
+import type { SessionScope } from './session.ts';
 import type { Meta, RepositoriesResponse, RepositoryDetail, RepositoryResponse, RepositorySummary } from './types.ts';
 
 const filterOptions = [
@@ -19,10 +23,10 @@ function useRoute() {
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
   }, []);
-  const navigate = (next: Route, replace = false) => {
+  const navigate = useCallback((next: Route, replace = false) => {
     if (replace) { window.history.replaceState(null, '', routeHash(next)); setRoute(next); }
     else if (window.location.hash !== routeHash(next)) window.location.hash = routeHash(next);
-  };
+  }, []);
   return [route, navigate] as const;
 }
 
@@ -45,7 +49,7 @@ function ProjectionMeta({ meta }: { meta: Meta }) {
   return <div className="projection-meta"><span>Snapshot in API geladen: {dateTime(meta.loaded_at)}</span><span>{meta.source_revision && meta.source_revision_verified ? <>Datenbasis <code title={meta.source_revision}>{meta.source_revision.slice(0, 12)}</code></> : 'Quellrevision nicht verifiziert verfügbar'}</span></div>;
 }
 
-function Controls({ repository, route, navigate, refresh, retry }: { repository: RepositoryDetail; route: Route; navigate: (route: Route) => void; refresh: number; retry: () => void }) {
+function Controls({ repository, route, navigate, refresh, retry, scope }: { repository: RepositoryDetail; route: Route; navigate: (route: Route) => void; refresh: number; retry: () => void; scope: SessionScope }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(filterOptions[0]);
   const lastButton = useRef<HTMLButtonElement | null>(null);
@@ -72,21 +76,25 @@ function Controls({ repository, route, navigate, refresh, retry }: { repository:
       <div className="table-scroll" tabIndex={0} role="region" aria-label="Gemessene Controls, bei Bedarf horizontal scrollen"><TableContainer><Table size="lg" aria-label="Gemessene L1-Controls"><TableHead><TableRow><TableHeader>Control</TableHeader><TableHeader>Gemessene Bewertung</TableHeader><TableHeader>Nachweisreferenzen</TableHeader></TableRow></TableHead><TableBody>{controls.map(control => <TableRow key={control.control_id} className={route.controlId === control.control_id ? 'selected-control' : undefined}><TableCell><button className="control-select" aria-pressed={route.controlId === control.control_id} onClick={event => { lastButton.current = event.currentTarget; navigate({ ...route, section: 'controls', controlId: control.control_id }); }}><span className="mono">{control.control_id}</span><strong>{control.title}</strong></button></TableCell><TableCell><StatusTag status={measuredStatus(control.assessment)} /></TableCell><TableCell><span className="evidence-count">{control.evidence_refs.length}<span className="muted"> gespeicherte Referenzen</span></span></TableCell></TableRow>)}</TableBody></Table></TableContainer></div>
       {!controls.length && <EmptyState title="Keine Kontrollen für diese Auswahl">Suche oder Bewertungsfilter ändern. Der gespeicherte Messbestand bleibt unverändert.</EmptyState>}
     </section>
-    {route.controlId && <ControlView key={`${repository.repository_id}:${route.controlId}`} repositoryId={repository.repository_id} controlId={route.controlId} expected={assessment} refresh={refresh} onClose={close} onRetry={retry} />}
+    {route.controlId && <ControlView key={`${repository.repository_id}:${route.controlId}`} repositoryId={repository.repository_id} controlId={route.controlId} expected={assessment} refresh={refresh} onClose={close} onRetry={retry} scope={scope} />}
     {!route.controlId && <p className="selection-hint">Eine Kontrolle auswählen, um Beobachtung, Prüfgrenzen und die gebundenen Nachweise zu öffnen.</p>}
     <div className="measured-source"><SourceReference source={assessment.source} label="Vollständige Messbewertung als Quelle öffnen" /></div>
   </div>;
 }
 
-function RepositoryWorkspace({ id, route, navigate, refresh, retry }: { id: string; route: Route; navigate: (route: Route) => void; refresh: number; retry: () => void }) {
+function RepositoryWorkspace({ id, route, navigate, refresh, retry, scope }: { id: string; route: Route; navigate: (route: Route) => void; refresh: number; retry: () => void; scope: SessionScope }) {
   const [state, setState] = useState<{ data?: RepositoryResponse; error?: Error }>({});
   useEffect(() => {
     const controller = new AbortController(); setState({});
-    api.repository(id, controller.signal).then(data => setState({ data })).catch(error => {
-      if (!controller.signal.aborted) setState({ error: error instanceof Error ? error : new Error('Repository konnte nicht geladen werden.') });
+    api.repository(id, controller.signal).then(data => {
+      if (!controller.signal.aborted && scope.isCurrent()) setState({ data });
+    }).catch(error => {
+      if (controller.signal.aborted || !scope.isCurrent()) return;
+      if (error instanceof ApiError && error.status === 401) { scope.unauthorized(); return; }
+      setState({ error: error instanceof Error ? error : new Error('Repository konnte nicht geladen werden.') });
     });
     return () => controller.abort();
-  }, [id, refresh]);
+  }, [id, refresh, scope]);
   if (state.error) return <ErrorState error={state.error} retry={retry} />;
   if (!state.data) return <LoadingState />;
   const repo = state.data.repository;
@@ -95,13 +103,13 @@ function RepositoryWorkspace({ id, route, navigate, refresh, retry }: { id: stri
     <header className="repository-heading"><div><span className="eyebrow">Consumer / {owner}</span><h2 id="repository-title">{name}</h2><p>Ergebnisse, Messungen und Nachweise mit ihrem jeweiligen Prüfgegenstand.</p></div><span className="read-mode">Lesender Zugriff</span></header>
     <Tabs selectedIndex={route.section === 'controls' ? 1 : 0} onChange={({ selectedIndex }) => navigate({ repositoryId: id, section: selectedIndex === 1 ? 'controls' : 'results', controlId: null })}>
       <TabList aria-label="Repository-Ansichten" contained><Tab>Offizielle Ergebnisse</Tab><Tab>Gemessene L1-Controls</Tab></TabList>
-      <TabPanels><TabPanel><div className="results-section"><div className="section-heading"><div><span className="eyebrow">Angenommene Ergebnisse</span><h3>Governance nach Domäne</h3></div></div><p className="section-intro">Die Domänen können unterschiedliche Runs, Baselines und Zeitstände haben.</p><div className="evaluation-grid"><EvaluationCard domain="DevSecOps" result={repo.official_results.devsecops} /><EvaluationCard domain="Architektur" result={repo.official_results.architecture} /></div><div className="context-footnote"><span aria-hidden="true">i</span><p>Ein Governance-PASS ist keine allgemeine Produktionsfreigabe. Trust und Replay bleiben getrennte Aussagen; das Alter eines Ergebnisses ist keine neu berechnete Freshness-Bewertung.</p></div></div></TabPanel><TabPanel><Controls repository={repo} route={route} navigate={navigate} refresh={refresh} retry={retry} /></TabPanel></TabPanels>
+      <TabPanels><TabPanel><div className="results-section"><div className="section-heading"><div><span className="eyebrow">Angenommene Ergebnisse</span><h3>Governance nach Domäne</h3></div></div><p className="section-intro">Die Domänen können unterschiedliche Runs, Baselines und Zeitstände haben.</p><div className="evaluation-grid"><EvaluationCard domain="DevSecOps" result={repo.official_results.devsecops} /><EvaluationCard domain="Architektur" result={repo.official_results.architecture} /></div><div className="context-footnote"><span aria-hidden="true">i</span><p>Ein Governance-PASS ist keine allgemeine Produktionsfreigabe. Trust und Replay bleiben getrennte Aussagen; das Alter eines Ergebnisses ist keine neu berechnete Freshness-Bewertung.</p></div></div></TabPanel><TabPanel><Controls repository={repo} route={route} navigate={navigate} refresh={refresh} retry={retry} scope={scope} /></TabPanel></TabPanels>
     </Tabs>
     <ProjectionMeta meta={state.data.meta} />
   </article>;
 }
 
-export default function App() {
+function RepositoryApplication({ protectedMode, scope }: { protectedMode: boolean; scope: SessionScope }) {
   const [state, setState] = useState<{ data?: RepositoriesResponse; error?: Error }>({});
   const [refresh, setRefresh] = useState(0);
   const [route, navigate] = useRoute();
@@ -109,11 +117,15 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController(); setState({});
-    api.repositories(controller.signal).then(data => setState({ data })).catch(error => {
-      if (!controller.signal.aborted) setState({ error: error instanceof Error ? error : new Error('Repository-Liste konnte nicht geladen werden.') });
+    api.repositories(controller.signal).then(data => {
+      if (!controller.signal.aborted && scope.isCurrent()) setState({ data });
+    }).catch(error => {
+      if (controller.signal.aborted || !scope.isCurrent()) return;
+      if (error instanceof ApiError && error.status === 401) { scope.unauthorized(); return; }
+      setState({ error: error instanceof Error ? error : new Error('Repository-Liste konnte nicht geladen werden.') });
     });
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh, scope]);
 
   useEffect(() => {
     if (state.data && !route.repositoryId && state.data.repositories.length) {
@@ -122,13 +134,73 @@ export default function App() {
     }
   }, [state.data, route.repositoryId, navigate]);
 
+  return <>
+      <div className="page-heading"><div><span className="eyebrow">Executable Governance</span><h1>Repositories</h1><p>Den Prüfstand verstehen. Den Nachweis nachvollziehen.</p></div><Button kind="tertiary" size="md" onClick={retry} disabled={!state.data && !state.error}>Ansicht aktualisieren</Button></div>
+      {state.error ? <ErrorState error={state.error} retry={retry} /> : !state.data ? <LoadingState label="Repository-Verzeichnis wird geladen …" /> : !state.data.repositories.length ? protectedMode
+        ? <EmptyState title="Keine Repositories freigegeben">Die Anmeldung ist gültig. Für dieses Konto liefert der Server keine lesbaren Repositories. Bitte die zuständige Administration um eine Repository-Freigabe bitten.</EmptyState>
+        : <EmptyState title="Keine Repositories erfasst">Die API hat ein gültiges, leeres öffentliches Repository-Verzeichnis geliefert.</EmptyState>
+        : <div className="workspace-layout"><RepoNavigator repositories={state.data.repositories} selected={route.repositoryId} onSelect={id => navigate({ repositoryId: id, section: 'results', controlId: null })} /><div className="workspace-main">{route.repositoryId && <RepositoryWorkspace key={route.repositoryId} id={route.repositoryId} route={route} navigate={navigate} refresh={refresh} retry={retry} scope={scope} />}</div></div>}
+  </>;
+}
+
+function SessionScreen({ identity, loginError }: { identity: ReturnType<typeof useSession>; loginError: string | null }) {
+  const { state, login, logout, check } = identity;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (state.kind !== 'checking' && state.kind !== 'logging_out') heading.current?.focus({ preventScroll: true });
+  }, [state.kind]);
+  if (state.kind === 'checking') return <LoadingState label="Anmeldestatus wird geprüft …" />;
+  if (state.kind === 'logging_out') return <LoadingState label="Sitzung wird beendet …" />;
+  if (state.kind === 'error') return <ErrorState error={state.error} retry={() => void check()} />;
+  if (state.kind === 'logout_failed') return <section className="session-panel state-panel" aria-labelledby="session-title">
+    <span className="eyebrow">Anmeldung</span><h1 id="session-title" ref={heading} tabIndex={-1}>Abmeldung nicht bestätigt</h1>
+    <p>Die Repository-Ansicht ist geschlossen. Der Server konnte das Ende der Sitzung noch nicht bestätigen.</p>
+    <InlineNotification kind="error" title="Abmeldung fehlgeschlagen" subtitle={state.error.message} hideCloseButton />
+    <Button onClick={() => void logout()}>Abmeldung erneut versuchen</Button>
+  </section>;
+  const reason = state.kind === 'signed_out' ? state.reason : null;
+  return <section className="session-panel state-panel" aria-labelledby="session-title">
+    <span className="eyebrow">AXIOM Control Center</span>
+    <h1 id="session-title" ref={heading} tabIndex={-1}>{reason === 'expired' ? 'Sitzung abgelaufen' : reason === 'logged_out' ? 'Abgemeldet' : 'Anmelden'}</h1>
+    <p>{reason === 'expired' ? 'Bitte melde dich erneut an, um deine freigegebenen Repositories zu öffnen.' : reason === 'logged_out' ? 'Deine Control-Center-Sitzung ist beendet. Eine Sitzung beim Anmeldedienst kann weiterhin bestehen.' : 'Melde dich mit deinem Konto an. Die freigegebenen Repositories werden anschließend vom Server bereitgestellt.'}</p>
+    {!reason && loginError && <InlineNotification kind="error" title="Anmeldung nicht abgeschlossen" subtitle={loginError} hideCloseButton />}
+    <Button onClick={login}>Mit Organisationskonto anmelden</Button>
+    <p className="fine-print">Governance-Ergebnisse und freigegebene Arbeitsbereiche öffnen.</p>
+  </section>;
+}
+
+export default function App() {
+  const identity = useSession();
+  const { state, scope } = identity;
+  const [, routeChanged] = useReducer((generation: number) => generation + 1, 0);
+  const runtimeMode = window.location.hash === '#runtime';
+  useEffect(() => {
+    const change = () => routeChanged();
+    window.addEventListener('hashchange', change);
+    return () => window.removeEventListener('hashchange', change);
+  }, []);
+  const [loginError] = useState(() => loginErrorMessage(window.location.search));
+  const session = state.kind === 'ready' ? state.session : null;
+  const allowed = session && (session.mode === 'public' || session.authenticated);
+
   return <Theme theme="g10"><div className="control-center">
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Zum Inhalt</a>
-    <Header aria-label="AXIOM Control Center" className="axiom-header"><HeaderName href="#repositories" prefix="">AXIOM<span className="header-divider" /><span className="header-product">Control Center</span></HeaderName><div className="header-status"><span className="snapshot-symbol" aria-hidden="true">◇</span>Gespeicherte öffentliche Ergebnisse</div></Header>
+    <Header aria-label="AXIOM Control Center" className="axiom-header"><HeaderName href="#repositories" prefix="">AXIOM<span className="header-divider" /><span className="header-product">Control Center · V2.1</span></HeaderName>
+      {session?.authenticated ? <div className="header-account" aria-label="Aktuelle Sitzung"><span className="account-name" title={session.user.display_name}>{session.user.display_name || 'Angemeldet'}</span><Button kind="ghost" size="sm" onClick={() => void identity.logout()}>Abmelden</Button></div>
+        : session?.mode === 'public' ? <div className="header-status"><span className="public-mode">Öffentliche Ansicht</span><span className="snapshot-label">Gespeicherte öffentliche Ergebnisse</span></div>
+          : <div className="header-status"><span>{state.kind === 'checking' ? 'Sitzung wird geprüft' : state.kind === 'logging_out' ? 'Abmeldung läuft' : state.kind === 'logout_failed' ? 'Abmeldung ausstehend' : 'Anmeldung erforderlich'}</span></div>}
+    </Header>
     <main id="main-content" tabIndex={-1} className="app-main">
-      <div className="page-heading"><div><span className="eyebrow">Executable Governance</span><h1>Repositories</h1><p>Den Prüfstand verstehen. Den Nachweis nachvollziehen.</p></div><Button kind="tertiary" size="md" onClick={retry} disabled={!state.data && !state.error}>Ansicht aktualisieren</Button></div>
-      {state.error ? <ErrorState error={state.error} retry={retry} /> : !state.data ? <LoadingState label="Repository-Verzeichnis wird geladen …" /> : !state.data.repositories.length ? <EmptyState title="Keine Repositories erfasst">Die API hat ein gültiges, leeres Repository-Verzeichnis geliefert.</EmptyState> : <div className="workspace-layout"><RepoNavigator repositories={state.data.repositories} selected={route.repositoryId} onSelect={id => navigate({ repositoryId: id, section: 'results', controlId: null })} /><div className="workspace-main">{route.repositoryId && <RepositoryWorkspace key={route.repositoryId} id={route.repositoryId} route={route} navigate={navigate} refresh={refresh} retry={retry} />}</div></div>}
-      <footer className="app-footer"><span>AXIOM · Öffentliche Datenprojektion</span><span>Lesend · keine Live-Beobachtung · keine operative Steuerung</span></footer>
+      {allowed ? <>
+        {session.authenticated && session.runtime_enabled && <nav className="runtime-actions" aria-label="Arbeitsbereiche">
+          <Button kind={!runtimeMode ? 'tertiary' : 'ghost'} size="sm" onClick={() => { window.location.hash = 'repositories'; }}>Gespeicherte Ergebnisse</Button>
+          <Button kind={runtimeMode ? 'tertiary' : 'ghost'} size="sm" onClick={() => { window.location.hash = 'runtime'; }}>Runtime und Aufträge</Button>
+        </nav>}
+        {runtimeMode && session.authenticated && session.runtime_enabled
+          ? <RuntimeView key={state.generation} scope={scope} logout={() => void identity.logout()} />
+          : <RepositoryApplication key={state.generation} protectedMode={session.mode === 'oidc'} scope={scope} />}
+      </> : <SessionScreen identity={identity} loginError={loginError} />}
+      <footer className="app-footer"><span>AXIOM V2.1 · {runtimeMode && session?.authenticated && session.runtime_enabled ? 'Runtime und Evidenz' : 'Gespeicherte Ergebnisdaten'}</span><span>{runtimeMode && session?.authenticated && session.runtime_enabled ? 'Berechtigte Aufträge · nachvollziehbare Ausführung' : 'Lesend · keine Live-Beobachtung · keine operative Steuerung'}</span></footer>
     </main>
   </div></Theme>;
 }

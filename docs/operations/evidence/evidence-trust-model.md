@@ -92,14 +92,25 @@ The fixed five-image vulnerability and SBOM intake has the additional
 checks needed to derive `provenance_verified` on a newly captured snapshot.
 When the evidence producer run itself references the tagged L1 reusable
 workflow, the central verifier resolves the declared baseline against that
-run's GitHub `referenced_workflows` entry and immutable workflow commit. The
+run's GitHub `referenced_workflows` entry and immutable Git object. The
 ha-CPsWMS measured-evidence workflow is a separate local workflow, so its
 `referenced_workflows` list is empty. For that profile, the verifier instead
 requires exactly one successful `DevSecOps Baseline` push run on protected
 `main` for the same repository and exact source commit. The verifier resolves
 the report's declared baseline against that paired run's tagged L1 reusable
-workflow reference and immutable workflow commit. Missing, failed, ambiguous,
+workflow reference and immutable Git object. Missing, failed, ambiguous,
 manual, cross-branch, or different-commit baseline runs prevent promotion.
+The versioned L1 entry must belong to `joku-dev/devsecops-governance-framework`.
+Its workflow filename, tag suffix and reported tag ref must agree with the
+declared version. The GitHub object ID must be a nonzero 40-digit hexadecimal
+value. GitHub may identify the annotated tag object here. This check uses
+the provider observation and does not independently dereference a tag.
+The nested generic reusable workflow does not count as another L1 entry.
+Only an absent L1 entry permits pairing. A second run cannot resolve
+ambiguous or contradictory L1 entries on the producer. A paired run must
+identify a separate run and attempt, and both its repository and head
+repository must match the measured repository by native ID and full name.
+
 The paired run identity and workflow reference are recorded in the Trust
 observations. The verifier also records a custody digest over all six artifact
 archives and a normalized digest over the typed subjects and observations. Its
@@ -113,6 +124,19 @@ It does not relabel historical snapshots, change governance outcomes, establish
 cryptographic attestation, or approve a release. The producer's scans remain
 co-collected and report-only. A live status change requires a fresh successful
 mainline run and its central intake after the verifier change is deployed.
+
+## Current Docker OCI Export Compatibility
+
+AXIOM V2.1's shared container verifier accepts a config ID or a SHA-256-bound
+OCI index/manifest ID for the same single runtime image. Descriptor sizes,
+config, ordered layer blobs and uncompressed config `diff_ids` must all agree.
+Raw and gzip layers are supported; unknown codecs and ambiguous runtime indexes
+are rejected. Ancillary attestation data does not establish a trusted issuer
+or signature. Host-controlled original, metadata, expansion and traversal
+budgets apply, and cancellation is checked during verification. See
+[GCR-2026-233](../../governance/change-requests/GCR-2026-233-v2.1-oci-container-identities.md)
+for the exact limits and real five-image replay. This changes neither report-only
+operation nor the separate replay/attestation requirements for Trust promotion.
 
 ## Trust Dimensions
 

@@ -42,6 +42,18 @@ class RequirementJourneyTests(unittest.TestCase):
         fn(value)
         target.write_text(json.dumps(value))
 
+    def test_pilot_projection_uses_only_the_successor_for_a_replaced_mapping(self):
+        def replace(register):
+            original = register['entries'][0]
+            successor = deepcopy(original)
+            successor.update(id='RTA-999999', supersedes=[original['id']])
+            successor['decision']['kind'] = 'derivation'
+            register['entries'].append(successor)
+        self.modify(ARTIFACTS, replace)
+        case = self.load()['cases'][0]
+        self.assertEqual([b['label'] for b in case['phases'][2]['branches']], ['RTA-999999'])
+        self.assertEqual(case['issues'], [])
+
     def test_six_cases_exact_bindings_and_no_runtime_claims(self):
         data = self.load()
         self.assertEqual([c['id'] for c in data['cases']], [i for i, _ in PILOTS])
@@ -198,6 +210,11 @@ class RequirementJourneyTests(unittest.TestCase):
             elif isinstance(v, list):
                 for x in v: walk(x)
         walk(data)
+
+
+# Only disposable deployment qualification opts into independent processes.
+if __name__ != "__main__":
+    from tests.disposable_cases import load_tests
 
 
 if __name__ == '__main__':

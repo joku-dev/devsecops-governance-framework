@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:axiom:native-result-view:v1",
+  "title": "Bounded recorded native candidate read; no history or authority promotion",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "profile": {
+      "const": "axiom-native-result-view-v1"
+    },
+    "classification": {
+      "const": "recorded_native_candidate"
+    },
+    "repository_id": {
+      "type": "string",
+      "pattern": "^repo_[a-f0-9]{128}$"
+    },
+    "report_job_id": {
+      "type": "string",
+      "pattern": "^job_[a-f0-9]{32}$"
+    },
+    "parent_job_id": {
+      "type": "string",
+      "pattern": "^job_[a-f0-9]{32}$"
+    },
+    "report_recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 64
+    },
+    "report_result_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "projection_sha512": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "recorded_projection": {
+      "oneOf": [
+        {
+          "$ref": "https://example.org/schemas/axiom-native-report-projection.schema.json"
+        },
+        {
+          "$ref": "urn:axiom:governance-domain-native-report:v1"
+        }
+      ]
+    },
+    "verification_scope": {
+      "const": "retained_parent_and_report_bytes"
+    },
+    "replay_admission": {
+      "const": "not_performed"
+    },
+    "history_completeness": {
+      "const": "not_established"
+    },
+    "official_latest": {
+      "const": false
+    },
+    "governance_acceptance": {
+      "const": false
+    },
+    "blocking_authorized": {
+      "const": false
+    },
+    "freshness_renewed": {
+      "const": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "profile",
+    "classification",
+    "repository_id",
+    "report_job_id",
+    "parent_job_id",
+    "report_recorded_at",
+    "report_result_digest",
+    "projection_sha512",
+    "recorded_projection",
+    "verification_scope",
+    "replay_admission",
+    "history_completeness",
+    "official_latest",
+    "governance_acceptance",
+    "blocking_authorized",
+    "freshness_renewed"
+  ]
+}

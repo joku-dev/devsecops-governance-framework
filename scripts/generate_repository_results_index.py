@@ -52,7 +52,8 @@ def main() -> int:
                 failing_results += 1
             if item.get("pipeline", {}).get("event") == "workflow_dispatch":
                 manual_results += 1
-            elif item.get("repository", {}).get("branch") == "main":
+            elif (item.get("repository", {}).get("branch") == "main"
+                  and item.get("pipeline", {}).get("event") == "push"):
                 mainline_results += 1
             else:
                 branch_results += 1

@@ -1,0 +1,945 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:axiom:source-case-support:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "profile": {
+      "const": "axiom-source-case-support-v1"
+    },
+    "classification": {
+      "const": "current_decision_support"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 64
+    },
+    "graph": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repository_id": {
+          "type": "string",
+          "pattern": "^repo_[a-f0-9]{128}$"
+        },
+        "review_job_id": {
+          "type": "string",
+          "pattern": "^job_[a-f0-9]{32}$"
+        },
+        "review_result_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "comparison_job_id": {
+          "type": "string",
+          "pattern": "^job_[a-f0-9]{32}$"
+        },
+        "comparison_result_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "comparison_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "originals": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "before": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "job_id": {
+                  "type": "string",
+                  "pattern": "^job_[a-f0-9]{32}$"
+                },
+                "result_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                },
+                "original_evidence_id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "receipt_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                },
+                "content_digest": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "algorithm": {
+                      "const": "sha512"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{128}$"
+                    }
+                  },
+                  "required": [
+                    "algorithm",
+                    "value"
+                  ]
+                }
+              },
+              "required": [
+                "job_id",
+                "result_digest",
+                "original_evidence_id",
+                "receipt_digest",
+                "content_digest"
+              ]
+            },
+            "after": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "job_id": {
+                  "type": "string",
+                  "pattern": "^job_[a-f0-9]{32}$"
+                },
+                "result_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                },
+                "original_evidence_id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "receipt_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{128}$"
+                },
+                "content_digest": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "algorithm": {
+                      "const": "sha512"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{128}$"
+                    }
+                  },
+                  "required": [
+                    "algorithm",
+                    "value"
+                  ]
+                }
+              },
+              "required": [
+                "job_id",
+                "result_digest",
+                "original_evidence_id",
+                "receipt_digest",
+                "content_digest"
+              ]
+            }
+          },
+          "required": [
+            "before",
+            "after"
+          ]
+        }
+      },
+      "required": [
+        "repository_id",
+        "review_job_id",
+        "review_result_digest",
+        "comparison_job_id",
+        "comparison_result_digest",
+        "comparison_digest",
+        "originals"
+      ]
+    },
+    "recorded_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "enum": [
+            "recommend_approval",
+            "request_changes",
+            "reject_candidate"
+          ]
+        },
+        "review_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "comparison_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{128}$"
+        },
+        "review_semantics": {
+          "const": "recommendation_only"
+        }
+      },
+      "required": [
+        "decision",
+        "review_digest",
+        "comparison_digest",
+        "review_semantics"
+      ]
+    },
+    "current_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "const": "axiom-governance-context-observation-v1"
+        },
+        "source_kind": {
+          "enum": [
+            "application_model_root",
+            "trusted_controlled_root"
+          ]
+        },
+        "register_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "catalog_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "inventory_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "registered_sources_scanned": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 256
+        },
+        "source_bytes_scanned": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 67108864
+        },
+        "helper_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "schema_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "git": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "availability": {
+              "enum": [
+                "available",
+                "unavailable_or_dirty",
+                "unavailable"
+              ]
+            },
+            "reviewed_commit": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "availability",
+            "reviewed_commit"
+          ]
+        },
+        "observation_boundary": {
+          "const": "before_after_not_atomic_snapshot"
+        },
+        "package_manifest_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "profile",
+        "source_kind",
+        "register_sha256",
+        "catalog_sha256",
+        "inventory_digest",
+        "registered_sources_scanned",
+        "source_bytes_scanned",
+        "helper_digest",
+        "schema_digest",
+        "git",
+        "observation_boundary",
+        "package_manifest_sha256"
+      ]
+    },
+    "registrations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "side": {
+            "enum": [
+              "before",
+              "after"
+            ]
+          },
+          "source_id": {
+            "type": "string",
+            "maxLength": 1024
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "state": {
+            "enum": [
+              "unknown",
+              "ambiguous",
+              "matched",
+              "version_mismatch"
+            ]
+          },
+          "version_state": {
+            "enum": [
+              "unspecified",
+              "unmatched",
+              "equal",
+              "different"
+            ]
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "registered_source_id": {
+                  "type": "string",
+                  "maxLength": 2048
+                },
+                "version": {
+                  "type": "string",
+                  "maxLength": 2048
+                },
+                "status": {
+                  "type": "string",
+                  "maxLength": 2048
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "registered_source_id",
+                "version",
+                "status",
+                "sha256"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 256
+          },
+          "formal_grq_import_eligible": {
+            "type": "boolean"
+          },
+          "owner_decision_verified": {
+            "const": false
+          }
+        },
+        "required": [
+          "side",
+          "source_id",
+          "version",
+          "sha256",
+          "state",
+          "version_state",
+          "matches",
+          "formal_grq_import_eligible",
+          "owner_decision_verified"
+        ]
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "grq": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "execution": {
+          "const": "performed"
+        },
+        "active_revision_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "comparisons": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "matching_text_work": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000000
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "delta_index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "delta_status": {
+                "enum": [
+                  "added",
+                  "removed",
+                  "changed",
+                  "equivalent"
+                ]
+              },
+              "side": {
+                "enum": [
+                  "before",
+                  "after"
+                ]
+              },
+              "source_requirement_id": {
+                "type": "string",
+                "maxLength": 2048
+              },
+              "statement": {
+                "type": "string",
+                "maxLength": 65536
+              },
+              "strength": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "declared_strength": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "context": {
+                "type": "string",
+                "maxLength": 65536
+              },
+              "hierarchy": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 65536
+                },
+                "minItems": 0,
+                "maxItems": 64
+              },
+              "source_locator": {
+                "type": "string",
+                "maxLength": 8192
+              },
+              "analysis": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "suggested_classification": {
+                    "enum": [
+                      "duplicate",
+                      "change",
+                      "new"
+                    ]
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "candidate_matches": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "requirement_id": {
+                          "type": "string",
+                          "pattern": "^GRQ-[0-9]{6}$"
+                        },
+                        "similarity": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "requirement_id",
+                        "similarity"
+                      ]
+                    },
+                    "minItems": 0,
+                    "maxItems": 5
+                  },
+                  "method": {
+                    "enum": [
+                      "deterministic_exact",
+                      "deterministic_similarity",
+                      "no_catalog_match"
+                    ]
+                  }
+                },
+                "required": [
+                  "suggested_classification",
+                  "confidence",
+                  "candidate_matches",
+                  "method"
+                ]
+              }
+            },
+            "required": [
+              "delta_index",
+              "delta_status",
+              "side",
+              "source_requirement_id",
+              "statement",
+              "strength",
+              "declared_strength",
+              "context",
+              "hierarchy",
+              "source_locator",
+              "analysis"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 5000
+        }
+      },
+      "required": [
+        "execution",
+        "active_revision_count",
+        "comparisons",
+        "matching_text_work",
+        "rows"
+      ]
+    },
+    "dcr": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "execution": {
+          "enum": [
+            "performed",
+            "not_run"
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "no_representable_registered_scope",
+                "git_tool_unavailable"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selected_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "minItems": 0,
+          "maxItems": 2
+        },
+        "report": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "report_version": {
+                  "const": "1.0.0"
+                },
+                "reviewed_commit": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "scope": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      "minItems": 0,
+                      "maxItems": 2
+                    },
+                    "source_count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    }
+                  },
+                  "required": [
+                    "source_ids",
+                    "source_count"
+                  ]
+                },
+                "overall_status": {
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "partial"
+                  ]
+                },
+                "semantic_review": {
+                  "const": "not_run"
+                },
+                "rules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "rule_id": {
+                        "type": "string",
+                        "pattern": "^DCR-00[1-9]$|^DCR-010$"
+                      },
+                      "status": {
+                        "enum": [
+                          "pass",
+                          "fail",
+                          "not_in_scope"
+                        ]
+                      },
+                      "details": {
+                        "type": "array",
+                        "items": {
+                          "const": "Recorded structural detail withheld."
+                        },
+                        "minItems": 0,
+                        "maxItems": 5000
+                      }
+                    },
+                    "required": [
+                      "rule_id",
+                      "status",
+                      "details"
+                    ]
+                  },
+                  "minItems": 10,
+                  "maxItems": 10
+                },
+                "limitations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 2048
+                  },
+                  "minItems": 0,
+                  "maxItems": 16
+                }
+              },
+              "required": [
+                "report_version",
+                "reviewed_commit",
+                "scope",
+                "overall_status",
+                "semantic_review",
+                "rules",
+                "limitations"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "execution",
+        "reason",
+        "selected_ids",
+        "report"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "execution": {
+                "const": "performed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "null"
+              },
+              "report": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "report_version": {
+                    "const": "1.0.0"
+                  },
+                  "reviewed_commit": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scope": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "source_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 2048
+                        },
+                        "minItems": 0,
+                        "maxItems": 2
+                      },
+                      "source_count": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2
+                      }
+                    },
+                    "required": [
+                      "source_ids",
+                      "source_count"
+                    ]
+                  },
+                  "overall_status": {
+                    "enum": [
+                      "pass",
+                      "fail",
+                      "partial"
+                    ]
+                  },
+                  "semantic_review": {
+                    "const": "not_run"
+                  },
+                  "rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "rule_id": {
+                          "type": "string",
+                          "pattern": "^DCR-00[1-9]$|^DCR-010$"
+                        },
+                        "status": {
+                          "enum": [
+                            "pass",
+                            "fail",
+                            "not_in_scope"
+                          ]
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "const": "Recorded structural detail withheld."
+                          },
+                          "minItems": 0,
+                          "maxItems": 5000
+                        }
+                      },
+                      "required": [
+                        "rule_id",
+                        "status",
+                        "details"
+                      ]
+                    },
+                    "minItems": 10,
+                    "maxItems": 10
+                  },
+                  "limitations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 2048
+                    },
+                    "minItems": 0,
+                    "maxItems": 16
+                  }
+                },
+                "required": [
+                  "report_version",
+                  "reviewed_commit",
+                  "scope",
+                  "overall_status",
+                  "semantic_review",
+                  "rules",
+                  "limitations"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "report": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "operator_readiness": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_owner_decision_required": {
+          "const": true
+        },
+        "semantic_review": {
+          "const": "not_run"
+        },
+        "formal_case_creation": {
+          "const": "not_performed"
+        },
+        "grq_activation": {
+          "const": "not_performed"
+        },
+        "per_side": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "side": {
+                "enum": [
+                  "before",
+                  "after"
+                ]
+              },
+              "formal_grq_import_eligible": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "side",
+              "formal_grq_import_eligible",
+              "reason"
+            ]
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "source_owner_decision_required",
+        "semantic_review",
+        "formal_case_creation",
+        "grq_activation",
+        "per_side"
+      ]
+    },
+    "source_register_updated": {
+      "const": false
+    },
+    "formal_grq_case_created": {
+      "const": false
+    },
+    "source_adoption_verified": {
+      "const": false
+    },
+    "derivation_authorized": {
+      "const": false
+    },
+    "blocking_authorized": {
+      "const": false
+    },
+    "governance_acceptance": {
+      "const": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "profile",
+    "classification",
+    "generated_at",
+    "graph",
+    "recorded_review",
+    "current_context",
+    "registrations",
+    "grq",
+    "dcr",
+    "operator_readiness",
+    "source_register_updated",
+    "formal_grq_case_created",
+    "source_adoption_verified",
+    "derivation_authorized",
+    "blocking_authorized",
+    "governance_acceptance"
+  ]
+}

@@ -24,15 +24,16 @@ This process migrates already implemented requirements into the canonical requir
 6. Regenerate the migration report and status viewer.
 7. Change the authority ledger to `git_authoritative` only after all proposals are resolved and effective.
 
-Example partial activation:
+Inspect the next proposal before selecting a batch for partial activation.
 
 ```bash
-python scripts/manage_requirement_lifecycle.py activate \
-  --case-id RLC-DSCB-STD-REQ-001-MIGRATION \
-  --proposal-id RLC-DSCB-STD-REQ-001-MIGRATION-P0001 \
-  --effective-from 2026-10-10 \
-  --commit <reviewed-commit>
+python3 scripts/manage_requirement_lifecycle.py next-decision --case-id RLC-DSCB-STD-REQ-001-MIGRATION
 ```
+
+The first historical proposal in this case records a version change. Its row
+number cannot establish eligibility for activation. Review the original source
+and use [signed owner actions](hybrid-requirement-lifecycle.md#signed-owner-actions)
+for decisions and activation of specific approved proposals.
 
 ## Gate behavior
 

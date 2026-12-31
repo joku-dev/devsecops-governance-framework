@@ -6,6 +6,7 @@ __pycache__/
 .venv-docs-release/
 .venv-source-document-intake/
 .venv-deployment/
+.venv-axiom-runtime/
 site/
 /build/doc-as-code/
 .local/governance-sources/
@@ -21,9 +22,13 @@ governance/consumer-lifecycle/**/.pending-*
 
 # Private source-review workspace and publication worktrees.
 .local/governance-workbench/
+.local/requirement-lifecycle/
 
 # Workbench development-only DOM test dependencies
 node_modules/
 
 # Checksum-verified local validation tool cache
 .local/tool-cache/
+
+# Private development measurements: metadata ledger, captured usage and exports.
+.axiom-measurements/

@@ -11,7 +11,7 @@ import re
 import sys
 
 from jsonschema import Draft202012Validator
-from lib.explicit_requirements import extract_explicit_requirements
+from lib.explicit_requirements import IDENTIFIER_PATTERN, extract_explicit_requirements
 from lib.source_document_text import (
     ExtractedSourceDocument,
     SourceDocumentExtractionError,
@@ -74,7 +74,10 @@ def extract_identifiers(
         cells = [cell.replace("\\|", "|").strip() for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
         row_id = match.group(1)
         for identifier in sorted(set(STABLE_ID.findall(" | ".join(cells[1:]))) - {row_id}):
-            kind = "declared" if identifier.split("-", 1)[0] == source_id.split("-", 1)[0] else "reference"
+            # Requirement declarations belong to the explicit parser. Keep line locations
+            # here as references, including mentions of synthetic extraction row IDs.
+            same_prefix = identifier.split("-", 1)[0] == source_id.split("-", 1)[0]
+            kind = "declared" if same_prefix and not IDENTIFIER_PATTERN.fullmatch(identifier) else "reference"
             identifiers.append({"id": identifier, "line": line_number, "kind": kind})
     return identifiers
 

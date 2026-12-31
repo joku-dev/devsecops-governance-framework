@@ -24,6 +24,15 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
 .header-divider { height: 22px; width: 1px; background: #dce0e6; margin: 0 17px; }
 .header-product { color: #616a77; font-size: 13px; font-weight: 400; letter-spacing: 0; }
 .header-status { margin-left: auto; margin-right: 28px; color: #626b78; font-size: 12px; display: flex; gap: 8px; align-items: center; }
+.public-mode { color: #39465a; padding: 5px 8px; border: 1px solid #dce0e6; white-space: nowrap; }
+.header-account { margin-left: auto; padding-right: 18px; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.account-name { color: #39465a; font-size: 13px; max-width: 230px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.session-panel { max-width: 680px; margin: 36px auto 64px; padding: 40px; }
+.session-panel h1 { font-size: 30px; line-height: 1.25; letter-spacing: -.025em; margin: 9px 0 20px; }
+.session-panel h1:focus { outline: none; }
+.session-panel p { color: #626b78; line-height: 1.7; font-size: 14px; margin: 0 0 24px; max-width: 60ch; }
+.session-panel .cds--inline-notification { margin-bottom: 24px; max-width: none; }
+.session-panel p.fine-print { font-size: 12px; margin: 24px 0 0; }
 .snapshot-symbol { color: #565f6c; font-size: 18px; }
 .app-main { padding: 94px 32px 24px; margin: 0 auto; max-width: 1640px; outline: none; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 0 0 28px; }
@@ -171,7 +180,9 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
 }
 
 @media (max-width: 800px) {
-  .header-status { display: none; }
+  .header-status .snapshot-label { display: none; }
+  .header-account { gap: 8px; padding-right: 10px; }
+  .account-name { max-width: 145px; }
   .app-main { padding-top: 86px; }
   .workspace-layout { grid-template-columns: minmax(0, 1fr); }
   .repository-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -188,6 +199,12 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
 
 @media (max-width: 520px) {
   .axiom-header .cds--header__name { padding-left: 16px; }
+  .header-product, .header-divider { display: none; }
+  .header-status { margin-right: 12px; font-size: 11px; }
+  .account-name { max-width: 120px; font-size: 12px; }
+  .header-account .cds--btn { padding-right: 12px; }
+  .session-panel { margin: 18px auto 30px; }
+  .session-panel h1 { font-size: 27px; }
   .header-divider { margin: 0 12px; }
   .app-main { padding: 82px 12px 18px; }
   .page-heading { align-items: start; gap: 14px; margin-bottom: 20px; }

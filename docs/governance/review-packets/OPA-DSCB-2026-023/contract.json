@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "source": "4eca8624ffbc5d70a2e7d6bd076441d0a4f90a36",
+  "source_tree": "8c48c7b80b5be84e772ed2f670f8ccb9cc93ba95",
+  "experiment_tree": "ac6bea565ad47f956bdf3b2682cb0a2a47d9a62f",
+  "profile": "repository-model",
+  "domain": "devsecops",
+  "query": "data.devsecops.artifact_signing.report_only",
+  "legacy": "data.devsecops.artifact_signing.deny",
+  "blocking_authorized": false,
+  "patch": "docs/governance/review-packets/OPA-DSCB-2026-023/runtime-and-tests.diff",
+  "patch_sha256": "dff117cc4c3e7d3fc6372d9bc36b039ce21d97baedfa065a945e67b15af53992",
+  "files": {
+    "policies/opa/artifact_signing.rego": {
+      "original_sha256": "1c0d59a4587d9ed21f81f1b27318de66b24db55b30f4cfaa20cb52b85ab3013c",
+      "proposed_sha256": "0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80"
+    },
+    "scripts/lib/axiom_runtime/assessments.py": {
+      "original_sha256": "5f56ecbc2d2d3c27a0f4fcc2f0b6325bfb1284aac1240da026117c58631e540e",
+      "proposed_sha256": "46c9f231cbe4bf27fead840e7c8ce180a35e66fb078b5e78951e31f8c5538f70"
+    },
+    "config/axiom-artifact-signing-pair.json": {
+      "original_sha256": "e460f471555bf58107f92dc2b53d23d940fd271815389de47ba5248b7058bb1d",
+      "proposed_sha256": "e255564bfc085345a1c6e8e8971810275ec1b6462cf054f34e6168b66d384710"
+    },
+    "tests/axiom_runtime/test_axiom_runtime_assessments.py": {
+      "original_sha256": "c51e14aa5375c964bed2474fc3f81e6bc933c78b21a882aab87300f0962145a0",
+      "proposed_sha256": "bc0da895abb4a1c86b259f4396dcc9ff349b19a8c7dab3b481126be881f48b27"
+    }
+  }
+}

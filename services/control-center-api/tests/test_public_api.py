@@ -15,6 +15,7 @@ import unittest
 import httpx
 
 from axiom_control_center.app import create_app
+from axiom_control_center.auth_config import AuthSettings
 from axiom_control_center.source import CODE_ROOT, INDEXES, SCHEMAS, Settings
 
 
@@ -46,7 +47,7 @@ def write(path: Path, value: dict) -> None:
 class PublicContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = create_app(Settings(CODE_ROOT))
+        cls.app = create_app(Settings(CODE_ROOT), AuthSettings.public())
 
     def test_real_domain_latest_is_preserved_and_measured_is_report_only(self):
         response = request(self.app, REPO_URL)
@@ -123,8 +124,11 @@ class PublicContractTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(request(self.app, path).status_code, 404)
         spec = request(self.app, "/api/v1/openapi.json").json()
-        self.assertEqual(len(spec["paths"]), 4)
-        self.assertTrue(all(set(methods) == {"get"} for methods in spec["paths"].values()))
+        data_paths = {path: methods for path, methods in spec["paths"].items()
+                      if not path.startswith("/api/v1/auth/")}
+        self.assertEqual(len(data_paths), 4)
+        self.assertTrue(all(set(methods) == {"get"} for methods in data_paths.values()))
+        self.assertEqual(set(spec["paths"]["/api/v1/auth/logout"]), {"post"})
 
 
 class PublicBundleTests(unittest.TestCase):
@@ -150,7 +154,7 @@ class PublicBundleTests(unittest.TestCase):
                 shutil.copytree(CODE_ROOT / "status" / name, self.root / "status" / name)
 
     def app(self):
-        return create_app(Settings(self.root))
+        return create_app(Settings(self.root), AuthSettings.public())
 
     def measured_path(self):
         return self.root / "status/measured-l1-results/joku-dev__ha-CPsWMS/run-36997124065-attempt-2.json"
@@ -188,6 +192,25 @@ class PublicBundleTests(unittest.TestCase):
         actual = request(self.app(), REPO_URL).json()["repository"]["official_results"]["devsecops"]
         actual.pop("source")
         self.assertEqual(actual, expected)
+
+    def test_tracked_fallback_is_not_official_even_if_history_claims_main_push(self):
+        for domain, relative in INDEXES.items():
+            path = self.root / relative
+            index = read(path)
+            row = next(item for item in index["repositories"] if item["repository_id"] == REPOSITORY)
+            latest = row["latest_result"]
+            source = self.root / latest["source_file"]
+            snapshot = read(source)
+            snapshot["pipeline"]["event"] = "workflow_dispatch"
+            if "pipeline_event" in latest:
+                latest["pipeline_event"] = "workflow_dispatch"
+            write(source, snapshot)
+            write(path, index)
+            response = request(self.app(), REPO_URL)
+            self.assertEqual(response.status_code, 200)
+            result = response.json()["repository"]
+            self.assertIsNone(result["official_results"][domain])
+            self.assertIsNotNone(result["measured_l1"])
 
     def test_broken_binding_fails_readiness_instead_of_green_fallback(self):
         path = self.measured_path()

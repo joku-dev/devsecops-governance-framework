@@ -28,12 +28,12 @@ class RequirementLifecycleViewTests(unittest.TestCase):
             'total': 2, 'open': 1, 'with_candidates': 1,
         }}}
         self.artifacts = {'entries': [
-            {'source_requirement_refs': ['DSCB-STD-SRC-001-REQ-001',
+            {'id': 'RTA-000001', 'source_requirement_refs': ['DSCB-STD-SRC-001-REQ-001',
                                          'DSCB-STD-SRC-001-REQ-002'],
              'decision': {'status': 'effective'},
              'artifact': {'type': 'policies', 'path': 'policies/opa/example.rego'},
              'enforcement': 'none'},
-            {'source_requirement_refs': ['DSCB-STD-SRC-001-REQ-002'],
+            {'id': 'RTA-000002', 'source_requirement_refs': ['DSCB-STD-SRC-001-REQ-002'],
              'decision': {'status': 'proposed'},
              'artifact': {'type': 'platform'}},
         ]}
@@ -51,6 +51,22 @@ class RequirementLifecycleViewTests(unittest.TestCase):
         target = self.root / 'policies/opa/example.rego'
         target.parent.mkdir(parents=True)
         target.write_text('package example\n')
+
+    def test_only_terminal_effective_mappings_contribute_to_source_and_opa_totals(self):
+        old, proposed = self.artifacts['entries']
+        old['decision'].update(kind='derivation', equivalence='equivalent')
+        current = dict(old, id='RTA-000003', supersedes=[old['id']])
+        self.artifacts['entries'] = [current, proposed, old]
+        self.prepare()
+        result = project(self.root)
+        self.assertEqual(result['implementation_summary']['effective_register_entries'], 1)
+        self.assertEqual(result['opa_summary']['effective_mapping_entries'], 1)
+        self.assertEqual(result['sources'][0]['effective_mappings'], 1)
+        self.assertEqual(result['sources'][0]['opa_mappings'], 1)
+        old['supersedes'] = [current['id']]
+        self.write('model/requirements/requirement-to-artifact-register.yaml', self.artifacts)
+        with self.assertRaisesRegex(ValueError, 'cycle'):
+            project(self.root)
 
     def test_missing_inputs_are_unavailable_instead_of_complete(self):
         self.assertEqual({'available': False,

@@ -170,13 +170,17 @@ operator control.
 The viewer derives a lifecycle state without modifying the append-only attempt:
 
 - `open`: all errors are retryable and no matching successful snapshot exists
-- `resolved`: a successful collection snapshot exists for the same repository,
-  downstream run ID, and artifact name
+- `resolved` requires a collected snapshot for the same repository, downstream
+  run ID, artifact name and evidence type. The earliest central verification
+  strictly after the failed attempt supplies the resolution time. A matching
+  SBOM cannot resolve a failed vulnerability scan. For an identical retry that
+  retains an earlier snapshot, use the matching successful central intake
+  event as described in the [collector contract](evidence-collector-contract.md).
 - `permanent`: at least one recorded error is not retryable
 
 Resolution means that collection eventually succeeded. It does not imply that
 the collected governance result passed, and it does not change `latest_result`
-selection. The viewer shows the successful snapshot timestamp while the
+selection. The viewer shows the recovery timestamp while the
 original failure remains available for audit.
 
 ## Typed Evidence Trust Intake
@@ -258,8 +262,12 @@ Security view therefore uses the same run, commit, image identities and findings
 as the typed Trust result instead of retaining an older, separately collected
 scan. This projection does not promote findings to a compliance decision or risk
 acceptance.
-Freshness uses the oldest producer image-evidence completion timestamp, not the
-central download time. Vulnerability freshness uses the existing 24-hour window;
+
+The verifier checks all five image manifest times against the existing
+24-hour window. A future or expired time fails the scan freshness check.
+The scan capture records the earliest failing time or, when all five pass,
+the oldest passing time. Fractional seconds are preserved. Missing or
+invalid image times prevent admission of the complete profile.
 SBOM freshness is subject-bound and passes only after the central verifier binds
 the CycloneDX document and complete archive to the same immutable image. Integrity
 verification is separate from content findings, Freshness and Replay. The binding

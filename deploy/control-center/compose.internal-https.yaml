@@ -1,0 +1,37 @@
+# Use after compose.yaml and compose.oidc.yaml. Requires modern Docker Compose
+# with !reset support. This optional profile publishes only HTTPS on host port 443.
+name: axiom-control-center-internal
+
+services:
+  api:
+    environment:
+      # Fail closed even if the OIDC overlay was accidentally omitted.
+      AXIOM_AUTH_MODE: oidc
+      AXIOM_PUBLIC_ORIGIN: ${AXIOM_PUBLIC_ORIGIN:?Set the exact HTTPS origin without an explicit port}
+
+  web:
+    ports: !reset []
+
+  https:
+    build:
+      context: ../..
+      dockerfile: deploy/control-center/Dockerfile.https
+    environment:
+      AXIOM_PUBLIC_ORIGIN: ${AXIOM_PUBLIC_ORIGIN:?Set the exact HTTPS origin without an explicit port}
+    depends_on:
+      web:
+        condition: service_healthy
+    ports:
+      - "${AXIOM_HTTPS_BIND_ADDRESS:-127.0.0.1}:443:8443"
+    volumes:
+      - internal_ca:/data
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+    restart: unless-stopped
+
+volumes:
+  internal_ca:

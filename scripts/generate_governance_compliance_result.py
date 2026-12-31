@@ -7,12 +7,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 import argparse
 import json
+import re
 import subprocess
 import sys
 
 from control_evaluation import POLICY_QUERIES, generate_control_evaluation_report, render_control_evaluation_markdown
 
 ROOT = Path(__file__).resolve().parents[1]
+UNIT_COMMAND = "python3 -m unittest discover -s tests"
 
 EXPECTED_ARTIFACTS = {
     "traceability_matrix": "generated/xlsx/traceability_matrix.csv",
@@ -35,6 +37,58 @@ def command_status(cmd: list[str]) -> tuple[str, str]:
     status = "pass" if result.returncode == 0 else "fail"
     details = result.stdout.strip() or result.stderr.strip()
     return status, details
+
+
+def unit_test_execution(skip: bool) -> dict:
+    """Report observed execution, never turn omitted or partial tests into pass.
+
+    TextTestRunner writes its terminal summary to stderr. Test stdout and raw
+    diagnostics are not evidence of that summary and never enter this record.
+    """
+    record = {"status": "skipped", "command": UNIT_COMMAND,
+              "scope": "governance_repository", "executed": False,
+              "exit_code": None, "summary": None, "reason": "unit_tests_skipped"}
+    if skip:
+        return record
+    result = run([sys.executable, "-m", "unittest", "discover", "-s", "tests"])
+    record.update(executed=True, exit_code=result.returncode)
+    stderr = result.stderr or ""
+    raw = stderr[-65536:].replace("\r\n", "\n")
+    if len(stderr) > 65536:
+        raw = raw.partition("\n")[2]
+    pattern = (r"(?m)^Ran ([0-9]{1,7}) tests? in [0-9]{1,7}(?:\.[0-9]{1,7})?s\n\n"
+               r"(OK|FAILED|NO TESTS RAN)(?: \(([^\r\n()]{1,160})\))?\s*\Z")
+    match = re.search(pattern, raw)
+    if match:
+        summary = {"tests": int(match[1]), "reported_status": match[2],
+                   "failures": 0, "errors": 0, "skipped": 0,
+                   "expected_failures": 0, "unexpected_successes": 0}
+        allowed = {"failures": "failures", "errors": "errors", "skipped": "skipped",
+                   "expected failures": "expected_failures", "unexpected successes": "unexpected_successes"}
+        seen = set()
+        for field in match[3].split(", ") if match[3] else []:
+            key, _, count = field.partition("=")
+            if key not in allowed or key in seen or not re.fullmatch(r"[0-9]{1,7}", count):
+                break
+            seen.add(key)
+            summary[allowed[key]] = int(count)
+        else:
+            if all(value <= 1000000 for value in summary.values() if type(value) is int):
+                record["summary"] = summary
+    summary = record["summary"]
+    if result.returncode != 0:
+        record.update(status="fail", reason="unit_tests_failed")
+    elif summary is None:
+        record.update(status="incomplete", reason="unit_tests_summary_unavailable")
+    elif summary["reported_status"] != "OK" or any(summary[k] for k in ("failures", "errors", "unexpected_successes")):
+        record.update(status="fail", reason="unit_tests_result_inconsistent")
+    elif summary["tests"] == 0:
+        record.update(status="incomplete", reason="unit_tests_no_cases")
+    elif summary["skipped"] or summary["expected_failures"]:
+        record.update(status="incomplete", reason="unit_tests_incomplete")
+    else:
+        record.update(status="pass", reason="unit_tests_passed")
+    return record
 
 
 def display_path(path: Path) -> str:
@@ -73,7 +127,8 @@ def main() -> int:
     parser.add_argument("--target-repo", default=str(ROOT))
     parser.add_argument("--input-file", default=str(ROOT / "policies" / "example-input.release-candidate.json"))
     parser.add_argument("--output-file", required=True)
-    parser.add_argument("--skip-unit-tests", action="store_true")
+    parser.add_argument("--skip-unit-tests", action="store_true",
+                        help="Do not execute the nested suite; emit skipped and a non-passing result (exit 1).")
     args = parser.parse_args()
 
     target_repo = Path(args.target_repo).resolve()
@@ -84,7 +139,6 @@ def main() -> int:
     control_report_json_path = output_path.with_name("control-evaluation-report.json")
     control_report_markdown_path = output_path.with_name("control-evaluation-report.md")
 
-    checks = []
     integration_result = run(
         [
             "python3",
@@ -93,15 +147,32 @@ def main() -> int:
             str(target_repo),
         ]
     )
-    if integration_result.stdout.strip():
+    checks = []
+    response_valid = False
+    try:
         parsed = json.loads(integration_result.stdout)
-        checks = parsed["checks"]
+    except (TypeError, ValueError):
+        parsed = None
+    if isinstance(parsed, dict) and isinstance(parsed.get("checks"), list) and parsed["checks"]:
+        rows = parsed["checks"]
+        response_valid = all(isinstance(row, dict)
+            and all(isinstance(row.get(key), str) and row[key].strip() for key in ("check_id", "description"))
+            and row.get("status") in ("pass", "fail")
+            and isinstance(row.get("details", ""), str) for row in rows)
+        if response_valid:
+            response_valid = (len({row["check_id"] for row in rows}) == len(rows)
+                and parsed.get("status") == ("pass" if all(row["status"] == "pass" for row in rows) else "fail"))
+        if response_valid:
+            checks = rows
+    if integration_result.returncode != 0 or not response_valid:
+        reason = (f"integration_command_failed: exit_code={integration_result.returncode}"
+                  if integration_result.returncode != 0 else "integration_result_invalid")
+        checks.append({"check_id": "governance_integration_execution",
+                       "description": "Integration scanner execution and response are valid.",
+                       "status": "fail", "details": reason})
 
     validator_status, _ = command_status(["python3", str(ROOT / "scripts" / "validate_governance_repo.py")])
-    if args.skip_unit_tests:
-        unit_test_status = "pass"
-    else:
-        unit_test_status, _ = command_status(["python3", "-m", "unittest", "discover", "-s", "tests"])
+    unit_tests = unit_test_execution(args.skip_unit_tests)
     opa_status, _ = command_status(["opa", "check", str(ROOT / "policies" / "opa")])
 
     policy_evaluations = []
@@ -138,7 +209,7 @@ def main() -> int:
 
     overall_pass = (
         validator_status == "pass"
-        and unit_test_status == "pass"
+        and unit_tests["status"] == "pass"
         and opa_status == "pass"
         and all(check["status"] == "pass" for check in checks)
         and all(item["status"] == "pass" for item in policy_evaluations)
@@ -146,7 +217,7 @@ def main() -> int:
     )
 
     result = {
-        "schema_version": "1.0.0",
+        "schema_version": "2.0.0",
         "governance_repo": ROOT.name,
         "target_repo": target_repo.name,
         "timestamp": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
@@ -157,10 +228,7 @@ def main() -> int:
                 "status": validator_status,
                 "command": "python3 scripts/validate_governance_repo.py",
             },
-            "unit_tests": {
-                "status": unit_test_status,
-                "command": "python3 -m unittest discover -s tests" if not args.skip_unit_tests else "skipped in nested/test context",
-            },
+            "unit_tests": unit_tests,
             "opa_check": {
                 "status": opa_status,
                 "command": "opa check policies/opa",

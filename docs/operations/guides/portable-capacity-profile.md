@@ -22,6 +22,18 @@ python tests/capacity/summarize_portable_intake.py --measurement-root /private/t
 
 Use `--repositories 2000` for the second scale; use `6` for the inexpensive integration smoke. Every output root must be fresh. Do not run simultaneous measurements on shared hardware or change the benchmark while its child workers are running. The optional capacity CI workflow runs only six repositories.
 
+### Checking a new measurement
+
+The six-repository run exercises a process restart. Its 10% rerun count rounds
+down to zero. Use the larger profiles for reruns. Keep the profile and task
+lists, worker summaries, queue database, native captures, archives and receipt
+copies together in the private measurement directory. The audit checks the
+stored restart checkpoint, physical jobs and one distinct receipt per task.
+A held receipt can record a correct negative decision. Missing or inconsistent
+records invalidate the summary. Historical report JSON alone cannot be
+rechecked with this procedure. The audit checks internal consistency and
+provides no independent attestation of the synthetic inputs.
+
 Remaining production limits: target provider versions/editions, API latency/quotas, actual artifact sizes and retention, daily arrival peaks, hardware/IOPS and agreed throughput/latency thresholds. Revalidating a large registry each cycle is a measured CPU cost: doubling this fixture took more than twice the wall time. Publication freezes at most 25 candidates in one active batch, so human PR/MR throughput can dominate daily processing. These small artifacts do not size real scan/SBOM retention or approve the current VM disk. Repeat on disposable representative Linux hardware with an agreed load before a 1,000–2,000-repository capacity approval.
 
 ## Hardened collector repeat

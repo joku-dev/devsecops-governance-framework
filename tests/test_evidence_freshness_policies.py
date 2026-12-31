@@ -88,6 +88,27 @@ class EvidenceFreshnessPolicyTests(unittest.TestCase):
         self.assertEqual(future["result"], "fail")
         self.assertEqual(missing["result"], "not_evaluated")
 
+    def test_max_age_compares_exact_instants_before_integer_projection(self):
+        # SYN timestamps include timezone offsets and precision beyond datetime.
+        for produced, evaluated, expected in (
+            ("2026-07-15T12:00:00.001Z", "2026-07-15T12:00:00Z", "fail"),
+            ("2026-07-15T11:59:59.999999Z", "2026-07-15T12:00:00Z", "pass"),
+            ("2026-07-14T12:00:00Z", "2026-07-15T12:00:00.000001Z", "fail"),
+            ("2026-07-14T14:00:00.999999+02:00", "2026-07-15T12:00:00.999999Z", "pass"),
+            ("2026-07-15T12:00:00.000000001Z", "2026-07-15T12:00:00Z", "fail"),
+            ("2026-07-14T12:00:00.12345677Z", "2026-07-15T08:00:00.1234568-04:00", "fail"),
+            ("2026-07-14T12:00:00.12345680Z", "2026-07-15T12:00:00.1234568Z", "pass"),
+            ("2026-07-14T12:00:00.123456801Z", "2026-07-15T12:00:00.1234568Z", "pass"),
+        ):
+            with self.subTest(produced=produced, evaluated=evaluated):
+                check = evaluate_freshness(self.governance_result_policy,
+                                           produced_at=produced, evaluated_at=evaluated)
+                self.assertEqual(expected, check["result"])
+                self.assertIs(type(check["age_seconds"]), int)
+                self.assertEqual("report_only", check["finding_effect"])
+                self.assertEqual((produced, evaluated), (check["produced_at"], check["evaluated_at"]))
+                self.assertNotIn("86400s exceeds the provisional maximum 86400s", check["reason"])
+
     def test_subject_bound_freshness_uses_verified_artifact_binding(self):
         policy = load_freshness_policy(POLICY_PATH, "freshness-sbom-subject-bound")
         passed = evaluate_freshness(

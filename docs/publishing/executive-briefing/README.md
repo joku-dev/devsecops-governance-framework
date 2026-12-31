@@ -68,6 +68,19 @@ Für die Präsentation sind außerdem `RUNTIME_NODE_MODULES`, `RUNTIME_PYTHON` u
 auf ein neues privates Build-Verzeichnis zeigen; der Finalizer überschreibt keine
 vorhandene Ausgabe. Die Präsentationsvorschau und der Prüfbericht bleiben dort.
 Das Word-Skript erzeugt auch die beiden Markdown-Fassungen neben `content.json`.
+Es löst die Eingaben und Quellenreferenzen vollständig vor dem Schreiben auf.
+Eine unbekannte Referenz oder unvollständige Folie ersetzt daher keine bestehende
+Ausgabe. Das ist keine Zusicherung einer absturzatomaren Änderung aller drei Dateien.
+
+Die gezielte Authoring-Prüfung läuft mit derselben Python-Umgebung separat:
+
+```bash
+"$RUNTIME_PYTHON" -B -m unittest discover -v -s tests/publishing
+```
+
+Sie prüft den tatsächlichen Word-/Markdown-Export in ein externes Verzeichnis
+und den Erhalt vorhandener Ausgaben bei synthetischen ungültigen Eingaben.
+Eine Office-Anwendung wird dafür nicht benötigt.
 
 Vor der Übernahme nach `files/` alle Seiten und Folien visuell prüfen, Tabellen,
 Quellen und Sprechernotizen mit `content.json` abgleichen und die endgültigen

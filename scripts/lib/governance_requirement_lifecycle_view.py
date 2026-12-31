@@ -6,6 +6,8 @@ from pathlib import Path
 
 import yaml
 
+from .requirement_artifacts import effective_artifact_entries
+
 
 def _read_yaml(path: Path) -> dict:
     value = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -37,10 +39,7 @@ def project(root: Path) -> dict:
     sources = register.get("documents", [])
     intake_counts = Counter(item.get("status", "unknown") for item in sources)
 
-    effective_entries = [
-        item for item in artifact_register.get("entries", [])
-        if item.get("decision", {}).get("status") == "effective"
-    ]
+    effective_entries = effective_artifact_entries(artifact_register["entries"])
 
     cases = {}
     case_dir = root / "model/requirements/lifecycle-cases"

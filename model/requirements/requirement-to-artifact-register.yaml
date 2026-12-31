@@ -1,6 +1,6 @@
 schema_version: 1.0.0
 register_id: REQUIREMENT-TO-ARTIFACT-REGISTER
-version: 0.3.0
+version: 0.3.1
 entries:
 - id: RTA-000001
   requirement_ref: GRQ-000003@rev1
@@ -391,3 +391,26 @@ entries:
     equivalence: equivalent
     equivalence_evidence: *id001
   enforcement: none
+- id: RTA-000020
+  requirement_ref: GRQ-000023@rev1
+  source_requirement_refs:
+  - DSCB-STD-SRC-001-REQ-032
+  artifact:
+    path: policies/opa/artifact_signing.rego
+    type: policies
+    artifact_id: DSCB-L2-REQ-007
+    sha256: 0bdfa2c98f93ecb14254d1b3be610fa7d248d3ac37998fffb7e08e7ae5675c80
+  relationship: enforces
+  decision:
+    kind: derivation
+    status: effective
+    decided_by: github-user:81616324
+    decision_role: assigned-source-owner
+    decided_at: '2026-12-21T10:25:23Z'
+    decision_ref: docs/governance/change-requests/GCR-2026-337-v2.1-report-only-signature-query.md
+    equivalence: equivalent
+    equivalence_evidence:
+    - docs/governance/review-packets/OPA-DSCB-2026-023/review.json
+  enforcement: none
+  supersedes:
+  - RTA-000005

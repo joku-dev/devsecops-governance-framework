@@ -413,9 +413,9 @@ def main() -> int:
     args.mapping_output.write_text(yaml.safe_dump(mapping_payload, sort_keys=False, allow_unicode=False), encoding="utf-8")
     args.report_json.write_text(json.dumps(report, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
     args.report_md.write_text(render_markdown(report), encoding="utf-8")
-    print(f"Wrote {args.mapping_output.relative_to(ROOT)}")
-    print(f"Wrote {args.report_json.relative_to(ROOT)}")
-    print(f"Wrote {args.report_md.relative_to(ROOT)}")
+    for output in (args.mapping_output, args.report_json, args.report_md):
+        displayed = output.relative_to(ROOT) if output.is_relative_to(ROOT) else output.absolute()
+        print(f"Wrote {displayed}")
     return 0
 
 
