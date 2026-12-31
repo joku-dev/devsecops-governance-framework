@@ -11,6 +11,15 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### 31. Dezember 2026 · Laufbezug im Control Center
+
+[GCR-357](../../governance/change-requests/GCR-2026-357-v2.1-measured-run-context.md)
+ergänzt auf `feat/axiom-v2.1` den Leseweg für O20 zu O16 und O17.
+Der lokale Ausgangsstand `e2eb1859` bot die Laufdetails nur bei einer
+Einzelprüfung an. Der Kandidat ordnet einer verknüpften Messbewertung
+ihren gespeicherten Messlauf und den SCM-Beleg zu. Unabhängige Beobachtung,
+autorisierte Produzentensignatur und gehostete Qualifikation bleiben offen.
+
 ### 31. Dezember 2026 · Projektwechsel im Control Center
 
 [GCR-356](../../governance/change-requests/GCR-2026-356-v2.1-repository-workspace.md)

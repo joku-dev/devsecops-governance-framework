@@ -1,6 +1,6 @@
 import { runtimeApi } from './runtime-api.ts';
 import { nativeCanonicalJson, nativeSha512 } from './native-report-bytes.ts';
-import { joinedStandaloneProfile } from './runtime-types.ts';
+import { joinedMeasuredProfile, joinedStandaloneProfile } from './runtime-types.ts';
 import type { AssuranceReferenceKind, LinkedAssuranceV2, RuntimeJob } from './runtime-types.ts';
 
 function requireMatch(condition: unknown): asserts condition {
@@ -15,15 +15,85 @@ function record(value: unknown): Record<string, unknown> {
 const digest = (value: unknown) => nativeSha512(new TextEncoder().encode(nativeCanonicalJson(value)));
 const jobId = (id: unknown): id is string => typeof id === 'string' && /^job_[a-f0-9]{32}$/.test(id);
 
-// Only the standalone joined profile has a single pair of explicit CI and SCM
-// parents. Never use the latest run, a matching timestamp or a history entry.
+const equal = (a: unknown, b: unknown) => nativeCanonicalJson(a) === nativeCanonicalJson(b);
+const traceRole = 'repository/quality/traceability.json';
+const measuredProfile = 'ha-cpswms-l1-measured-v2';
+
+// The worker owns proof verification. Bind this read-only projection to the
+// recorded assessment, its original receipts and the two selected parents.
+async function measuredRun(job: RuntimeJob, linked: LinkedAssuranceV2,
+  ci: Record<string, unknown>, scm: Record<string, unknown>) {
+  const payload = record(job.payload);
+  const assessment = record(job.result?.assessment);
+  const content = record(job.result?.assessment_content_digest);
+  const { result_digest, ...result } = record(assessment.measured_result);
+  const base = record(result.base_result);
+  const binding = record(result.binding);
+  const measured = record(result.measured_assessment);
+  const run = record(measured.run);
+  const repo = record(result.repository);
+  const { provider, instance, native_id } = repo;
+  requireMatch(content.algorithm === 'sha512' && await digest(assessment) === content.value &&
+    await digest(result) === result_digest && result.profile === joinedMeasuredProfile &&
+    result.enforcement === 'report-only' && result.blocking_authorized === false &&
+    result.governance_acceptance === false && result.production_approval === false &&
+    result.risk_acceptance === false && result.official_compliance_result === false &&
+    equal(result.linked_assurance, linked) && base.profile === measuredProfile &&
+    equal(base.measured_assessment, measured) && equal(base.repository, repo) &&
+    equal(base.binding, binding) && equal(binding, payload.domain_binding) &&
+    binding.profile === measuredProfile && binding.repository_id === job.repository_id &&
+    binding.scope === payload.scope && result.scope === payload.scope &&
+    (result.scope === 'selected_measured' || result.scope === 'container_verified'));
+  requireMatch(provider === 'github' && typeof instance === 'string' && typeof native_id === 'string' &&
+    repo.id === job.repository_id && 'repo_' + await digest({ provider, instance, native_id }) === repo.id &&
+    repo.path === 'joku-dev/ha-CPsWMS' && measured.repository_id === repo.path &&
+    measured.profile === measuredProfile && measured.enforcement === 'report-only' &&
+    run.event === 'push' && run.branch === 'main' && typeof run.id === 'string' && /^[1-9][0-9]{0,19}$/.test(run.id) &&
+    typeof run.commit === 'string' && /^[a-f0-9]{40}$/.test(run.commit) &&
+    typeof run.attempt === 'number' && Number.isSafeInteger(run.attempt) && run.attempt > 0 &&
+    run.id === ci.run_id && run.attempt === ci.attempt && run.commit === ci.revision && run.commit === scm.commit);
+
+  const originals = record(binding.originals);
+  const selected = record(payload.originals);
+  requireMatch(await digest(originals) === binding.input_digest &&
+    Object.keys(originals).length === linked.roles.length && Object.keys(selected).length === linked.roles.length &&
+    linked.roles.every(({ role }) => equal(record(originals[role]).reference, selected[role])));
+  const trace = record(record(originals[traceRole]).custody);
+  const source = record(trace.source_facts);
+  const capture = record(record(originals['platform/run.json']).custody);
+  const observed = record(capture.ci);
+  requireMatch(trace.origin === 'scm_source_acquisition' && trace.job_id === payload.source_job_id &&
+    equal(trace.reference, selected[traceRole]) && equal(trace.reference, scm.original_reference) &&
+    scm.path === 'quality/traceability.json' && source.path === scm.path && source.commit === run.commit &&
+    source.repository_id === repo.id && equal(source.repository, { provider, instance, native_id }) &&
+    record(capture.binding).run_revision === 'provider_observed' && observed.revision_role === 'source' &&
+    observed.provider === 'github-actions' && observed.instance === instance && observed.native_id === native_id &&
+    observed.path === repo.path && observed.run_id === run.id && observed.attempt === run.attempt &&
+    observed.revision === run.commit);
+  return { run: run.id, attempt: run.attempt, source: run.commit, checkout: scm.commit, producer: repo.path };
+}
+
+// Never substitute the comparison run, latest job or a history entry.
 export async function readAssuranceRun(job: RuntimeJob, repository: string, linked: LinkedAssuranceV2, signal: AbortSignal) {
   const { kind, payload, repository_id } = job;
-  requireMatch(jobId(job.id) && kind === 'verify_evidence' && job.state === 'succeeded' &&
-    repository_id === repository && /^repo_[a-f0-9]{128}$/.test(repository) && payload?.profile === joinedStandaloneProfile &&
+  const measured = kind === 'assess_measured' && payload?.profile === joinedMeasuredProfile;
+  requireMatch(jobId(job.id) && !job.recovery && job.state === 'succeeded' &&
+    repository_id === repository && /^repo_[a-f0-9]{128}$/.test(repository) && payload &&
+    (measured || (kind === 'verify_evidence' && payload.profile === joinedStandaloneProfile)) &&
     await digest({ kind, payload, repository_id }) === job.plan_digest);
   const ciJob = payload.run_facts_job_id, sourceJob = payload.source_job_id;
   requireMatch(jobId(ciJob) && jobId(sourceJob) && ciJob !== sourceJob);
+  const baseline = payload.baseline_run_facts_job_id;
+  if (measured && baseline != null) requireMatch(jobId(baseline) && baseline !== ciJob && baseline !== sourceJob);
+  async function reference(id: string, type: AssuranceReferenceKind) {
+    signal.throwIfAborted();
+    const ref = await runtimeApi.assuranceReference(repository, id, type, signal);
+    requireMatch(ref.job_id === id && ref.repository_id === repository && ref.kind === type && ref.state === 'succeeded');
+    return ref.selector;
+  }
+  const [ci, scm] = await Promise.all([reference(ciJob, 'capture_ci_facts'), reference(sourceJob, 'capture_scm_source')]);
+  signal.throwIfAborted();
+  if (measured) return measuredRun(job, linked, ci, scm);
   const result = record(record(job.result?.verification).typed_result);
   const binding = record(result.binding);
   const context = record(result.receipt_context);
@@ -35,13 +105,6 @@ export async function readAssuranceRun(job: RuntimeJob, repository: string, link
     payload.revision === result.revision && payload.revision === binding.revision && payload.revision === context.revision &&
     await digest(context) === binding.context_digest);
 
-  async function reference(id: string, type: AssuranceReferenceKind) {
-    signal.throwIfAborted();
-    const ref = await runtimeApi.assuranceReference(repository, id, type, signal);
-    requireMatch(ref.job_id === id && ref.repository_id === repository && ref.kind === type && ref.state === 'succeeded');
-    return ref.selector;
-  }
-  const [ci, scm] = await Promise.all([reference(ciJob, 'capture_ci_facts'), reference(sourceJob, 'capture_scm_source')]);
   requireMatch(typeof ci.run_id === 'string' && /^[A-Za-z0-9._:-]{1,128}$/.test(ci.run_id) &&
     typeof ci.attempt === 'number' && typeof ci.revision === 'string' && typeof scm.commit === 'string' &&
     scm.commit === payload.revision);

@@ -987,3 +987,44 @@ for (const change of ['repository', 'session']) test('RuntimeView drops staged u
   assert.doesNotMatch(document.body.textContent, /synthetic-upload-A/);
   assert.deepEqual(actions, ['/api/runtime/v1/repositories/' + first + '/originals/stages/recover']);
 }));
+
+test('linked measurements bind the measured run, SCM receipt and original provider observation, never the baseline', async () => {
+  const { syntheticMeasuredRun } = await import('./measured-run-fixture.ts');
+  const { readAssuranceRun } = await import('../src/assurance-run.ts');
+  const { validateLinkedAssurance } = await import('../src/runtime-types.ts');
+  const { runtimeApi } = await import('../src/runtime-api.ts');
+  const saved = runtimeApi.assuranceReference;
+  const calls: string[] = [];
+  const read = async (x: any) => {
+    runtimeApi.assuranceReference = async (_repo, id) => {
+      calls.push(id);
+      return id === x.ci.job_id ? x.ci : x.source;
+    };
+    return readAssuranceRun(x.job, x.job.repository_id, validateLinkedAssurance(x.linked) as any, new AbortController().signal);
+  };
+  try {
+    const x = await syntheticMeasuredRun();
+    assert.deepEqual(await read(x), { producer: x.base.repository.path, run: '42', attempt: 2, source: x.run.commit, checkout: x.run.commit });
+    assert.deepEqual(calls, [x.ci.job_id, x.source.job_id]);
+    for (const change of [
+      (f: any) => f.ci.selector.run_id = '43', (f: any) => f.ci.selector.attempt++,
+      (f: any) => f.ci.repository_id = 'foreign', (f: any) => f.ci.selector.revision = 'b'.repeat(40),
+      (f: any) => f.source.selector.commit = 'b'.repeat(40), (f: any) => f.source.selector.path = 'wrong',
+      (f: any) => f.source.selector.original_reference.id = '0'.repeat(32),
+      (f: any) => f.job.payload.baseline_run_facts_job_id = f.ci.job_id,
+      (f: any) => f.originals['platform/run.json'].custody.ci.attempt++,
+      (f: any) => f.originals['platform/run.json'].custody.ci.native_id = '4',
+      (f: any) => f.originals['repository/quality/traceability.json'].custody.job_id = f.ci.job_id,
+      (f: any) => f.base.repository.path = 'other/repository', (f: any) => f.run.branch = 'other',
+      (f: any) => f.job.payload.originals['platform/run.json'].id = '0'.repeat(32),
+    ]) {
+      const fixture = await syntheticMeasuredRun(); change(fixture); await fixture.reseal();
+      await assert.rejects(read(fixture));
+    }
+    const tampered = await syntheticMeasuredRun();
+    tampered.job.result.assessment_content_digest.value = 'f'.repeat(128);
+    await assert.rejects(read(tampered));
+    delete (x.job.payload as any).run_facts_job_id;
+    await assert.rejects(read(x));
+  } finally { runtimeApi.assuranceReference = saved; }
+});

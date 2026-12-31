@@ -621,6 +621,22 @@ separate Aussagen. Ein Sitzungs- oder Repositorywechsel verwirft die alte Ansich
 führt Vertrag und Grenzen. Dieser Leseweg schreibt keine öffentliche Statusdatei
 und ersetzt die gesondert geregelte Ergebnisaufnahme nicht.
 
+## Messlauf einer verknüpften Bewertung prüfen
+
+Im geschützten Arbeitsbereich das Repository und den abgeschlossenen
+Auftrag `assess_measured` mit Profil `ha-cpswms-l1-measured-joined-v3`
+und verknüpften Nachweisen der Version 2 wählen. Mit Leserecht
+**CI-Lauf und Checkout anzeigen** öffnen. Erst dann liest das Control
+Center die gespeicherten CI- und SCM-Bezüge dieses Auftrags. Vergleiche
+Laufnummer, Versuch und Quellrevision mit der Revision der Traceability-Datei.
+Der Workflowname stammt aus dem Messprofil. Für die tatsächliche Ausführung,
+die Signatur und den Trust gelten weiterhin die getrennten Nachweise.
+
+Bei **Laufdetails nicht verfügbar** die Berechtigung und die beiden
+Auftragsbezüge prüfen. Fehlende oder widersprüchliche Bezüge bleiben
+offen. Weder der Vergleichslauf noch ein neuerer Lauf dienen als Ersatz.
+Die Anzeige erneuert keine Prüfung und löst keine Aktion beim Anbieter aus.
+
 ## Quellenreview mit aktuellem GRQ-/DCR-Kontext prüfen
 
 Bei einem abgeschlossenen separaten Quellenreview **Quellenprüfung ansehen**

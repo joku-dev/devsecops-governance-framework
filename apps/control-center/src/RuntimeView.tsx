@@ -640,7 +640,8 @@ export function AssuranceJobResult({ job, repository, canOperate, canRead, scope
     if (!result) return <p>Der abgeschlossene Nachweis bleibt über die geprüfte Referenzauswahl verfügbar. Eine erfolgreiche Ausführung ist keine Governance-Freigabe.</p>;
     const value = validateLinkedAssurance(result.linked_assurance);
     return <>
-      {canRead && job.kind === 'verify_evidence' && job.payload?.profile === joinedStandaloneProfile &&
+      {canRead && !job.recovery && ((job.kind === 'verify_evidence' && job.payload?.profile === joinedStandaloneProfile) ||
+        (job.kind === 'assess_measured' && job.payload?.profile === joinedMeasuredProfile)) &&
         value.profile === 'axiom-native-linked-assurance-v2' &&
         <AssuranceRun key={job.id} job={job} repository={repository} linked={value} scope={scope} />}
       <LinkedAssuranceView value={value} />

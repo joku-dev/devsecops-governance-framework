@@ -12,7 +12,9 @@ export function AssuranceRun({ job, repository, linked, scope }: {
 }) {
   // Jobs are refreshed every four seconds. Keep only the current immutable
   // selection open, and discard late responses on close or session change.
+  const assessment = job.result?.assessment as { measured_result?: { result_digest?: unknown } } | undefined;
   const key = JSON.stringify([repository, job.id, job.plan_digest, job.updated_at, job.result?.verification_content_digest,
+    job.kind, assessment?.measured_result?.result_digest, job.result?.assessment_content_digest, job.payload?.baseline_run_facts_job_id,
     job.payload?.run_facts_job_id, job.payload?.source_job_id, linked.roles.map(row => row.proof_ids)]);
   const [opened, setOpened] = useState<{ key: string; scope?: SessionScope }>();
   const [state, setState] = useState<{ key: string; value: Run | 'failed' }>();
@@ -47,9 +49,14 @@ export function AssuranceRun({ job, repository, linked, scope }: {
       : data === 'failed' ? <InlineNotification kind="warning" title="Laufdetails nicht verfügbar"
           subtitle="Die gespeicherten Bezüge konnten für diese Bewertung nicht bestätigt werden." hideCloseButton />
       : <div>
+        {'producer' in data && typeof data.producer === 'string' && <>
+          <p>Produzierendes Repository <strong>{data.producer}</strong> · GitHub Actions</p>
+          <p>Workflow laut Messprofil <code>.github/workflows/l1-measured-evidence.yml</code></p>
+          <p>Angezeigt wird der Messlauf. Das Profil allein bestätigt keine Signatur.</p>
+        </>}
         <p>CI-Lauf <strong>{data.run}</strong> · Versuch {data.attempt}</p>
         <dl><dt>CI-Quellrevision</dt><dd><code>{data.source}</code></dd>
-          <dt>Angegebener Checkout der Bewertung</dt><dd><code>{data.checkout}</code></dd></dl>
+          <dt>{'producer' in data ? 'SCM-Revision der Traceability-Datei' : 'Angegebener Checkout der Bewertung'}</dt><dd><code>{data.checkout}</code></dd></dl>
         <p>Der SCM-Bezug allein bestätigt keine Ausführung. Die gespeicherten Prüfungen und der Vertrauensstatus bleiben unverändert.</p>
       </div>)}
   </section>;
