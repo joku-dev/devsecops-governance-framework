@@ -1,5 +1,9 @@
 # Governance Repository Operations Handbook
 
+**AXIOM V2.1** · [Native Installation, Betrieb und Wiederherstellung](axiom-v2.1-betrieb.md) · [Bedienung der geschützten Runtime](axiom-v2.1-bedienung.md)
+
+Die folgenden Hinweise zur bisherigen Workbench beziehungsweise zur öffentlichen Projektion gelten jeweils nur für das dort beschriebene Betriebsprofil.
+
 ## Workbench and VM operations, 15 November 2026
 
 The private Workbench can run independently on macOS and the Ubuntu VM. Start

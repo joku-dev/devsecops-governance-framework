@@ -1,10 +1,27 @@
 # Detaillierter Funktionskatalog des Governance-Repositories
 
-## Aktueller Stand: Mac, VM und Portabilität — 15. November 2026
+## AXIOM V2.1 · Funktionen auf `86cd3d95`
+
+Diese Zuordnung ergänzt die 22 bisherigen Bereiche. [Bedienung](axiom-v2.1-bedienung.md), [Betriebsanleitung](axiom-v2.1-betrieb.md) und [technisches Inventar](repository-technical-function-inventory.md) führen von der Aufgabe zur jeweiligen Implementierung.
+
+| Aufgabe und Eingabe | Verarbeitung und Ergebnis | Grenze |
+| --- | --- | --- |
+| Anmelden und Repository wählen | Die API prüft Identität und projektspezifische Leserechte. Die Oberfläche zeigt die zulässigen Arbeitsbereiche. | Die Freigabe der öffentlichen Projektion gewährt keine Runtime-Rolle. |
+| Originale aufnehmen | Import oder kontrollierter Upload speichert Inhalt, Identität und Integritätsbezug. Unterbrechungen bleiben nachvollziehbar. | Ein Import entscheidet keine Quelle. |
+| Versionen vergleichen | Zwei Importaufträge liefern Anforderungsdeltas, ein unabhängiges Review ergänzt Empfehlung und Registerbezug. | GRQ-Vorschläge und strukturelle DCR-Hinweise brauchen fachliche Bewertung. |
+| SCM und CI zuordnen | Adapter erfassen Checkout, Revision, Lauf und Versuch. Der Worker sammelt zugehörige Originale und Belege. | Fehlende oder widersprüchliche Zuordnung bleibt offen. |
+| DevSecOps und Architektur auswerten | Modell und Eingaben ergeben einen gespeicherten Bericht mit Kontrollen oder Gates, Befunden und Empfehlungen. | Report-only, ohne automatische Freigabe oder Veröffentlichung. |
+| Messung und Herkunft prüfen | Zu einer gespeicherten Bewertung lassen sich Lauf, Original und Nachweis verfolgen. Die gemeinsame Auswertung erhält die Herkunft der Eingaben. | Technischer Befund, Nachweisqualität und fachliche Abnahme getrennt lesen. |
+| Maßnahmen nachvollziehen | Eine ausgewählte Quittung liefert Ereignisse, Zuständigkeit, Frist, Ausnahmen und Wiederöffnung zum Stichtag. | Der integrierte Beispielweg arbeitet mit synthetischen Testdaten. |
+| Aufträge und Ergebnisse verwalten | API und Worker trennen Annahme, Ausführung und Ergebnis. Die Job-ID verbindet Verlauf und gespeicherten Bericht. | Ein beendeter Prozess allein bestätigt keinen Auftragserfolg. |
+| Zustand und Paket wechseln | Sicherung, Wiederherstellung in ein frisches Ziel und Aktivierung binden den Zustand an das geprüfte Paketpaar. | Ungeklärte Vorgänge bleiben gesperrt. Die erneute Ausführung braucht eine eigene Zulassung. |
+| Dokumentation pflegen | Ein Merge liefert einen prüfbaren Dokumentationsvorschlag. Die wöchentliche Prüfung erkennt fehlende, zusätzliche und umbenannte Inventarpfade. | Semantik, Betrieb und Freigabe beurteilt ein Mensch. |
+
+## Historischer Stand zu Mac, VM und Portabilität — 15. November 2026
 
 Quellstand `4f6f5bbc2614760a35fe9d79602bcf5b19bc6e74`; der unten gebundene
 Ausgangskatalog vom 7. November bleibt als historischer Inventarstand erhalten.
-Der [aktuelle Abgleich](../status/repository-documentation-reconciliation-2026-11-15.md)
+Der [damalige Abgleich](../status/repository-documentation-reconciliation-2026-11-15.md)
 ordnet die neuen Funktionen und Dokumentationsentwürfe zu.
 
 | Funktion | Implementierung und Betriebsgrenze |
@@ -104,13 +121,23 @@ Der öffentliche Viewer veröffentlicht lesende Projektionen.
 Der [Abgleich vom 7. November](../status/repository-documentation-reconciliation-2026-11-07.md)
 ordnet die offenen Dokumentationsentwürfe und ihre abgelösten Aussagen ein.
 
+## Abgleich nach der Integration
+
+<!-- DOCS_REFRESH_CATALOG:start -->
+### PR #450: feat: AXIOM V2.1 runtime and controlled package updates (`86cd3d95df3a`)
+
+- feat: AXIOM V2.1 runtime and controlled package updates
+
+Die fachliche Zuordnung und Auswirkungen auf bestehende Funktionsbereiche sind vor dem Merge dieses Dokumentations-PRs redaktionell zu prüfen.
+<!-- DOCS_REFRESH_CATALOG:end -->
+
 ## Historisch übernommene Implementierungsnotizen
 
 Die folgenden Notizen dokumentieren frühere Merges und deren damalige Einordnung.
 Insbesondere sind die 867 Lifecycle-Proposals erhaltene Aufzeichnungen; sie sind
 keine Zählung heute neu extrahierter expliziter Anforderungen.
 
-<!-- DOCS_REFRESH_CATALOG:start -->
+
 ### PR #272: docs: PRA-Review-Empfehlung dokumentieren (`ee20f518dc03`)
 
 - docs: PRA-Review-Empfehlung dokumentieren
@@ -200,7 +227,7 @@ Die fachliche Einordnung wurde vom Maintainer fachlich abgenommen.
 - Assert the projected pilot status in the focused test.
 
 Die fachliche Einordnung wurde vom Maintainer fachlich abgenommen.
-<!-- DOCS_REFRESH_CATALOG:end -->
+
 
 Seit der Beobachtung `46b33429` wurden PR #200 und PR #178 gemergt. Der Viewer
 zeigt nun einen validierten, lesenden Lifecycle-Nächste-Schritte-Bereich mit
@@ -1106,8 +1133,7 @@ Querverweise bereitstellen.
 **Eingaben:** Zusammenfassung und Titel des gemergten PRs, dessen Merge-Commit,
 die geänderten Implementierungspfade und der aktuelle Main-Stand.
 
-**Ablauf:** `Documentation Refresh` reagiert auf den geschlossenen, gemergten
-PR. Der Generator übernimmt die PR-Zusammenfassung als redaktionellen Entwurf,
+**Ablauf:** `Documentation Refresh` ordnet den Push auf `main` einem eindeutig gemergten PR zu. Der Generator übernimmt die PR-Zusammenfassung als redaktionellen Entwurf,
 listet betroffene Implementierungspfade und aktualisiert markierte Abschnitte
 in README, Katalog und Inventar. Eine lokale Markdown-Linkprüfung und ein
 strikter MkDocs-Build werden im Auditbericht festgehalten. Bei Änderungen an

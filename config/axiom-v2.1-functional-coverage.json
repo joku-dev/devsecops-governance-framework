@@ -11940,11 +11940,11 @@
         "GAP-security"
       ],
       "current_source_binding": {
-        "binding_revision": 3,
-        "sha256": "c8890caa7bd93649a2318996c93e112d925a3fb08fc50c678e2ca3f9a87dd67c",
+        "binding_revision": 4,
+        "sha256": "f902ddd18834eb7fac8e24dafcc3fd2be426204948419ca850081d9a58bc3320",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
-        "change_note": "Recognize only the inspected workflow and isolated publication code together. Flag missing or changed writer code for review.",
+        "change_note": "GCR-2026-361 binds the reviewed main-push workflow and unchanged draft publisher. Reject unrecognized bytes in either file under the existing report-only check.",
         "semantic_qualification": "pending"
       }
     },
@@ -15550,11 +15550,11 @@
         "GAP-documentation"
       ],
       "current_source_binding": {
-        "binding_revision": 2,
-        "sha256": "b8c431f9afba45eadf9c3e5118a271bf5657fe9d1eeb16e2ecb5aee5ec86c499",
+        "binding_revision": 3,
+        "sha256": "eef6ffa308ad1861ec778f9fad598a50e4a301b4f525a25ee7c43ae469b43a2f",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
-        "change_note": "GCR-2026-271 delegates to shared documentation proposals and retains both sides of Git moves. Human review remains required.",
+        "change_note": "GCR-2026-361 adds standalone inventory comparison and explicit regeneration from tracked production paths while preserving the merged PR proposal contract.",
         "semantic_qualification": "pending"
       }
     },
@@ -16920,11 +16920,11 @@
         "GAP-documentation"
       ],
       "current_source_binding": {
-        "binding_revision": 3,
-        "sha256": "42379d6944bffdcd1c099c2407628ae50b505e4d013cd4f9d9da8b13643e74e6",
+        "binding_revision": 4,
+        "sha256": "9de8837e779f9aad970483e3f0863d72f3b2920b401ea921c2ac042b4ed613f6",
         "git_mode": "100644",
         "historical_relation": "intentional_change",
-        "change_note": "Compare the complete validated merge range, including linear rebases. Keep create-only publication and draft checks.",
+        "change_note": "GCR-2026-361 resolves merged PRs from main pushes with read-only lookup and schedules a read-only inventory check. Draft review and release boundaries remain separate.",
         "semantic_qualification": "pending"
       }
     },

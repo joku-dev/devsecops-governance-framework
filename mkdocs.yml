@@ -3,6 +3,14 @@ nav:
   - Home: index.md
   - Official Entrypoints: official-entrypoints.md
   - Reading Compass: lesekompass.md
+  - AXIOM V2.1:
+      - Einstieg und Stand: operations/planning/axiom-v2.1-entry.md
+      - Installation und Betrieb: operations/guides/axiom-v2.1-betrieb.md
+      - Control Center bedienen: operations/guides/axiom-v2.1-bedienung.md
+      - macOS und Ubuntu im Detail: operations/guides/axiom-v2-runtime-platforms.md
+      - Lokales Betriebsprofil: operations/guides/axiom-v2.1-local-operating-profile.md
+      - Paketwechsel: operations/guides/axiom-v2.1-controlled-package-updates.md
+      - Nachweise und Migration: operations/guides/native-assurance-proofs.md
   - Foundation:
       - Vision: foundation/01_VISION.md
       - Constitution: foundation/02_CONSTITUTION.md

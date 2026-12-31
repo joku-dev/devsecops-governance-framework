@@ -522,7 +522,7 @@ profile. TLS verification is never disabled. Additional endpoint origins require
 `allowed_endpoint_origins` list. Configuration is trusted local deployment data.
 
 Add `snapshot_policy` with the same version-1 reader policy documented in the
-[Control Center identity guide](control-center.md) to grant saved-result access.
+[Control Center identity guide](control-center-identity.md) to grant saved-result access.
 Omitting that policy gives no snapshot reader grants. Runtime roles remain in
 `oidc.grants`, keyed by subject and opaque runtime repository identity, and are
 rechecked against the current private configuration. Changes to the browser or
@@ -679,6 +679,22 @@ same-package queue-v1 semantics remain separate. Successful liveness does not
 establish workflow compatibility, governance approval or operating acceptance.
 
 ## Verification status
+
+### Integration on 31 December 2026
+
+The [native runtime jobs](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/52929198640) and [VM workflow](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/52929198680) passed on `38b0311a`, the same source tree as merge `86cd3d95`.
+
+| Test scope | Evidence boundary |
+| --- | --- |
+| macOS, Python 3.12 and 3.13 | Hosted test jobs. Use Python 3.13 for the native installation. |
+| Ubuntu 24.04 and 26.04, amd64 and arm64 | Four disposable native profiles with the configured installation checks. |
+| PostgreSQL | Integration checks on a test database. Site-specific restore, access and capacity still require operational verification. |
+
+[Installation and operating guide](axiom-v2.1-betrieb.md) · [Browser tasks](axiom-v2.1-bedienung.md)
+
+### Historical qualification before the integration
+
+The following open checks and results refer to the earlier scope recorded here.
 
 Package tests use real ML-DSA-65 signatures and include altered files, metadata,
 permissions, duplicates, links, traversal, extra/missing members, changed source

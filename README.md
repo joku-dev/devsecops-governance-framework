@@ -11,12 +11,19 @@ AXIOM is an engineering governance runtime that connects governance rules,
 architecture checks, document consistency review and traceable evidence through
 controlled feedback. DevSecOps is a core application area of this runtime.
 
-**AXIOM V2.1 in Entwicklung:** [Verbindliches Goal, gemeinsamer Branch und aktueller Status](docs/operations/planning/axiom-v2.1-goal-and-status.md).
+**AXIOM V2.1 · 31. Dezember 2026** · [PR #450](https://github.com/joku-dev/devsecops-governance-framework/pull/450) ist als [`86cd3d95`](https://github.com/joku-dev/devsecops-governance-framework/commit/86cd3d95df3a0ff9e64d371032a77999be33f256) in `main` integriert. Die technische Integration lässt Betriebsabnahme, reale IdP-Anbindung und Freigabe für eine konkrete Umgebung offen. Das [Repository-Release v0.3.0](https://github.com/joku-dev/devsecops-governance-framework/releases/tag/v0.3.0-public-adoption) wurde am 21. Dezember veröffentlicht.
+
+[Installation und Betrieb](docs/operations/guides/axiom-v2.1-betrieb.md) · [Control Center bedienen](docs/operations/guides/axiom-v2.1-bedienung.md) · [Architektur](docs/governance/architecture/governance-as-code-system-architecture.md#axiom-v21) · [Funktionskatalog](docs/operations/guides/repository-function-catalog.md) · [Technisches Inventar](docs/operations/guides/repository-technical-function-inventory.md)
+
+[Verbindliches Goal und bisheriger Verlauf](docs/operations/planning/axiom-v2.1-goal-and-status.md).
 Der [Streaming-/Measured-Leitfaden](docs/operations/guides/axiom-v2.1-streaming-measured.md) beschreibt Originalaufnahme, vollständige Messbewertung und kontrollierte Wiederherstellung des Entwicklungskandidaten.
 
-Aktueller Funktionsumfang: [detaillierter Katalog mit 22 Bereichen](docs/operations/guides/repository-function-catalog.md)
-und [vollständige technische Funktionsliste](docs/operations/guides/repository-technical-function-inventory.md).
 <!-- DOCS_REFRESH_LATEST:start -->
+## PR #450: feat: AXIOM V2.1 runtime and controlled package updates (`86cd3d95df3a`)
+
+- feat: AXIOM V2.1 runtime and controlled package updates
+<!-- DOCS_REFRESH_LATEST:end -->
+
 ## Implementation readback — 15 November 2026
 
 Implementation source: `adc4643bb7a5c962e4efb1525298ad9e652c73d2`. The
@@ -42,16 +49,16 @@ separates merged capabilities, the installed VM revision and remaining live acce
   publisher handoff and live GitLab/Bamboo/Bitbucket acceptance remain separate steps.
   Target versions and URLs remain open; measured 1,000/2,000-repository fixtures
   establish engineering evidence, not production capacity approval.
-<!-- DOCS_REFRESH_LATEST:end -->
+
 [Kapazitätsbewertung für 300 bis 1.500 Consumer-Repositories](docs/operations/planning/consumer-scale-capacity-assessment.md).
 Der [GitHub-Lifecycle-Pilot](docs/operations/status/governance-lifecycle-current-state.md)
 ist seit der persönlichen LD-07-Abnahme und den geprüften Merges #92/#93 am
 13. September 2026 aktiv, manuell und report-only.
 
-The latest published repository adoption release observed on 15 November is
+At the historical check on 15 November, the latest published repository adoption release was
 [v0.2.0](docs/releases/v0.2.0-public-adoption.md).
-[v0.3.0](docs/releases/v0.3.0-public-adoption.md) contains preparation assets;
-no `v0.3.0-public-adoption` remote tag or published GitHub Release was present.
+[v0.3.0](docs/releases/v0.3.0-public-adoption.md) was then in preparation.
+The [published release](https://github.com/joku-dev/devsecops-governance-framework/releases/tag/v0.3.0-public-adoption) supersedes this observation.
 The [release index](docs/releases/index.md) distinguishes baseline tags,
 repository releases and the versions pinned by accepted consumer results.
 

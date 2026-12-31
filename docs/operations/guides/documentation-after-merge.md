@@ -1,5 +1,25 @@
 # Dokumentation nach einem Merge aktualisieren
 
+## Automatik und Wiederanlauf
+
+Für PR #450 scheiterte der [frühere Auslöser](https://github.com/joku-dev/devsecops-governance-framework/actions/runs/52965877139) vor dem ersten Job. Der neue Ablauf liest bei `push` auf `main` den vorherigen und den neuen Commit. Ein separater, lesender Job ermittelt über GitHub genau einen gemergten PR für Repository, Zielbranch und Commit. Er verwendet keinen Checkout. Erst danach arbeitet die Entwurfserstellung mit dem vertrauenswürdigen `main`. Der Publisher prüft den aktuellen Branchstand erneut. Eine Freischaltung von `pull_request_target` ist dafür entbehrlich.
+
+Bei erzwungenem Push, unklarem PR oder abweichendem ersten Elterncommit endet die Automatik vor der Veröffentlichung. Für einen manuellen Lauf `main` wählen und die tatsächlichen Grenzen verifizieren. Bei PR #450 waren dies `0c1504fb` und `86cd3d95`. Die Eingabefelder verlangen vollständige Commit-IDs. Ein manueller Lauf kann einen Entwurf veröffentlichen und CI auslösen.
+
+## Inventar prüfen
+
+Montags um 06:17 UTC vergleicht der geplante Workflow mit Leserechten alle erfassten Pfade und Summen. Bei Abweichungen schlägt dieser Prüflauf fehl. Er schreibt keine Dateien und öffnet keinen PR. Für die lokale Nacharbeit im Arbeitsbranch zuerst neue Dateien zum Index hinzufügen, dann die Änderung prüfen.
+
+```bash
+python3 scripts/reconcile_documentation_after_merge.py --check-inventory
+# Nach festgestellter Abweichung die Liste im Arbeitsbranch erneuern
+python3 scripts/reconcile_documentation_after_merge.py --update-inventory
+git diff -- docs/operations/guides/repository-technical-function-inventory.md
+python3 scripts/reconcile_documentation_after_merge.py --check-inventory
+```
+
+Die Prüfung erfasst auch Umbenennungen bei gleichbleibender Anzahl. Inhaltliche Änderungen unter demselben Pfad, Bedienwege und Bereiche außerhalb der [Inventargrenzen](repository-technical-function-inventory.md) im PR gesondert bewerten.
+
 ## Zweck
 
 Der Workflow `Documentation Refresh` bereitet nach jedem Merge eines PRs mit
@@ -35,7 +55,7 @@ und einen Auditbericht. Die Änderungen werden nie direkt nach `main` geschriebe
 ## Vergleichsbereich kontrollieren
 
 Bei einem Merge-Commit verwendet der Workflow dessen ersten Elterncommit.
-Bei linearer Historie verwendet er die im GitHub-Ereignis gemeldete Basis.
+Bei linearer Historie verwendet er den vorherigen Stand des Pushs.
 Ein Squash kann aus einem Commit bestehen. Bei mehreren Commits muss die
 Anzahl zum PR passen. Der Workflow vergleicht auch die Anzahl der geänderten
 Dateien. So bleibt eine frühere Codeänderung sichtbar, wenn der letzte

@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import html
+import sys
 import re
 import subprocess
 from pathlib import Path
@@ -106,8 +108,41 @@ def render(args: argparse.Namespace) -> bool:
     return True
 
 
+def inventory_snapshot(root: Path) -> str:
+    """Match the historical inventory scope, including nested script paths."""
+    groups = {
+        "Python": ["scripts/*.py"],
+        "Shell": ["scripts/*.sh"],
+        "Web": ["scripts/*." + ext for ext in ("mjs", "js", "html", "css")],
+        "Workflows": [".github/workflows/*.yml", ".github/workflows/*.yaml"],
+        "OPA": ["policies/opa/*.rego"],
+    }
+    sections = []
+    total = 0
+    for name, patterns in groups.items():
+        raw = subprocess.check_output(["git", "ls-files", "-z", "--", *patterns], cwd=root)
+        paths = [path.decode("utf-8") for path in raw.split(b"\0") if path]
+        total += len(paths)
+        sections.append(f"<details><summary>{name} · {len(paths)}</summary>\n"
+                        "<pre>" + "\n".join(html.escape(path) for path in paths) + "</pre>\n</details>")
+    return f"**{total} Dateien**\n\n" + "\n\n".join(sections)
+
+
+def inventory_command(check: bool) -> int:
+    text = INVENTORY.read_text(encoding="utf-8")
+    updated = replace_block(text, "TRACKED_INVENTORY", inventory_snapshot(ROOT))
+    if check and text != updated:
+        print("Inventory drift. Review the diff after --update-inventory.")
+        return 1
+    if not check:
+        INVENTORY.write_text(updated, encoding="utf-8")
+    return 0
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    if sys.argv[1:] in (["--check-inventory"], ["--update-inventory"]):
+        return inventory_command(sys.argv[1] == "--check-inventory")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Standalone: --check-inventory or --update-inventory")
     parser.add_argument("--base", required=True, help="base SHA of the merged PR")
     parser.add_argument("--merge", required=True, help="merge commit SHA")
     parser.add_argument("--pr", required=True, type=int)
