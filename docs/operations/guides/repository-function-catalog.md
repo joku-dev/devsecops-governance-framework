@@ -124,9 +124,11 @@ ordnet die offenen Dokumentationsentwürfe und ihre abgelösten Aussagen ein.
 ## Abgleich nach der Integration
 
 <!-- DOCS_REFRESH_CATALOG:start -->
-### PR #450: feat: AXIOM V2.1 runtime and controlled package updates (`86cd3d95df3a`)
+### PR #454: docs(axiom): consolidate V2.1 operations and restore documentation checks (`ca288715ffa5`)
 
-- feat: AXIOM V2.1 runtime and controlled package updates
+- Consolidate the AXIOM V2.1 installation, operations and Control Center guides after #450. Update the architecture, release history, technical inventory and site navigation.
+- Replace the failed post-merge trigger with a read-only lookup of a merged PR on a main push. Retain the isolated draft publisher and add a weekly read-only inventory check.
+- Bind the exact reviewed workflow and refresh the current coverage and migration reports. Keep historical references and pending qualification intact.
 
 Die fachliche Zuordnung und Auswirkungen auf bestehende Funktionsbereiche sind vor dem Merge dieses Dokumentations-PRs redaktionell zu prüfen.
 <!-- DOCS_REFRESH_CATALOG:end -->
