@@ -420,19 +420,6 @@ def _derive_level(rows):
     return level
 
 
-def _scan_freshness(policy, times, verified_at):
-    """Report the limiting check. A known failure outranks an unknown clock."""
-    rank = {'fail': 0, 'not_evaluated': 1, 'pass': 2}
-
-    def evaluate(value):
-        instant = evidence_trust.scan_time_key(value)
-        check = evidence_trust.evaluate_freshness(policy, produced_at=value if instant else None,
-                                                   evaluated_at=verified_at)
-        return (rank[check['result']], instant or ()), check
-
-    return min(map(evaluate, times or [None]), key=lambda item: item[0])[1]
-
-
 def _native_present_factory(context, verified_at, typed):
     verified = _checks(context)
     def present(mapping, control, measured, matching_typed, at):
@@ -453,7 +440,7 @@ def _native_present_factory(context, verified_at, typed):
         # Production time is a producer manifest claim, never capture/now.
         times = [context['_manifest_times'].get(ref.split('/', 1)[0]) for ref in control['evidence_refs']]
         if policy['id'] == 'freshness-vulnerability-scan-24h':
-            fresh = _scan_freshness(policy, times, verified_at)
+            fresh = evidence_trust.evaluate_scan_freshness(policy, times, verified_at)
         else:
             valid = [value for value in times if evidence_trust._parse_timestamp(value) is not None]
             produced = min(valid, key=evidence_trust._parse_timestamp, default=None)
@@ -496,7 +483,7 @@ def _typed_results(domain, context, verified_at, image_times):
         policy_id = 'freshness-sbom-subject-bound' if kind == 'sbom' else 'freshness-vulnerability-scan-24h'
         policy = evidence_trust.load_freshness_policy(assurance.POLICY_PATH, policy_id)
         if kind == 'vulnerability_scan':
-            fresh = _scan_freshness(policy, image_times, verified_at)
+            fresh = evidence_trust.evaluate_scan_freshness(policy, image_times, verified_at)
         else:
             fresh = evidence_trust.evaluate_freshness(policy, produced_at=domain['produced_at'],
                                                        evaluated_at=verified_at, subject_bound=True)

@@ -11,6 +11,19 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### 31. Dezember 2026 · Zeitprüfung für O12
+
+[GCR-359](../../governance/change-requests/GCR-2026-359-v2.1-container-scan-times.md)
+vereinheitlicht die Prüfung der fünf Imagezeiten bei direkter Übernahme
+und in der Runtime. Auf dem lokalen Ausgangsstand `5709688f` konnte ein
+aktueller Scan eine Zeitüberschreitung oder eine Angabe in der Zukunft
+verdecken. Der Kandidat auf `feat/axiom-v2.1` behält die Grenze von
+24 Stunden und die gesonderte Prüfung des Abhängigkeitsaudits für 010 bei.
+[PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+steht beim Abgleich auf `300ddd46`. Die gehostete Prüfung und Abnahme
+stehen aus. Im Control Center bleibt der positive Bedienweg vom Befund
+bis zur belegten Maßnahme oder Ausnahme offen.
+
 ### 31. Dezember 2026 · Eindeutige Baseline für O16 und O17
 
 [GCR-358](../../governance/change-requests/GCR-2026-358-v2.1-baseline-workflow.md)

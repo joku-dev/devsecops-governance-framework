@@ -270,6 +270,19 @@ def evaluate_freshness(
     return check
 
 
+def evaluate_scan_freshness(policy, times, verified_at):
+    """Report the limiting check. A known failure outranks an unknown clock."""
+    rank = {'fail': 0, 'not_evaluated': 1, 'pass': 2}
+
+    def evaluate(value):
+        instant = scan_time_key(value)
+        check = evaluate_freshness(policy, produced_at=value if instant else None,
+                                                   evaluated_at=verified_at)
+        return (rank[check['result']], instant or ()), check
+
+    return min(map(evaluate, times or [None]), key=lambda item: item[0])[1]
+
+
 def build_trust_capture(
     *,
     governance_domain: str,

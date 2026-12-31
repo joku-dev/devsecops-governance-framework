@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'scripts'))
-from lib.container_typed_evidence import PROFILE, SERVICES, NAMES, SBOM_NAMES, verify_bundle, verify_docker_archive
+from lib.container_typed_evidence import LEGACY_PROFILE, PROFILE, SERVICES, NAMES, SBOM_NAMES, verify_bundle, verify_docker_archive
 from lib.evidence_trust import load_freshness_policy, promote_effective_level, verify_trust_capture
 from intake_ha_container_trust import bind_artifact, extract_selected, prior_for_evidence_type
 from generate_typed_evidence_results_index import project_result
@@ -328,6 +328,60 @@ class ContainerTypedTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'exactly one'):bind_artifact([a,a],a['name'],args[0])
             a=deepcopy(a);a['workflow_run']['head_sha']='wrong'
             with self.assertRaisesRegex(ValueError,'binding'):bind_artifact([a],a['name'],args[0])
+
+    def _time_bundle(self, times, profile=PROFILE):
+        with tempfile.TemporaryDirectory() as temp:
+            args = self.bundle(Path(temp))
+            args[2]['profile'] = profile
+            for service, value in zip(SERVICES, times, strict=True):
+                if profile == LEGACY_PROFILE:
+                    for key in ('sbom_sha256', 'sbom_component_count'):
+                        del args[2]['images'][service][key]
+                raw = args[3][service][0]
+                manifest = json.loads(raw['manifest.json'])
+                if value is None:
+                    del manifest['context']['observed_at']
+                else:
+                    manifest['context']['observed_at'] = value
+                raw['manifest.json'] = json.dumps(manifest).encode()
+                (args[4][service] / 'manifest.json').write_bytes(raw['manifest.json'])
+            return verify_bundle(*args[:5], verified_at='2026-09-18T10:02:00.0000002Z',
+                                 coverage_artifact=args[5])
+
+    def test_every_image_time_counts_at_full_precision_in_both_profiles(self):
+        edge = '2026-09-17T12:02:00.00000020+02:00'
+        old = '2026-09-17T10:02:00.0000001Z'
+        recent = '2026-09-17T10:02:00.0000003Z'
+        future = '2026-09-18T10:02:00.0000003Z'
+        for profile in (LEGACY_PROFILE, PROFILE):
+            for times, expected, limiting, earliest in (
+                ([recent] * 4 + [edge], 'pass', edge, edge),
+                ([recent] * 4 + [old], 'fail', old, old),
+                ([old] + [recent] * 4, 'fail', old, old),
+                ([recent] * 4 + [future], 'fail', future, recent),
+                ([future, recent, old, edge, recent], 'fail', old, old),
+            ):
+                with self.subTest(profile=profile, times=times):
+                    result = self._time_bundle(times, profile)
+                    scan = result['vulnerability_scan']
+                    check = next(c for c in scan['checks'] if c['id'] == 'freshness_evaluated')
+                    self.assertEqual(expected, check['result'])
+                    self.assertEqual(limiting, check['produced_at'])
+                    self.assertEqual(limiting, scan['capture']['produced_at'])
+                    self.assertEqual('integrity_verified', scan['effective_level'])
+                    if profile == PROFILE:
+                        sbom = result['sbom']
+                        self.assertEqual(earliest, sbom['capture']['produced_at'])
+                        bound = next(c for c in sbom['checks'] if c['id'] == 'freshness_evaluated')
+                        self.assertEqual('pass', bound['result'])
+                    else:
+                        self.assertNotIn('sbom', result)
+
+    def test_invalid_or_missing_image_time_cannot_hide_behind_a_current_scan(self):
+        for invalid in (None, '2026-09-17T10:02Z',
+                        '2026-09-17T10:02:01+00:60', '2026-09-17T10:02:01', False):
+            with self.subTest(time=invalid), self.assertRaisesRegex(ValueError, 'image observation time'):
+                self._time_bundle(['2026-09-17T10:02:01Z'] * 4 + [invalid])
 
     def test_expired_freshness_does_not_become_new_when_rehashed(self):
         with tempfile.TemporaryDirectory() as temp:

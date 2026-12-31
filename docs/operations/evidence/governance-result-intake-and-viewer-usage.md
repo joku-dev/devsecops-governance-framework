@@ -262,8 +262,12 @@ Security view therefore uses the same run, commit, image identities and findings
 as the typed Trust result instead of retaining an older, separately collected
 scan. This projection does not promote findings to a compliance decision or risk
 acceptance.
-Freshness uses the oldest producer image-evidence completion timestamp, not the
-central download time. Vulnerability freshness uses the existing 24-hour window;
+
+The verifier checks all five image manifest times against the existing
+24-hour window. A future or expired time fails the scan freshness check.
+The scan capture records the earliest failing time or, when all five pass,
+the oldest passing time. Fractional seconds are preserved. Missing or
+invalid image times prevent admission of the complete profile.
 SBOM freshness is subject-bound and passes only after the central verifier binds
 the CycloneDX document and complete archive to the same immutable image. Integrity
 verification is separate from content findings, Freshness and Replay. The binding

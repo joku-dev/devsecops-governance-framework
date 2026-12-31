@@ -1,5 +1,4 @@
 """Fixed ha-CPsWMS profile: verify all five Docker archives without executing them."""
-from datetime import datetime
 import gzip
 import hashlib
 import json
@@ -8,7 +7,10 @@ import re
 import tarfile
 import zlib
 
-from lib.evidence_trust import build_typed_trust_capture, canonical_sha256, verify_trust_capture, load_freshness_policy
+from lib.evidence_trust import (
+    build_typed_trust_capture, canonical_sha256, evaluate_scan_freshness,
+    load_freshness_policy, scan_time_key, verify_trust_capture,
+)
 from lib.measured_security import ROOT, SERVICES, REPOSITORY, normalize
 
 LEGACY_PROFILE = 'ha-cpswms-container-trust-v1'
@@ -493,7 +495,10 @@ def _verify_bundle(run, report, declaration, bundles, paths, verified_at, covera
             raise ValueError('Invalid declared archive config digest')
         layers = verify_docker_archive(paths[service] / 'image.tar', subject['image_id'], run['head_sha'],
                                        expected_config_digest=subject.get('archive_config_digest'), cancelled=cancelled)
-        produced_times.append(manifest['context']['observed_at'])
+        observed_at = manifest['context'].get('observed_at')
+        if scan_time_key(observed_at) is None:
+            raise ValueError('Invalid image observation time: ' + service)
+        produced_times.append(observed_at)
         common_image = {'service': service, 'image_id': subject['image_id'],
                         'artifact_id': str(artifact['id']), 'artifact_name': artifact['name'],
                         'artifact_archive_sha256': artifact.get('verified_zip_sha256'),
@@ -535,7 +540,7 @@ def _verify_bundle(run, report, declaration, bundles, paths, verified_at, covera
                     'declared_max_severity': severity, 'severity_consistent': True,
                     'subject_binding': {'mode': 'co_collected', 'scanner_attested': False},
                     'container_images': vulnerability_images, 'independent_attestation': False}
-    produced_at = min(produced_times, key=lambda value: datetime.fromisoformat(value.replace('Z', '+00:00')))
+    produced_at = min(produced_times, key=scan_time_key)
     if domain_only:
         sbom_observations = None
         if profile == PROFILE:
@@ -549,11 +554,16 @@ def _verify_bundle(run, report, declaration, bundles, paths, verified_at, covera
         return {'observations': {'vulnerability_scan': observations, 'sbom': sbom_observations},
             'subjects': subjects_by_type, 'produced_at': produced_at,
             'baseline_resolution': resolve_baseline(run, report, baseline_run=baseline_run)}
+    # A future scan can fail even when the oldest scan passes. Bind the
+    # limiting manifest time to both the capture and its reproducible check.
+    scan_policy = load_freshness_policy(
+        ROOT/'model/evidence/evidence-freshness-policies.yaml', 'freshness-vulnerability-scan-24h')
+    scan_time = evaluate_scan_freshness(scan_policy, produced_times, verified_at)['produced_at']
     trust = build_typed_trust_capture(evidence_type='vulnerability_scan', governance_domain='devsecops',
         collector_id='central-ha-container-collector', collector_version='0.2.0', source_provider='ci_artifact',
         repository_id=REPOSITORY, commit_id=run['head_sha'], workflow_name=run['name'], run_id=str(run['id']),
         run_attempt=run['run_attempt'], artifact_name='l1-control-coverage', source_uri=run['html_url'],
-        produced_at=produced_at, captured_at=verified_at, subjects=subjects_by_type['vulnerability_scan'], observations=observations)
+        produced_at=scan_time, captured_at=verified_at, subjects=subjects_by_type['vulnerability_scan'], observations=observations)
     baseline_resolution = resolve_baseline(run, report, baseline_run=baseline_run)
     observations['baseline_resolution'] = baseline_resolution
     observations['governance_baseline'] = {'ref': baseline_resolution.get('workflow_ref'),
@@ -565,8 +575,8 @@ def _verify_bundle(run, report, declaration, bundles, paths, verified_at, covera
     trusts = {'vulnerability_scan': verify_trust_capture(
         trust, repository_id=REPOSITORY, commit_id=run['head_sha'], run_id=str(run['id']),
         artifact_name='l1-control-coverage', subject_paths=paths_by_type['vulnerability_scan'], verified_at=verified_at,
-        freshness_policy=load_freshness_policy(ROOT/'model/evidence/evidence-freshness-policies.yaml', 'freshness-vulnerability-scan-24h'),
-        produced_at=produced_at,
+        freshness_policy=scan_policy,
+        produced_at=scan_time,
         baseline={'ref': baseline_resolution.get('workflow_ref'), 'sha': baseline_resolution.get('workflow_sha'),
                   'evidence_refs': baseline_resolution.get('evidence_refs', [])},
         baseline_ref=baseline_resolution.get('baseline_ref'), custody_record=vulnerability_custody,
