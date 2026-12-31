@@ -534,6 +534,19 @@ assessment to investigate. The view is report-only. Required evidence
 types do not establish that evidence was provided. Ownership, deadlines,
 consent, execution, exceptions, closure and reopening require separate records.
 
+## Switch repositories in the Control Center
+
+Open **Verlauf öffnen** on a job to read its recorded events under
+**Auftragsverlauf**. Check the job ID above the events. This lookup leaves
+the current job list in place. The history is a snapshot. Open it again
+to fetch subsequent events.
+
+Changing **Repository** clears the current job history, evidence list and
+unsent form data, including the selected file and recovered upload choices.
+A stored upload stays in its original repository. Return to that repository
+and enter its upload key to look it up again. A failed request in another
+repository does not restore the previous view.
+
 ## General DevSecOps and architecture reports
 
 The additive general profile uses the same native proposal lifecycle with a

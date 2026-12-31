@@ -11,6 +11,16 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### 31. Dezember 2026 · Projektwechsel im Control Center
+
+[GCR-356](../../governance/change-requests/GCR-2026-356-v2.1-repository-workspace.md)
+ergänzt O20 auf `feat/axiom-v2.1`. Der Auftragsverlauf bleibt nach dem
+Öffnen lesbar. Ein Wechsel des Repositorys verwirft die lokale Auswahl,
+Evidenzanzeige, den Verlauf und nicht abgesendete Eingaben. Die gespeicherten
+Originale bleiben erhalten. Ausgangsstand ist lokal `e8258a59`.
+[PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+steht bei der Vorbereitung als Entwurf auf `300ddd46`.
+
 ### 31. Dezember 2026 · Vom Architekturbefund zur Empfehlung
 
 Auf `feat/axiom-v2.1` ergänzt [GCR-355](../../governance/change-requests/GCR-2026-355-v2.1-architecture-findings.md)

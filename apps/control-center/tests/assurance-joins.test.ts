@@ -860,3 +860,130 @@ test('run details are opt-in, discard late selections and close on access loss',
     assert.equal(denied, 1);
   } finally { runtimeApi.assuranceReference = original; }
 }));
+
+test('RuntimeView keeps open history and isolates receipts on every repository change commit', async () => withDom(async ({ React, act, root, document, load, select, wait }) => {
+  const { RuntimeView } = await load('/src/RuntimeView.tsx');
+  const first = 'repo_' + '1'.repeat(128), second = 'repo_' + '2'.repeat(128);
+  const job = { id: 'job_' + 'a'.repeat(32), kind: 'intake_evidence', state: 'succeeded', repository_id: first };
+  const receipt = { id: 'c'.repeat(32), repository_id: first, metadata: { name: 'SYNTHETIC-FIRST-RECEIPT' } };
+  const session = { subject: 'synthetic-reader', service_identity: false, csrf: 'synthetic',
+    repository_roles: { [first]: ['viewer'], [second]: ['viewer'] } };
+  const commits: string[] = [];
+  let respond!: (response: Response) => void;
+  const delayed = new Promise<Response>(resolve => { respond = resolve; });
+  globalThis.fetch = async input => {
+    const path = new URL(String(input), 'https://control.example').pathname;
+    if (path.endsWith('/session')) return Response.json(session);
+    if (path.endsWith('/repositories')) return Response.json({ repositories: [first, second].map((id, i) =>
+      ({ id, provider: 'github', path: 'example/' + i })) });
+    if (path.endsWith('/jobs')) return Response.json({ jobs: [job] });
+    if (path.endsWith('/evidence')) return path.includes(second) ? delayed : Response.json({ evidence: [receipt] });
+    if (path.endsWith('/jobs/' + job.id + '/events')) return Response.json({ events: [{ actor: 'SYNTHETIC-FIRST-HISTORY' }] });
+    throw new Error('Unexpected synthetic route ' + path);
+  };
+  const onRender = () => {
+    const field = [...document.querySelectorAll('label')].find(label => label.textContent.startsWith('Repository'))?.querySelector('select');
+    if (field?.value === second) commits.push(document.body.textContent);
+  };
+  await act(async () => root.render(React.createElement(React.Profiler, { id: 'repositories', onRender }, React.createElement(RuntimeView))));
+  await wait(() => document.body.textContent.includes(receipt.id));
+  const evidence = [...document.querySelectorAll('summary')].find(item => item.textContent === receipt.id);
+  const history = [...document.querySelectorAll('button')].find(button => button.textContent === 'Verlauf öffnen');
+  assert.ok(evidence && history);
+  await act(async () => { evidence.click(); history.click(); });
+  const retained = document.body.textContent.includes('SYNTHETIC-FIRST-HISTORY');
+  await select('Repository', second);
+  assert.ok(commits.length);
+  const before = commits.filter(body => /SYNTHETIC-FIRST/.test(body)).length;
+  await act(async () => respond(Response.json({ evidence: [receipt, { id: 'd'.repeat(32), repository_id: second }] })));
+  await wait(() => document.body.textContent.includes('d'.repeat(32)));
+  assert.deepEqual({ retained, before, after: commits.some(body => /SYNTHETIC-FIRST/.test(body)) },
+    { retained: true, before: 0, after: false });
+}));
+
+test('RuntimeView clears receipts and history when the next repository fails or has no read role', async () => withDom(async ({ React, act, root, document, load, select, wait }) => {
+  const { RuntimeView } = await load('/src/RuntimeView.tsx');
+  const [first, second, forbidden, empty] = ['a', 'b', 'c', 'd'].map(value => 'repo_' + value.repeat(128));
+  const job = { id: 'job_' + 'e'.repeat(32), kind: 'intake_evidence', state: 'succeeded', repository_id: first };
+  const id = 'f'.repeat(32);
+  let forbiddenReads = 0, emptyReads = 0;
+  globalThis.fetch = async input => {
+    const path = new URL(String(input), 'https://control.example').pathname;
+    if (path.endsWith('/session')) return Response.json({ subject: 'synthetic', service_identity: false, csrf: 'test',
+      repository_roles: { [first]: ['viewer'], [second]: ['reviewer'], [empty]: ['operator'] } });
+    if (path.endsWith('/repositories')) return Response.json({ repositories: [first, second, forbidden, empty].map((key, i) =>
+      ({ id: key, provider: 'github', path: 'example/' + i })) });
+    if (path.endsWith('/jobs/' + job.id + '/events')) return Response.json({ events: [{ actor: 'SYNTHETIC-EVENT' }] });
+    if (path.endsWith('/evidence') || path.endsWith('/jobs')) {
+      if (path.includes(forbidden)) forbiddenReads++;
+      if (path.includes(second)) return Response.json({}, { status: 403 });
+      if (path.includes(empty)) emptyReads++;
+      return Response.json(path.endsWith('/jobs') ? { jobs: path.includes(first) ? [job] : [] }
+        : { evidence: path.includes(first) ? [{ id, repository_id: first }] : [] });
+    }
+    throw new Error('Unexpected synthetic route ' + path);
+  };
+  await act(async () => root.render(React.createElement(RuntimeView)));
+  await wait(() => document.body.textContent.includes(id));
+  const button = [...document.querySelectorAll('button')].find(item => item.textContent === 'Verlauf öffnen');
+  assert.ok(button);
+  await act(async () => button.click());
+  assert.match(document.body.textContent, /SYNTHETIC-EVENT/);
+  await select('Repository', second);
+  await wait(() => document.body.textContent.includes('fehlt die Berechtigung'));
+  for (const target of [second, forbidden, empty]) {
+    if (target !== second) await select('Repository', target);
+    assert.ok(!document.body.textContent.includes(id) && !document.body.textContent.includes(job.id));
+    assert.doesNotMatch(document.body.textContent, /SYNTHETIC-EVENT/);
+  }
+  assert.equal(forbiddenReads, 0);
+  assert.ok(emptyReads >= 2);
+  assert.match(document.body.textContent, /Keine Evidenz erfasst/);
+}));
+
+for (const change of ['repository', 'session']) test('RuntimeView drops staged upload choices and the upload key on ' + change + ' change', async () => withDom(async ({ React, act, root, dom, document, load, select, wait }) => {
+  const { RuntimeView } = await load('/src/RuntimeView.tsx');
+  const [first, second, reader] = ['a', 'b', 'c'].map(value => 'repo_' + value.repeat(128));
+  const actions: string[] = [];
+  let csrf = 'first-session';
+  globalThis.fetch = async (input, init) => {
+    const path = new URL(String(input), 'https://control.example').pathname;
+    if (init?.method === 'POST') actions.push(path);
+    if (path.endsWith('/session')) return Response.json({ subject: 'synthetic', service_identity: false, csrf,
+      repository_roles: { [first]: ['operator'], [second]: ['operator'], [reader]: ['viewer'] } });
+    if (path.endsWith('/repositories')) return Response.json({ repositories: [first, second, reader].map((id, i) =>
+      ({ id, provider: 'github', path: 'example/' + i })) });
+    if (path.endsWith('/jobs')) return Response.json({ jobs: [] });
+    if (path.endsWith('/evidence')) return Response.json({ evidence: [] });
+    if (path.endsWith('/' + first + '/originals/stages/recover')) {
+      if (change === 'session') csrf = 'second-session';
+      return Response.json({ staged_inputs: [{ staged_id: 'synthetic-upload-A', size_bytes: 12 }] });
+    }
+    throw new Error('Unexpected synthetic route ' + path);
+  };
+  await act(async () => root.render(React.createElement(RuntimeView)));
+  await wait(() => document.body.textContent.includes('Auftrag vorbereiten'));
+  await select('Vorgang', 'import_original');
+  const input = (label: string) => [...document.querySelectorAll('label')].find(item => item.textContent.startsWith(label))?.querySelector('input');
+  const key = input('Uploadkennung');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(key, 'synthetic-key-A');
+    key.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    input('Gespeicherten Upload fortsetzen').click();
+  });
+  const button = [...document.querySelectorAll('button')].find(item => item.textContent === 'Upload suchen');
+  await act(async () => button.click());
+  if (change === 'repository') {
+    await wait(() => document.body.textContent.includes('synthetic-upload-A'));
+    await select('Repository', second);
+  } else {
+    await wait(() => !input('Uploadkennung'));
+    assert.equal(csrf, 'second-session');
+  }
+  await select('Vorgang', 'import_original');
+  assert.equal(input('Uploadkennung').value, '');
+  assert.equal(input('Gespeicherten Upload fortsetzen').checked, false);
+  await act(async () => input('Gespeicherten Upload fortsetzen').click());
+  assert.doesNotMatch(document.body.textContent, /synthetic-upload-A/);
+  assert.deepEqual(actions, ['/api/runtime/v1/repositories/' + first + '/originals/stages/recover']);
+}));
