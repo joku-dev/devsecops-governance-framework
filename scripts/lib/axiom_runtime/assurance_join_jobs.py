@@ -346,8 +346,9 @@ def _baseline(observed, baseline_run=None):
     expected = release['baseline']['id']
     resolved = typed.resolve_baseline(observed['run'], {'reference_baseline': expected}, baseline_run=baseline_run)
     if not resolved.get('workflow_ref'):
-        return 'not_evaluated', {'profile': 'axiom-native-joined-baseline-v1', 'admitted_baseline': release,
-            'workflow_resolution': resolved, 'result': 'not_evaluated'}
+        result = 'fail' if typed.baseline_reference_supplied(observed['run'], baseline_run) else 'not_evaluated'
+        return result, {'profile': 'axiom-native-joined-baseline-v1', 'admitted_baseline': release,
+            'workflow_resolution': resolved, 'result': result}
     row = evidence_trust._evaluate_baseline({'ref': resolved['workflow_ref'], 'sha': resolved['workflow_sha'],
         'evidence_refs': resolved['evidence_refs']}, expected)
     return row['result'], {'profile': 'axiom-native-joined-baseline-v1', 'admitted_baseline': release,

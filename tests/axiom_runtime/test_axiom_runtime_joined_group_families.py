@@ -326,7 +326,7 @@ class SignedArchiveFamilies(unittest.TestCase):
                     from types import SimpleNamespace
                     inputs={**inputs,'report/typed-evidence-manifest.json':SimpleNamespace(content=json.dumps(declaration,sort_keys=True).encode())}
                     legacy.run['path']=workflow
-                    legacy.run['referenced_workflows']=[{'path':'joku-dev/devsecops-governance-framework/.github/workflows/devsecops-baseline-l1-reusable.yml','ref':'refs/tags/l1-baseline-v1.1.3','sha':'e'*40}]
+                    legacy.run['referenced_workflows']=[{'path':'joku-dev/devsecops-governance-framework/.github/workflows/devsecops-baseline-l1-v1.1.3.yml@l1-baseline-v1.1.3','ref':'refs/tags/l1-baseline-v1.1.3','sha':'e'*40}]
                     super().__init__(legacy,inputs)
                     contexts={};self.primary_contexts={}
                     for artifact in self.artifacts:

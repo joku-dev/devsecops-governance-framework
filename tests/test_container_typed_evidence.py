@@ -155,20 +155,22 @@ class ContainerTypedTests(unittest.TestCase):
             assessed=apply_replay_assessment(trust,[])
             self.assertEqual('integrity_verified',assessed['effective_level'])
 
+    def paired_run(self, producer):
+        return {
+            'id':456,'run_attempt':1,'path':'.github/workflows/devsecops-baseline.yml',
+            'event':'push','head_branch':'main','head_sha':producer['head_sha'],
+            'status':'completed','conclusion':'success','head_repository':dict(producer['repository']),
+            'repository':dict(producer['repository']),
+            'html_url':'https://github.com/joku-dev/ha-CPsWMS/actions/runs/456',
+            'referenced_workflows':producer.pop('referenced_workflows'),
+        }
+
     def test_same_commit_successful_mainline_baseline_run_can_bind_evidence(self):
         from lib.result_ledger import apply_replay_assessment
         with tempfile.TemporaryDirectory() as temp:
             args=self.bundle(Path(temp))
-            producer=args[0]
-            workflow_refs=deepcopy(producer['referenced_workflows'])
-            producer['referenced_workflows']=[]
-            baseline_run={
-                'id':456,'run_attempt':1,'path':'.github/workflows/devsecops-baseline.yml',
-                'event':'push','head_branch':'main','head_sha':producer['head_sha'],
-                'status':'completed','conclusion':'success','head_repository':{'id':9},
-                'html_url':'https://github.com/joku-dev/ha-CPsWMS/actions/runs/456',
-                'referenced_workflows':workflow_refs,
-            }
+            baseline_run=self.paired_run(args[0])
+            args[0]['referenced_workflows']=[]
             trusts=self.verify(args,baseline_run=baseline_run)
         for trust in trusts.values():
             baseline=trust['capture']['observations']['baseline_resolution']
@@ -181,21 +183,77 @@ class ContainerTypedTests(unittest.TestCase):
             assessed['effective_level']=promote_effective_level(assessed['effective_level'],assessed['checks'])
             self.assertEqual('provenance_verified',assessed['effective_level'])
 
+    def test_l1_workflow_identity_and_ambiguity_cannot_be_substituted(self):
+        from lib.result_ledger import apply_replay_assessment
+        with tempfile.TemporaryDirectory() as temp:
+            args=self.bundle(Path(temp))
+            run=args[0]
+            pair=self.paired_run(run)
+            ref,=pair['referenced_workflows']
+            path=ref['path']
+            nested=dict(ref,path=path.replace('l1-v1.1.3','reusable'))
+            pair['referenced_workflows']=[nested,ref]
+            for refs in (
+                [ref,ref], [dict(ref,path=path.replace('joku-dev/','other/'))],
+                [dict(ref,path=path.replace('v1.1.3.yml','v1.1.2.yml'))],
+                [dict(ref,path=path.replace('@l1-baseline-v1.1.3','@main'))],
+                [dict(ref,ref='refs/tags/l1-baseline-v1.1.2')],
+                [dict(ref,sha='0'*40)], [dict(ref,sha='x'*40)],
+                [None], [dict(ref,path=None)],
+            ):
+                for direct in (True,False):
+                    with self.subTest(direct=direct,refs=refs):
+                        run['referenced_workflows']=refs if direct else []
+                        candidate=pair if direct else dict(pair,referenced_workflows=refs)
+                        for trust in self.verify(args,baseline_run=candidate).values():
+                            checks={row['id']:row['result'] for row in trust['checks']}
+                            self.assertEqual('fail',checks['baseline_ref_resolved'])
+                            self.assertEqual('integrity_verified',apply_replay_assessment(trust,[])['effective_level'])
+            # GitHub reports the nested generic workflow as well as the versioned entry.
+            for direct in (True,False):
+                run['referenced_workflows']=[nested,ref] if direct else []
+                for trust in self.verify(args,baseline_run=pair).values():
+                    result=trust['capture']['observations']['baseline_resolution']
+                    self.assertEqual(path,result['workflow_path'])
+                    self.assertEqual(None if direct else '456',
+                                     result['baseline_run'] and result['baseline_run']['run_id'])
+
+    def test_joined_baseline_distinguishes_absence_from_conflicting_provider_data(self):
+        from lib.axiom_runtime.assurance_join_jobs import _baseline
+        with tempfile.TemporaryDirectory() as temp:
+            run=self.bundle(Path(temp))[0]
+            pair=self.paired_run(run)
+            ref,=pair['referenced_workflows']
+            for row,other,expected in (
+                (run,None,'not_evaluated'), (run,pair,'pass'),
+                (dict(run,event='pull_request'),pair,'fail'),
+                (dict(run,id=None),pair,'fail'),
+                (dict(run,referenced_workflows=[dict(ref,path=ref['path'].replace(
+                    '@l1-baseline-', '@refs/tags/l1-baseline-'))]),None,'pass'),
+                (dict(run,referenced_workflows=None),pair,'fail'),
+                (dict(run,referenced_workflows=[ref,ref]),pair,'fail'),
+                (dict(run,referenced_workflows=[dict(ref,sha='0'*40)]),None,'fail'),
+                (run,dict(pair,repository=None),'fail'),
+            ):
+                with self.subTest(row=row,other=other):
+                    result,detail=_baseline({'run':row},other)
+                    self.assertEqual(expected,result)
+                    self.assertEqual(expected,detail['result'])
+
     def test_paired_baseline_requires_same_commit_successful_mainline_run(self):
         with tempfile.TemporaryDirectory() as temp:
             args=self.bundle(Path(temp))
             producer=args[0]
-            refs=deepcopy(producer['referenced_workflows'])
+            valid=self.paired_run(producer)
             producer['referenced_workflows']=[]
             invalid_runs=[
-                {'id':1,'path':'.github/workflows/devsecops-baseline.yml','event':'push','head_branch':'main',
-                 'head_sha':'f'*40,'status':'completed','conclusion':'success','head_repository':{'id':9},'referenced_workflows':refs},
-                {'id':2,'path':'.github/workflows/devsecops-baseline.yml','event':'workflow_dispatch','head_branch':'main',
-                 'head_sha':producer['head_sha'],'status':'completed','conclusion':'success','head_repository':{'id':9},'referenced_workflows':refs},
-                {'id':3,'path':'.github/workflows/devsecops-baseline.yml','event':'push','head_branch':'main',
-                 'head_sha':producer['head_sha'],'status':'completed','conclusion':'failure','head_repository':{'id':9},'referenced_workflows':refs},
-                {'id':4,'path':'.github/workflows/devsecops-baseline.yml','event':'push','head_branch':'main',
-                 'head_sha':producer['head_sha'],'status':'completed','conclusion':'success','head_repository':{'id':10},'referenced_workflows':refs},
+                dict(valid,head_sha='f'*40), dict(valid,event='workflow_dispatch'),
+                dict(valid,conclusion='failure'), dict(valid,head_branch='feature'),
+                dict(valid,head_repository=dict(valid['head_repository'],id=10)),
+                dict(valid,repository=dict(valid['repository'],id=10)),
+                dict(valid,repository=dict(valid['repository'],full_name='another/repository')),
+                dict(valid,repository=None), dict(valid,head_repository={}),
+                dict(valid,id=producer['id']), dict(valid,run_attempt=False),
             ]
             for baseline_run in invalid_runs:
                 trusts=self.verify(args,baseline_run=baseline_run)

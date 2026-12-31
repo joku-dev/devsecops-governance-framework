@@ -313,29 +313,63 @@ def verify_docker_archive(path, image_id, commit=None, *, reader=None,
 
 
 def _baseline_workflow_matches(run):
-    """Return the single pinned L1 workflow reference from an authoritative run."""
+    """Distinguish no L1 candidate (pairing allowed) from malformed metadata."""
+    rows = run.get('referenced_workflows', [])
+    if not isinstance(rows, list):
+        return None
     matches = []
-    for workflow in run.get('referenced_workflows', []):
-        path = workflow.get('path', '')
-        ref = workflow.get('ref', '')
-        sha = workflow.get('sha', '')
-        if 'devsecops-baseline-l1-' in path:
-            matches.append({'workflow_ref': ref, 'workflow_path': path, 'workflow_sha': sha})
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get('path'), str):
+            return None
+        if 'devsecops-baseline-l1-' in row['path']:
+            matches.append(row)
     return matches
+
+
+def baseline_reference_supplied(run, baseline_run):
+    # A contradictory or malformed declaration is different from no observation.
+    return baseline_run is not None or _baseline_workflow_matches(run) != []
+
+
+def _tagged_l1_workflow(row, expected):
+    if not isinstance(expected, str) or not re.fullmatch(r'l1-baseline-v[0-9]+[.][0-9]+[.][0-9]+', expected):
+        return False
+    version = expected.removeprefix('l1-baseline-')
+    path = ('joku-dev/devsecops-governance-framework/.github/workflows/'
+            f'devsecops-baseline-l1-{version}.yml')
+    ref = 'refs/tags/' + expected
+    sha = row.get('sha')
+    return (row.get('ref') == ref and row['path'] in (path + '@' + expected, path + '@' + ref)
+            and isinstance(sha, str) and re.fullmatch('[a-fA-F0-9]{40}', sha) is not None
+            and sha != '0' * 40)
 
 
 def _paired_baseline_context_matches(run, baseline_run):
     """Require a successful protected-main baseline run for the exact producer commit."""
-    producer_repository = run.get('repository', {})
-    baseline_repository = baseline_run.get('head_repository', {})
+    producer = run.get('repository')
+    if (not isinstance(producer, dict) or type(producer.get('id')) is not int or producer['id'] <= 0
+            or not isinstance(producer.get('full_name'), str) or not producer['full_name']
+            or type(run.get('id')) is not int or run['id'] <= 0):
+        return False
+    for field in ('repository', 'head_repository'):
+        repository = baseline_run.get(field)
+        if (not isinstance(repository, dict) or type(repository.get('id')) is not int
+                or repository['id'] != producer['id']
+                or repository.get('full_name') != producer['full_name']):
+            return False
     return (
-        baseline_run.get('path') == '.github/workflows/devsecops-baseline.yml'
+        run.get('event') == 'push' and run.get('head_branch') == 'main'
+        and isinstance(run.get('head_sha'), str) and re.fullmatch('[a-fA-F0-9]{40}', run['head_sha']) is not None
+        and run['head_sha'] != '0' * 40
+        and baseline_run.get('path') == '.github/workflows/devsecops-baseline.yml'
         and baseline_run.get('event') == 'push'
         and baseline_run.get('head_branch') == 'main'
         and baseline_run.get('head_sha') == run.get('head_sha')
         and baseline_run.get('status') == 'completed'
         and baseline_run.get('conclusion') == 'success'
-        and str(baseline_repository.get('id', '')) == str(producer_repository.get('id', ''))
+        and type(baseline_run.get('id')) is int and baseline_run['id'] > 0
+        and baseline_run['id'] != run.get('id')
+        and type(baseline_run.get('run_attempt')) is int and baseline_run['run_attempt'] > 0
     )
 
 
@@ -344,9 +378,9 @@ def resolve_baseline(run, report, baseline_run=None):
     expected = report.get('reference_baseline')
     matches = _baseline_workflow_matches(run)
     baseline_context = None
-    if len(matches) != 1 and baseline_run and _paired_baseline_context_matches(run, baseline_run):
+    if matches == [] and isinstance(baseline_run, dict) and _paired_baseline_context_matches(run, baseline_run):
         matches = _baseline_workflow_matches(baseline_run)
-        if len(matches) == 1:
+        if matches and len(matches) == 1:
             baseline_context = {
                 'run_id': str(baseline_run.get('id', '')),
                 'run_attempt': str(baseline_run.get('run_attempt', '')),
@@ -358,10 +392,11 @@ def resolve_baseline(run, report, baseline_run=None):
                 'conclusion': baseline_run.get('conclusion', ''),
                 'url': baseline_run.get('html_url', ''),
             }
-    if len(matches) != 1:
+    if not matches or len(matches) != 1 or not _tagged_l1_workflow(matches[0], expected):
         return {'baseline_ref': expected, 'workflow_ref': '', 'workflow_path': '', 'workflow_sha': '',
                 'baseline_run': None, 'evidence_refs': []}
-    match = matches[0]
+    row = matches[0]
+    match = {'workflow_ref': row['ref'], 'workflow_path': row['path'], 'workflow_sha': row['sha']}
     evidence_refs = (
         ['baseline_run.id', 'baseline_run.head_sha',
          'baseline_run.referenced_workflows[].ref', 'baseline_run.referenced_workflows[].sha']

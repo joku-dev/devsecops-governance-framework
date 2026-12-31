@@ -195,7 +195,7 @@ def child(source, private, folder):
             if path == '/actions/runs/42/attempts/1':
                 return {'id': 42, 'run_attempt': 1, 'head_sha': source_revision, 'event': 'pull_request', 'path': workflow, 'name': 'SYNTHETIC scanner workflow',
                     'status': 'completed', 'conclusion': 'success', 'repository': {'id': 9, 'full_name': 'team/app'},
-                    'referenced_workflows': [{'path': 'joku-dev/devsecops-governance-framework/.github/workflows/devsecops-baseline-l1-reusable.yml',
+                    'referenced_workflows': [{'path': 'joku-dev/devsecops-governance-framework/.github/workflows/devsecops-baseline-l1-v1.1.3.yml@l1-baseline-v1.1.3',
                         'ref': 'refs/tags/l1-baseline-v1.1.3', 'sha': 'e' * 40}]}
             if path == '/actions/runs/42/attempts/1/jobs':
                 return {'jobs': [{'id': i, 'run_id': 42, 'head_sha': source_revision, 'name': 'SYNTHETIC', 'status': 'completed'} for i in (7, 8)]}

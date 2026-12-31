@@ -11,6 +11,17 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### 31. Dezember 2026 · Eindeutige Baseline für O16 und O17
+
+[GCR-358](../../governance/change-requests/GCR-2026-358-v2.1-baseline-workflow.md)
+präzisiert die Prüfung der gemeldeten L1-Workflow-Referenz im gemeinsamen
+Container- und Runtimepfad. Auf dem lokalen Ausgangsstand `8cf51cf6` konnte
+ein zweiter Lauf widersprüchliche Angaben im Messlauf verdecken. Der
+Kandidat auf `feat/axiom-v2.1` unterscheidet fehlende und widersprüchliche
+Belege. Der Stand von [PR 450](https://github.com/joku-dev/devsecops-governance-framework/pull/450)
+bleibt beim lokalen Abgleich `300ddd46`. Die reale Produzentenabnahme,
+gehostete Qualifikation und unabhängige Freigaben bleiben offen.
+
 ### 31. Dezember 2026 · Laufbezug im Control Center
 
 [GCR-357](../../governance/change-requests/GCR-2026-357-v2.1-measured-run-context.md)
