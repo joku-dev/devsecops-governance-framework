@@ -768,6 +768,38 @@ def create_runtime_api(jobs, verifier, *, application=None, browser=None, capabi
         except Exception as exc:
             failure(exc)
 
+    lifecycle_slot = threading.BoundedSemaphore(1)
+
+    @router.get("/repositories/{repository_id}/evidence/{evidence_id}/lifecycle")
+    def lifecycle_history(repository_id: str, evidence_id: str, request: Request):
+        def reader():
+            user = principal(request)
+            allowed(user, repository_id)
+            if user.service:
+                raise HTTPException(403, detail={"code": "lifecycle_user_required"})
+            if application is None:
+                raise HTTPException(503, detail={"code": "runtime_application_unavailable"})
+            if application.operator_configuration()["oidc"]["issuer"] != user.issuer:
+                raise HTTPException(403, detail={"code": "lifecycle_identity_mismatch"})
+            return user.actor
+
+        try:
+            actor = reader()
+            if not lifecycle_slot.acquire(blocking=False):
+                raise HTTPException(429, detail={"code": "lifecycle_read_busy"}, headers={"Retry-After": "5"})
+            try:
+                from lib.axiom_runtime.lifecycle_view import read_history
+                result = read_history(application, repository_id, evidence_id)
+                if reader() != actor:
+                    raise HTTPException(409, detail={"code": "lifecycle_access_changed"})
+                return JSONResponse(result, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+            finally:
+                lifecycle_slot.release()
+        except HTTPException:
+            raise
+        except Exception as exc:
+            failure(exc)
+
     @router.get("/repositories/{repository_id}/evidence/{evidence_id}", response_model=EvidenceResponse)
     def evidence_get(repository_id: str, evidence_id: str, request: Request):
         user = principal(request)

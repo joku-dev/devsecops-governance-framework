@@ -11,6 +11,17 @@ Unternehmensumgebung erfolgt gesondert.
 
 Für die weitere Arbeit gilt die [80/20-Aufteilung für Kernprodukt und Control Center](#planung-80-20).
 
+### 31. Dezember 2026 · Maßnahmen und Ausnahmen im Control Center
+
+[GCR-360](../../governance/change-requests/GCR-2026-360-v2.1-lifecycle-view.md)
+ergänzt auf Basis von `797b53bc` eine geschützte Leseansicht für O20.
+Der [synthetische Bedienweg](../guides/control-center.md#synthetic-history)
+unterscheidet Zustimmung, Zuständigkeit, Frist, Ausführung, Abschluss,
+Wiederöffnung und befristete Ausnahmen. Bei fehlender Verbindung bleibt
+der reale Scanbefund 010 ohne bestätigte Maßnahme. Die Paketprüfung und
+die unabhängige Abnahme sind gesondert nachzuweisen. PR #450 bleibt auf
+`300ddd46` im Entwurf. Die gehostete Qualifikation ist offen.
+
 ### 31. Dezember 2026 · Zeitprüfung für O12
 
 [GCR-359](../../governance/change-requests/GCR-2026-359-v2.1-container-scan-times.md)

@@ -42,3 +42,27 @@
   select { min-width: 0; width: 100%; }
   .runtime-lineage { margin-top: .5rem; }
 }
+
+.lifecycle-panel {
+  border-top: 3px solid #007d79;
+  overflow-wrap: anywhere;
+  summary { cursor: pointer; }
+}
+.lifecycle-record {
+  display: grid;
+  gap: 1rem;
+  margin-top: .75rem;
+  time { color: #525252; font-size: .875rem; }
+  ol { padding-left: 1.75rem; list-style: decimal; }
+  li { border-top: 1px solid #e0e0e0; padding: .6rem 0; }
+  li::marker { color: #525252; }
+  summary time { display: inline-block; margin-inline-start: .5rem; }
+  details p { margin-block-start: .5rem; }
+}
+.lifecycle-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  section { background: #f4f4f4; padding: 1rem; }
+  p { margin-top: .5rem; }
+}

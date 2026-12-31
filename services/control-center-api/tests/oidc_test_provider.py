@@ -54,6 +54,7 @@ class TestProvider:
         self.jwks_requests = 0
         self.accounts = {
             "reader": {"sub": "test-reader", "name": "Test Reader", "groups": ["axiom-readers"]},
+            "history": {"sub": "test-history", "name": "History", "groups": ["axiom-readers"]},
             "noaccess": {"sub": "test-noaccess", "name": "No Access", "groups": []},
             "second-reader": {"sub": "test-second-reader", "name": "Second Reader", "groups": []},
         }
@@ -110,6 +111,7 @@ class TestProvider:
             '<body><h1>Test identity provider</h1><p>TEST ONLY · ephemeral identities · no passwords</p>'
             '<form method="get" action="/test-login"><input type="hidden" name="request_id" value="'
             + escape(ticket, quote=True) + '"><button type="submit" name="account" value="reader">Reader</button> '
+            '<button type="submit" name="account" value="history">History</button> '
             '<button type="submit" name="account" value="noaccess">No access</button></form></body></html>',
             headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
         )

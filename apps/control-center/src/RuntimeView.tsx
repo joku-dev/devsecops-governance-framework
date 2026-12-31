@@ -1,3 +1,4 @@
+import { LifecycleView } from './LifecycleView.tsx';
 import { AssuranceRun } from './AssuranceRun.tsx';
 import { MeasuredCaseView } from './MeasuredCaseView.tsx';
 import { PackageUpdateView } from './PackageUpdateView.tsx';
@@ -1008,6 +1009,8 @@ function RepositoryWorkspace({ session, selectedRepo, scope, busy, setBusy, erro
       : <NativeManualResultView repository={selected} session={session} scope={scope} profile={manualHistoryProfile} />}
     <JoinedHistoryView key={`joined-history:${selected}:${session.subject}:${session.service_identity}:${session.csrf}`} repository={selected} session={session} scope={scope} />
     <ProposalReferencesView repository={selected} session={session} scope={scope} />
+    {!session.service_identity && selectedRepo.path === 'synthetic/governance-lifecycle' &&
+      <LifecycleView repository={selectedRepo} receipts={evidence} scope={scope} />}
     <section><h3>Aufgenommene Evidenz</h3>{!evidence.length ? <p>Keine Evidenz erfasst.</p> : <ul>{evidence.map((item, index) => <li key={String(item.id || index)}><details><summary>{String(item.id || item.evidence_id || `Nachweis ${index + 1}`)}</summary><pre>{JSON.stringify(item, null, 2)}</pre></details></li>)}</ul>}</section>
     {history && jobs.some(job => job.id === history.job) && <section>
       <h3>Auftragsverlauf</h3>

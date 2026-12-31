@@ -17,6 +17,27 @@ from lib.axiom_runtime.bootstrap import load_config, create_runtime, create_api
 from lib.axiom_runtime.contracts import repository_identity
 
 
+def _seed_histories(application, identifier):
+    """Two genuine fixture ledgers and one incomplete copy, isolated from the default reader."""
+    from tempfile import TemporaryDirectory
+    from lib.governance_lifecycle.store import load_transactions
+    from run_governance_lifecycle_closure_demo import run_closure_demo
+    from run_governance_lifecycle_exception_demo import run_exception_demo
+
+    for demo in (run_closure_demo, run_exception_demo):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            demo(root/'ledger', root/'index.json', root/'report.md')
+            index = json.loads((root/'index.json').read_bytes())
+            transactions = load_transactions(root/'ledger')
+            metadata = dict(profile='axiom-synthetic-lifecycle-v1', repository_id=identifier,
+                            finding_id=index['findings'][0]['finding_id'],
+                            head_digest=index['ledger_head_ref']['digest'])
+            for rows in ([transactions, transactions[:-1]] if demo is run_closure_demo else [transactions]):
+                content = json.dumps(dict(transactions=rows, as_of=index['as_of'])).encode()
+                application.evidence.put(identifier, content, metadata)
+
+
 def create_app():
     if os.environ.get('AXIOM_TEST_RELEASE_ROOT'):
         release=Path(os.environ['AXIOM_TEST_RELEASE_ROOT']).resolve()
@@ -37,12 +58,15 @@ def create_app():
     repository={'provider':'github','instance':'https://github.com','native_id':'42',
                 'path':'test/runtime-fixture','display_name':'V2.1 Runtime Test'}
     identifier=repository_identity(repository)[0]
+    history = dict(repository, native_id='43', path='synthetic/governance-lifecycle', display_name='Lifecycle Test')
+    history_id = repository_identity(history)[0]
     config={
         'state_root':str(state), 'database':{'driver':'sqlite'},
         'evidence_key_base64':base64.b64encode(secrets.token_bytes(32)).decode(),
-        'repositories':[repository],
+        'repositories':[repository, history],
         'oidc':{'issuer':issuer,'audience':'axiom-runtime-test','jwks_url':issuer+'/jwks',
-            'grants':{'test-reader':{identifier:['operator']}},
+            'grants':{'test-reader':{identifier:['operator']},
+                      'test-history':{identifier:['viewer'], history_id:['viewer']}},
             'browser':{'client_id':os.environ['AXIOM_OIDC_CLIENT_ID'],
                 'client_secret':Path(os.environ['AXIOM_OIDC_CLIENT_SECRET_FILE']).read_text().rstrip('\r\n'),
                 'redirect_uri':origin+'/api/v1/auth/callback',
@@ -57,6 +81,7 @@ def create_app():
     with os.fdopen(fd,'w') as stream:json.dump(config,stream)
     admitted=load_config(path)
     application=create_runtime(admitted)
+    _seed_histories(application, history_id)
     app=create_api(admitted,application)
     @asynccontextmanager
     async def lifespan(_):

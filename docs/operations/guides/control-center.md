@@ -149,6 +149,50 @@ not-found response; invalid source data must remain an explicit unavailable/erro
 state rather than being converted into empty successful results. The OpenAPI JSON
 is local; no external Swagger/ReDoc assets are required.
 
+<a id="synthetic-history"></a>
+
+## Protected Runtime · synthetic finding history
+
+In the local browser test, choose **History**, open the Runtime workspace
+and select **Lifecycle Test**. Under **Befundverläufe**, choose **Verlauf
+prüfen** for a stored receipt. The test server creates three examples
+with independent receipt IDs. One records a closure followed by a newer
+failure. One records a withdrawn exception and a later renewal. The
+truncated copy must show an unconfirmed history. Expand a row to compare
+its effective time with the time it was recorded and inspect its source
+and transaction digests. A row shows the original
+decision. Its expanded status refers to the displayed UTC cutoff, so a
+later withdrawal leaves the earlier approval visible.
+Closing the view and reopening it requests a fresh replay.
+
+The protected read path is
+`GET /api/runtime/v1/repositories/{repository_id}/evidence/{evidence_id}/lifecycle`.
+It requires a non-service identity with read access to that Runtime
+repository. It applies only to the installed synthetic GRS-002 profile
+for `synthetic/governance-lifecycle`. The test account exists only in
+the isolated browser harness. The public snapshot and static viewer
+have no such route.
+
+For a separate local test, use an authorized operator and the existing
+`intake_evidence` job. Supply the following two parts from the same
+synthetic demo run, keeping the expected ledger head from its index.
+
+* `content_base64` encodes a UTF-8 JSON object containing only `as_of`
+  from the index and `transactions` from the complete ordered ledger.
+  The view accepts one unambiguous finding, up to 32 transactions and
+  512 KiB of decoded content.
+* `metadata` contains only `profile` set to `axiom-synthetic-lifecycle-v1`,
+  the opaque Runtime `repository_id`, the index finding's `finding_id`
+  and `head_digest` from `ledger_head_ref.digest`. A generic upload with
+  empty metadata has no such binding.
+
+The receipt identifies the selected bytes. Replay checks every transaction
+and its embedded resources. These checks do not authenticate the test
+author or establish that a submitted history is the latest one. A gap,
+a conflict, an unavailable verifier for a supplied signature or an
+inconsistent selection cannot yield a confirmed view. The measured
+scan 010 retains its own evidence and consent requirements.
+
 ## Focused verification
 
 ```bash

@@ -1,3 +1,4 @@
+import { validateLifecycle, type LifecycleSelection } from './lifecycle.ts';
 import { validateMeasuredCase, type ScanSelection } from './measured-case.ts';
 import { validateUpdatePage, validateUpdateStatus, validateReplacement } from './package-update-types.ts';
 import type { UpdateSelection } from './package-update-types.ts';
@@ -195,6 +196,9 @@ function mutation(csrf: string, body?: unknown, idempotencyKey?: string): Reques
 }
 
 export const runtimeApi = {
+  lifecycle: async (target: LifecycleSelection, signal?: AbortSignal) => validateLifecycle(
+    await referenceJson(`/repositories/${encodeURIComponent(target.repository)}/evidence/${encodeURIComponent(target.id)}/lifecycle`,
+      64 * 1024, signal), target),
   lineageReceipt: (repository: string, reference: string, signal?: AbortSignal) =>
     referenceJson(`/repositories/${encodeURIComponent(repository)}/evidence/${encodeURIComponent(reference)}`, 128 * 1024, signal),
   githubReviews: async (repository: string, signal?: AbortSignal) => validateGitHubReviews(
