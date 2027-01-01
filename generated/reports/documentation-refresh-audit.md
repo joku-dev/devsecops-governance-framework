@@ -1,6 +1,6 @@
 # Dokumentationsabgleich nach Merge
 
-Auslöser: PR #454: docs(axiom): consolidate V2.1 operations and restore documentation checks (`ca288715ffa5`)
+Auslöser: PR #456: fix(ci): qualify immutable triggering commit after V2.1 merge (`2d99593756a3`)
 
 ## Ergebnis
 
@@ -10,10 +10,7 @@ Auslöser: PR #454: docs(axiom): consolidate V2.1 operations and restore documen
 
 ## Betroffene Implementierungspfade
 
-- `.github/workflows/documentation-refresh.yml`
-- `config/axiom-v2.1-functional-coverage.json`
-- `scripts/assess_governance_repository_security.py`
-- `scripts/reconcile_documentation_after_merge.py`
+- `.github/workflows/axiom-full-qualification.yml`
 
 ## Fehlende lokale Markdown-Ziele
 
