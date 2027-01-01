@@ -419,7 +419,24 @@ policies/opa/waiver_validity.rego</pre>
 </details>
 <!-- TRACKED_INVENTORY:end -->
 
+### Quellbindung der Vollqualifikation
+
+Der Job `resolve` in `.github/workflows/axiom-full-qualification.yml` prüft die Eingaben vor dem Checkout. Für `full` ohne `source_ref` verwendet er `github.sha`. Er ermittelt anschließend `source_sha` aus dem Checkout und protokolliert `source_tree` und `github.workflow_sha` getrennt. Der Test `test_full_entry_uses_trigger_commit_only_for_omitted_full_source` in `tests/test_axiom_ci_test_plan.py` deckt die Standardauswahl, die explizite Quelle, ungültige Ereigniswerte und die Pflichtangabe für `release` ab. [Eingaben und Beispiele](axiom-ci-test-tiers.md).
+
 ### Weitere Implementierungsbereiche
+
+Im [Control Center](axiom-v2.1-bedienung.md) verteilen sich die Ansichten unter `apps/control-center/src/` wie folgt.
+
+| Bedienweg | Zuständige Komponenten | Prüfpunkte |
+| --- | --- | --- |
+| Repository und Control | `App.tsx`, `Overview.tsx`, `ControlView.tsx` | Getrennte Ergebnisquellen, Beleg, Rückkehr zum Control |
+| Bewertung und Lauf | `AssessmentLineage.tsx`, `AssuranceRun.tsx` | Vorhandene Verweise, Lücken und Herkunft des Laufs |
+| Befundverlauf im Test | `LifecycleView.tsx` | Wirksamkeit und Erfassung getrennt lesen |
+| Auftrag und Ereignisse | `RuntimeView.tsx`, `ObservedHistory.tsx` | Zuordnung zum gewählten Auftrag, Reihenfolge und Rückkehr zum Auslöser |
+
+Die Tests unter `apps/control-center/tests/` prüfen Übersicht und Verlauf in `overview.test.ts` und `observed-history.test.ts`. Die Browserfälle in `browser/next-generation.spec.ts` prüfen die zusammenhängenden Bedienwege.
+
+#### Abgrenzung der Pfadzählung
 
 | Bereich außerhalb dieser Zählung | Aufgabe |
 | --- | --- |
@@ -433,12 +450,25 @@ Die folgende PR-Pfadliste enthält auch Änderungen an vorhandenen Dateien auße
 ## Abgleich nach der Integration
 
 <!-- DOCS_REFRESH_INVENTORY:start -->
-### PR #454: docs(axiom): consolidate V2.1 operations and restore documentation checks (`ca288715ffa5`)
+### PR #458: Control Center — trace stored evidence and job history in context (`4aab959b0cb2`)
 
-- `.github/workflows/documentation-refresh.yml`
-- `config/axiom-v2.1-functional-coverage.json`
-- `scripts/assess_governance_repository_security.py`
-- `scripts/reconcile_documentation_after_merge.py`
+- `apps/control-center/src/App.tsx`
+- `apps/control-center/src/AssessmentLineage.tsx`
+- `apps/control-center/src/AssuranceRun.tsx`
+- `apps/control-center/src/ControlView.tsx`
+- `apps/control-center/src/LifecycleView.tsx`
+- `apps/control-center/src/ObservedHistory.tsx`
+- `apps/control-center/src/Overview.tsx`
+- `apps/control-center/src/RuntimeView.tsx`
+- `apps/control-center/src/history.scss`
+- `apps/control-center/src/overview.scss`
+- `apps/control-center/src/runtime.scss`
+- `apps/control-center/src/styles.scss`
+- `apps/control-center/src/trace.scss`
+- `apps/control-center/tests/browser/next-generation.spec.ts`
+- `apps/control-center/tests/observed-history.test.ts`
+- `apps/control-center/tests/overview.test.ts`
+- `apps/control-center/tests/trace.test.ts`
 <!-- DOCS_REFRESH_INVENTORY:end -->
 
 ## Historisches Inventar — 15. November 2026
