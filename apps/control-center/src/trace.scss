@@ -1,0 +1,135 @@
+// Display only. The accent denotes navigation, not a passed check.
+.control-center .runtime-lineage {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  background: #f5f8f9;
+  border-inline-start: 3px solid var(--ax-accent, #006b63);
+
+  select { min-width: 0; width: 100%; }
+}
+
+.ax-trace {
+  color: var(--ax-ink, #182630);
+  display: grid;
+  gap: .75rem;
+  grid-template-columns: minmax(0, 1fr);
+
+  nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    gap: 1px;
+    background: var(--ax-line, #cdd9dc);
+    border: 1px solid var(--ax-line, #cdd9dc);
+  }
+  nav > * {
+    display: grid;
+    align-content: start;
+    gap: .25rem;
+    padding: .8rem;
+    font-size: .8125rem;
+    line-height: 1.4;
+    background: white;
+  }
+  nav a {
+    text-decoration: none;
+    color: var(--ax-accent, #006b63);
+    box-shadow: inset 0 3px currentColor;
+
+    strong { text-decoration: underline; text-underline-offset: .18rem; }
+    &:hover, &:focus-visible { background: #e0f6f2; }
+  }
+  nav strong span {
+    font: .75rem ui-monospace, monospace;
+    margin-inline-end: .25rem;
+  }
+  .ax-trace-gap { color: #774700; background: #fff3d9; }
+  .ax-trace-link {
+    display: grid;
+    gap: .5rem;
+    padding: .875rem;
+    border: 1px solid var(--ax-line, #cdd9dc);
+    background: white;
+  }
+  p, summary { margin: 0; font-size: .875rem; line-height: 1.5; }
+  summary { padding-block: .4rem; color: var(--ax-accent, #006b63); }
+  [id] { scroll-margin-block: 6rem 2rem; }
+  [id]:focus, a:focus-visible {
+    outline: 2px solid var(--ax-accent, #006b63);
+    outline-offset: 3px;
+  }
+}
+
+.ax-run {
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: .6rem;
+  min-width: 0;
+  padding: 1rem;
+  border-inline-start: 3px solid var(--ax-accent, #006b63);
+  background: #f3f7f8;
+  color: var(--ax-ink, #182630);
+
+  p, dd, dt { margin: 0; font-size: .875rem; line-height: 1.5; }
+  dl:not(.run-context) {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1fr) minmax(0, 3fr);
+    gap: .5rem 1rem;
+    dt { color: var(--ax-muted, #4a5b66); }
+  }
+}
+.runtime-workspace .ax-run { margin-block-start: .75rem; }
+.control-assurance .ax-proof-dimensions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  padding-block-end: 1rem;
+  .meta-field { grid-template-columns: 1fr; gap: .25rem; }
+}
+.control-center .control-detail {
+  overflow-wrap: anywhere;
+
+  .detail-status { flex-wrap: wrap; }
+  .bound-evidence .inline-note { margin-block-end: .75rem; }
+  .evidence-button[aria-pressed='true'] {
+    background: #e0f6f2;
+    box-shadow: inset 3px 0 var(--ax-accent, #006b63);
+  }
+}
+
+.lifecycle-record {
+  .ax-initial-finding {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .5rem;
+    padding-block: .75rem;
+    border-block: 1px solid var(--ax-line, #cdd9dc);
+    span { margin-inline-start: auto; font-size: .875rem; }
+  }
+  .ax-timeline {
+    padding-inline-start: 1.5rem;
+    li {
+      border-inline-start: 2px solid var(--ax-line, #cdd9dc);
+      padding: 0 .75rem;
+    }
+    li[data-event='finding_reopened'] { border-inline-start-color: #9c5400; }
+    summary {
+      padding-block: .8rem;
+      line-height: 1.5;
+      font-size: .875rem;
+      span { display: inline-block; margin-inline-start: 1rem; color: var(--ax-muted, #4a5b66); }
+    }
+    details[open] { background: #f3f7f8; padding: 0 .75rem .75rem; }
+    details p { font-size: .875rem; }
+  }
+  summary:focus-visible {
+    outline: 2px solid var(--ax-accent, #006b63);
+    outline-offset: 2px;
+  }
+}
+@media (max-width: 42rem) {
+  .ax-run dl:not(.run-context) { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+  .ax-run dd + dt { margin-block-start: .5rem; }
+  .lifecycle-record .ax-timeline summary span { display: block; margin-inline-start: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ax-trace nav a, .control-detail .evidence-button { transition: background-color 140ms ease; }
+}

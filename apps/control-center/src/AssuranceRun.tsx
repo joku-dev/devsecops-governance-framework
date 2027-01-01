@@ -48,16 +48,18 @@ export function AssuranceRun({ job, repository, linked, scope }: {
     {active && (!data ? <p role="status">Die Auftragsbezüge werden geprüft …</p>
       : data === 'failed' ? <InlineNotification kind="warning" title="Laufdetails nicht verfügbar"
           subtitle="Die gespeicherten Bezüge konnten für diese Bewertung nicht bestätigt werden." hideCloseButton />
-      : <div>
+      : <div className="ax-run">
+        <p>CI-Lauf <strong>{data.run}</strong> · Versuch {data.attempt}</p>
         {'producer' in data && typeof data.producer === 'string' && <>
           <p>Produzierendes Repository <strong>{data.producer}</strong> · GitHub Actions</p>
           <p>Workflow laut Messprofil <code>.github/workflows/l1-measured-evidence.yml</code></p>
           <p>Angezeigt wird der Messlauf. Das Profil allein bestätigt keine Signatur.</p>
         </>}
-        <p>CI-Lauf <strong>{data.run}</strong> · Versuch {data.attempt}</p>
-        <dl><dt>CI-Quellrevision</dt><dd><code>{data.source}</code></dd>
+        <p>Auftrag <code>{job.id}</code></p>
+        <dl>
+          <dt>CI-Quellrevision</dt><dd><code>{data.source}</code></dd>
           <dt>{'producer' in data ? 'SCM-Revision der Traceability-Datei' : 'Angegebener Checkout der Bewertung'}</dt><dd><code>{data.checkout}</code></dd></dl>
-        <p>Der SCM-Bezug allein bestätigt keine Ausführung. Die gespeicherten Prüfungen und der Vertrauensstatus bleiben unverändert.</p>
+        <p className="fine-print">Der SCM-Bezug allein bestätigt keine Ausführung. Die gespeicherten Prüfungen und der Vertrauensstatus bleiben unverändert.</p>
       </div>)}
   </section>;
 }

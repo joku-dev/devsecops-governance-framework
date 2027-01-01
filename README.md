@@ -19,11 +19,9 @@ controlled feedback. DevSecOps is a core application area of this runtime.
 Der [Streaming-/Measured-Leitfaden](docs/operations/guides/axiom-v2.1-streaming-measured.md) beschreibt Originalaufnahme, vollständige Messbewertung und kontrollierte Wiederherstellung des Entwicklungskandidaten.
 
 <!-- DOCS_REFRESH_LATEST:start -->
-## PR #456: fix(ci): qualify immutable triggering commit after V2.1 merge (`2d99593756a3`)
+## Welcher Stand wird qualifiziert?
 
-- Repair the scheduled and manual full qualification default after PR #450 removed the feature branch. Select the immutable event SHA when no source is supplied; retain explicit full-mode ref selection.
-- Reject an omitted or non-40-hex source in release mode **before** the full-mode fallback. Preserve candidate artifact ID, SHA-256, trust profile, source/workflow identity recording, runtime/VM and final qualification gates.
-- Test scheduled/manual default, explicit full source, invalid fallback and explicit/omitted release paths. Refresh the generated workflow SHA-256 inventory and update the CI guide.
+Seit [PR #456](https://github.com/joku-dev/devsecops-governance-framework/pull/456) prüft der nächtliche Lauf den auslösenden Commit. Das gilt auch für manuelle Vollprüfungen ohne Quellenangabe. Für Release-Kandidaten bleibt die genaue Revision Pflicht. Die [CI-Anleitung](docs/operations/guides/axiom-ci-test-tiers.md) beschreibt die Eingaben und die Prüfung des Kandidaten.
 <!-- DOCS_REFRESH_LATEST:end -->
 
 ## Implementation readback — 15 November 2026

@@ -124,13 +124,9 @@ ordnet die offenen Dokumentationsentwürfe und ihre abgelösten Aussagen ein.
 ## Abgleich nach der Integration
 
 <!-- DOCS_REFRESH_CATALOG:start -->
-### PR #456: fix(ci): qualify immutable triggering commit after V2.1 merge (`2d99593756a3`)
+### Vollqualifikation · PR #456 · `2d99593756a3`
 
-- Repair the scheduled and manual full qualification default after PR #450 removed the feature branch. Select the immutable event SHA when no source is supplied; retain explicit full-mode ref selection.
-- Reject an omitted or non-40-hex source in release mode **before** the full-mode fallback. Preserve candidate artifact ID, SHA-256, trust profile, source/workflow identity recording, runtime/VM and final qualification gates.
-- Test scheduled/manual default, explicit full source, invalid fallback and explicit/omitted release paths. Refresh the generated workflow SHA-256 inventory and update the CI guide.
-
-Die fachliche Zuordnung und Auswirkungen auf bestehende Funktionsbereiche sind vor dem Merge dieses Dokumentations-PRs redaktionell zu prüfen.
+[Abschnitt 20](#20-reviews-validierung-und-kommunikation-unterstutzen) beschreibt die Auswahl der Quelle und den Vergleich mit der tatsächlich geprüften Revision.
 <!-- DOCS_REFRESH_CATALOG:end -->
 
 ## Historisch übernommene Implementierungsnotizen
@@ -912,6 +908,14 @@ GitHub-Einstellungen vor. Berechnete Raten benötigen stets den zugehörigen
 Stichprobenumfang.
 
 ## 20. Reviews, Validierung und Kommunikation unterstützen
+
+### Die geprüfte Revision ermitteln
+
+Für die [AXIOM-Vollqualifikation](axiom-ci-test-tiers.md) um 02:23 UTC und für manuelle Läufe im Modus `full` gilt bei leerem `source_ref` der Commit des auslösenden Ereignisses. Wer eine andere Quelle prüfen will, gibt sie beim manuellen Start an. Der Workflow löst diese Referenz einmal auf und gibt dieselbe Commit-ID an die Runtime- und VM-Prüfungen weiter.
+
+Zur Kontrolle die protokollierte Quellrevision und den Git-Baum mit dem jeweiligen Checkout abgleichen. Die Revision der Workflow-Datei wird separat erfasst. Im Modus `release` müssen vor dem Checkout eine vollständige Commit-ID mit 40 Hexadezimalstellen, die Artefakt-ID, der SHA-256-Wert des Archivs und das Vertrauensprofil vorliegen. Eine fehlende Revision führt zum Abbruch. Ein erfolgreicher Lauf erteilt keine Veröffentlichungsfreigabe.
+
+### Validierung und Reviews
 
 Der [OPA-Transport-Nachfolger](reliable-opa-download.md) ergänzt Prüfsummenprüfung
 vor Ausführung, begrenzte Wiederholungen, einen erneut geprüften Cache und einen

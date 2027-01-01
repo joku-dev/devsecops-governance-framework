@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Button, Dropdown, Header, HeaderName, InlineNotification, Search, Tab, TabList, TabPanel, TabPanels, Tabs, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Theme } from '@carbon/react';
 import { api, ApiError } from './api.ts';
 import { RuntimeView } from './RuntimeView.tsx';
+import { Overview } from './Overview.tsx';
 import { ControlView } from './ControlView.tsx';
 import { EmptyState, ErrorState, EvaluationCard, LoadingState, RunContext, SourceReference, StatusTag } from './components.tsx';
 import { dateTime, measuredStatus, parseRoute, routeHash } from './presentation.ts';
@@ -38,7 +39,7 @@ function RepoNavigator({ repositories, selected, onSelect }: { repositories: Rep
     <Search id="repository-search" labelText="Repository suchen" placeholder="Repository suchen" closeButtonLabelText="Suche löschen" size="md" value={query} onChange={event => setQuery(event.target.value)} />
     <nav aria-label="Erfasste Repositories"><ul className="repository-list">{visible.map(repo => {
       const [owner, name] = repo.repository_id.split('/');
-      return <li key={repo.repository_id}><button className="repository-button" aria-current={repo.repository_id === selected ? 'page' : undefined} onClick={() => onSelect(repo.repository_id)}><span className="repo-owner">{owner}</span><strong>{name}</strong><span className="repo-availability">{repo.measured_l1 ? 'Gemessene L1-Controls vorhanden' : 'Offizielle Ergebnisstände'}</span><span className="repo-arrow" aria-hidden="true">↗</span></button></li>;
+      return <li key={repo.repository_id}><button className="repository-button" aria-current={repo.repository_id === selected ? 'page' : undefined} onClick={() => onSelect(repo.repository_id)}><span className="repo-owner">{owner}</span><strong>{name}</strong><span className="repo-availability">{repo.measured_l1 ? 'Gemessene L1-Controls vorhanden' : 'Offizielle Ergebnisstände'}</span><span className="repo-arrow" aria-hidden="true">→</span></button></li>;
     })}</ul></nav>
     {!visible.length && <p className="navigator-empty" role="status">Kein Repository zur Suche gefunden.</p>}
     <div className="navigator-note"><span className="eyebrow">Datenumfang</span><p>Angenommene öffentliche Ergebnisse und gespeicherte Messungen.</p><p>Keine Live-Abfrage der Consumer.</p></div>
@@ -66,7 +67,7 @@ function Controls({ repository, route, navigate, refresh, retry, scope }: { repo
 
   return <div className="controls-workspace">
     <section className="measured-context">
-      <div className="section-heading"><div><span className="eyebrow">Eigener Messstand</span><h3>Gemessene L1-Controls</h3></div><span className="mode-label">{assessment.enforcement}</span></div>
+      <div className="section-heading"><div><span className="eyebrow">Eigener Messstand</span><h3 id="measurement-title" tabIndex={-1}>Gemessene L1-Controls</h3></div><span className="mode-label">{assessment.enforcement}</span></div>
       <p className="section-intro">Technische Nachweise aus einem konkreten Messlauf. Diese Bewertung ersetzt den offiziellen Governance-Stand nicht.</p>
       <RunContext run={assessment.run} baseline={assessment.reference_baseline} />
       {mismatch && <InlineNotification kind="warning" title="Unterschiedliche Softwarestände" subtitle="Mindestens ein offizielles Ergebnis gehört zu einem anderen Commit als diese Messung. Die Stände bilden keine gemeinsame Freigabe." hideCloseButton />}
@@ -83,6 +84,13 @@ function Controls({ repository, route, navigate, refresh, retry, scope }: { repo
 }
 
 function RepositoryWorkspace({ id, route, navigate, refresh, retry, scope }: { id: string; route: Route; navigate: (route: Route) => void; refresh: number; retry: () => void; scope: SessionScope }) {
+  const focusMeasurement = useRef(false);
+  useEffect(() => {
+    if (focusMeasurement.current && route.section === 'controls' && !route.controlId) {
+      document.getElementById('measurement-title')?.focus();
+    }
+    focusMeasurement.current = false;
+  }, [route]);
   const [state, setState] = useState<{ data?: RepositoryResponse; error?: Error }>({});
   useEffect(() => {
     const controller = new AbortController(); setState({});
@@ -98,9 +106,15 @@ function RepositoryWorkspace({ id, route, navigate, refresh, retry, scope }: { i
   if (state.error) return <ErrorState error={state.error} retry={retry} />;
   if (!state.data) return <LoadingState />;
   const repo = state.data.repository;
-  const [owner, name] = repo.repository_id.split('/');
   return <article className="repository-workspace" aria-labelledby="repository-title">
-    <header className="repository-heading"><div><span className="eyebrow">Consumer / {owner}</span><h2 id="repository-title">{name}</h2><p>Ergebnisse, Messungen und Nachweise mit ihrem jeweiligen Prüfgegenstand.</p></div><span className="read-mode">Lesender Zugriff</span></header>
+    <Overview repository={repo} meta={state.data.meta} onControls={() => {
+      if (route.section === 'controls' && !route.controlId) {
+        document.getElementById('measurement-title')?.focus();
+        return;
+      }
+      focusMeasurement.current = true;
+      navigate({ repositoryId: id, section: 'controls', controlId: null });
+    }} />
     <Tabs selectedIndex={route.section === 'controls' ? 1 : 0} onChange={({ selectedIndex }) => navigate({ repositoryId: id, section: selectedIndex === 1 ? 'controls' : 'results', controlId: null })}>
       <TabList aria-label="Repository-Ansichten" contained><Tab>Offizielle Ergebnisse</Tab><Tab>Gemessene L1-Controls</Tab></TabList>
       <TabPanels><TabPanel><div className="results-section"><div className="section-heading"><div><span className="eyebrow">Angenommene Ergebnisse</span><h3>Governance nach Domäne</h3></div></div><p className="section-intro">Die Domänen können unterschiedliche Runs, Baselines und Zeitstände haben.</p><div className="evaluation-grid"><EvaluationCard domain="DevSecOps" result={repo.official_results.devsecops} /><EvaluationCard domain="Architektur" result={repo.official_results.architecture} /></div><div className="context-footnote"><span aria-hidden="true">i</span><p>Ein Governance-PASS ist keine allgemeine Produktionsfreigabe. Trust und Replay bleiben getrennte Aussagen; das Alter eines Ergebnisses ist keine neu berechnete Freshness-Bewertung.</p></div></div></TabPanel><TabPanel><Controls repository={repo} route={route} navigate={navigate} refresh={refresh} retry={retry} scope={scope} /></TabPanel></TabPanels>
@@ -135,7 +149,7 @@ function RepositoryApplication({ protectedMode, scope }: { protectedMode: boolea
   }, [state.data, route.repositoryId, navigate]);
 
   return <>
-      <div className="page-heading"><div><span className="eyebrow">Executable Governance</span><h1>Repositories</h1><p>Den Prüfstand verstehen. Den Nachweis nachvollziehen.</p></div><Button kind="tertiary" size="md" onClick={retry} disabled={!state.data && !state.error}>Ansicht aktualisieren</Button></div>
+      <div className="page-heading"><div><h1>Repositories</h1></div><Button kind="tertiary" size="md" onClick={retry} disabled={!state.data && !state.error}>Ansicht aktualisieren</Button></div>
       {state.error ? <ErrorState error={state.error} retry={retry} /> : !state.data ? <LoadingState label="Repository-Verzeichnis wird geladen …" /> : !state.data.repositories.length ? protectedMode
         ? <EmptyState title="Keine Repositories freigegeben">Die Anmeldung ist gültig. Für dieses Konto liefert der Server keine lesbaren Repositories. Bitte die zuständige Administration um eine Repository-Freigabe bitten.</EmptyState>
         : <EmptyState title="Keine Repositories erfasst">Die API hat ein gültiges, leeres öffentliches Repository-Verzeichnis geliefert.</EmptyState>
@@ -185,16 +199,19 @@ export default function App() {
 
   return <Theme theme="g10"><div className="control-center">
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Zum Inhalt</a>
-    <Header aria-label="AXIOM Control Center" className="axiom-header"><HeaderName href="#repositories" prefix="">AXIOM<span className="header-divider" /><span className="header-product">Control Center · V2.1</span></HeaderName>
+    <Header aria-label="AXIOM Control Center" className="axiom-header"><HeaderName href="#repositories" prefix="">
+      <svg className="axiom-sign" width="25" height="28" viewBox="0 0 25 28" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3.5">
+        <path d="M3 26 17 2M8 2l14 24M2 19h21" />
+      </svg>AXIOM<span className="header-divider" /><span className="header-product">Control Center · V2.1</span></HeaderName>
       {session?.authenticated ? <div className="header-account" aria-label="Aktuelle Sitzung"><span className="account-name" title={session.user.display_name}>{session.user.display_name || 'Angemeldet'}</span><Button kind="ghost" size="sm" onClick={() => void identity.logout()}>Abmelden</Button></div>
         : session?.mode === 'public' ? <div className="header-status"><span className="public-mode">Öffentliche Ansicht</span><span className="snapshot-label">Gespeicherte öffentliche Ergebnisse</span></div>
           : <div className="header-status"><span>{state.kind === 'checking' ? 'Sitzung wird geprüft' : state.kind === 'logging_out' ? 'Abmeldung läuft' : state.kind === 'logout_failed' ? 'Abmeldung ausstehend' : 'Anmeldung erforderlich'}</span></div>}
     </Header>
     <main id="main-content" tabIndex={-1} className="app-main">
       {allowed ? <>
-        {session.authenticated && session.runtime_enabled && <nav className="runtime-actions" aria-label="Arbeitsbereiche">
-          <Button kind={!runtimeMode ? 'tertiary' : 'ghost'} size="sm" onClick={() => { window.location.hash = 'repositories'; }}>Gespeicherte Ergebnisse</Button>
-          <Button kind={runtimeMode ? 'tertiary' : 'ghost'} size="sm" onClick={() => { window.location.hash = 'runtime'; }}>Runtime und Aufträge</Button>
+        {session.authenticated && session.runtime_enabled && <nav className="workspace-switch" aria-label="Arbeitsbereiche">
+          <Button aria-current={!runtimeMode ? 'page' : undefined} kind={!runtimeMode ? 'tertiary' : 'ghost'} size="sm" onClick={() => { window.location.hash = 'repositories'; }}>Gespeicherte Ergebnisse</Button>
+          <Button aria-current={runtimeMode ? 'page' : undefined} kind={runtimeMode ? 'tertiary' : 'ghost'} size="sm" onClick={() => { window.location.hash = 'runtime'; }}>Runtime und Aufträge</Button>
         </nav>}
         {runtimeMode && session.authenticated && session.runtime_enabled
           ? <RuntimeView key={state.generation} scope={scope} logout={() => void identity.logout()} />

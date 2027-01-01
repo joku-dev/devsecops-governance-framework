@@ -419,6 +419,10 @@ policies/opa/waiver_validity.rego</pre>
 </details>
 <!-- TRACKED_INVENTORY:end -->
 
+### Quellbindung der Vollqualifikation
+
+Der Job `resolve` in `.github/workflows/axiom-full-qualification.yml` prüft die Eingaben vor dem Checkout. Für `full` ohne `source_ref` verwendet er `github.sha`. Er ermittelt anschließend `source_sha` aus dem Checkout und protokolliert `source_tree` und `github.workflow_sha` getrennt. Der Test `test_full_entry_uses_trigger_commit_only_for_omitted_full_source` in `tests/test_axiom_ci_test_plan.py` deckt die Standardauswahl, die explizite Quelle, ungültige Ereigniswerte und die Pflichtangabe für `release` ab. [Eingaben und Beispiele](axiom-ci-test-tiers.md).
+
 ### Weitere Implementierungsbereiche
 
 | Bereich außerhalb dieser Zählung | Aufgabe |

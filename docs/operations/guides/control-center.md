@@ -36,6 +36,28 @@ the TLS ingress and local CA for an internal installation without an existing pr
 The [development plan](../planning/AXIOM_Control_Center_Codex_Handover_v0_1.md)
 retains the broader audit and dynamic-operation roadmap.
 
+## Follow a recorded assessment
+
+1. Select a repository under **Gespeicherte Ergebnisse**. Read the official domain
+   results separately from **L1-Messung**. The API load time describes the snapshot.
+   The measurement and domain cards show their own run times.
+2. Choose **L1-Controls öffnen**, select a control and inspect the evidence reference,
+   artifact and digest. Check the run, attempt, commit and reference baseline before
+   comparing the technical result with trust, replay, provenance or attestation.
+   A missing reference stays visible. **Detail schließen** returns to the control.
+3. In **Runtime und Aufträge**, select an authorized repository. Use **Zum Auftragsbestand**
+   and **Einzelne Zuordnungen prüfen** on a supported assessment. The trace links
+   focus stored references. Escape returns to the link. A gap has no link.
+   A stored mapping alone does not establish that the policy is active today.
+4. **Verlauf öffnen** reads the selected job's events on request. Expand a row,
+   use the table or inspect the original JSON. The list follows recorded sequence.
+   The job state can update independently. Reopen the history to read it again.
+   Escape or **Verlauf schließen** returns to the trigger. Opening a history starts no job.
+5. The [synthetic finding history](#protected-runtime-synthetic-finding-history)
+   keeps the initial technical finding visible alongside responsibility, deadline,
+   consent, execution, exception and reopening where recorded. These fixtures
+   cannot establish a real remediation or operating approval.
+
 ## Local Docker start
 
 Prerequisites: a compatible Linux-container runtime with Docker Compose, build
@@ -103,11 +125,11 @@ Use Python 3.12 and the Node version declared in the root `.node-version`. The
 frontend has its own package and lock; it does not replace the root Workbench
 regression package.
 
-Create the API environment and install its locked development dependencies:
+Create the API environment and install the runtime lock used by Control Center CI, including the protected API tests.
 
 ```bash
-python3 -m venv services/control-center-api/.venv
-services/control-center-api/.venv/bin/python -m pip install --require-hashes -r services/control-center-api/requirements-dev.lock
+python3.12 -m venv services/control-center-api/.venv
+services/control-center-api/.venv/bin/python -m pip install --require-hashes -r services/control-center-api/requirements-runtime.lock
 ```
 
 Start the API from the repository root:
@@ -200,7 +222,8 @@ scan 010 retains its own evidence and consent requirements.
 ## Focused verification
 
 ```bash
-PYTHONPATH=services/control-center-api services/control-center-api/.venv/bin/python -m unittest discover -s services/control-center-api/tests -v
+./scripts/bootstrap_validation_env.sh
+AXIOM_RUNTIME_TEST_OPA="$PWD/.venv-validation/bin/opa" PYTHONPATH=scripts:services/control-center-api services/control-center-api/.venv/bin/python -m unittest discover -s services/control-center-api/tests -v
 npm --prefix apps/control-center test
 AXIOM_TEST_PYTHON="$PWD/services/control-center-api/.venv/bin/python" npm --prefix apps/control-center run test:integration
 npm --prefix apps/control-center run build
@@ -212,10 +235,9 @@ browser layout or visual accessibility. Separate DOM tests cover session expiry,
 logout errors and delayed-response clearing. Browser and container execution
 remain separate checks; the identity guide includes the Chromium command.
 
-Run the repository's required pinned validation for the intended change:
+With the pinned environment prepared above, finish the repository validation for the intended change.
 
 ```bash
-./scripts/bootstrap_validation_env.sh
 ./scripts/validate_all.sh
 ```
 
