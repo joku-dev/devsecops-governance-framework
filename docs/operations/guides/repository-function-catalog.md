@@ -1,6 +1,8 @@
 # Detaillierter Funktionskatalog des Governance-Repositories
 
-## AXIOM V2.1 · Funktionen auf `86cd3d95`
+## AXIOM V2.1 · Funktionen der Integration
+
+Die Übersicht basiert auf `86cd3d95`. Seitdem ergänzen [Abschnitt 20](#20-reviews-validierung-und-kommunikation-unterstutzen) die Quellenauswahl der Vollqualifikation aus [PR #456](https://github.com/joku-dev/devsecops-governance-framework/pull/456) und [Abschnitt 17](#17-status-anzeigen-und-untersuchen) die Nachweiswege im Control Center aus [PR #458](https://github.com/joku-dev/devsecops-governance-framework/pull/458).
 
 Diese Zuordnung ergänzt die 22 bisherigen Bereiche. [Bedienung](axiom-v2.1-bedienung.md), [Betriebsanleitung](axiom-v2.1-betrieb.md) und [technisches Inventar](repository-technical-function-inventory.md) führen von der Aufgabe zur jeweiligen Implementierung.
 
@@ -124,14 +126,9 @@ ordnet die offenen Dokumentationsentwürfe und ihre abgelösten Aussagen ein.
 ## Abgleich nach der Integration
 
 <!-- DOCS_REFRESH_CATALOG:start -->
-### PR #458: Control Center — trace stored evidence and job history in context (`4aab959b0cb2`)
+### Control Center · PR #458 · `4aab959b0cb2`
 
-- Separate official results from measured L1 findings in the repository overview and link directly to the relevant controls.
-- Show recorded source, requirement, policy and evidence references together. Keep missing links, provenance, replay and attestation visible as distinct states.
-- Add an on-demand history for the selected runtime job and clarify the difference between effective and recorded lifecycle times.
-- Preserve deep links, keyboard focus and the existing read-only access boundaries.
-
-Die fachliche Zuordnung und Auswirkungen auf bestehende Funktionsbereiche sind vor dem Merge dieses Dokumentations-PRs redaktionell zu prüfen.
+[Abschnitt 17](#17-status-anzeigen-und-untersuchen) beschreibt den Weg vom gespeicherten Ergebnis zum Beleg und den getrennten Zugriff auf die Auftragshistorie.
 <!-- DOCS_REFRESH_CATALOG:end -->
 
 ## Historisch übernommene Implementierungsnotizen
@@ -772,6 +769,14 @@ Status.
 
 ## 17. Status anzeigen und untersuchen
 
+### Control Center
+
+Die [Repository-Übersicht](control-center.md#follow-a-recorded-assessment) stellt die offiziellen DevSecOps- und Architekturergebnisse der getrennten L1-Messung gegenüber. Jede Anzeige behält ihren Zeitbezug. Über ein Control lassen sich die gespeicherten Belege mit Lauf, Revision und Baseline vergleichen. Replay, Herkunft und Attestierung bleiben einzeln prüfbar.
+
+Im [geschützten Arbeitsbereich](axiom-v2.1-bedienung.md) führt eine gespeicherte Bewertung zu ihren Quellen, Anforderungen, Regeln und Nachweisen, soweit diese verknüpft sind. Lücken bleiben sichtbar. Eine gespeicherte Regelzuordnung belegt für sich allein keine heutige Aktivierung. Der Auftragsverlauf liest die Ereignisse des gewählten Auftrags auf Anfrage. Dabei entsteht kein neuer Auftrag. Die synthetische Lifecycle-Ansicht unterscheidet den Wirkungszeitpunkt von der Erfassung und belegt keine reale Maßnahme.
+
+### Statusindizes und Viewer
+
 **Zweck:** Ergebnisse und ihre Zusammenhänge für Menschen zugänglich machen.
 
 **Eingaben:** Angenommene Snapshots, Quellenregister, Lineage-Berichte und die
@@ -913,6 +918,14 @@ GitHub-Einstellungen vor. Berechnete Raten benötigen stets den zugehörigen
 Stichprobenumfang.
 
 ## 20. Reviews, Validierung und Kommunikation unterstützen
+
+### Die geprüfte Revision ermitteln
+
+Für die [AXIOM-Vollqualifikation](axiom-ci-test-tiers.md) um 02:23 UTC und für manuelle Läufe im Modus `full` gilt bei leerem `source_ref` der Commit des auslösenden Ereignisses. Wer eine andere Quelle prüfen will, gibt sie beim manuellen Start an. Der Workflow löst diese Referenz einmal auf und gibt dieselbe Commit-ID an die Runtime- und VM-Prüfungen weiter.
+
+Zur Kontrolle die protokollierte Quellrevision und den Git-Baum mit dem jeweiligen Checkout abgleichen. Die Revision der Workflow-Datei wird separat erfasst. Im Modus `release` müssen vor dem Checkout eine vollständige Commit-ID mit 40 Hexadezimalstellen, die Artefakt-ID, der SHA-256-Wert des Archivs und das Vertrauensprofil vorliegen. Eine fehlende Revision führt zum Abbruch. Ein erfolgreicher Lauf erteilt keine Veröffentlichungsfreigabe.
+
+### Validierung und Reviews
 
 Der [OPA-Transport-Nachfolger](reliable-opa-download.md) ergänzt Prüfsummenprüfung
 vor Ausführung, begrenzte Wiederholungen, einen erneut geprüften Cache und einen

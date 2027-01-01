@@ -19,12 +19,9 @@ controlled feedback. DevSecOps is a core application area of this runtime.
 Der [Streaming-/Measured-Leitfaden](docs/operations/guides/axiom-v2.1-streaming-measured.md) beschreibt Originalaufnahme, vollständige Messbewertung und kontrollierte Wiederherstellung des Entwicklungskandidaten.
 
 <!-- DOCS_REFRESH_LATEST:start -->
-## PR #458: Control Center — trace stored evidence and job history in context (`4aab959b0cb2`)
+## Vom Ergebnis zum Beleg
 
-- Separate official results from measured L1 findings in the repository overview and link directly to the relevant controls.
-- Show recorded source, requirement, policy and evidence references together. Keep missing links, provenance, replay and attestation visible as distinct states.
-- Add an on-demand history for the selected runtime job and clarify the difference between effective and recorded lifecycle times.
-- Preserve deep links, keyboard focus and the existing read-only access boundaries.
+Seit [PR #458](https://github.com/joku-dev/devsecops-governance-framework/pull/458) zeigt das Control Center offizielle Ergebnisse und die L1-Messung getrennt. Über **L1-Controls öffnen** gelangst du zum Beleg. Für einen gespeicherten Auftrag zeigt **Verlauf öffnen** die erfassten Ereignisse. Die [Bedienungsanleitung](docs/operations/guides/axiom-v2.1-bedienung.md) erklärt, wie du Revision, Nachweise und offene Zuordnungen prüfst.
 <!-- DOCS_REFRESH_LATEST:end -->
 
 ## Implementation readback — 15 November 2026

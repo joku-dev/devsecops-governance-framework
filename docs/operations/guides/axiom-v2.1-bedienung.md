@@ -7,17 +7,28 @@
 | Ich möchte … | Einstieg | Was die Ansicht belegt |
 | --- | --- | --- |
 | Ein veröffentlichtes Ergebnis nachlesen | [Viewer](governance-viewer-app.md) oder [Control Center mit öffentlicher Projektion](control-center.md) | Stand des veröffentlichten Datenbestands |
-| Einen konkreten Lauf, seine Originale oder gespeicherte Bewertungen prüfen | Angemeldeter Arbeitsbereich **Runtime** der [nativen Installation](axiom-v2.1-betrieb.md) | Gespeicherte Daten im berechtigten Repository |
+| Einen konkreten Lauf, seine Originale oder gespeicherte Bewertungen prüfen | Angemeldeter Arbeitsbereich **Runtime und Aufträge** der [nativen Installation](axiom-v2.1-betrieb.md) | Gespeicherte Daten im berechtigten Repository |
 | Einen Übergang von Zustimmung bis Wiederöffnung nachvollziehen | [Lokales synthetisches Beispiel](control-center.md#synthetic-history) | Verhalten des ausgewählten Testfalls |
 
 Eine gemeinsame Anmeldung kann Zugang zu mehreren Ansichten geben. Ihre Berechtigungen bleiben getrennt. Fehlt die Runtime, zuerst Betriebsprofil und Rollenzuordnung prüfen lassen.
 
+### Vom veröffentlichten Ergebnis zum Beleg
+
+Unter **Gespeicherte Ergebnisse** das Repository auswählen. Die Zeitangaben der offiziellen Ergebnisse und der L1-Messung getrennt prüfen. Über **L1-Controls öffnen** ein Control und seinen Beleg auswählen. Lauf, Versuch, Revision und Prüfsumme abgleichen. **Detail schließen** führt zum Control zurück.
+
 ## 1 · Vom Auftrag zum Befund
 
-1. **Repository** wählen. Unter **Letzte Aufträge** die zum Prüfauftrag gehörige ID öffnen. Mit **Verlauf öffnen** die ID oberhalb der Ereignisse, Zeitpunkt und Endzustand vergleichen. Für neue Ereignisse die Ansicht nochmals öffnen.
+1. **Runtime und Aufträge** öffnen, das Repository auswählen und mit **Zum Auftragsbestand** zu **Letzte Aufträge** springen. Beim gesuchten Auftrag **Verlauf öffnen** wählen und die ID über der Ereignisliste vergleichen. Unter **Auftragsbezüge** die verfügbaren Referenzen prüfen.
 2. Nach erfolgreicher Ausführung **Bewertung ansehen** wählen. Die gespeicherte Revision, das verwendete Modell und die Herkunft der Eingaben abgleichen. Ein erfolgreich ausgeführter Auftrag kann fachliche Befunde enthalten.
 3. Bei einer Architekturbewertung **Architekturbefunde und Empfehlungen ansehen** öffnen. Gate aufklappen, zugehörige Empfehlung, vorgeschlagene Maßnahme und benötigte Belegarten lesen. **Keine Zuordnung** bedeutet, dass im gespeicherten Ergebnis eine Empfehlung fehlt.
 4. Bei einer verknüpften Messbewertung mit **CI-Lauf und Checkout anzeigen** die Lauf- und Quellbezüge prüfen. Bei widersprüchlicher Revision die Klärung mit Repository, Job-ID und Revisionspaar an den Betreiber geben. Keinen neueren Lauf ersatzweise zuordnen.
+5. Bei unterstützten Bewertungen **Einzelne Zuordnungen prüfen** öffnen und den gespeicherten Verweisen folgen. Fehlt ein Verweis, die Lücke mit der Auftrags-ID festhalten. **Esc** führt zum aufrufenden Element zurück.
+
+### Auftragsverlauf lesen
+
+Die Ereignisse stehen in Aufzeichnungsfolge. Einen Eintrag aufklappen, um Zeitpunkt in UTC, Akteur und Details einzusehen. **Tabellenansicht** und **Originaldaten (JSON)** zeigen dieselbe Aufzeichnung. Der Auftragsstatus kann sich unabhängig davon ändern. Für einen aktuellen Abruf **Verlauf schließen** und erneut öffnen. Dabei startet kein neuer Auftrag.
+
+Erscheint „Der Verlauf passt nicht zum ausgewählten Auftrag“, die Zuordnung mit dem Betreiber klären. Aus fehlenden Ereignissen lässt sich kein erfolgreicher Abschluss ableiten.
 
 **Ergebnis der Beispielaufgabe.** Die Prüferin hält Gate, Beobachtung, Revision und noch fehlende Belege fest. Die Empfehlung allein weist weder Ausführung noch Behebung nach. Der Modus bleibt report-only.
 
@@ -35,7 +46,7 @@ Unter **Prüfergebnisse zu den Originalen** die Bewertung des gewünschten Origi
 
 ## 4 · Maßnahmen und Ausnahmen lesen
 
-Nur im isolierten Browser-Test mit **History** den Arbeitsbereich **Runtime** und **Lifecycle Test** wählen. Unter **Befundverläufe** mit **Verlauf prüfen** genau eine Quittung auswählen. Bei gleicher Befund-ID unterscheiden die Quittungs-ID und der angezeigte UTC-Stichtag die Fälle.
+Nur im isolierten Browser-Test mit **History** den Arbeitsbereich **Runtime und Aufträge** und **Lifecycle Test** wählen. Unter **Befundverläufe** mit **Verlauf prüfen** genau eine Quittung auswählen. Bei gleicher Befund-ID unterscheiden die Quittungs-ID und der angezeigte UTC-Stichtag die Fälle. Im aufgeklappten Eintrag zeigt **Fachlicher Zeitpunkt**, ab wann das Ereignis gilt. **Erfasst** zeigt, wann es aufgezeichnet wurde.
 
 - Bei Wiederöffnung zuerst den früheren Abschluss und anschließend den neueren Fehlschlag prüfen.
 - Bei einer Ausnahme Gültigkeit, Rücknahme und offene Beobachtungen einzeln lesen. Der ursprüngliche Beschluss bleibt sichtbar.

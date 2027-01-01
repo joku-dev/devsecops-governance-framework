@@ -419,7 +419,24 @@ policies/opa/waiver_validity.rego</pre>
 </details>
 <!-- TRACKED_INVENTORY:end -->
 
+### Quellbindung der Vollqualifikation
+
+Der Job `resolve` in `.github/workflows/axiom-full-qualification.yml` prüft die Eingaben vor dem Checkout. Für `full` ohne `source_ref` verwendet er `github.sha`. Er ermittelt anschließend `source_sha` aus dem Checkout und protokolliert `source_tree` und `github.workflow_sha` getrennt. Der Test `test_full_entry_uses_trigger_commit_only_for_omitted_full_source` in `tests/test_axiom_ci_test_plan.py` deckt die Standardauswahl, die explizite Quelle, ungültige Ereigniswerte und die Pflichtangabe für `release` ab. [Eingaben und Beispiele](axiom-ci-test-tiers.md).
+
 ### Weitere Implementierungsbereiche
+
+Im [Control Center](axiom-v2.1-bedienung.md) verteilen sich die Ansichten unter `apps/control-center/src/` wie folgt.
+
+| Bedienweg | Zuständige Komponenten | Prüfpunkte |
+| --- | --- | --- |
+| Repository und Control | `App.tsx`, `Overview.tsx`, `ControlView.tsx` | Getrennte Ergebnisquellen, Beleg, Rückkehr zum Control |
+| Bewertung und Lauf | `AssessmentLineage.tsx`, `AssuranceRun.tsx` | Vorhandene Verweise, Lücken und Herkunft des Laufs |
+| Befundverlauf im Test | `LifecycleView.tsx` | Wirksamkeit und Erfassung getrennt lesen |
+| Auftrag und Ereignisse | `RuntimeView.tsx`, `ObservedHistory.tsx` | Zuordnung zum gewählten Auftrag, Reihenfolge und Rückkehr zum Auslöser |
+
+Die Tests unter `apps/control-center/tests/` prüfen Übersicht und Verlauf in `overview.test.ts` und `observed-history.test.ts`. Die Browserfälle in `browser/next-generation.spec.ts` prüfen die zusammenhängenden Bedienwege.
+
+#### Abgrenzung der Pfadzählung
 
 | Bereich außerhalb dieser Zählung | Aufgabe |
 | --- | --- |
