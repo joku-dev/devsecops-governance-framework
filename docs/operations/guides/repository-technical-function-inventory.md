@@ -419,6 +419,10 @@ policies/opa/waiver_validity.rego</pre>
 </details>
 <!-- TRACKED_INVENTORY:end -->
 
+### Quellbindung der Vollqualifikation
+
+Der Job `resolve` in `.github/workflows/axiom-full-qualification.yml` prüft die Eingaben vor dem Checkout. Für `full` ohne `source_ref` verwendet er `github.sha`. Er ermittelt anschließend `source_sha` aus dem Checkout und protokolliert `source_tree` und `github.workflow_sha` getrennt. Der Test `test_full_entry_uses_trigger_commit_only_for_omitted_full_source` in `tests/test_axiom_ci_test_plan.py` deckt die Standardauswahl, die explizite Quelle, ungültige Ereigniswerte und die Pflichtangabe für `release` ab. [Eingaben und Beispiele](axiom-ci-test-tiers.md).
+
 ### Weitere Implementierungsbereiche
 
 | Bereich außerhalb dieser Zählung | Aufgabe |
@@ -433,12 +437,9 @@ Die folgende PR-Pfadliste enthält auch Änderungen an vorhandenen Dateien auße
 ## Abgleich nach der Integration
 
 <!-- DOCS_REFRESH_INVENTORY:start -->
-### PR #454: docs(axiom): consolidate V2.1 operations and restore documentation checks (`ca288715ffa5`)
+### PR #456: fix(ci): qualify immutable triggering commit after V2.1 merge (`2d99593756a3`)
 
-- `.github/workflows/documentation-refresh.yml`
-- `config/axiom-v2.1-functional-coverage.json`
-- `scripts/assess_governance_repository_security.py`
-- `scripts/reconcile_documentation_after_merge.py`
+- `.github/workflows/axiom-full-qualification.yml`
 <!-- DOCS_REFRESH_INVENTORY:end -->
 
 ## Historisches Inventar — 15. November 2026

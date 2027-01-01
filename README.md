@@ -19,11 +19,9 @@ controlled feedback. DevSecOps is a core application area of this runtime.
 Der [Streaming-/Measured-Leitfaden](docs/operations/guides/axiom-v2.1-streaming-measured.md) beschreibt Originalaufnahme, vollständige Messbewertung und kontrollierte Wiederherstellung des Entwicklungskandidaten.
 
 <!-- DOCS_REFRESH_LATEST:start -->
-## PR #454: docs(axiom): consolidate V2.1 operations and restore documentation checks (`ca288715ffa5`)
+## Welcher Stand wird qualifiziert?
 
-- Consolidate the AXIOM V2.1 installation, operations and Control Center guides after #450. Update the architecture, release history, technical inventory and site navigation.
-- Replace the failed post-merge trigger with a read-only lookup of a merged PR on a main push. Retain the isolated draft publisher and add a weekly read-only inventory check.
-- Bind the exact reviewed workflow and refresh the current coverage and migration reports. Keep historical references and pending qualification intact.
+Seit [PR #456](https://github.com/joku-dev/devsecops-governance-framework/pull/456) prüft der nächtliche Lauf den auslösenden Commit. Das gilt auch für manuelle Vollprüfungen ohne Quellenangabe. Für Release-Kandidaten bleibt die genaue Revision Pflicht. Die [CI-Anleitung](docs/operations/guides/axiom-ci-test-tiers.md) beschreibt die Eingaben und die Prüfung des Kandidaten.
 <!-- DOCS_REFRESH_LATEST:end -->
 
 ## Implementation readback — 15 November 2026
