@@ -71,11 +71,14 @@ need exact predecessor/PR identity, ancestry, declared input trees and a success
 source-bound full receipt; missing evidence must not silently authorize reuse.
 Use the full entry for extra platform qualification and every release candidate.
 
-`axiom-full-qualification.yml` provides the proposed nightly entry at 02:23 UTC
-and manual `full`/`release` modes. Scheduled source defaults to
-`feat/axiom-v2.1`. **Schedule activation requires this entry and both compatible
-reusable workflows on the default branch.** A PR-only schedule does not activate
-it. This proposal has not activated or executed that schedule.
+`axiom-full-qualification.yml` provides the nightly entry at 02:23 UTC
+and manual `full`/`release` modes. Scheduled and manual full-mode runs with no
+explicit source select the immutable triggering commit (`github.sha`), not a
+long-lived branch name. An explicitly supplied full-mode source is resolved
+once. Release mode still requires an explicitly supplied exact 40-hex commit
+and all candidate inputs before checkout; it never falls back to the event
+commit. **Schedule activation requires this entry and both compatible reusable
+workflows on the default branch.** A PR-only schedule does not activate it.
 
 After those prerequisites, examples are:
 
