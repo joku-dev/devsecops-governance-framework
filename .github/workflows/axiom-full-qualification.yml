@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
     inputs:
       source_ref:
-        description: Repository ref; release mode requires exact 40-hex commit
-        default: feat/axiom-v2.1
+        description: Repository ref; full defaults to triggering commit; release requires explicit 40-hex commit
+        default: ''
         type: string
-        required: true
+        required: false
       qualification_mode:
         type: choice
         options: [full, release]
@@ -43,7 +43,8 @@ jobs:
     steps:
       - name: Validate finite request before source checkout
         env:
-          REQUEST: ${{ inputs.source_ref || 'feat/axiom-v2.1' }}
+          REQUEST: ${{ inputs.source_ref || '' }}
+          TRIGGER_SHA: ${{ github.sha }}
           MODE: ${{ inputs.qualification_mode || 'full' }}
           DIGEST: ${{ inputs.candidate_artifact_sha256 || '' }}
           ARTIFACT_ID: ${{ inputs.candidate_artifact_id || '' }}
@@ -55,21 +56,26 @@ jobs:
           for name in ('REQUEST','MODE','DIGEST','ARTIFACT_ID','TRUST_PROFILE'):
               assert not any(ord(c)<32 or ord(c)==127 for c in os.environ[name])
           assert mode in ('full','release')
-          assert re.fullmatch('[A-Za-z0-9_][A-Za-z0-9_./-]*',os.environ['REQUEST'])
+          request=os.environ['REQUEST']
+          if mode=='release':
+              assert re.fullmatch('[0-9a-f]{40}',request)
+          if not request:
+              request=os.environ['TRIGGER_SHA']
+              assert re.fullmatch('[0-9a-f]{40}',request)
+          assert re.fullmatch('[A-Za-z0-9_][A-Za-z0-9_./-]*',request)
           assert not digest or re.fullmatch('[0-9a-f]{64}',digest)
           assert not os.environ['ARTIFACT_ID'] or re.fullmatch('[1-9][0-9]*',os.environ['ARTIFACT_ID'])
           profile=os.environ['TRUST_PROFILE']
           assert not profile or (re.fullmatch('(config|model)/[A-Za-z0-9_./-]+',profile)
               and all(part not in ('','.','..') for part in profile.split('/')))
           if mode=='release':
-              assert re.fullmatch('[0-9a-f]{40}',os.environ['REQUEST'])
               assert re.fullmatch('[0-9a-f]{64}',digest)
               assert re.fullmatch('[1-9][0-9]*',os.environ['ARTIFACT_ID'])
               assert profile
           PY
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.source_ref || 'feat/axiom-v2.1' }}
+          ref: ${{ inputs.source_ref || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Resolve once; record workflow and tested-source identities separately

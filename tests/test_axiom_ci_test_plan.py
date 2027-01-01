@@ -340,6 +340,37 @@ class WorkflowContract(unittest.TestCase):
                 env={**os.environ, **valid, 'MODE':'full', field:value}, capture_output=True)
             self.assertNotEqual(result.returncode, 0, (field, value))
 
+    def test_full_entry_uses_trigger_commit_only_for_omitted_full_source(self):
+        workflow = self.load('axiom-full-qualification.yml')
+        source = workflow['on']['workflow_dispatch']['inputs']['source_ref']
+        self.assertEqual(source['default'], '')
+        self.assertEqual(source['required'], 'false')
+        validation, checkout = workflow['jobs']['resolve']['steps'][:2]
+        self.assertEqual(validation['env']['REQUEST'], "${{ inputs.source_ref || '' }}")
+        self.assertEqual(validation['env']['TRIGGER_SHA'], "${{ github.sha }}")
+        self.assertEqual(checkout['with']['ref'], "${{ inputs.source_ref || github.sha }}")
+        code = '\n'.join(validation['run'].splitlines()[1:-1])
+        valid = {'REQUEST': '', 'TRIGGER_SHA': 'a'*40, 'MODE': 'full',
+                 'DIGEST': '', 'ARTIFACT_ID': '', 'TRUST_PROFILE': ''}
+        cases = [
+            ({}, True),  # scheduled and manual full without an explicit source
+            ({'REQUEST': 'main'}, True),
+            ({'REQUEST': 'b'*40}, True),
+            ({'TRIGGER_SHA': 'main'}, False),
+            ({'TRIGGER_SHA': ''}, False),
+            ({'MODE': 'release', 'DIGEST': 'c'*64, 'ARTIFACT_ID': '17',
+              'TRUST_PROFILE': 'config/reviewed.json'}, False),  # no fallback in release
+            ({'MODE': 'release', 'REQUEST': 'main', 'DIGEST': 'c'*64, 'ARTIFACT_ID': '17',
+              'TRUST_PROFILE': 'config/reviewed.json'}, False),
+            ({'MODE': 'release', 'REQUEST': 'b'*40, 'DIGEST': 'c'*64, 'ARTIFACT_ID': '17',
+              'TRUST_PROFILE': 'config/reviewed.json'}, True),
+        ]
+        for overrides, succeeds in cases:
+            with self.subTest(overrides=overrides):
+                result = subprocess.run([os.sys.executable, '-c', code],
+                    env={**os.environ, **valid, **overrides}, capture_output=True)
+                self.assertEqual(result.returncode == 0, succeeds, result.stderr)
+
     def load(self, name):
         return yaml.load((ROOT / ".github/workflows" / name).read_text(), Loader=yaml.BaseLoader)
 
