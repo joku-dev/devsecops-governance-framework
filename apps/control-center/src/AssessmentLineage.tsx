@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button, InlineNotification } from '@carbon/react';
 import { assessmentLineage, forOriginal, lineageRequest, linkStatus, readLineage } from './assessment-lineage.ts';
 import type { LineageRequest, RegisteredOriginal } from './assessment-lineage.ts';
@@ -43,21 +43,68 @@ export function LineageDetails({ request, scope, original }: {
         {visible.map((row, index) => <option key={row.id} value={index}>{row.id} · {row.complete ? 'vollständig' : row.links.length ? 'unvollständig' : 'Zuordnung fehlt'}</option>)}
       </select>
     </label>
-    <p><strong>{item.id} · {item.result}</strong> · Report-only</p>
-    <p>Hinterlegte Regel · <code>{item.rule ?? 'Nicht angegeben'}</code>{item.policy && <> · {item.policyDecision ? 'Policy laut Einzelentscheidung' : 'Policy-Zuordnung'} <code>{item.policy}</code></>}</p>
-    {!item.links.length && <p>Für diesen Eintrag ist keine Zuordnung im Manifest hinterlegt.</p>}
-    {item.links.map(link => <div key={link.id}>
-      <strong>{link.requirement} · {link.id}</strong> · {linkStatus[link.status]}
+    <Trace key={item.id} item={item} input={request.input} />
+  </div>;
+}
+
+// The receipt has already been checked and narrowed to the current selection.
+// Jump within this row only. Never replace the application's repository hash.
+function Trace({ item, input }: { item: Rows[number]; input: string }) {
+  const id = useId();
+  const lastLink = useRef<HTMLAnchorElement | null>(null);
+  const firstOrigin = item.links.find(link => link.sources.length);
+  const requirement = firstOrigin ?? item.links[0];
+  const stops = [
+    { key: 'origin', label: 'Quelle', detail: firstOrigin ? 'Fundstelle' : null },
+    { key: 'requirement', label: 'Anforderung', detail: item.links.length ? 'Zuordnung' : null },
+    { key: 'policy', label: 'Policy', detail: item.policyDecision ? 'Einzelentscheidung' : item.policy || item.rule ? 'Zuordnung' : null },
+    { key: 'result', label: 'Ergebnis', detail: item.result },
+    { key: 'input', label: 'Nachweis', detail: 'Eingangsbeleg' },
+  ];
+  return <div className="ax-trace" onKeyDown={event => {
+    if (event.key === 'Escape' && lastLink.current) {
+      lastLink.current.focus();
+      lastLink.current = null;
+    }
+  }}>
+    <nav aria-label="Nachweiskette">
+      {stops.map(({ key, label, detail }, index) => {
+        const heading = <strong><span aria-hidden="true">0{index + 1}</span> {label}</strong>;
+        const target = id + key;
+        return detail
+          ? <a key={key} href={'#' + target} onClick={event => {
+              event.preventDefault();
+              const destination = document.getElementById(target);
+              if (!destination) return;
+              lastLink.current = event.currentTarget;
+              const origin = destination.closest('details');
+              if (origin) origin.open = true;
+              destination.focus();
+            }}>{heading}<span>{detail}</span></a>
+          : <span key={key} className="ax-trace-gap">{heading}<span>Fehlt</span></span>;
+      })}
+    </nav>
+    {!item.links.length && <p className="inline-note inline-note--warning">Für diesen Eintrag ist keine Zuordnung im Manifest hinterlegt.</p>}
+    {item.links.map(link => <div key={link.id} className="ax-trace-link">
+      <p id={link === requirement ? id + 'requirement' : undefined} tabIndex={-1}>
+        <strong>{link.requirement} · {link.id}</strong> · {linkStatus[link.status]}
+      </p>
       <p>Registriertes Artefakt · <code>{link.artifact}</code></p>
       {!link.sources.length && <p>Keine Fundstelle erfasst.</p>}
-      {link.sources.map((source, index) => <details key={index}>
-        <summary>{source.source} · Version {source.version ?? 'nicht erfasst'}</summary>
+      {link.sources.map((source, position) => <details key={position}>
+        <summary id={link === firstOrigin && position === 0 ? id + 'origin' : undefined}>
+          {source.source} · Version {source.version ?? 'nicht erfasst'}
+        </summary>
         <p>Fundstelle · {source.locator} · {source.basis}</p>
         <p>SHA-256 · <code>{source.sha256}</code></p>
       </details>)}
     </div>)}
-    <p>Eingangsbeleg des Auftrags · <code>{request.input}</code> · Herkunft ungeprüft</p>
-    <p>Die gespeicherte Zuordnung belegt weder eine aktuelle Aktivierung noch eine fachliche Freigabe.</p>
+    <p id={id + 'policy'} tabIndex={-1}>Hinterlegte Regel · <code>{item.rule ?? 'Nicht angegeben'}</code>
+      {item.policy && <> · {item.policyDecision ? 'Policy laut Einzelentscheidung' : 'Policy-Zuordnung'} <code>{item.policy}</code></>}
+    </p>
+    <p id={id + 'result'} tabIndex={-1}><strong>{item.id} · {item.result}</strong> · Report-only</p>
+    <p id={id + 'input'} tabIndex={-1}>Eingangsbeleg des Auftrags · <code>{input}</code> · Herkunft ungeprüft</p>
+    <p className="fine-print">Die gespeicherte Zuordnung belegt weder eine aktuelle Aktivierung noch eine fachliche Freigabe.</p>
   </div>;
 }
 

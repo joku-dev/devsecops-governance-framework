@@ -1,3 +1,4 @@
+import { ObservedHistory } from './ObservedHistory.tsx';
 import { LifecycleView } from './LifecycleView.tsx';
 import { AssuranceRun } from './AssuranceRun.tsx';
 import { MeasuredCaseView } from './MeasuredCaseView.tsx';
@@ -760,7 +761,7 @@ export function RuntimeView({ scope, logout }: { scope?: SessionScope; logout?: 
   }
 
   return <section className="runtime-workspace" aria-labelledby="runtime-title">
-    <div className="section-heading"><div><span className="eyebrow">Geschützter Runtime-Zugriff</span><h2 id="runtime-title">Aufträge und Evidenz</h2></div>
+    <div className="section-heading"><div><span className="eyebrow">Geschützter Runtime-Zugriff · gespeicherte Beobachtungen</span><h2 id="runtime-title">Aufträge und Evidenz</h2></div>
       {session && <Button kind="ghost" onClick={() => logout ? logout() : action(async () => { await runtimeApi.logout(session.csrf); setSession(null); })}>Abmelden</Button>}</div>
     <p>Aufträge werden serverseitig ausgeführt und mit ihren tatsächlichen Zuständen angezeigt. Ein abgeschlossener Auftrag ist keine Governance- oder Produktionsfreigabe.</p>
     {loading && <p role="status">Runtime wird geprüft …</p>}
@@ -791,6 +792,14 @@ function RepositoryWorkspace({ session, selectedRepo, scope, busy, setBusy, erro
   const [jobs, setJobs] = useState<RuntimeJob[]>([]);
   const [evidence, setEvidence] = useState<Record<string, unknown>[]>([]);
   const [history, setHistory] = useState<{ job: string; events: Record<string, unknown>[] } | null>(null);
+  const historyTrigger = useRef<HTMLButtonElement | null>(null);
+  const historyTitle = useRef<HTMLHeadingElement | null>(null);
+  const historyJob = history && !error && jobs.find(job => job.id === history.job && job.repository_id === selected);
+  useEffect(() => { if (history) historyTitle.current?.focus(); }, [history]);
+  function closeHistory() {
+    setHistory(null);
+    historyTrigger.current?.focus();
+  }
   const [kind, setKind] = useState<RuntimeJobKind>('intake_evidence');
   const [reference, setReference] = useState('');
   const [intakeProfile, setIntakeProfile] = useState<typeof nativeManualProfile | typeof nativeManualDomainProfile | typeof nativeManualMeasuredProfile>(nativeManualProfile);
@@ -842,8 +851,9 @@ function RepositoryWorkspace({ session, selectedRepo, scope, busy, setBusy, erro
     return () => { active = false; window.clearInterval(timer); };
   }, [session, selected, refresh]);
 
-  async function openHistory(job: RuntimeJob) {
+  async function openHistory(job: RuntimeJob, trigger: HTMLButtonElement) {
     if (job.repository_id !== selected) return;
+    historyTrigger.current = trigger;
     setHistory(null); setBusy(true); setError('');
     try {
       const result = await runtimeApi.events(job.id);
@@ -919,7 +929,13 @@ function RepositoryWorkspace({ session, selectedRepo, scope, busy, setBusy, erro
     });
   }
 
+  const hasLifecycle = !session.service_identity && selectedRepo.path === 'synthetic/governance-lifecycle';
   return <>
+    <nav className="runtime-jump" aria-label="Im gewählten Repository">
+      <button type="button" onClick={() => document.getElementById('recent-jobs')?.focus()}>Zum Auftragsbestand</button>
+      {hasLifecycle && <button type="button" onClick={() => document.getElementById('recorded-findings')?.focus()}>Zu den Befundverläufen</button>}
+      <button type="button" onClick={() => document.getElementById('stored-evidence')?.focus()}>Zu den Nachweisen</button>
+    </nav>
     {selectedRepo?.github_reviews === true && selectedRepo.provider === 'github'
       && selectedRepo.instance === 'https://github.com' && roles.some(role => ['viewer', 'operator', 'reviewer'].includes(role))
       && <GitHubReviews key={JSON.stringify([selected, session.subject, session.service_identity, session.csrf])}
@@ -975,14 +991,15 @@ function RepositoryWorkspace({ session, selectedRepo, scope, busy, setBusy, erro
       <Button type="submit" disabled={busy}>Auftrag anlegen</Button>
     </form>}
     <AssuranceWorkspace key={`assurance:${selected}:${session.subject}:${session.service_identity}:${session.csrf}`} repository={selected} session={session} scope={scope} onQueued={() => setRefresh(value => value + 1)} />
-    <section><h3>Letzte Aufträge</h3>{!jobs.length && <p role="status">Keine Aufträge erfasst.</p>}
+    <section><h3 id="recent-jobs" tabIndex={-1}>Letzte Aufträge</h3>{!jobs.length && <p role="status">Keine Aufträge erfasst.</p>}
       <div className="runtime-job-list">{jobs.map(job => <article key={job.id} className="runtime-job"><div><strong>{runtimeJobLabels[job.kind as RuntimeJobKind] || job.kind}</strong><p role="status">{jobStateLabel(job.state)}</p>{job.recovery && <p role="status">{recoveryStateLabel(job.recovery)}</p>}<code>{job.id}</code></div>
         <AssessmentLineage job={job} repository={selected} session={session} scope={scope} />
         {!error && selectedRepo?.path && (!scope || scope.isCurrent()) &&
           <ArchitectureFindings job={job} repository={selected} path={selectedRepo.path} session={session} />}
         {job.error && <p>Fehlercode: <code>{job.error}</code></p>}
         <div className="runtime-actions">
-          <Button kind="ghost" size="sm" disabled={busy} onClick={() => openHistory(job)}>Verlauf öffnen</Button>
+          <Button kind="ghost" size="sm" disabled={busy} aria-expanded={!!historyJob && historyJob.id === job.id}
+            onClick={event => openHistory(job, event.currentTarget)}>Verlauf öffnen</Button>
           {canOperate && ['queued', 'running', 'awaiting_approval'].includes(job.state) && <Button kind="danger--ghost" size="sm" disabled={busy} onClick={() => action(() => runtimeApi.cancel(job.id, session.csrf))}>Abbruch anfordern</Button>}
           {canReview && job.kind === 'apply_proposal' && ['queued', 'running'].includes(job.state) && <Button kind="danger--ghost" size="sm" disabled={busy} onClick={() => action(() => runtimeApi.revoke(job.id, session.csrf))}>Freigabe widerrufen</Button>}
         </div>
@@ -1009,13 +1026,17 @@ function RepositoryWorkspace({ session, selectedRepo, scope, busy, setBusy, erro
       : <NativeManualResultView repository={selected} session={session} scope={scope} profile={manualHistoryProfile} />}
     <JoinedHistoryView key={`joined-history:${selected}:${session.subject}:${session.service_identity}:${session.csrf}`} repository={selected} session={session} scope={scope} />
     <ProposalReferencesView repository={selected} session={session} scope={scope} />
-    {!session.service_identity && selectedRepo.path === 'synthetic/governance-lifecycle' &&
-      <LifecycleView repository={selectedRepo} receipts={evidence} scope={scope} />}
-    <section><h3>Aufgenommene Evidenz</h3>{!evidence.length ? <p>Keine Evidenz erfasst.</p> : <ul>{evidence.map((item, index) => <li key={String(item.id || index)}><details><summary>{String(item.id || item.evidence_id || `Nachweis ${index + 1}`)}</summary><pre>{JSON.stringify(item, null, 2)}</pre></details></li>)}</ul>}</section>
-    {history && jobs.some(job => job.id === history.job) && <section>
-      <h3>Auftragsverlauf</h3>
-      <code>{history.job}</code>
-      <pre>{JSON.stringify(history.events, null, 2)}</pre>
+    {hasLifecycle && <div id="recorded-findings" tabIndex={-1}>
+      <LifecycleView repository={selectedRepo} receipts={evidence} scope={scope} />
+    </div>}
+    <section><h3 id="stored-evidence" tabIndex={-1}>Aufgenommene Evidenz</h3>{!evidence.length ? <p>Keine Evidenz erfasst.</p> : <ul>{evidence.map((item, index) => <li key={String(item.id || index)}><details><summary>{String(item.id || item.evidence_id || `Nachweis ${index + 1}`)}</summary><pre>{JSON.stringify(item, null, 2)}</pre></details></li>)}</ul>}</section>
+    {history && historyJob && <section className="history-panel" aria-labelledby="history-title"
+      onKeyDown={event => { if (event.key === 'Escape') closeHistory(); }}>
+      <div className="section-heading">
+        <h3 id="history-title" ref={historyTitle} tabIndex={-1}>Auftragsverlauf</h3>
+        <Button kind="ghost" size="sm" onClick={closeHistory}>Verlauf schließen</Button>
+      </div>
+      <ObservedHistory key={historyJob.id} job={historyJob} events={history.events} />
     </section>}
   </>;
 }
