@@ -433,12 +433,25 @@ Die folgende PR-Pfadliste enthält auch Änderungen an vorhandenen Dateien auße
 ## Abgleich nach der Integration
 
 <!-- DOCS_REFRESH_INVENTORY:start -->
-### PR #454: docs(axiom): consolidate V2.1 operations and restore documentation checks (`ca288715ffa5`)
+### PR #458: Control Center — trace stored evidence and job history in context (`4aab959b0cb2`)
 
-- `.github/workflows/documentation-refresh.yml`
-- `config/axiom-v2.1-functional-coverage.json`
-- `scripts/assess_governance_repository_security.py`
-- `scripts/reconcile_documentation_after_merge.py`
+- `apps/control-center/src/App.tsx`
+- `apps/control-center/src/AssessmentLineage.tsx`
+- `apps/control-center/src/AssuranceRun.tsx`
+- `apps/control-center/src/ControlView.tsx`
+- `apps/control-center/src/LifecycleView.tsx`
+- `apps/control-center/src/ObservedHistory.tsx`
+- `apps/control-center/src/Overview.tsx`
+- `apps/control-center/src/RuntimeView.tsx`
+- `apps/control-center/src/history.scss`
+- `apps/control-center/src/overview.scss`
+- `apps/control-center/src/runtime.scss`
+- `apps/control-center/src/styles.scss`
+- `apps/control-center/src/trace.scss`
+- `apps/control-center/tests/browser/next-generation.spec.ts`
+- `apps/control-center/tests/observed-history.test.ts`
+- `apps/control-center/tests/overview.test.ts`
+- `apps/control-center/tests/trace.test.ts`
 <!-- DOCS_REFRESH_INVENTORY:end -->
 
 ## Historisches Inventar — 15. November 2026

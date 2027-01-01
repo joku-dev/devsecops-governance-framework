@@ -124,11 +124,12 @@ ordnet die offenen Dokumentationsentwürfe und ihre abgelösten Aussagen ein.
 ## Abgleich nach der Integration
 
 <!-- DOCS_REFRESH_CATALOG:start -->
-### PR #454: docs(axiom): consolidate V2.1 operations and restore documentation checks (`ca288715ffa5`)
+### PR #458: Control Center — trace stored evidence and job history in context (`4aab959b0cb2`)
 
-- Consolidate the AXIOM V2.1 installation, operations and Control Center guides after #450. Update the architecture, release history, technical inventory and site navigation.
-- Replace the failed post-merge trigger with a read-only lookup of a merged PR on a main push. Retain the isolated draft publisher and add a weekly read-only inventory check.
-- Bind the exact reviewed workflow and refresh the current coverage and migration reports. Keep historical references and pending qualification intact.
+- Separate official results from measured L1 findings in the repository overview and link directly to the relevant controls.
+- Show recorded source, requirement, policy and evidence references together. Keep missing links, provenance, replay and attestation visible as distinct states.
+- Add an on-demand history for the selected runtime job and clarify the difference between effective and recorded lifecycle times.
+- Preserve deep links, keyboard focus and the existing read-only access boundaries.
 
 Die fachliche Zuordnung und Auswirkungen auf bestehende Funktionsbereiche sind vor dem Merge dieses Dokumentations-PRs redaktionell zu prüfen.
 <!-- DOCS_REFRESH_CATALOG:end -->
