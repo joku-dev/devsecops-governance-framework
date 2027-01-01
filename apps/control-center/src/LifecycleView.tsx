@@ -29,13 +29,18 @@ function RecordView({ history, selection }: { history: History; selection: Lifec
       <Tag type={history.state === 'closed' ? 'gray' : 'blue'}>{history.state === 'closed' ? 'Abgeschlossen' : 'Offen'}</Tag>
       <span>Stand <Time value={history.asOf} /></span>
     </div>
+    <p className="ax-initial-finding">
+      Technischer Ausgangsbefund · <strong>{events[0].detail ? labels[events[0].detail] : 'Unbekannt'}</strong>
+      <span>Fachlicher Zeitpunkt · <Time value={events[0].effective} /></span>
+    </p>
     <div className="lifecycle-columns">
       <section>
         <h6>Maßnahmen und Zustimmung</h6>
         {!actions.length && <p>Keine verknüpfte Maßnahme belegt.</p>}
         {actions.map(a => <div key={a.digest}>
           <p>Testplan · <q>{a.plan}</q></p>
-          <p><strong>{labels[a.progress]}</strong> · {labels[a.authorization]}</p>
+          <p>Umsetzung · <strong>{labels[a.progress]}</strong></p>
+          <p>Entscheidung · <strong>{labels[a.authorization]}</strong></p>
           <p>Zuständig · <code>{a.owner}</code></p>
           <p>Frist · <Time value={a.target} /></p>
         </div>)}
@@ -51,14 +56,17 @@ function RecordView({ history, selection }: { history: History; selection: Lifec
       </section>
     </div>
     <h6>Verlauf nach Erfassung</h6>
-    <ol>{events.map(e => {
+    <ol className="ax-timeline">{events.map(e => {
       const decision = decisions.find(d => d.digest === e.source);
       const exception = exceptions.find(x => x.digest === e.source);
       const entry = decision ?? exception;
       const detail = entry?.disposition ?? e.detail;
-      return <li key={e.digest}>
+      return <li key={e.digest} data-event={e.kind}>
         <details>
-          <summary>{labels[e.kind]}{detail && ' · ' + labels[detail]} <Time value={e.recorded} /></summary>
+          <summary>
+            <strong>{labels[e.kind]}{detail && ' · ' + labels[detail]}</strong>
+            <span>Erfasst <Time value={e.recorded} /></span>
+          </summary>
           {entry && <p>Status am Stichtag · {labels[entry.status]}</p>}
           <p>Fachlicher Zeitpunkt · <Time value={e.effective} /></p>
           <p>Quelldatensatz · <code>{e.source}</code></p>
